@@ -13,6 +13,16 @@ function ControllerScreen({ initialRoomCode }) {
   const sensorDataRef = useRef({ alpha: 0, beta: 0, gamma: 0, acceleration: { x: 0, y: 0, z: 0 } });
   const animFrameRef = useRef(null);
 
+  const [transportMode, setTransportMode] = useState('webrtc');
+  const transportModeRef = useRef('webrtc');
+  useEffect(() => {
+    transportModeRef.current = transportMode;
+  }, [transportMode]);
+
+  const peerConnectionRef = useRef(null);
+  const dataChannelRef = useRef(null);
+  const iceCandidatesQueueRef = useRef([]);
+
   // Connect to the WebSocket server
   const connectToRoom = (code) => {
     if (!code) return;
@@ -54,6 +64,130 @@ function ControllerScreen({ initialRoomCode }) {
     socket.on('sensor-pong', (timestamp) => {
       const pingTime = Date.now() - timestamp;
       socket.emit('latency-report', pingTime);
+    });
+
+    const sendDiag = (msg) => {
+      if (socket && socket.connected) {
+        socket.emit('webrtc-diag', msg);
+      }
+    };
+
+    // Listen for WebRTC signaling messages from desktop
+    socket.on('webrtc-signal', async (data) => {
+      try {
+        if (data.sdp && data.sdp.type === 'offer') {
+          console.log('Mobile received WebRTC offer');
+          sendDiag('Offer Recv');
+          
+          if (peerConnectionRef.current) {
+            peerConnectionRef.current.close();
+          }
+          iceCandidatesQueueRef.current = [];
+
+          const pc = new RTCPeerConnection({
+            iceServers: [{ urls: 'stun:stun.l.google.com:19302' }]
+          });
+          peerConnectionRef.current = pc;
+
+          pc.onicecandidate = (event) => {
+            if (event.candidate) {
+              socket.emit('webrtc-signal', { candidate: event.candidate });
+            }
+          };
+
+          pc.ondatachannel = (event) => {
+            console.log('Mobile received DataChannel');
+            sendDiag('DC Recv');
+            const dc = event.channel;
+            dataChannelRef.current = dc;
+
+            dc.onopen = () => {
+              console.log('Mobile DataChannel is open');
+              sendDiag('DC Open');
+            };
+            dc.onclose = () => {
+              console.log('Mobile DataChannel is closed');
+              sendDiag('DC Close');
+            };
+            dc.onmessage = (e) => {
+              try {
+                const packet = JSON.parse(e.data);
+                if (packet.type === 'webrtc-ping') {
+                  if (dc.readyState === 'open') {
+                    dc.send(JSON.stringify({ type: 'webrtc-pong', timestamp: packet.timestamp }));
+                  }
+                }
+              } catch (err) {
+                console.error('Mobile failed to handle data channel msg:', err);
+              }
+            };
+          };
+
+          let sdpObj = data.sdp;
+          const host = window.location.hostname;
+          const isLocal = host === 'localhost' || host === '127.0.0.1' || host.startsWith('192.168.') || host.startsWith('10.') || host.startsWith('172.');
+
+          if (isLocal && sdpObj.sdp && sdpObj.sdp.includes('.local')) {
+            const mdnsRegex = /[a-zA-Z0-9-]+\.local/g;
+            sdpObj = {
+              ...sdpObj,
+              sdp: sdpObj.sdp.replace(mdnsRegex, host)
+            };
+            console.log('Rewrote mDNS hostnames in SDP offer to:', host);
+          }
+
+          await pc.setRemoteDescription(new RTCSessionDescription(sdpObj));
+          sendDiag('Offer Set');
+          const answer = await pc.createAnswer();
+          await pc.setLocalDescription(answer);
+          sendDiag('Ans Created');
+          socket.emit('webrtc-signal', { sdp: pc.localDescription });
+          sendDiag('Ans Sent');
+
+          // Process queued ICE candidates
+          while (iceCandidatesQueueRef.current.length > 0) {
+            const cand = iceCandidatesQueueRef.current.shift();
+            try {
+              await pc.addIceCandidate(new RTCIceCandidate(cand));
+            } catch (candErr) {
+              console.error('Failed to add queued candidate:', candErr);
+            }
+          }
+
+        } else if (data.candidate) {
+          const pc = peerConnectionRef.current;
+          let finalCandidate = data.candidate;
+          const host = window.location.hostname;
+          const isLocal = host === 'localhost' || host === '127.0.0.1' || host.startsWith('192.168.') || host.startsWith('10.') || host.startsWith('172.');
+
+          if (isLocal && finalCandidate.candidate && finalCandidate.candidate.includes('.local')) {
+            const parts = finalCandidate.candidate.split(' ');
+            if (parts[4] && parts[4].endsWith('.local')) {
+              parts[4] = host;
+              finalCandidate = {
+                ...finalCandidate,
+                candidate: parts.join(' ')
+              };
+              console.log('Rewrote desktop candidate host to:', host);
+            }
+          }
+
+          if (pc && pc.remoteDescription) {
+            await pc.addIceCandidate(new RTCIceCandidate(finalCandidate));
+          } else {
+            iceCandidatesQueueRef.current.push(finalCandidate);
+          }
+        }
+      } catch (err) {
+        console.error('Error in WebRTC signaling on mobile:', err);
+        sendDiag('Err: ' + err.message.slice(0, 15));
+      }
+    });
+
+    // Listen for transport mode changes from desktop
+    socket.on('change-transport', (mode) => {
+      console.log('Mobile switching transport to:', mode);
+      setTransportMode(mode);
     });
 
     // Listen for haptic feedback triggers
@@ -105,6 +239,9 @@ function ControllerScreen({ initialRoomCode }) {
     return () => {
       if (socketRef.current) socketRef.current.disconnect();
       if (animFrameRef.current) cancelAnimationFrame(animFrameRef.current);
+      if (peerConnectionRef.current) {
+        peerConnectionRef.current.close();
+      }
     };
   }, [initialRoomCode]);
 
@@ -171,11 +308,24 @@ function ControllerScreen({ initialRoomCode }) {
 
     // Start 60Hz streaming loop
     const streamLoop = () => {
-      if (socketRef.current && socketRef.current.connected) {
-        socketRef.current.emit('sensor-data', {
-          ...sensorDataRef.current,
-          timestamp: Date.now()
-        });
+      const payload = {
+        ...sensorDataRef.current,
+        timestamp: Date.now()
+      };
+
+      if (transportModeRef.current === 'webrtc' && dataChannelRef.current && dataChannelRef.current.readyState === 'open') {
+        try {
+          dataChannelRef.current.send(JSON.stringify(payload));
+        } catch (err) {
+          console.error('Failed to send sensor packet over WebRTC DataChannel:', err);
+          if (socketRef.current && socketRef.current.connected) {
+            socketRef.current.emit('sensor-data', payload);
+          }
+        }
+      } else {
+        if (socketRef.current && socketRef.current.connected) {
+          socketRef.current.emit('sensor-data', payload);
+        }
       }
       animFrameRef.current = requestAnimationFrame(streamLoop);
     };

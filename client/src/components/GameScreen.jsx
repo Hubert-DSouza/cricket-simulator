@@ -58,6 +58,26 @@ function GameScreen() {
     setTotalLatency(estTotal);
   }, [ping, fps]);
 
+  const [transportMode, setTransportMode] = useState('webrtc');
+  const transportModeRef = useRef('webrtc');
+  useEffect(() => {
+    transportModeRef.current = transportMode;
+  }, [transportMode]);
+
+  const [webrtcState, setWebrtcState] = useState('Signaling Connected');
+  const webrtcStateRef = useRef('Signaling Connected');
+  useEffect(() => {
+    webrtcStateRef.current = webrtcState;
+  }, [webrtcState]);
+
+  const [webrtcPing, setWebrtcPing] = useState(0);
+  const [diagnosticsLog, setDiagnosticsLog] = useState('Idle');
+
+  const peerConnectionRef = useRef(null);
+  const dataChannelRef = useRef(null);
+  const webrtcPingIntervalRef = useRef(null);
+  const iceCandidatesQueueRef = useRef([]);
+
   const ballsRef = useRef(0);
   useEffect(() => {
     ballsRef.current = balls;
@@ -90,25 +110,173 @@ function GameScreen() {
       setLocalIp(localIp);
     });
 
+    const setupDataChannel = (dc) => {
+      dc.onopen = () => {
+        console.log('WebRTC DataChannel opened!');
+        setWebrtcState('WebRTC Connected');
+        setDiagnosticsLog('DC Opened');
+        
+        if (webrtcPingIntervalRef.current) clearInterval(webrtcPingIntervalRef.current);
+        webrtcPingIntervalRef.current = setInterval(() => {
+          if (dc.readyState === 'open') {
+            dc.send(JSON.stringify({ type: 'webrtc-ping', timestamp: Date.now() }));
+          }
+        }, 2000);
+      };
+      dc.onclose = () => {
+        console.log('WebRTC DataChannel closed');
+        setDiagnosticsLog('DC Closed');
+        if (webrtcPingIntervalRef.current) {
+          clearInterval(webrtcPingIntervalRef.current);
+          webrtcPingIntervalRef.current = null;
+        }
+      };
+      dc.onmessage = (event) => {
+        try {
+          const data = JSON.parse(event.data);
+          if (data.type === 'webrtc-pong') {
+            const rtt = Date.now() - data.timestamp;
+            setWebrtcPing(rtt);
+          } else if (data.alpha !== undefined) {
+            packetCountRef.current++;
+            if (transportModeRef.current === 'webrtc') {
+              if (gameRef.current) {
+                gameRef.current.updateOrientation(data.alpha, data.beta, data.gamma);
+              }
+            }
+          }
+        } catch (err) {
+          console.error('Error parsing WebRTC data channel packet:', err);
+        }
+      };
+    };
+
+    const initiateWebRTC = async () => {
+      console.log('Initiating WebRTC PeerConnection...');
+      setWebrtcState('WebRTC Connecting');
+      setDiagnosticsLog('PC Init');
+
+      if (peerConnectionRef.current) {
+        peerConnectionRef.current.close();
+      }
+      iceCandidatesQueueRef.current = [];
+
+      const pc = new RTCPeerConnection({
+        iceServers: [{ urls: 'stun:stun.l.google.com:19302' }]
+      });
+      peerConnectionRef.current = pc;
+
+      const dc = pc.createDataChannel('controller-input', {
+        ordered: false,
+        maxRetransmits: 0
+      });
+      dataChannelRef.current = dc;
+      setupDataChannel(dc);
+
+      pc.onicecandidate = (event) => {
+        if (event.candidate) {
+          socket.emit('webrtc-signal', { candidate: event.candidate });
+        }
+      };
+
+      pc.onconnectionstatechange = () => {
+        console.log('WebRTC Connection State Change:', pc.connectionState);
+        setDiagnosticsLog(`State: ${pc.connectionState}`);
+        if (pc.connectionState === 'connected') {
+          setWebrtcState('WebRTC Connected');
+        } else if (pc.connectionState === 'failed' || pc.connectionState === 'closed') {
+          setWebrtcState('WebRTC Failed');
+        }
+      };
+
+      try {
+        const offer = await pc.createOffer();
+        await pc.setLocalDescription(offer);
+        socket.emit('webrtc-signal', { sdp: pc.localDescription });
+        setDiagnosticsLog('Offer Sent');
+      } catch (err) {
+        console.error('Failed to create WebRTC offer:', err);
+        setWebrtcState('WebRTC Failed');
+        setDiagnosticsLog('Offer Err');
+      }
+    };
+
     socket.on('controller-connected', () => {
       setStatus('playing');
       setControlMode('phone');
       setStatusMsg('Controller connected! Calibrate and swing!');
+      setDiagnosticsLog('Ctrl Connected');
+      
+      socket.emit('change-transport', transportModeRef.current);
+      initiateWebRTC();
     });
 
     socket.on('controller-disconnected', () => {
-      // Only show warning if phone was actually our active control mode
       if (controlModeRef.current === 'phone') {
         setStatus('controller-disconnected');
         setStatusMsg('Controller disconnected. Waiting to reconnect...');
       }
+      setDiagnosticsLog('Ctrl Disconnected');
+      if (peerConnectionRef.current) {
+        peerConnectionRef.current.close();
+        peerConnectionRef.current = null;
+      }
+      if (webrtcPingIntervalRef.current) {
+        clearInterval(webrtcPingIntervalRef.current);
+        webrtcPingIntervalRef.current = null;
+      }
+      setWebrtcState('Signaling Connected');
+    });
+
+    // Receive WebRTC signaling updates
+    socket.on('webrtc-signal', async (data) => {
+      const pc = peerConnectionRef.current;
+      
+      try {
+        if (data.sdp) {
+          if (data.sdp.type === 'answer') {
+            console.log('Desktop received answer');
+            setDiagnosticsLog('Ans Recv');
+            if (pc) {
+              await pc.setRemoteDescription(new RTCSessionDescription(data.sdp));
+              
+              // Process queued candidates
+              while (iceCandidatesQueueRef.current.length > 0) {
+                const cand = iceCandidatesQueueRef.current.shift();
+                try {
+                  await pc.addIceCandidate(new RTCIceCandidate(cand));
+                } catch (candErr) {
+                  console.error('Failed to add queued candidate:', candErr);
+                }
+              }
+            }
+          }
+        } else if (data.candidate) {
+          setDiagnosticsLog('Cand Recv');
+          if (pc && pc.remoteDescription) {
+            await pc.addIceCandidate(new RTCIceCandidate(data.candidate));
+          } else {
+            iceCandidatesQueueRef.current.push(data.candidate);
+          }
+        }
+      } catch (err) {
+        console.error('Error handling remote WebRTC signal:', err);
+        setDiagnosticsLog('Sig Err');
+      }
+    });
+
+    // Receive WebRTC diagnostics from Mobile
+    socket.on('webrtc-diag', (msg) => {
+      setDiagnosticsLog(`Mob: ${msg}`);
     });
 
     // Receive motion updates
     socket.on('bat-motion', (data) => {
       packetCountRef.current++;
-      if (gameRef.current) {
-        gameRef.current.updateOrientation(data.alpha, data.beta, data.gamma);
+      if (transportModeRef.current === 'socketio') {
+        if (gameRef.current) {
+          gameRef.current.updateOrientation(data.alpha, data.beta, data.gamma);
+        }
       }
     });
 
@@ -156,6 +324,12 @@ function GameScreen() {
     return () => {
       socket.disconnect();
       clearInterval(statsInterval);
+      if (peerConnectionRef.current) {
+        peerConnectionRef.current.close();
+      }
+      if (webrtcPingIntervalRef.current) {
+        clearInterval(webrtcPingIntervalRef.current);
+      }
     };
   }, []); // Empty dependency array means socket never disconnects on controlMode toggle!
 
@@ -393,6 +567,13 @@ function GameScreen() {
     }
   };
 
+  const handleTransportToggle = (mode) => {
+    setTransportMode(mode);
+    if (socketRef.current && socketRef.current.connected) {
+      socketRef.current.emit('change-transport', mode);
+    }
+  };
+
   const pairingUrl = roomCode ? (
     localIp && (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')
       ? `${window.location.protocol}//${localIp}:${window.location.port}/?room=${roomCode}`
@@ -551,18 +732,77 @@ function GameScreen() {
                   <span>Pack Hz:</span>
                   <span className="text-blue-400 font-bold">{controlMode === 'phone' ? packetHz : 0}</span>
                 </div>
-                <div className="flex justify-between">
-                  <span>Net Lat:</span>
+                <div className="flex justify-between border-t border-slate-850 pt-1 mt-1">
+                  <span>Sock Lat:</span>
                   <span className="text-amber-400 font-bold">{controlMode === 'phone' ? `${netLatency}ms` : '0ms'}</span>
                 </div>
                 <div className="flex justify-between">
-                  <span>Srv Lat:</span>
-                  <span className="text-amber-400 font-bold">{controlMode === 'phone' ? `${serverLatency}ms` : '0ms'}</span>
+                  <span>RTC Lat:</span>
+                  <span className="text-amber-400 font-bold">{controlMode === 'phone' && webrtcState === 'WebRTC Connected' ? `${Math.round(webrtcPing / 2)}ms` : 'N/A'}</span>
                 </div>
                 <div className="flex justify-between border-t border-slate-800 pt-1 mt-1 font-bold">
                   <span>Total:</span>
-                  <span className="text-rose-400">{controlMode === 'phone' ? `${totalLatency}ms` : '16ms'}</span>
+                  <span className="text-rose-400">
+                    {controlMode === 'phone' 
+                      ? (transportMode === 'webrtc' && webrtcState === 'WebRTC Connected'
+                        ? `${Math.round(webrtcPing / 2 + 1000 / (fps || 60) + 10)}ms` 
+                        : `${totalLatency}ms`)
+                      : '16ms'}
+                  </span>
                 </div>
+                <div className="flex justify-between border-t border-slate-800 pt-1 mt-1 text-[8px] text-slate-500">
+                  <span>Status:</span>
+                  <span className={webrtcState === 'WebRTC Connected' ? 'text-green-500 font-bold' : webrtcState === 'WebRTC Connecting' ? 'text-yellow-500' : 'text-rose-500'}>
+                    {webrtcState === 'WebRTC Connected' ? 'Direct P2P' : webrtcState === 'WebRTC Connecting' ? 'Connecting' : 'Relayed'}
+                  </span>
+                </div>
+                <div className="flex justify-between text-[8px] text-slate-500">
+                  <span>Diag:</span>
+                  <span className="text-blue-400 font-bold">{diagnosticsLog}</span>
+                </div>
+
+                {/* Transport Mode Toggle */}
+                {controlMode === 'phone' && (
+                  <div className="flex flex-col gap-1 mt-2 pt-2 border-t border-slate-800">
+                    <span className="text-[8px] uppercase tracking-widest text-slate-500 block text-center">Transport</span>
+                    <div className="flex gap-1 p-0.5 rounded bg-slate-900 border border-slate-800">
+                      <button
+                        onClick={() => handleTransportToggle('socketio')}
+                        style={{
+                          flex: 1,
+                          padding: '3px 2px',
+                          fontSize: '8px',
+                          fontWeight: 'bold',
+                          borderRadius: '3px',
+                          backgroundColor: transportMode === 'socketio' ? '#2563eb' : 'transparent',
+                          color: transportMode === 'socketio' ? '#ffffff' : '#94a3b8',
+                          border: 'none',
+                          cursor: 'pointer'
+                        }}
+                      >
+                        Socket
+                      </button>
+                      <button
+                        onClick={() => handleTransportToggle('webrtc')}
+                        disabled={webrtcState !== 'WebRTC Connected'}
+                        style={{
+                          flex: 1,
+                          padding: '3px 2px',
+                          fontSize: '8px',
+                          fontWeight: 'bold',
+                          borderRadius: '3px',
+                          backgroundColor: transportMode === 'webrtc' ? '#2563eb' : 'transparent',
+                          color: transportMode === 'webrtc' ? '#ffffff' : '#94a3b8',
+                          border: 'none',
+                          cursor: webrtcState === 'WebRTC Connected' ? 'pointer' : 'not-allowed',
+                          opacity: webrtcState === 'WebRTC Connected' ? 1 : 0.5
+                        }}
+                      >
+                        WebRTC
+                      </button>
+                    </div>
+                  </div>
+                )}
               </div>
             </div>
 

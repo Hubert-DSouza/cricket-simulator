@@ -194,6 +194,53 @@ io.on('connection', (socket) => {
     }
   });
 
+  // Relay WebRTC signaling from Desktop to Mobile or vice-versa
+  socket.on('webrtc-signal', (data) => {
+    const roomsJoined = Array.from(socket.rooms);
+    const roomCode = roomsJoined.find(r => r !== socket.id && rooms[r]);
+    console.log(`Server webrtc-signal from ${socket.id} in room ${roomCode || 'unknown'}. Has SDP: ${!!data.sdp}, Has Candidate: ${!!data.candidate}`);
+    if (roomCode) {
+      const room = rooms[roomCode];
+      if (room) {
+        const isDesktop = socket.id === room.desktopSocketId;
+        const targetSocketId = isDesktop ? room.mobileSocketId : room.desktopSocketId;
+        console.log(`  Sender is ${isDesktop ? 'desktop' : 'mobile'}. Target: ${targetSocketId}`);
+        if (targetSocketId) {
+          io.to(targetSocketId).emit('webrtc-signal', data);
+        } else {
+          console.warn(`  Warning: WebRTC signal target socket ID not found for room ${roomCode}`);
+        }
+      }
+    } else {
+      console.warn(`  Warning: Socket ${socket.id} sent webrtc-signal but is not associated with any active room`);
+    }
+  });
+
+  // Relay transport mode change command from Desktop to Mobile
+  socket.on('change-transport', (mode) => {
+    const roomsJoined = Array.from(socket.rooms);
+    const roomCode = roomsJoined.find(r => r !== socket.id && rooms[r]);
+    console.log(`Server change-transport from ${socket.id} to ${mode} in room ${roomCode || 'unknown'}`);
+    if (roomCode) {
+      const room = rooms[roomCode];
+      if (room && room.mobileSocketId) {
+        io.to(room.mobileSocketId).emit('change-transport', mode);
+      }
+    }
+  });
+
+  // Relay WebRTC diagnostics from Mobile to Desktop
+  socket.on('webrtc-diag', (msg) => {
+    const roomsJoined = Array.from(socket.rooms);
+    const roomCode = roomsJoined.find(r => r !== socket.id && rooms[r]);
+    if (roomCode) {
+      const room = rooms[roomCode];
+      if (room && room.desktopSocketId) {
+        io.to(room.desktopSocketId).emit('webrtc-diag', msg);
+      }
+    }
+  });
+
   socket.on('disconnecting', () => {
     // Notify corresponding client of disconnect
     const roomsJoined = Array.from(socket.rooms);
