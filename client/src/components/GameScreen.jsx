@@ -355,7 +355,7 @@ function GameScreen() {
     }
   };
 
-  const pairingUrl = localIp ? `https://${localIp}:3000/?room=${roomCode}` : '';
+  const pairingUrl = roomCode ? `${window.location.origin}/?room=${roomCode}` : '';
   const strikeRate = balls > 0 ? ((score / balls) * 100).toFixed(1) : '0.0';
   const wickets = runsLog.filter(x => x === 'W').length;
   const oversStr = Math.floor(balls / 6) + '.' + (balls % 6);
