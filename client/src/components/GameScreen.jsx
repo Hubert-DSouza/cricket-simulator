@@ -20,15 +20,40 @@ function GameScreen() {
   const socketRef = useRef(null);
   const gameContainerRef = useRef(null);
   const gameRef = useRef(null);
+  const radarCanvasRef = useRef(null);
 
-  const [sliderSpeed, setSliderSpeed] = useState(5.5);
-  const [sliderHeight, setSliderHeight] = useState(0.65);
-  const [sliderLine, setSliderLine] = useState(0.0);
-
-  const slidersRef = useRef({ speed: 5.5, height: 0.65, line: 0.0 });
+  const controlModeRef = useRef('phone');
   useEffect(() => {
-    slidersRef.current = { speed: sliderSpeed, height: sliderHeight, line: sliderLine };
-  }, [sliderSpeed, sliderHeight, sliderLine]);
+    controlModeRef.current = controlMode;
+  }, [controlMode]);
+
+  const [ping, setPing] = useState(0);
+  const [oversLimit, setOversLimit] = useState('1');
+  const oversLimitRef = useRef('1');
+  useEffect(() => {
+    oversLimitRef.current = oversLimit;
+  }, [oversLimit]);
+
+  const [isRandomized, setIsRandomized] = useState(false);
+  const isRandomizedRef = useRef(false);
+  useEffect(() => {
+    isRandomizedRef.current = isRandomized;
+  }, [isRandomized]);
+
+  const ballsRef = useRef(0);
+  useEffect(() => {
+    ballsRef.current = balls;
+  }, [balls]);
+
+  const [sliderSpeed, setSliderSpeed] = useState(75); // in km/h (40 - 140)
+  const [deliveryLength, setDeliveryLength] = useState('good'); // short, good, full, yorker, bouncer
+  const [deliveryLine, setDeliveryLine] = useState('middle'); // outside-off, off, middle, leg, outside-leg
+  const [deliveryMovement, setDeliveryMovement] = useState('none'); // none, inswing, outswing, seam-off, seam-leg, off-spin, leg-spin
+
+  const slidersRef = useRef({ speed: 75, length: 'good', line: 'middle', movement: 'none' });
+  useEffect(() => {
+    slidersRef.current = { speed: sliderSpeed, length: deliveryLength, line: deliveryLine, movement: deliveryMovement };
+  }, [sliderSpeed, deliveryLength, deliveryLine, deliveryMovement]);
 
   // Initialize socket connection & room
   useEffect(() => {
@@ -55,7 +80,7 @@ function GameScreen() {
 
     socket.on('controller-disconnected', () => {
       // Only show warning if phone was actually our active control mode
-      if (controlMode === 'phone') {
+      if (controlModeRef.current === 'phone') {
         setStatus('controller-disconnected');
         setStatusMsg('Controller disconnected. Waiting to reconnect...');
       }
@@ -79,16 +104,23 @@ function GameScreen() {
 
     // Receive bowl trigger from phone controller
     socket.on('desktop-bowl', () => {
-      if (gameRef.current) {
-        setHitSpeed('');
-        gameRef.current.bowl(slidersRef.current.speed, slidersRef.current.height, slidersRef.current.line);
-      }
+      triggerBowl();
+    });
+
+    // Respond to sensor-ping with sensor-pong to calculate round trip time
+    socket.on('sensor-ping', (data) => {
+      socket.emit('sensor-pong', data);
+    });
+
+    // Receive latency report from mobile
+    socket.on('latency-report', (val) => {
+      setPing(val);
     });
 
     return () => {
       socket.disconnect();
     };
-  }, [controlMode]);
+  }, []); // Empty dependency array means socket never disconnects on controlMode toggle!
 
   // Initialize Three.js Game Engine once connected
   useEffect(() => {
@@ -99,6 +131,11 @@ function GameScreen() {
         if (event === 'status') setStatusMsg(value);
         if (event === 'hit-speed') setHitSpeed(value);
         if (event === 'runs-log') setRunsLog([...value]);
+        if (event === 'haptic') {
+          if (socketRef.current && socketRef.current.connected) {
+            socketRef.current.emit('haptic-trigger', { type: value });
+          }
+        }
       });
       game.setControlMode(controlMode);
       gameRef.current = game;
@@ -106,11 +143,20 @@ function GameScreen() {
 
     return () => {
       if (gameRef.current) {
-        gameRef.current.destroy();
+        // Find if destroy method is available, otherwise just clear references or create a stub destroy
+        if (typeof gameRef.current.destroy === 'function') {
+          gameRef.current.destroy();
+        } else {
+          // Fallback cleanup if destroy is not defined
+          if (gameRef.current.renderer && gameRef.current.renderer.domElement) {
+            gameRef.current.renderer.domElement.remove();
+          }
+        }
         gameRef.current = null;
       }
     };
   }, [status]);
+
 
   // Bind Space key for desktop-triggered bowling
   useEffect(() => {
@@ -123,12 +169,171 @@ function GameScreen() {
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [status, balls]);
+
+  useEffect(() => {
+    let animId;
+    const canvas = radarCanvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+
+    const drawRadar = () => {
+      if (!canvas) return;
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      // Centered coordinate system
+      const cx = canvas.width / 2;
+      const cy = canvas.height / 2;
+      const scale = canvas.width / 54; // boundary radius is 24m, let's fit it inside 27m radius
+
+      // Draw outer boundary circle (4/6 runs)
+      ctx.strokeStyle = '#475569';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.arc(cx, cy, 24 * scale, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Draw 2-run boundary circle (10m radius)
+      ctx.strokeStyle = 'rgba(71, 85, 105, 0.4)';
+      ctx.lineWidth = 1;
+      ctx.setLineDash([4, 4]);
+      ctx.beginPath();
+      ctx.arc(cx, cy, 10 * scale, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Draw 1-run boundary circle (4m radius)
+      ctx.beginPath();
+      ctx.arc(cx, cy, 4 * scale, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]); // Reset line dash for other drawings
+
+      // Pitch styling centered on field center Z=4.0 (pitch runs from Z=-11.2 to Z=10.5)
+      ctx.fillStyle = 'rgba(234, 179, 8, 0.25)';
+      ctx.fillRect(cx - (1.52 * scale), cy - (15.2 * scale), 3.04 * scale, 21.7 * scale);
+
+      // Draw wickets
+      ctx.fillStyle = '#d97706';
+      // Batsman stumps at Z = 10.5
+      ctx.fillRect(cx - 2, cy + (6.5 * scale) - 2, 4, 4);
+      // Bowler stumps/machine at Z = -11.2
+      ctx.fillRect(cx - 2, cy - (15.2 * scale) - 2, 4, 4);
+
+      // Draw fielders relative to field center Z = 4.0
+      if (gameRef.current && gameRef.current.fielders) {
+        ctx.fillStyle = '#3b82f6';
+        gameRef.current.fielders.forEach(f => {
+          const screenX = cx + f.position.x * scale;
+          const screenY = cy + (f.position.z - 4.0) * scale;
+          ctx.beginPath();
+          ctx.arc(screenX, screenY, 3, 0, Math.PI * 2);
+          ctx.fill();
+        });
+      }
+
+      // Draw ball relative to field center Z = 4.0
+      if (gameRef.current && gameRef.current.ball && gameRef.current.ballInFlight) {
+        const bPos = gameRef.current.ball.position;
+        const screenX = cx + bPos.x * scale;
+        const screenY = cy + (bPos.z - 4.0) * scale;
+        ctx.fillStyle = '#ef4444';
+        ctx.beginPath();
+        ctx.arc(screenX, screenY, 4, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Draw Batsman (Player) at Z = 9.4 relative to field center Z = 4.0
+      ctx.fillStyle = '#22c55e';
+      ctx.beginPath();
+      ctx.arc(cx, cy + (5.4 * scale), 4, 0, Math.PI * 2);
+      ctx.fill();
+
+      animId = requestAnimationFrame(drawRadar);
+    };
+
+    drawRadar();
+    return () => cancelAnimationFrame(animId);
   }, [status]);
 
   const triggerBowl = () => {
     if (gameRef.current) {
+      const totalLimit = oversLimitRef.current === 'unlimited' ? Infinity : parseInt(oversLimitRef.current) * 6;
+      if (ballsRef.current >= totalLimit) {
+        return; // Block bowling if limit is reached
+      }
+
       setHitSpeed('');
-      gameRef.current.bowl(slidersRef.current.speed, slidersRef.current.height, slidersRef.current.line);
+      
+      let speedKmH = slidersRef.current.speed;
+      let lengthParam = slidersRef.current.length;
+      let lineParam = slidersRef.current.line;
+      let movementParam = slidersRef.current.movement;
+
+      if (isRandomizedRef.current) {
+        // Random speed between 40 and 75 km/h
+        speedKmH = 40 + Math.random() * 35;
+
+        // Length variations (excluding bouncer)
+        const lengths = ['yorker', 'full', 'good', 'short'];
+        lengthParam = lengths[Math.floor(Math.random() * lengths.length)];
+
+        // Line variations (middle stump, off stump, outside off)
+        const lines = ['outside-off', 'off', 'middle'];
+        lineParam = lines[Math.floor(Math.random() * lines.length)];
+
+        // Random movement/spin combination
+        const movements = ['none', 'inswing', 'outswing', 'seam-off', 'off-spin', 'leg-spin'];
+        movementParam = movements[Math.floor(Math.random() * movements.length)];
+
+        // Sync local React states to update the options card visually
+        setSliderSpeed(Math.round(speedKmH));
+        setDeliveryLength(lengthParam);
+        setDeliveryLine(lineParam);
+        setDeliveryMovement(movementParam);
+      }
+
+      // Convert km/h to m/s for physics engine
+      const speed = speedKmH / 3.6;
+
+      // Map lineParam to targetX (positive is off-side / right for RH batsman)
+      let targetX = 0;
+      if (lineParam === 'outside-off') targetX = 0.25 + Math.random() * 0.11; // well within horizontal bat reach (0.25 to 0.36)
+      else if (lineParam === 'off') targetX = 0.11 + Math.random() * 0.11; // close off-stump range (0.11 to 0.22)
+      else if (lineParam === 'middle') targetX = -0.05 + Math.random() * 0.1; // middle-stump range (-0.05 to 0.05)
+      else if (lineParam === 'leg') targetX = -0.15 - Math.random() * 0.15;
+      else if (lineParam === 'outside-leg') targetX = -0.35 - Math.random() * 0.15;
+
+      // Map lengthParam to realistic hitting height targetY at crease Z = 9.4
+      let targetY = 0.65;
+      if (lengthParam === 'yorker') targetY = 0.15 + Math.random() * 0.1;
+      else if (lengthParam === 'full') targetY = 0.4 + Math.random() * 0.15;
+      else if (lengthParam === 'good') targetY = 0.75 + Math.random() * 0.15;
+      else if (lengthParam === 'short') targetY = 1.25 + Math.random() * 0.15;
+      else if (lengthParam === 'bouncer') targetY = 1.65 + Math.random() * 0.25;
+
+      // Map movementParam to spinType and spinVal
+      let spinType = 'none';
+      let spinVal = 0;
+      if (movementParam === 'inswing') {
+        spinType = 'swing';
+        spinVal = -0.7 - Math.random() * 0.6; // swing in to RH batsman (left)
+      } else if (movementParam === 'outswing') {
+        spinType = 'swing';
+        spinVal = 0.7 + Math.random() * 0.6; // swing away from RH batsman (right)
+      } else if (movementParam === 'seam-off') {
+        spinType = 'seam-off';
+        spinVal = -0.35 - Math.random() * 0.25; // cuts in on bounce
+      } else if (movementParam === 'seam-leg') {
+        spinType = 'seam-leg';
+        spinVal = 0.35 + Math.random() * 0.25; // cuts away on bounce
+      } else if (movementParam === 'off-spin') {
+        spinType = 'off-spin';
+        spinVal = -0.65 - Math.random() * 0.45; // off-spinner sharp break
+      } else if (movementParam === 'leg-spin') {
+        spinType = 'leg-spin';
+        spinVal = 0.65 + Math.random() * 0.45; // leg-spinner sharp break
+      }
+
+      gameRef.current.bowl(speed, targetY, targetX, spinType, spinVal, lengthParam);
     }
   };
 
@@ -137,6 +342,11 @@ function GameScreen() {
       gameRef.current.score = 0;
       gameRef.current.balls = 0;
       gameRef.current.runsLog = [];
+      gameRef.current.ballInFlight = false;
+      gameRef.current.ballFlightTime = 0;
+      if (gameRef.current.pitchMarker) {
+        gameRef.current.pitchMarker.visible = false;
+      }
       setScore(0);
       setBalls(0);
       setRunsLog([]);
@@ -147,6 +357,10 @@ function GameScreen() {
 
   const pairingUrl = localIp ? `https://${localIp}:3000/?room=${roomCode}` : '';
   const strikeRate = balls > 0 ? ((score / balls) * 100).toFixed(1) : '0.0';
+  const wickets = runsLog.filter(x => x === 'W').length;
+  const oversStr = Math.floor(balls / 6) + '.' + (balls % 6);
+  const totalLimit = oversLimit === 'unlimited' ? Infinity : parseInt(oversLimit) * 6;
+  const isGameOver = balls >= totalLimit;
 
   return (
     <div className="relative w-full h-full overflow-hidden flex flex-col bg-slate-950 text-slate-100">
@@ -260,39 +474,29 @@ function GameScreen() {
           <div ref={gameContainerRef} className="w-full h-full absolute inset-0 z-0" />
 
           {/* Premium UI Overlay HUD */}
-          <div className="absolute inset-x-0 top-0 p-6 z-10 pointer-events-none flex justify-between items-start">
+          <div className="absolute inset-x-0 top-0 p-6 z-10 pointer-events-none flex flex-row flex-wrap justify-between items-start gap-4">
             
-            {/* Scorecard */}
-            <div className="glass-panel p-5 min-w-[200px] flex flex-col gap-2 pointer-events-auto border-blue-500/20">
-              <div className="text-xs text-slate-400 font-semibold tracking-wider uppercase">Scorecard</div>
-              <div className="flex items-baseline justify-between mt-1">
-                <span className="text-4xl font-extrabold text-white">{score}</span>
-                <span className="text-slate-400 text-sm">runs</span>
+            {/* Left Side: Match Status Banner & Radar HUD */}
+            <div className="flex flex-col gap-3 pointer-events-auto">
+              <div className="glass-panel p-4 border-slate-800 flex flex-col gap-1 shadow-2xl">
+                <span className="text-[10px] uppercase tracking-widest text-slate-500 font-mono block">Match Status</span>
+                <span className="text-sm font-extrabold text-blue-400 uppercase tracking-wider">{statusMsg}</span>
               </div>
-              <div className="grid grid-cols-2 gap-4 mt-2 pt-2 border-t border-slate-800 text-xs text-slate-400 font-mono">
-                <div>
-                  <div>Balls: <span className="font-bold text-white">{balls}</span></div>
-                  <div>S/R: <span className="font-bold text-white">{strikeRate}</span></div>
-                </div>
-                {hitSpeed && (
-                  <div className="text-right">
-                    <div className="text-slate-500">Exit Speed</div>
-                    <div className="font-bold text-green-400">{hitSpeed}</div>
-                  </div>
-                )}
-              </div>
-            </div>
-
-            {/* Central Event Announcement Banner */}
-            <div className="absolute left-1/2 -translate-x-1/2 top-8 text-center max-w-md w-full">
-              <div className="inline-block glass-panel px-6 py-3 border-slate-800 shadow-2xl">
-                <div className="text-xs uppercase tracking-widest text-slate-500 font-mono">Match Status</div>
-                <div className="text-xl font-bold text-blue-400 mt-1 glow-text-blue">{statusMsg}</div>
+              
+              {/* Radar Canvas HUD */}
+              <div className="glass-panel p-3 border-slate-800 shadow-2xl flex flex-col items-center gap-1.5" style={{ width: '150px' }}>
+                <span className="text-[9px] uppercase tracking-widest text-slate-500 font-mono">Radar HUD</span>
+                <canvas 
+                  ref={radarCanvasRef} 
+                  width="120" 
+                  height="120" 
+                  className="bg-slate-950/80 border border-slate-850 rounded-full shadow-inner"
+                />
               </div>
             </div>
 
             {/* Desktop Control Panel */}
-            <div className="glass-panel p-5 flex flex-col gap-3 pointer-events-auto border-slate-800">
+            <div className="glass-panel p-5 flex flex-col gap-3 pointer-events-auto border-slate-800" style={{ maxHeight: 'calc(100vh - 120px)', overflowY: 'auto', width: '280px' }}>
               <button
                 onClick={triggerBowl}
                 className="btn-success flex items-center justify-center gap-2 py-3 px-5 text-sm uppercase tracking-wider font-bold"
@@ -310,58 +514,135 @@ function GameScreen() {
               <div className="flex flex-col gap-3 pt-3 border-t border-slate-800 text-xs text-slate-400">
                 <span className="text-[10px] text-slate-500 font-mono uppercase tracking-wider">Ball Pitch Settings</span>
                 
-                {/* Speed Slider */}
+                {/* Random Delivery Toggle */}
+                <div className="flex items-center justify-between p-2 rounded-lg border border-slate-800" style={{ backgroundColor: 'rgba(2, 6, 23, 0.4)' }}>
+                  <span className="font-mono text-[11px]" style={{ color: '#cbd5e1' }}>Random Delivery Mode</span>
+                  <button
+                    onClick={() => setIsRandomized(!isRandomized)}
+                    className="relative flex items-center"
+                    style={{
+                      width: '36px',
+                      height: '20px',
+                      borderRadius: '10px',
+                      backgroundColor: isRandomized ? '#2563eb' : '#1e293b',
+                      border: 'none',
+                      cursor: 'pointer',
+                      transition: 'background-color 0.2s',
+                      padding: '2px'
+                    }}
+                  >
+                    <div
+                      style={{
+                        width: '16px',
+                        height: '16px',
+                        borderRadius: '50%',
+                        backgroundColor: '#ffffff',
+                        transition: 'transform 0.2s',
+                        transform: isRandomized ? 'translateX(16px)' : 'translateX(0px)'
+                      }}
+                    />
+                  </button>
+                </div>
+
+                 {/* Speed Slider */}
                 <div className="flex flex-col gap-1">
                   <div className="flex justify-between font-mono text-[11px]">
                     <span>Speed:</span>
-                    <span className="text-white font-bold">{sliderSpeed.toFixed(1)} m/s</span>
+                    <span className="text-white font-bold">{sliderSpeed} km/h</span>
                   </div>
                   <input
                     type="range"
-                    min="3.0"
-                    max="18.0"
-                    step="0.5"
+                    min="40"
+                    max="140"
+                    step="1"
                     value={sliderSpeed}
-                    onChange={(e) => setSliderSpeed(parseFloat(e.target.value))}
+                    disabled={isRandomized}
+                    onChange={(e) => setSliderSpeed(parseInt(e.target.value))}
                     className="w-full accent-blue-500 bg-slate-900 rounded-lg appearance-none cursor-pointer h-1.5"
                   />
                 </div>
 
-                {/* Height Slider */}
+                {/* Length Dropdown */}
                 <div className="flex flex-col gap-1">
                   <div className="flex justify-between font-mono text-[11px]">
-                    <span>Height (at crease):</span>
-                    <span className="text-white font-bold">{sliderHeight.toFixed(2)} m</span>
+                    <span>Length:</span>
+                    <span className="text-white font-bold capitalize">{deliveryLength}</span>
                   </div>
-                  <input
-                    type="range"
-                    min="0.4"
-                    max="2.2"
-                    step="0.05"
-                    value={sliderHeight}
-                    onChange={(e) => setSliderHeight(parseFloat(e.target.value))}
-                    className="w-full accent-blue-500 bg-slate-900 rounded-lg appearance-none cursor-pointer h-1.5"
-                  />
+                  <select
+                    value={deliveryLength}
+                    disabled={isRandomized}
+                    onChange={(e) => setDeliveryLength(e.target.value)}
+                    className="w-full bg-slate-900 border border-slate-800 rounded-lg p-2 text-xs text-white cursor-pointer hover:bg-slate-950 transition"
+                    style={{ outline: 'none' }}
+                  >
+                    <option value="yorker">Yorker</option>
+                    <option value="full">Full Length</option>
+                    <option value="good">Good Length</option>
+                    <option value="short">Short Ball</option>
+                    <option value="bouncer">Bouncer</option>
+                  </select>
                 </div>
 
-                {/* Line Slider */}
+                {/* Line Dropdown */}
                 <div className="flex flex-col gap-1">
                   <div className="flex justify-between font-mono text-[11px]">
-                    <span>Line (Left / Right):</span>
-                    <span className="text-white font-bold">
-                      {sliderLine === 0 ? 'Center' : `${Math.abs(sliderLine).toFixed(2)}m ${sliderLine < 0 ? 'Left' : 'Right'}`}
-                    </span>
+                    <span>Line:</span>
+                    <span className="text-white font-bold capitalize">{deliveryLine.replace('-', ' ')}</span>
                   </div>
-                  <input
-                    type="range"
-                    min="-1.2"
-                    max="1.2"
-                    step="0.05"
-                    value={sliderLine}
-                    onChange={(e) => setSliderLine(parseFloat(e.target.value))}
-                    className="w-full accent-blue-500 bg-slate-900 rounded-lg appearance-none cursor-pointer h-1.5"
-                  />
+                  <select
+                    value={deliveryLine}
+                    disabled={isRandomized}
+                    onChange={(e) => setDeliveryLine(e.target.value)}
+                    className="w-full bg-slate-900 border border-slate-800 rounded-lg p-2 text-xs text-white cursor-pointer hover:bg-slate-950 transition"
+                    style={{ outline: 'none' }}
+                  >
+                    <option value="outside-off">Outside Off</option>
+                    <option value="off">Off Stump</option>
+                    <option value="middle">Middle Stump</option>
+                    <option value="leg">Leg Stump</option>
+                    <option value="outside-leg">Outside Leg</option>
+                  </select>
                 </div>
+
+                {/* Movement Dropdown */}
+                <div className="flex flex-col gap-1">
+                  <div className="flex justify-between font-mono text-[11px]">
+                    <span>Movement / Spin:</span>
+                    <span className="text-white font-bold capitalize">{deliveryMovement.replace('-', ' ')}</span>
+                  </div>
+                  <select
+                    value={deliveryMovement}
+                    disabled={isRandomized}
+                    onChange={(e) => setDeliveryMovement(e.target.value)}
+                    className="w-full bg-slate-900 border border-slate-800 rounded-lg p-2 text-xs text-white cursor-pointer hover:bg-slate-950 transition"
+                    style={{ outline: 'none' }}
+                  >
+                    <option value="none">Straight / None</option>
+                    <option value="inswing">Inswing</option>
+                    <option value="outswing">Outswing</option>
+                    <option value="seam-off">Off-Cutter</option>
+                    <option value="seam-leg">Leg-Cutter</option>
+                    <option value="off-spin">Off-Spin</option>
+                    <option value="leg-spin">Leg-Spin</option>
+                  </select>
+                </div>
+              </div>
+
+
+              {/* Match Length / Overs Selector */}
+              <div className="flex flex-col gap-1.5 pt-2 border-t border-slate-800">
+                <span className="text-[10px] text-slate-500 font-mono uppercase tracking-wider">Match Length</span>
+                <select
+                  value={oversLimit}
+                  onChange={(e) => setOversLimit(e.target.value)}
+                  className="w-full bg-slate-900 border border-slate-800 rounded-lg p-2 text-xs text-white cursor-pointer hover:bg-slate-950 transition"
+                  style={{ outline: 'none' }}
+                >
+                  <option value="unlimited">Unlimited Overs</option>
+                  <option value="1">1 Over (6 Balls)</option>
+                  <option value="2">2 Overs (12 Balls)</option>
+                  <option value="5">5 Overs (30 Balls)</option>
+                </select>
               </div>
 
               {/* Control Mode Toggle in HUD */}
@@ -397,31 +678,37 @@ function GameScreen() {
                   ))}
                 </div>
               </div>
+
+              {/* Latency Indicator */}
+              {ping > 0 && (
+                <div className="flex items-center justify-between text-[10px] font-mono border-t border-slate-800 pt-2 text-slate-500">
+                  <span>Controller Latency:</span>
+                  <span className={`font-bold ${ping < 15 ? 'text-green-500' : ping < 45 ? 'text-yellow-500' : 'text-rose-500'}`}>
+                    {ping} ms
+                  </span>
+                </div>
+              )}
             </div>
 
           </div>
 
-          {/* Bottom Runs History Log */}
-          <div className="absolute inset-x-0 bottom-6 p-4 z-10 pointer-events-none flex flex-col items-center gap-3">
-            <div className="glass-panel px-6 py-3 flex items-center gap-4 pointer-events-auto border-slate-800 max-w-lg w-full justify-between">
-              <span className="text-xs text-slate-500 font-mono uppercase">Recent Balls:</span>
-              <div className="flex gap-2 overflow-x-auto">
+          {/* TV-Broadcast Ticker Scorecard */}
+          <div className="absolute inset-x-0 bottom-0 z-20 pointer-events-auto flex flex-col w-full">
+            {/* Top tiny line to show recent balls */}
+            <div className="bg-slate-950/90 border-t border-slate-800/80 px-6 py-1 flex items-center justify-between text-[10px] text-slate-400 font-mono">
+              <span className="uppercase tracking-widest text-slate-500">Recent:</span>
+              <div className="flex gap-1.5">
                 {runsLog.length === 0 ? (
-                  <span className="text-xs text-slate-600 font-mono">No deliveries faced yet</span>
+                  <span className="text-slate-600">No deliveries faced yet</span>
                 ) : (
-                  runsLog.slice(-8).map((run, idx) => (
+                  runsLog.slice(-10).map((run, idx) => (
                     <span
                       key={idx}
-                      className={`w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold font-mono ${
-                        run === 6
-                          ? 'bg-purple-600 text-white shadow shadow-purple-500/50'
-                          : run === 4
-                          ? 'bg-blue-600 text-white shadow shadow-blue-500/50'
-                          : run === 'W'
-                          ? 'bg-rose-600 text-white shadow shadow-rose-500/50'
-                          : run === 0
-                          ? 'bg-slate-800 text-slate-400'
-                          : 'bg-slate-700 text-white'
+                      className={`px-1.5 py-0.5 rounded font-bold ${
+                        run === 6 ? 'bg-purple-600 text-white' :
+                        run === 4 ? 'bg-blue-600 text-white' :
+                        run === 'W' ? 'bg-rose-600 text-white animate-pulse' :
+                        run === 0 ? 'bg-slate-800 text-slate-500' : 'bg-slate-700 text-slate-200'
                       }`}
                     >
                       {run}
@@ -430,7 +717,99 @@ function GameScreen() {
                 )}
               </div>
             </div>
+
+            {/* Main Broadcast Ticker Bar */}
+            <div className="flex items-stretch text-white font-sans overflow-hidden border-t border-red-900/30" style={{ height: '48px', background: 'linear-gradient(90deg, #1e293b 0%, #0f172a 100%)' }}>
+              {/* Left Logo / Team Name / Score */}
+              <div className="flex items-center px-4 bg-gradient-to-r from-red-600 to-amber-500 font-extrabold uppercase" style={{ minWidth: '200px', transform: 'skewX(-10deg)', marginLeft: '-10px', paddingLeft: '24px' }}>
+                <div style={{ transform: 'skewX(10deg)' }} className="flex items-baseline gap-2.5 text-shadow-md">
+                  <span className="text-[13px] tracking-wide text-white font-black">IND</span>
+                  <span className="text-xl tracking-tight text-white font-black">{score} - {wickets}</span>
+                  <span className="text-[10px] font-bold text-amber-100 font-mono bg-black/40 px-1.5 py-0.5 rounded ml-1">{oversStr}</span>
+                </div>
+              </div>
+
+              {/* Match Details versus */}
+              <div className="flex flex-col justify-center px-4 border-r border-slate-800" style={{ minWidth: '80px' }}>
+                <span className="text-[10px] uppercase font-bold text-slate-400 tracking-wider">v AUS</span>
+                <span className="text-[8px] font-mono text-slate-500 uppercase tracking-widest leading-none mt-0.5">#INDvAUS</span>
+              </div>
+
+              {/* Batsman 1 (Striker) */}
+              <div className="flex-1 flex items-center justify-between px-6 border-r border-slate-800" style={{ minWidth: '140px' }}>
+                <div className="flex items-center gap-2">
+                  <span className="text-amber-400 font-black text-[10px]">▶</span>
+                  <span className="text-xs font-bold uppercase tracking-wide">YOU</span>
+                </div>
+                <div className="flex items-baseline gap-1.5 font-mono">
+                  <span className="text-sm font-black text-white">{score}</span>
+                  <span className="text-[10px] text-slate-400">({balls})</span>
+                </div>
+              </div>
+
+              {/* Batsman 2 (Non-Striker / Partner) */}
+              <div className="flex-1 flex items-center justify-between px-6 border-r border-slate-800 hidden md:flex" style={{ minWidth: '140px' }}>
+                <span className="text-xs font-bold uppercase tracking-wide text-slate-400">PARTNER</span>
+                <div className="flex items-baseline gap-1.5 font-mono">
+                  <span className="text-sm font-black text-slate-400">24</span>
+                  <span className="text-[10px] text-slate-500">(15)</span>
+                </div>
+              </div>
+
+              {/* Bowling Last Speed */}
+              <div className="flex items-center px-6 bg-gradient-to-r from-slate-900 to-slate-950 font-mono" style={{ minWidth: '130px' }}>
+                <div className="flex flex-col items-end w-full">
+                  <span className="text-[9px] uppercase font-bold text-slate-500 tracking-wider leading-none">SPEED</span>
+                  <span className="text-[13px] font-black text-red-500 mt-0.5">
+                    {hitSpeed ? hitSpeed : '142.3 km/h'}
+                  </span>
+                </div>
+              </div>
+
+              {/* Tournament info */}
+              <div className="flex items-center px-4 bg-red-600 text-[9px] font-black uppercase tracking-widest text-white" style={{ marginRight: '-10px', paddingRight: '24px', transform: 'skewX(10deg)' }}>
+                <span style={{ transform: 'skewX(-10deg)' }} className="tracking-wider">T20 WORLD CUP</span>
+              </div>
+            </div>
           </div>
+
+          {/* Innings Completed Game Over Overlay */}
+          {isGameOver && (
+            <div className="absolute inset-0 bg-slate-950/80 backdrop-blur-md flex items-center justify-center z-50 pointer-events-auto">
+              <div className="glass-panel p-8 max-w-sm w-full text-center border-slate-800 shadow-2xl flex flex-col gap-5">
+                <span className="text-xs font-mono text-red-500 uppercase tracking-widest font-black">Innings Completed</span>
+                <h2 className="text-3xl font-extrabold text-white">IND Score: {score}/{wickets}</h2>
+                <p className="text-xs text-slate-400 font-mono">Completed in {oversStr} overs</p>
+                
+                {/* Stats list */}
+                <div className="bg-slate-900/60 p-4 rounded-xl border border-slate-800 text-left text-xs font-mono flex flex-col gap-2">
+                  <div className="flex justify-between">
+                    <span className="text-slate-500">Run Rate:</span>
+                    <span className="text-white font-bold">{balls > 0 ? ((score / balls) * 6).toFixed(2) : '0.00'}</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-slate-500">Sixes (6s):</span>
+                    <span className="text-purple-400 font-bold">{runsLog.filter(x => x === 6).length}</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-slate-500">Boundaries (4s):</span>
+                    <span className="text-blue-400 font-bold">{runsLog.filter(x => x === 4).length}</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-slate-500">Wickets Lost:</span>
+                    <span className="text-rose-400 font-bold">{wickets}</span>
+                  </div>
+                </div>
+
+                <button
+                  onClick={resetGame}
+                  className="btn-primary py-3 w-full uppercase tracking-wider font-extrabold text-sm"
+                >
+                  Start New Match
+                </button>
+              </div>
+            </div>
+          )}
 
         </div>
       )}

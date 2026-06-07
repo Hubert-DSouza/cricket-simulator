@@ -153,6 +153,47 @@ io.on('connection', (socket) => {
     }
   });
 
+  // Relay end-to-end latency ping from Mobile to Desktop
+  socket.on('sensor-ping', (timestamp) => {
+    const roomsJoined = Array.from(socket.rooms);
+    const roomCode = roomsJoined.find(r => r !== socket.id && rooms[r]);
+    if (roomCode) {
+      const room = rooms[roomCode];
+      if (room && room.desktopSocketId) {
+        io.to(room.desktopSocketId).emit('sensor-ping', { timestamp, mobileSocketId: socket.id });
+      }
+    }
+  });
+
+  // Relay pong back to Mobile from Desktop
+  socket.on('sensor-pong', (data) => {
+    io.to(data.mobileSocketId).emit('sensor-pong', data.timestamp);
+  });
+
+  // Relay final latency report from Mobile to Desktop
+  socket.on('latency-report', (latency) => {
+    const roomsJoined = Array.from(socket.rooms);
+    const roomCode = roomsJoined.find(r => r !== socket.id && rooms[r]);
+    if (roomCode) {
+      const room = rooms[roomCode];
+      if (room && room.desktopSocketId) {
+        io.to(room.desktopSocketId).emit('latency-report', latency);
+      }
+    }
+  });
+
+  // Relay haptic feedback trigger from Desktop to Mobile
+  socket.on('haptic-trigger', (data) => {
+    const roomsJoined = Array.from(socket.rooms);
+    const roomCode = roomsJoined.find(r => r !== socket.id && rooms[r]);
+    if (roomCode) {
+      const room = rooms[roomCode];
+      if (room && room.mobileSocketId) {
+        io.to(room.mobileSocketId).emit('haptic-trigger', data);
+      }
+    }
+  });
+
   socket.on('disconnecting', () => {
     // Notify corresponding client of disconnect
     const roomsJoined = Array.from(socket.rooms);

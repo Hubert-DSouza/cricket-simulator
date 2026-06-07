@@ -29,6 +29,9 @@ function ControllerScreen({ initialRoomCode }) {
     });
     
     socketRef.current = socket;
+    
+    // Track ping interval local cleanup reference
+    let localPingInterval = null;
 
     socket.on('connect', () => {
       socket.emit('join-room', code);
@@ -37,27 +40,56 @@ function ControllerScreen({ initialRoomCode }) {
     socket.on('joined-successfully', () => {
       setStatus('connected');
       localStorage.setItem('lastRoomCode', code);
+
+      // Ping server every 2 seconds to measure end-to-end round trip latency
+      if (localPingInterval) clearInterval(localPingInterval);
+      localPingInterval = setInterval(() => {
+        if (socket.connected) {
+          socket.emit('sensor-ping', Date.now());
+        }
+      }, 2000);
+    });
+
+    // Listen for pong from desktop
+    socket.on('sensor-pong', (timestamp) => {
+      const pingTime = Date.now() - timestamp;
+      socket.emit('latency-report', pingTime);
+    });
+
+    // Listen for haptic feedback triggers
+    socket.on('haptic-trigger', (data) => {
+      if (typeof window !== 'undefined' && window.navigator && window.navigator.vibrate) {
+        if (data.type === 'hit') {
+          window.navigator.vibrate([100, 50, 100]); // double pulse
+        } else if (data.type === 'wicket') {
+          window.navigator.vibrate(300); // long pulse
+        }
+      }
     });
 
     socket.on('error-msg', (msg) => {
       setStatus('error');
       setErrorMsg(msg);
+      if (localPingInterval) clearInterval(localPingInterval);
       socket.disconnect();
     });
 
     socket.on('desktop-disconnected', () => {
       setStatus('disconnected');
       setErrorMsg('Game session ended by desktop.');
+      if (localPingInterval) clearInterval(localPingInterval);
       socket.disconnect();
     });
 
     socket.on('disconnect', () => {
       setStatus('disconnected');
+      if (localPingInterval) clearInterval(localPingInterval);
     });
 
     socket.on('connect_error', () => {
       setStatus('error');
       setErrorMsg('Cannot connect to server. Ensure server is running and HTTPS is accepted.');
+      if (localPingInterval) clearInterval(localPingInterval);
     });
   };
 
