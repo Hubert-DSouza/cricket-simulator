@@ -865,6 +865,17 @@ export class CricketGame {
   animate() {
     requestAnimationFrame(this.animate.bind(this));
 
+    // Calculate rendering FPS
+    this.frameCount = (this.frameCount || 0) + 1;
+    const now = performance.now();
+    this.lastFpsUpdate = this.lastFpsUpdate || now;
+    if (now - this.lastFpsUpdate >= 1000) {
+      const fps = Math.round((this.frameCount * 1000) / (now - this.lastFpsUpdate));
+      this.onGameEvent('fps', fps);
+      this.frameCount = 0;
+      this.lastFpsUpdate = now;
+    }
+
     const dt = Math.min(this.clock.getDelta(), 0.05);
 
     if (this.controlMode === 'keyboard') {

@@ -172,7 +172,10 @@ function ControllerScreen({ initialRoomCode }) {
     // Start 60Hz streaming loop
     const streamLoop = () => {
       if (socketRef.current && socketRef.current.connected) {
-        socketRef.current.emit('sensor-data', sensorDataRef.current);
+        socketRef.current.emit('sensor-data', {
+          ...sensorDataRef.current,
+          timestamp: Date.now()
+        });
       }
       animFrameRef.current = requestAnimationFrame(streamLoop);
     };

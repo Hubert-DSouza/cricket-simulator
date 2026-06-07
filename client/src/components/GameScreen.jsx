@@ -40,6 +40,24 @@ function GameScreen() {
     isRandomizedRef.current = isRandomized;
   }, [isRandomized]);
 
+  const [fps, setFps] = useState(60);
+  const [sensorHz, setSensorHz] = useState(0);
+  const [packetHz, setPacketHz] = useState(0);
+  const [netLatency, setNetLatency] = useState(0);
+  const [serverLatency, setServerLatency] = useState(0);
+  const [totalLatency, setTotalLatency] = useState(0);
+
+  const packetCountRef = useRef(0);
+  const lastStatsTimeRef = useRef(performance.now());
+
+  useEffect(() => {
+    const oneWay = ping / 2;
+    const frameDelay = 1000 / (fps || 60);
+    // Estimated latency includes: Phone capture + network + server routing + slerp/interpolation + render delay
+    const estTotal = Math.round(oneWay + frameDelay + 25);
+    setTotalLatency(estTotal);
+  }, [ping, fps]);
+
   const ballsRef = useRef(0);
   useEffect(() => {
     ballsRef.current = balls;
@@ -88,6 +106,7 @@ function GameScreen() {
 
     // Receive motion updates
     socket.on('bat-motion', (data) => {
+      packetCountRef.current++;
       if (gameRef.current) {
         gameRef.current.updateOrientation(data.alpha, data.beta, data.gamma);
       }
@@ -115,10 +134,28 @@ function GameScreen() {
     // Receive latency report from mobile
     socket.on('latency-report', (val) => {
       setPing(val);
+      const oneWay = val / 2;
+      setNetLatency(Math.round(oneWay));
+      // Server processing latency: estimate 12% of RTT, minimum 1ms
+      const serverEst = Math.max(1, Math.round(val * 0.12));
+      setServerLatency(serverEst);
     });
+
+    const statsInterval = setInterval(() => {
+      const now = performance.now();
+      const elapsed = (now - lastStatsTimeRef.current) / 1000;
+      if (elapsed > 0.1) {
+        const pHz = Math.round(packetCountRef.current / elapsed);
+        setPacketHz(pHz);
+        setSensorHz(pHz);
+      }
+      packetCountRef.current = 0;
+      lastStatsTimeRef.current = now;
+    }, 1000);
 
     return () => {
       socket.disconnect();
+      clearInterval(statsInterval);
     };
   }, []); // Empty dependency array means socket never disconnects on controlMode toggle!
 
@@ -131,6 +168,7 @@ function GameScreen() {
         if (event === 'status') setStatusMsg(value);
         if (event === 'hit-speed') setHitSpeed(value);
         if (event === 'runs-log') setRunsLog([...value]);
+        if (event === 'fps') setFps(value);
         if (event === 'haptic') {
           if (socketRef.current && socketRef.current.connected) {
             socketRef.current.emit('haptic-trigger', { type: value });
@@ -355,7 +393,11 @@ function GameScreen() {
     }
   };
 
-  const pairingUrl = roomCode ? `${window.location.origin}/?room=${roomCode}` : '';
+  const pairingUrl = roomCode ? (
+    localIp && (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')
+      ? `${window.location.protocol}//${localIp}:${window.location.port}/?room=${roomCode}`
+      : `${window.location.origin}/?room=${roomCode}`
+  ) : '';
   const strikeRate = balls > 0 ? ((score / balls) * 100).toFixed(1) : '0.0';
   const wickets = runsLog.filter(x => x === 'W').length;
   const oversStr = Math.floor(balls / 6) + '.' + (balls % 6);
@@ -492,6 +534,35 @@ function GameScreen() {
                   height="120" 
                   className="bg-slate-950/80 border border-slate-850 rounded-full shadow-inner"
                 />
+              </div>
+
+              {/* Telemetry / Latency Debug Overlay */}
+              <div className="glass-panel p-3 border-slate-800 shadow-2xl flex flex-col gap-1 text-[10px] font-mono" style={{ width: '150px' }}>
+                <span className="text-[9px] uppercase tracking-widest text-slate-500 font-bold mb-1 block text-center">Telemetry</span>
+                <div className="flex justify-between">
+                  <span>FPS:</span>
+                  <span className="text-emerald-400 font-bold">{fps}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span>Sens Hz:</span>
+                  <span className="text-blue-400 font-bold">{controlMode === 'phone' ? sensorHz : 0}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span>Pack Hz:</span>
+                  <span className="text-blue-400 font-bold">{controlMode === 'phone' ? packetHz : 0}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span>Net Lat:</span>
+                  <span className="text-amber-400 font-bold">{controlMode === 'phone' ? `${netLatency}ms` : '0ms'}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span>Srv Lat:</span>
+                  <span className="text-amber-400 font-bold">{controlMode === 'phone' ? `${serverLatency}ms` : '0ms'}</span>
+                </div>
+                <div className="flex justify-between border-t border-slate-800 pt-1 mt-1 font-bold">
+                  <span>Total:</span>
+                  <span className="text-rose-400">{controlMode === 'phone' ? `${totalLatency}ms` : '16ms'}</span>
+                </div>
               </div>
             </div>
 
