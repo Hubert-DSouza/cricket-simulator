@@ -41,7 +41,7 @@ export class CricketGame {
     // Keyboard state
     this.keys = {};
 
-    this.swingSpeedMultiplier = 1.2;
+    this.swingSpeedMultiplier = 1.05;
 
     this.audioCtx = null;
 
@@ -785,8 +785,10 @@ export class CricketGame {
       const normalizedSwing = Math.min(1.0, this.swingSpeed / 8.0); 
       const basePushSpeed = 8.0 + normalizedSwing * 14.0; 
       
-      // Scaling swing push speed by timing-based multiplier (HUD slider removed)
-      const swingPushSpeed = basePushSpeed * timingMultiplier;
+      // Scaling swing push speed by timing-based multiplier and overall swing speed multiplier
+      // If timing is exceptional ("Sweet Spot!"), use a 1.2 multiplier; otherwise use the standard 1.05 multiplier.
+      const speedMult = (timingMultiplier >= 1.37) ? 1.2 : this.swingSpeedMultiplier;
+      const swingPushSpeed = basePushSpeed * timingMultiplier * speedMult;
       const swingPush = batNormal.clone().multiplyScalar(swingPushSpeed);
 
       const incomingVel = this.ballVelocity.clone();

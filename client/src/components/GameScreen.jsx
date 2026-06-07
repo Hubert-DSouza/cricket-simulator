@@ -72,6 +72,7 @@ function GameScreen() {
 
   const [webrtcPing, setWebrtcPing] = useState(0);
   const [diagnosticsLog, setDiagnosticsLog] = useState('Idle');
+  const [showTutorial, setShowTutorial] = useState(false);
 
   const peerConnectionRef = useRef(null);
   const dataChannelRef = useRef(null);
@@ -589,6 +590,7 @@ function GameScreen() {
     <div className="relative w-full h-full overflow-hidden flex flex-col bg-slate-950 text-slate-100">
       
       {/* Waiting screen for Room Pairing */}
+      {/* Waiting screen for Room Pairing */}
       {status === 'waiting-for-pairing' && (
         <div className="z-10 flex-1 flex flex-col justify-center items-center p-6 text-center max-w-xl mx-auto gap-8">
           <div className="flex flex-col items-center gap-3">
@@ -616,8 +618,24 @@ function GameScreen() {
                   <div className="text-blue-400 font-mono mt-1 select-all break-all">{pairingUrl}</div>
                 </div>
 
+                <div className="flex flex-col gap-3 w-full border-t border-slate-800 pt-4 mt-2">
+                  <button
+                    onClick={() => setShowTutorial(true)}
+                    className="btn-primary"
+                    style={{
+                      width: '100%',
+                      padding: '10px 16px',
+                      fontSize: '0.85rem',
+                      background: 'linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%)',
+                      boxShadow: '0 4px 12px rgba(37, 99, 235, 0.2)'
+                    }}
+                  >
+                    View Calibration Guide
+                  </button>
+                </div>
+
                 {/* Direct Play Options */}
-                <div className="flex flex-col gap-2 mt-4 pt-4 border-t border-slate-800 w-full">
+                <div className="flex flex-col gap-2 mt-2 pt-4 border-t border-slate-800 w-full">
                   <span className="text-xs text-slate-500 font-mono uppercase tracking-wider">Or play directly on desktop:</span>
                   <div className="flex gap-3 w-full">
                     <button
@@ -819,6 +837,12 @@ function GameScreen() {
                 className="flex items-center justify-center gap-2 text-xs text-slate-400 hover:text-white transition py-2 px-4 border border-slate-800 rounded-lg hover:bg-slate-900"
               >
                 <RotateCcw className="w-3.5 h-3.5" /> Reset Score
+              </button>
+              <button
+                onClick={() => setShowTutorial(true)}
+                className="flex items-center justify-center gap-2 text-xs text-blue-400 hover:text-blue-300 transition py-2 px-4 border border-blue-500/20 bg-blue-500/5 hover:bg-blue-500/10 rounded-lg"
+              >
+                <Smartphone className="w-3.5 h-3.5" /> Calibration Guide
               </button>
 
               {/* Ball Control Sliders */}
@@ -1122,6 +1146,106 @@ function GameScreen() {
             </div>
           )}
 
+        </div>
+      )}
+
+      {showTutorial && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/85 backdrop-blur-sm p-4">
+          <div className="glass-panel max-w-md w-full p-6 border-slate-800 flex flex-col gap-6 relative text-left">
+            <button 
+              onClick={() => setShowTutorial(false)}
+              className="absolute top-4 right-4 text-slate-400 hover:text-slate-100 font-bold text-lg border-none bg-transparent cursor-pointer"
+            >
+              ✕
+            </button>
+            <div>
+              <h2 className="text-xl font-bold text-blue-400 border-b border-slate-800 pb-2 mb-4 flex items-center gap-2">
+                <Smartphone className="w-5 h-5 text-blue-400" />
+                How to Set Up & Calibrate
+              </h2>
+              
+              {/* Visual Step 1 */}
+              <div className="flex items-start gap-4 mb-4">
+                <div className="w-8 h-8 rounded-full bg-blue-500/10 border border-blue-500/30 flex items-center justify-center font-mono font-bold text-blue-400 flex-shrink-0">
+                  1
+                </div>
+                <div>
+                  <h3 className="font-semibold text-sm text-slate-200">Hold like a Bat Handle</h3>
+                  <p className="text-xs text-slate-400 mt-0.5">
+                    Hold your phone vertically in portrait mode, exactly like you are holding the handle of a cricket bat.
+                  </p>
+                </div>
+              </div>
+
+              {/* Visual Step 2 */}
+              <div className="flex items-start gap-4 mb-4">
+                <div className="w-8 h-8 rounded-full bg-blue-500/10 border border-blue-500/30 flex items-center justify-center font-mono font-bold text-blue-400 flex-shrink-0">
+                  2
+                </div>
+                <div>
+                  <h3 className="font-semibold text-sm text-slate-200">Point at the Monitor</h3>
+                  <p className="text-xs text-slate-400 mt-0.5">
+                    Stand facing your monitor, and point the top of your phone directly at the game screen. Keep it steady.
+                  </p>
+                </div>
+              </div>
+
+              {/* Visual Step 3 */}
+              <div className="flex items-start gap-4">
+                <div className="w-8 h-8 rounded-full bg-blue-500/10 border border-blue-500/30 flex items-center justify-center font-mono font-bold text-blue-400 flex-shrink-0">
+                  3
+                </div>
+                <div>
+                  <h3 className="font-semibold text-sm text-slate-200">Tap "Calibrate Bat"</h3>
+                  <p className="text-xs text-slate-400 mt-0.5">
+                    Tap the blue <strong>Calibrate</strong> button on your phone screen to sync the bat angle to your phone. Recalibrate anytime if it drifts!
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            {/* Graphic container showing CSS representation of bat holding */}
+            <div className="relative h-28 w-full bg-slate-900/40 rounded-xl border border-slate-800/80 flex items-center justify-center overflow-hidden gap-8">
+              {/* CSS Monitor Graphic */}
+              <div className="flex flex-col items-center">
+                <div className="w-16 h-10 border border-blue-500/40 rounded-md bg-slate-950/80 flex items-center justify-center relative">
+                  <div className="w-1.5 h-1.5 bg-green-500 rounded-full animate-ping absolute top-1 right-1"></div>
+                  <span className="text-[7px] text-slate-500 uppercase tracking-widest font-mono">Game</span>
+                </div>
+                <div className="w-4 h-2 bg-slate-800"></div>
+                <div className="w-10 h-0.5 bg-slate-700"></div>
+              </div>
+
+              {/* Connecting Line Graphic */}
+              <div className="flex-1 flex items-center justify-center relative h-1">
+                <div className="w-full border-t border-dashed border-blue-500/20"></div>
+                <div className="absolute px-2 py-0.5 rounded bg-blue-500/10 border border-blue-500/20 text-[9px] text-blue-400 font-mono tracking-wider">
+                  P2P LINK
+                </div>
+              </div>
+
+              {/* CSS Phone & Bat Grip Graphic */}
+              <div className="flex items-center gap-1.5 pr-2">
+                <div className="w-6 h-12 rounded-sm border border-indigo-500/40 bg-slate-950/80 p-0.5 flex flex-col justify-between items-center relative">
+                  {/* Phone Screen elements */}
+                  <div className="w-1 h-0.5 bg-slate-700 rounded-full"></div>
+                  <div className="w-full h-full flex flex-col justify-center items-center gap-1">
+                    <div className="w-3.5 h-0.5 bg-blue-500/30 rounded-sm"></div>
+                    <div className="w-3.5 h-1 rounded bg-blue-500/80"></div>
+                  </div>
+                  <div className="w-1.5 h-1.5 rounded-full bg-slate-800"></div>
+                </div>
+                <span className="text-[10px] text-slate-500 font-mono">Phone</span>
+              </div>
+            </div>
+
+            <button 
+              onClick={() => setShowTutorial(false)}
+              className="btn-primary py-2.5 text-sm font-bold w-full"
+            >
+              Got it!
+            </button>
+          </div>
         </div>
       )}
     </div>
