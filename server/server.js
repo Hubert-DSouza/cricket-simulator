@@ -229,6 +229,42 @@ io.on('connection', (socket) => {
     }
   });
 
+  // Relay view adjustment command from Mobile to Desktop
+  socket.on('adjust-view', (direction) => {
+    const roomsJoined = Array.from(socket.rooms);
+    const roomCode = roomsJoined.find(r => r !== socket.id && rooms[r]);
+    if (roomCode) {
+      const room = rooms[roomCode];
+      if (room && room.desktopSocketId) {
+        io.to(room.desktopSocketId).emit('desktop-adjust-view', direction);
+      }
+    }
+  });
+
+  // Relay direct streaming mode change command from Desktop to Mobile
+  socket.on('change-direct-streaming', (enabled) => {
+    const roomsJoined = Array.from(socket.rooms);
+    const roomCode = roomsJoined.find(r => r !== socket.id && rooms[r]);
+    if (roomCode) {
+      const room = rooms[roomCode];
+      if (room && room.mobileSocketId) {
+        io.to(room.mobileSocketId).emit('change-direct-streaming', enabled);
+      }
+    }
+  });
+
+  // Relay rates report from Mobile to Desktop
+  socket.on('rates-report', (rates) => {
+    const roomsJoined = Array.from(socket.rooms);
+    const roomCode = roomsJoined.find(r => r !== socket.id && rooms[r]);
+    if (roomCode) {
+      const room = rooms[roomCode];
+      if (room && room.desktopSocketId) {
+        io.to(room.desktopSocketId).emit('desktop-rates-report', rates);
+      }
+    }
+  });
+
   // Relay WebRTC diagnostics from Mobile to Desktop
   socket.on('webrtc-diag', (msg) => {
     const roomsJoined = Array.from(socket.rooms);

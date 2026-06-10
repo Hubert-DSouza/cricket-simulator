@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { io } from 'socket.io-client';
-import { Smartphone, RefreshCw, Compass, ShieldAlert, Wifi, WifiOff, Play } from 'lucide-react';
+import { Smartphone, RefreshCw, Compass, ShieldAlert, Wifi, WifiOff, Play, ChevronLeft, ChevronRight } from 'lucide-react';
 
 function ControllerScreen({ initialRoomCode }) {
   const [roomCode, setRoomCode] = useState(initialRoomCode || '');
@@ -18,6 +18,16 @@ function ControllerScreen({ initialRoomCode }) {
   useEffect(() => {
     transportModeRef.current = transportMode;
   }, [transportMode]);
+
+  const [directSensorStreaming, setDirectSensorStreaming] = useState(false);
+  const directSensorStreamingRef = useRef(false);
+  useEffect(() => {
+    directSensorStreamingRef.current = directSensorStreaming;
+  }, [directSensorStreaming]);
+
+  const sensorEventCountRef = useRef(0);
+  const packetSendCountRef = useRef(0);
+  const lastSendTimeRef = useRef(0);
 
   const peerConnectionRef = useRef(null);
   const dataChannelRef = useRef(null);
@@ -56,6 +66,12 @@ function ControllerScreen({ initialRoomCode }) {
       localPingInterval = setInterval(() => {
         if (socket.connected) {
           socket.emit('sensor-ping', Date.now());
+          socket.emit('rates-report', {
+            sensorRate: Math.round(sensorEventCountRef.current / 2),
+            packetRate: Math.round(packetSendCountRef.current / 2)
+          });
+          sensorEventCountRef.current = 0;
+          packetSendCountRef.current = 0;
         }
       }, 2000);
     });
@@ -190,6 +206,12 @@ function ControllerScreen({ initialRoomCode }) {
       setTransportMode(mode);
     });
 
+    // Listen for direct streaming changes from desktop
+    socket.on('change-direct-streaming', (enabled) => {
+      console.log('Mobile switching direct streaming to:', enabled);
+      setDirectSensorStreaming(enabled);
+    });
+
     // Listen for haptic feedback triggers
     socket.on('haptic-trigger', (data) => {
       if (typeof window !== 'undefined' && window.navigator && window.navigator.vibrate) {
@@ -278,11 +300,37 @@ function ControllerScreen({ initialRoomCode }) {
     }
   };
 
+  const sendSensorPacket = () => {
+    const payload = {
+      ...sensorDataRef.current,
+      timestamp: Date.now()
+    };
+
+    packetSendCountRef.current++;
+
+    if (transportModeRef.current === 'webrtc' && dataChannelRef.current && dataChannelRef.current.readyState === 'open') {
+      try {
+        dataChannelRef.current.send(JSON.stringify(payload));
+      } catch (err) {
+        console.error('Failed to send sensor packet over WebRTC DataChannel:', err);
+        if (socketRef.current && socketRef.current.connected) {
+          socketRef.current.emit('sensor-data', payload);
+        }
+      }
+    } else {
+      if (socketRef.current && socketRef.current.connected) {
+        socketRef.current.emit('sensor-data', payload);
+      }
+    }
+  };
+
   const startSensorListeners = () => {
     setSensorState('active');
 
     window.addEventListener('deviceorientation', (e) => {
       if (e.alpha !== null && e.beta !== null && e.gamma !== null) {
+        sensorEventCountRef.current++;
+
         sensorDataRef.current.alpha = e.alpha;
         sensorDataRef.current.beta = e.beta;
         sensorDataRef.current.gamma = e.gamma;
@@ -293,6 +341,15 @@ function ControllerScreen({ initialRoomCode }) {
           beta: Math.round(e.beta),
           gamma: Math.round(e.gamma)
         });
+
+        // Direct sensor streaming path with 8ms rate limiter (~120Hz limit)
+        if (directSensorStreamingRef.current) {
+          const now = Date.now();
+          if (now - lastSendTimeRef.current >= 8) {
+            sendSensorPacket();
+            lastSendTimeRef.current = now;
+          }
+        }
       }
     });
 
@@ -306,26 +363,10 @@ function ControllerScreen({ initialRoomCode }) {
       }
     });
 
-    // Start 60Hz streaming loop
+    // Start 60Hz streaming loop (rAF) - only transmits if direct streaming is disabled
     const streamLoop = () => {
-      const payload = {
-        ...sensorDataRef.current,
-        timestamp: Date.now()
-      };
-
-      if (transportModeRef.current === 'webrtc' && dataChannelRef.current && dataChannelRef.current.readyState === 'open') {
-        try {
-          dataChannelRef.current.send(JSON.stringify(payload));
-        } catch (err) {
-          console.error('Failed to send sensor packet over WebRTC DataChannel:', err);
-          if (socketRef.current && socketRef.current.connected) {
-            socketRef.current.emit('sensor-data', payload);
-          }
-        }
-      } else {
-        if (socketRef.current && socketRef.current.connected) {
-          socketRef.current.emit('sensor-data', payload);
-        }
+      if (!directSensorStreamingRef.current) {
+        sendSensorPacket();
       }
       animFrameRef.current = requestAnimationFrame(streamLoop);
     };
@@ -346,35 +387,39 @@ function ControllerScreen({ initialRoomCode }) {
   };
 
   return (
-    <div className="w-full min-h-screen flex flex-col justify-between p-4 bg-slate-950 text-slate-100 select-none overflow-y-auto" style={{ boxSizing: 'border-box' }}>
+    <div className="w-full min-h-screen flex flex-col justify-between p-4 bg-cream text-ink select-none overflow-y-auto" style={{ boxSizing: 'border-box', backgroundColor: 'var(--cream)', color: 'var(--ink)' }}>
       {/* Header */}
-      <div className="flex justify-between items-center pb-4 border-b border-slate-800">
+      <header className="flex justify-between items-center pb-4 mb-6" style={{ borderBottom: '3px solid var(--ink)' }}>
         <div className="flex items-center gap-2">
-          <Smartphone className="w-6 h-6 text-blue-500" />
-          <h1 className="text-xl font-bold tracking-tight">BAT CONTROLLER</h1>
+          <Smartphone className="w-6 h-6" style={{ color: 'var(--purple)' }} />
+          <h1 className="text-xl font-black uppercase tracking-tight" style={{ fontFamily: "'Baloo 2', sans-serif", color: 'var(--ink)' }}>
+            BAT CONTROLLER
+          </h1>
         </div>
         <div className="flex items-center gap-2">
           {status === 'connected' ? (
-            <span className="flex items-center gap-1 text-sm text-green-500 font-semibold px-3 py-1 rounded-full bg-green-500/10 border border-green-500/20">
-              <Wifi className="w-4 h-4" /> Connected
+            <span className="flex items-center gap-1 text-xs text-white font-black px-3 py-1 border-2 border-black" style={{ backgroundColor: 'var(--green)', boxShadow: '2px 2px 0 var(--ink)' }}>
+              Connected
             </span>
           ) : status === 'connecting' ? (
-            <span className="flex items-center gap-1 text-sm text-yellow-500 font-semibold px-3 py-1 rounded-full bg-yellow-500/10 border border-yellow-500/20">
-              <RefreshCw className="w-4 h-4 animate-spin" /> Pairing
+            <span className="flex items-center gap-1 text-xs text-white font-black px-3 py-1 border-2 border-black" style={{ backgroundColor: 'var(--sun)', color: 'var(--ink)', boxShadow: '2px 2px 0 var(--ink)' }}>
+              Pairing
             </span>
           ) : (
-            <span className="flex items-center gap-1 text-sm text-rose-500 font-semibold px-3 py-1 rounded-full bg-rose-500/10 border border-rose-500/20">
-              <WifiOff className="w-4 h-4" /> Disconnected
+            <span className="flex items-center gap-1 text-xs text-white font-black px-3 py-1 border-2 border-black" style={{ backgroundColor: 'var(--coral)', boxShadow: '2px 2px 0 var(--ink)' }}>
+              Disconnected
             </span>
           )}
         </div>
-      </div>
+      </header>
 
       {/* Main Area */}
-      <div className="flex-1 flex flex-col justify-center gap-8 py-8">
+      <div className="flex-1 flex flex-col justify-center gap-8 py-4">
         {status !== 'connected' ? (
-          <div className="glass-panel p-6 flex flex-col gap-4">
-            <h2 className="text-lg font-semibold text-slate-300 text-center">Pair with Game</h2>
+          <div className="p-6 flex flex-col gap-4 bg-white border-3 border-black shadow-[6px_6px_0px_rgba(45,36,64,1)]">
+            <h2 className="text-lg font-black text-center" style={{ fontFamily: "'Baloo 2', sans-serif", color: 'var(--ink)', margin: 0 }}>
+              PAIR WITH GAME
+            </h2>
             <div className="flex flex-col gap-3">
               <input
                 type="number"
@@ -386,113 +431,160 @@ function ControllerScreen({ initialRoomCode }) {
                 style={{
                   width: '100%',
                   boxSizing: 'border-box',
-                  backgroundColor: '#0f172a',
-                  border: '1px solid #1e293b',
-                  borderRadius: '12px',
+                  backgroundColor: '#fff',
+                  border: '3px solid var(--ink)',
                   padding: '12px',
                   textAlign: 'center',
                   fontSize: '1.75rem',
-                  fontWeight: 'bold',
+                  fontWeight: '900',
                   letterSpacing: '0.15em',
-                  color: '#ffffff'
+                  color: 'var(--ink)',
+                  boxShadow: '0 4px 0 var(--ink)'
                 }}
               />
               <button
                 onClick={() => connectToRoom(roomCode)}
                 disabled={roomCode.length !== 4 || status === 'connecting'}
-                className="btn-primary"
-                style={{
-                  width: '100%',
-                  padding: '14px 24px',
-                  fontSize: '1.1rem',
-                  fontWeight: 'bold'
-                }}
+                className="pairing-btn-action w-full py-4 text-lg"
               >
-                Connect & Join Game
+                CONNECT & JOIN GAME
               </button>
             </div>
             {errorMsg && (
-              <div className="flex gap-2 text-rose-400 bg-rose-500/10 border border-rose-500/20 rounded-xl p-3 text-sm items-start">
+              <div className="flex gap-2 text-white border-3 border-black p-3 text-sm items-start" style={{ backgroundColor: 'var(--coral)', boxShadow: '0 4px 0 var(--ink)' }}>
                 <ShieldAlert className="w-5 h-5 flex-shrink-0" />
-                <span>{errorMsg}</span>
+                <span className="font-bold">{errorMsg}</span>
               </div>
             )}
           </div>
         ) : sensorState === 'prompt' ? (
-          <div className="text-center p-8 glass-panel flex flex-col items-center gap-6">
-            <Compass className="w-16 h-16 text-blue-500 animate-bounce-subtle" />
+          <div className="text-center p-8 bg-white border-3 border-black flex flex-col items-center gap-6 shadow-[6px_6px_0px_rgba(45,36,64,1)]">
+            <Compass className="w-16 h-16" style={{ color: 'var(--purple)' }} />
             <div>
-              <h2 className="text-xl font-bold">Calibration & Sensors</h2>
-              <p className="text-slate-400 text-sm mt-2">
+              <h2 className="text-xl font-black" style={{ fontFamily: "'Baloo 2', sans-serif", color: 'var(--ink)' }}>
+                CALIBRATION & SENSORS
+              </h2>
+              <p className="text-sm font-semibold mt-2" style={{ color: '#475569' }}>
                 This game uses your phone's gyroscope and accelerometer to swing the cricket bat. Please allow sensor access.
               </p>
             </div>
-            <button onClick={requestSensors} className="btn-success w-full py-4 text-lg">
-              Allow Sensors & Play
+            <button onClick={requestSensors} className="pairing-btn-action w-full py-4 text-lg" style={{ backgroundColor: 'var(--green)', color: '#fff', textShadow: '1px 1px 0 var(--ink)' }}>
+              ALLOW SENSORS & PLAY
             </button>
           </div>
         ) : sensorState === 'unsupported' ? (
-          <div className="text-center p-8 glass-panel flex flex-col items-center gap-4 border-rose-500/30">
-            <ShieldAlert className="w-16 h-16 text-rose-500" />
-            <h2 className="text-xl font-bold text-rose-400">Sensors Blocked</h2>
-            <p className="text-slate-400 text-sm">
+          <div className="text-center p-8 bg-white border-3 border-black flex flex-col items-center gap-4 border-rose-500 shadow-[6px_6px_0px_rgba(45,36,64,1)]">
+            <ShieldAlert className="w-16 h-16" style={{ color: 'var(--coral)' }} />
+            <h2 className="text-xl font-black" style={{ fontFamily: "'Baloo 2', sans-serif", color: 'var(--coral)' }}>
+              SENSORS BLOCKED
+            </h2>
+            <p className="text-sm font-semibold" style={{ color: '#475569' }}>
               Your device or browser doesn't support orientation sensors, or permissions were denied. Ensure you are on HTTPS.
             </p>
-            {errorMsg && <p className="text-xs text-rose-300 font-mono">{errorMsg}</p>}
+            {errorMsg && <p className="text-xs text-rose-500 font-mono font-bold">{errorMsg}</p>}
           </div>
         ) : (
-          <div className="flex flex-col gap-8 items-center justify-center">
+          <div className="flex flex-col gap-6 items-center justify-center">
             {/* Active Control Area */}
-            <div className="relative w-48 h-48 rounded-full border border-blue-500/20 bg-gradient-to-b from-blue-500/5 to-transparent flex flex-col items-center justify-center">
-              <div className="absolute inset-0 rounded-full border border-dashed border-blue-500/10 animate-pulse-slow"></div>
-              <Smartphone className="w-12 h-12 text-blue-400 animate-pulse" />
-              <span className="text-xs text-slate-500 mt-2 font-mono uppercase tracking-wider">Streaming Orientation</span>
+            <div className="relative w-40 h-40 rounded-full border-3 border-black bg-white flex flex-col items-center justify-center shadow-[4px_4px_0px_rgba(45,36,64,1)]">
+              <Smartphone className="w-12 h-12" style={{ color: 'var(--purple)' }} />
+              <span className="text-[10px] text-slate-500 mt-2 font-mono uppercase tracking-wider font-bold">STREAMING DATA</span>
             </div>
 
             {/* Sensor Data HUD */}
-            <div className="grid grid-cols-3 gap-4 w-full max-w-xs font-mono text-center text-xs text-slate-400">
-              <div className="bg-slate-900/50 p-2 rounded-lg border border-slate-800">
-                <div className="text-slate-500">Roll (γ)</div>
-                <div className="text-sm font-bold text-blue-400">{orientationData.gamma}°</div>
+            <div className="grid grid-cols-3 gap-3 w-full max-w-xs font-mono text-center text-xs text-slate-700">
+              <div className="bg-white p-2 border-3 border-black shadow-[3px_3px_0px_rgba(45,36,64,1)]">
+                <div className="text-slate-500 font-bold">Roll (γ)</div>
+                <div className="text-sm font-black" style={{ color: 'var(--purple)' }}>{orientationData.gamma}°</div>
               </div>
-              <div className="bg-slate-900/50 p-2 rounded-lg border border-slate-800">
-                <div className="text-slate-500">Pitch (β)</div>
-                <div className="text-sm font-bold text-blue-400">{orientationData.beta}°</div>
+              <div className="bg-white p-2 border-3 border-black shadow-[3px_3px_0px_rgba(45,36,64,1)]">
+                <div className="text-slate-500 font-bold">Pitch (β)</div>
+                <div className="text-sm font-black" style={{ color: 'var(--purple)' }}>{orientationData.beta}°</div>
               </div>
-              <div className="bg-slate-900/50 p-2 rounded-lg border border-slate-800">
-                <div className="text-slate-500">Yaw (α)</div>
-                <div className="text-sm font-bold text-blue-400">{orientationData.alpha}°</div>
+              <div className="bg-white p-2 border-3 border-black shadow-[3px_3px_0px_rgba(45,36,64,1)]">
+                <div className="text-slate-500 font-bold">Yaw (α)</div>
+                <div className="text-sm font-black" style={{ color: 'var(--purple)' }}>{orientationData.alpha}°</div>
               </div>
             </div>
 
-             {/* Big Pitch Ball Button */}
+            {/* Big Pitch Ball Button */}
             <button
               onClick={() => {
                 if (socketRef.current && socketRef.current.connected) {
                   socketRef.current.emit('trigger-bowl');
                 }
               }}
-              className="btn-success w-full py-6 text-2xl font-black tracking-widest uppercase flex items-center justify-center gap-3 bg-gradient-to-r from-emerald-500 to-teal-600 shadow-lg shadow-emerald-500/25 active:scale-95 transition-transform"
+              className="pairing-btn-action w-full py-5 text-xl tracking-widest uppercase flex items-center justify-center gap-3"
+              style={{
+                backgroundColor: 'var(--coral)',
+                color: '#ffffff',
+                textShadow: '1px 1px 0px var(--ink)'
+              }}
             >
-              <Play className="w-6 h-6 fill-current" /> Pitch Ball
+              <Play className="w-6 h-6 fill-current" /> PITCH BALL
             </button>
+
+            {/* Adjust View Panel */}
+            <div className="flex w-full items-center justify-between bg-white p-3 border-3 border-black shadow-[4px_4px_0px_rgba(45,36,64,1)]">
+              <span className="text-[10px] font-black text-slate-500 uppercase tracking-widest pl-1 font-mono">ADJUST VIEW</span>
+              <div className="flex gap-2">
+                <button
+                  onClick={() => {
+                    if (socketRef.current && socketRef.current.connected) {
+                      socketRef.current.emit('adjust-view', 'left');
+                    }
+                  }}
+                  className="bg-white hover:bg-slate-100 border-3 border-black cursor-pointer shadow-[2px_2px_0px_var(--ink)] active:translate-y-0.5 active:shadow-[1px_1px_0px_var(--ink)] transition flex items-center justify-center"
+                  style={{ width: '40px', height: '40px' }}
+                >
+                  <ChevronLeft className="w-6 h-6 text-black" />
+                </button>
+                <button
+                  onClick={() => {
+                    if (socketRef.current && socketRef.current.connected) {
+                      socketRef.current.emit('adjust-view', 'reset');
+                    }
+                  }}
+                  className="px-3 bg-white hover:bg-slate-100 border-3 border-black cursor-pointer shadow-[2px_2px_0px_var(--ink)] active:translate-y-0.5 active:shadow-[1px_1px_0px_var(--ink)] transition text-[10px] font-black font-mono flex items-center justify-center"
+                  style={{ height: '40px' }}
+                >
+                  RESET
+                </button>
+                <button
+                  onClick={() => {
+                    if (socketRef.current && socketRef.current.connected) {
+                      socketRef.current.emit('adjust-view', 'right');
+                    }
+                  }}
+                  className="bg-white hover:bg-slate-100 border-3 border-black cursor-pointer shadow-[2px_2px_0px_var(--ink)] active:translate-y-0.5 active:shadow-[1px_1px_0px_var(--ink)] transition flex items-center justify-center"
+                  style={{ width: '40px', height: '40px' }}
+                >
+                  <ChevronRight className="w-6 h-6 text-black" />
+                </button>
+              </div>
+            </div>
 
             {/* Actions Panel */}
             <div className="flex gap-3 w-full">
               <button
                 onClick={handleCalibrate}
-                style={{ flex: 2 }}
-                className="btn-primary py-5 text-xl font-bold tracking-wide uppercase flex items-center justify-center gap-3 bg-gradient-to-r from-blue-600 to-indigo-600 shadow-lg shadow-blue-500/25"
+                className="pairing-btn-action py-4 text-lg uppercase flex items-center justify-center gap-3"
+                style={{
+                  backgroundColor: 'var(--purple)',
+                  color: '#ffffff',
+                  textShadow: '1px 1px 0 var(--ink)',
+                  flex: 2
+                }}
               >
-                <RefreshCw className="w-5 h-5" /> Calibrate Bat
+                <RefreshCw className="w-5 h-5" /> CALIBRATE
               </button>
 
               <button
                 onClick={handleReconnect}
-                style={{ flex: 1 }}
-                className="btn-secondary py-5 text-xs font-bold tracking-wide uppercase flex flex-col items-center justify-center gap-1 border border-slate-800 rounded-xl bg-slate-900/50 hover:bg-slate-900 transition text-slate-300 hover:text-white"
+                className="bg-white hover:bg-slate-100 border-3 border-black cursor-pointer shadow-[3px_3px_0px_var(--ink)] active:translate-y-0.5 active:shadow-[1px_1px_0px_var(--ink)] transition py-4 text-xs font-black uppercase flex flex-col items-center justify-center gap-1"
+                style={{ flex: 1, color: 'var(--ink)' }}
               >
-                <RefreshCw className="w-4 h-4" /> Reconnect
+                <RefreshCw className="w-4 h-4" /> RECONNECT
               </button>
             </div>
           </div>

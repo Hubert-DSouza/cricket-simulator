@@ -1,14 +1,986 @@
 <!doctype html>
 <html lang="en">
-  <head>
-    <meta charset="UTF-8" />
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-    <meta name="description" content="Immersive first-person 3D cricket batting simulator powered by smartphone motion controls and WebSockets." />
-    <title>First-Person Motion Cricket Simulator</title>
-  </head>
-  <body>
-    <div id="root"></div>
-    <script type="module" src="/src/main.jsx"></script>
-  </body>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Swing Sports — Your phone is the controller. The TV is the stadium!</title>
+<meta name="description" content="Swing Sports makes swing-sports games for your living room: Bowling, Cricket and Golf. Open on a big screen, scan a QR with your phone, and swing. No installs.">
+<meta name="theme-color" content="#fff6e8">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ccircle cx='50' cy='50' r='40' fill='%237c5cf0' stroke='%232d2440' stroke-width='9'/%3E%3Ccircle cx='38' cy='40' r='6' fill='%232d2440'/%3E%3Ccircle cx='55' cy='32' r='6' fill='%232d2440'/%3E%3Ccircle cx='60' cy='50' r='6' fill='%232d2440'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@700;800&family=Nunito:wght@500;600;700;800&display=swap" rel="stylesheet">
+<style>
+/* ============ TOKENS ============ */
+:root{
+  --cream:#fff6e8; --ink:#2d2440;
+  --purple:#7c5cf0; --coral:#ff5a5f; --sky:#3db7ff;
+  --sun:#ffc93c; --green:#4ecb71;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+html,body{overflow-x:clip}
+body{
+  font-family:'Nunito',sans-serif;font-weight:600;
+  background:var(--cream);color:var(--ink);line-height:1.5;
+}
+h1,h2,h3{font-family:'Baloo 2',sans-serif;font-weight:800;line-height:1.05}
+img,svg{display:block;max-width:100%}
+::selection{background:var(--sun);color:var(--ink)}
+a:focus-visible,button:focus-visible{outline:3px solid var(--ink);outline-offset:3px;border-radius:999px}
+.world a:focus-visible,.world button:focus-visible{outline-color:#fff}
+.c-purple{color:var(--purple)}.c-coral{color:var(--coral)}.c-sky{color:var(--sky)}
+.c-sun{color:var(--sun)}.c-green{color:var(--green)}.c-ink{color:var(--ink)}
+.skip{position:fixed;left:14px;top:-80px;z-index:700;background:#fff;color:var(--ink);
+  border:3px solid var(--ink);border-radius:999px;padding:10px 18px;font-weight:800;
+  text-decoration:none;transition:top .2s}
+.skip:focus{top:14px}
+
+/* ============ PRELOADER ============ */
+#loader{position:fixed;inset:0;z-index:500;background:var(--cream);
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:30px}
+.loader-balls{display:flex;gap:16px}
+.lball{width:28px;height:28px;border-radius:50%;border:3px solid var(--ink);
+  box-shadow:0 4px 0 var(--ink);animation:juggle .72s ease-in-out infinite}
+.lball:nth-child(1){background:var(--purple)}
+.lball:nth-child(2){background:var(--coral);animation-delay:.14s}
+.lball:nth-child(3){background:var(--sky);animation-delay:.28s}
+@keyframes juggle{
+  0%,100%{transform:translateY(0) scale(1.15,.85)}
+  40%{transform:translateY(-30px) scale(.92,1.1)}
+  70%{transform:translateY(-4px) scale(1,1)}
+}
+.loader-word{display:flex;font-family:'Baloo 2',sans-serif;font-weight:800;font-size:2.2rem;letter-spacing:2px}
+.loader-word span{display:inline-block;animation:letterpop .5s cubic-bezier(.2,1.5,.35,1) both;
+  animation-delay:calc(var(--i)*60ms + .1s)}
+@keyframes letterpop{from{opacity:0;transform:translateY(22px) scale(.4) rotate(-8deg)}}
+body.ready #loader{opacity:0;visibility:hidden;transition:opacity .3s,visibility .3s}
+
+/* ============ LOGO LETTERS ============ */
+.logo{font-family:'Baloo 2',sans-serif;font-weight:800;text-decoration:none;letter-spacing:1px;white-space:nowrap}
+.l1, .l2, .l3, .l4, .l5, .l6, .l7{color:var(--ink)}
+
+/* ============ NAV ============ */
+.nav{position:fixed;top:16px;left:50%;transform:translateX(-50%);z-index:90;
+  display:flex;align-items:center;gap:4px;
+  background:#fff;border:3px solid var(--ink);border-radius:999px;
+  padding:7px 9px 7px 18px;box-shadow:0 6px 0 var(--ink);max-width:calc(100vw - 24px)}
+.nav .logo{font-size:1.3rem;margin-right:8px}
+.nav-link{font-weight:800;font-size:.95rem;color:var(--ink);text-decoration:none;
+  padding:8px 14px;border-radius:999px;transition:background-color .15s,color .15s,transform .15s}
+.nav-link:hover{color:#fff;transform:translateY(-1px) rotate(-1deg)}
+.nl-bowling:hover{background:var(--purple)}
+.nl-cricket:hover{background:var(--coral)}
+.nl-golf:hover{background:var(--sky)}
+.nav-cta{font-family:'Baloo 2',sans-serif;font-weight:800;font-size:.95rem;color:var(--ink);
+  background:var(--sun);border:3px solid var(--ink);border-radius:999px;
+  padding:8px 18px;margin-left:6px;text-decoration:none;box-shadow:0 4px 0 var(--ink);
+  transition:transform .15s,box-shadow .15s}
+.nav-cta:hover{transform:translateY(-2px);box-shadow:0 6px 0 var(--ink)}
+.nav-cta:active{transform:translateY(2px);box-shadow:0 1px 0 var(--ink)}
+@media (max-width:760px){.nav-link{display:none}.nav{padding-left:16px}}
+
+/* ============ BUTTONS ============ */
+.btn{display:inline-flex;align-items:center;gap:10px;font-family:'Baloo 2',sans-serif;
+  font-weight:800;font-size:1.15rem;color:var(--ink);background:#fff;
+  border:3px solid var(--ink);border-radius:999px;padding:15px 28px;
+  text-decoration:none;box-shadow:0 6px 0 var(--ink);
+  transition:transform .15s,box-shadow .15s}
+.btn:hover{transform:translateY(-3px);box-shadow:0 9px 0 var(--ink)}
+.btn:active{transform:translateY(3px);box-shadow:0 2px 0 var(--ink)}
+.btn-sun{background:var(--sun)}
+
+/* ============ HERO ============ */
+.hero{position:relative;padding:148px 24px 36px;overflow:clip;min-height:88vh;display:flex;align-items:center}
+#confetti{position:absolute;inset:0;z-index:0;pointer-events:none}
+.hero-grid{position:relative;z-index:1;max-width:1140px;margin:0 auto;display:grid;
+  grid-template-columns:1.05fr .95fr;gap:48px;align-items:center;width:100%}
+.kicker{display:inline-block;background:#fff;border:3px solid var(--ink);border-radius:999px;
+  padding:9px 18px;font-weight:800;font-size:.82rem;letter-spacing:1.5px;
+  transform:rotate(-2deg);box-shadow:0 4px 0 var(--ink)}
+.hero h1{font-size:clamp(2.5rem,5.3vw,4.3rem);margin:22px 0 18px}
+.hw{display:inline-block;animation:wordpop .65s cubic-bezier(.2,1.5,.35,1) both;
+  animation-delay:calc(var(--i)*70ms + .12s);animation-play-state:paused}
+body.ready .hw{animation-play-state:running}
+@keyframes wordpop{from{opacity:0;transform:translateY(28px) scale(.5)}}
+.hero .sub{font-size:clamp(1rem,1.5vw,1.2rem);max-width:48ch;margin-bottom:28px}
+.hero-btns{display:flex;gap:16px;flex-wrap:wrap}
+.hero-art{transform:rotate(1.2deg)}
+
+/* ============ TICKER ============ */
+.ticker-wrap{overflow:clip;padding:26px 0 30px;background:var(--cream)}
+.ticker{background:var(--ink);transform:rotate(-1.4deg) scale(1.02);
+  padding:13px 0;box-shadow:0 6px 0 rgba(45,36,64,.25)}
+.ticker-track{display:flex;width:max-content;animation:marquee 30s linear infinite}
+.ticker-chunk{display:flex;align-items:center;white-space:nowrap;
+  font-family:'Baloo 2',sans-serif;font-weight:800;font-size:1.1rem;
+  letter-spacing:2.5px;color:#fff}
+.ticker-chunk span{padding:0 16px}
+.ticker-chunk i{font-style:normal;color:var(--sun)}
+@keyframes marquee{to{transform:translateX(-50%)}}
+
+/* ============ WORLD SECTIONS ============ */
+.world{position:relative;color:#fff;padding-bottom:110px;margin-top:-2px;scroll-margin-top:70px}
+.world-bowling{background:var(--purple)}
+.world-cricket{background:var(--coral)}
+.world-golf{background:var(--sky)}
+.divider{display:block;width:100%;height:72px}
+.fill-cream{fill:var(--cream)}.fill-purple{fill:var(--purple)}
+.fill-coral{fill:var(--coral)}.fill-sky{fill:var(--sky)}.fill-sun{fill:var(--sun)}
+.world-inner{max-width:1140px;margin:0 auto;padding:36px 24px 0;display:grid;
+  grid-template-columns:1.02fr .98fr;gap:56px;align-items:center}
+.sticker{display:inline-block;background:#fff;color:var(--ink);font-weight:800;
+  font-size:.82rem;letter-spacing:1.5px;border:3px solid var(--ink);border-radius:999px;
+  padding:9px 18px;transform:rotate(-2deg);box-shadow:0 4px 0 var(--ink)}
+.world h2{font-size:clamp(2.7rem,6vw,4.7rem);margin:20px 0 14px;
+  text-shadow:0 5px 0 rgba(45,36,64,.35)}
+.world-desc{font-size:clamp(1rem,1.4vw,1.18rem);font-weight:700;max-width:44ch;margin-bottom:22px}
+.specs{display:flex;gap:12px;flex-wrap:wrap;list-style:none;margin-bottom:30px}
+.spec{background:rgba(255,255,255,.95);color:var(--ink);font-weight:800;font-size:.8rem;
+  letter-spacing:1px;border:3px solid var(--ink);border-radius:999px;padding:7px 15px;
+  box-shadow:0 4px 0 var(--ink)}
+.spec:nth-child(odd){transform:rotate(-1.5deg)}
+.spec:nth-child(even){transform:rotate(1.5deg)}
+.cta{display:inline-flex;align-items:center;gap:10px;font-family:'Baloo 2',sans-serif;
+  font-weight:800;font-size:1.3rem;color:var(--ink);background:#fff;
+  border:3px solid var(--ink);border-radius:999px;padding:17px 32px;
+  text-decoration:none;box-shadow:0 6px 0 var(--ink);
+  transition:transform .15s,box-shadow .15s}
+.cta:hover{transform:translateY(-3px) rotate(-1deg);box-shadow:0 9px 0 var(--ink)}
+.cta:active{transform:translateY(3px);box-shadow:0 2px 0 var(--ink)}
+
+/* ---- polaroid cards ---- */
+.world-art{display:flex;justify-content:center;perspective:1100px}
+.scrub{width:min(100%,500px);will-change:transform;transform-style:preserve-3d}
+.float-wrap{animation:floaty 5.5s ease-in-out infinite;transform-style:preserve-3d}
+.world-cricket .float-wrap{animation-duration:6.2s}
+.world-golf .float-wrap{animation-duration:5s}
+@keyframes floaty{0%,100%{transform:translateY(0)}50%{transform:translateY(-11px)}}
+.polaroid{--tilt:2deg;position:relative;background:#fff;border:4px solid var(--ink);
+  border-radius:26px;padding:14px 14px 30px;box-shadow:0 10px 0 var(--ink);
+  transform:rotate(var(--tilt)) rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg))}
+.polaroid-cricket{--tilt:-2deg}
+.polaroid-golf{--tilt:1.6deg}
+.scene{border:3px solid var(--ink);border-radius:16px;overflow:hidden;background:#fff}
+.scene svg{width:100%;height:auto}
+.plate{position:absolute;bottom:-17px;left:24px;background:var(--sun);color:var(--ink);
+  font-weight:800;font-size:.88rem;border:3px solid var(--ink);border-radius:12px;
+  padding:6px 14px;transform:rotate(-2.5deg);box-shadow:0 4px 0 var(--ink)}
+
+/* ---- SVG scene shared bits ---- */
+.burst{opacity:0;transform:scale(0);transform-box:fill-box;transform-origin:center;pointer-events:none}
+.burst-text{font:800 26px 'Baloo 2',sans-serif;fill:var(--ink)}
+@keyframes burstpop{
+  from{opacity:0;transform:scale(0) rotate(-15deg)}
+  to{opacity:1;transform:scale(1) rotate(0deg)}
+}
+/* bowling scene */
+.pin-in{transform-box:fill-box;transform-origin:center}
+.polaroid:hover .bb-ball,.polaroid.play .bb-ball{
+  animation:bbroll .5s cubic-bezier(.55,0,.8,.4) forwards}
+@keyframes bbroll{to{transform:translate(0,-138px) scale(.55)}}
+.polaroid:hover .pin-in,.polaroid.play .pin-in{
+  animation:pinfly .75s cubic-bezier(.3,1.1,.6,1) forwards;animation-delay:var(--pd,.45s)}
+@keyframes pinfly{
+  55%{transform:translate(calc(var(--tx)*.45),calc(var(--ty)*1.15)) rotate(calc(var(--rot)*.55))}
+  100%{transform:translate(var(--tx),var(--ty)) rotate(var(--rot))}
+}
+.polaroid:hover .burst-bowling,.polaroid.play .burst-bowling{
+  animation:burstpop .45s cubic-bezier(.2,1.6,.4,1) .62s forwards}
+/* cricket scene */
+.bail,.stump-leg,.bat-in{transform-box:fill-box}
+.bail{transform-origin:center}
+.stump-leg{transform-origin:50% 100%}
+.bat-in{transform-origin:50% 25%}
+.polaroid:hover .cr-ball,.polaroid.play .cr-ball{
+  animation:crball .4s cubic-bezier(.4,0,.7,.4) forwards}
+@keyframes crball{to{transform:translate(83px,-116px) scale(.85)}}
+.polaroid:hover .bat-in,.polaroid.play .bat-in{animation:batswing .55s ease .05s}
+@keyframes batswing{45%{transform:rotate(-40deg)}100%{transform:rotate(0deg)}}
+.polaroid:hover .bail-a,.polaroid.play .bail-a{
+  animation:baila .6s cubic-bezier(.2,.8,.5,1) .36s forwards}
+@keyframes baila{to{transform:translate(-36px,-66px) rotate(-260deg)}}
+.polaroid:hover .bail-b,.polaroid.play .bail-b{
+  animation:bailb .6s cubic-bezier(.2,.8,.5,1) .4s forwards}
+@keyframes bailb{to{transform:translate(32px,-54px) rotate(230deg)}}
+.polaroid:hover .stump-leg,.polaroid.play .stump-leg{
+  animation:stumptilt .45s cubic-bezier(.3,1.5,.5,1) .38s forwards}
+@keyframes stumptilt{to{transform:rotate(24deg)}}
+.polaroid:hover .burst-cricket,.polaroid.play .burst-cricket{
+  animation:burstpop .45s cubic-bezier(.2,1.6,.4,1) .58s forwards}
+/* golf scene */
+.sunny{transform-box:fill-box;transform-origin:center;animation:sunspin 50s linear infinite}
+@keyframes sunspin{to{transform:rotate(360deg)}}
+.cloud{transform-box:fill-box}
+.cloud-1{animation:drift1 9s ease-in-out infinite alternate}
+.cloud-2{animation:drift2 7s ease-in-out infinite alternate}
+@keyframes drift1{to{transform:translateX(26px)}}
+@keyframes drift2{to{transform:translateX(-22px)}}
+.pennant{transform-box:fill-box;transform-origin:0 50%;animation:pwave 1.9s ease-in-out infinite}
+@keyframes pwave{0%,100%{transform:skewY(0deg)}50%{transform:skewY(7deg) scaleX(.94)}}
+.gf-ball{transform:translate(70px,212px)}
+@supports (offset-path: path('M0,0 L10,10')){
+  .polaroid:hover .gf-ball,.polaroid.play .gf-ball{
+    offset-path:path('M70,212 Q176,66 284,206');
+    transform:none;
+    animation:gffly 1s cubic-bezier(.5,.05,.65,1) forwards}
+  @keyframes gffly{
+    0%{offset-distance:0%;opacity:1}
+    82%{offset-distance:100%;opacity:1}
+    100%{offset-distance:100%;opacity:0}
+  }
+}
+@supports not (offset-path: path('M0,0 L10,10')){
+  .polaroid:hover .gf-ball,.polaroid.play .gf-ball{
+    animation:gffly2 1s cubic-bezier(.5,.05,.65,1) forwards}
+  @keyframes gffly2{
+    0%{transform:translate(70px,212px);opacity:1}
+    45%{transform:translate(176px,128px);opacity:1}
+    82%{transform:translate(284px,206px);opacity:1}
+    100%{transform:translate(284px,206px);opacity:0}
+  }
+}
+.polaroid:hover .pennant,.polaroid.play .pennant{
+  animation:pwiggle .32s ease-in-out 1s 3}
+@keyframes pwiggle{50%{transform:rotate(13deg) skewY(4deg)}}
+.polaroid:hover .burst-golf,.polaroid.play .burst-golf{
+  animation:burstpop .45s cubic-bezier(.2,1.6,.4,1) 1.05s forwards}
+
+/* ============ HOW IT WORKS ============ */
+.how{position:relative;background:var(--sun);color:var(--ink);padding-bottom:96px;margin-top:-2px;scroll-margin-top:70px}
+.how-inner{max-width:1140px;margin:0 auto;padding:30px 24px 0}
+.how h2{font-size:clamp(2.1rem,4.6vw,3.4rem);text-align:center;max-width:22ch;margin:0 auto 44px}
+.steps{display:grid;grid-template-columns:repeat(3,1fr);gap:26px;list-style:none}
+.step{background:#fff;border:3px solid var(--ink);border-radius:26px;
+  padding:30px 26px 28px;box-shadow:0 8px 0 var(--ink)}
+.step{transform:rotate(var(--srot,0deg)) rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg))}
+.step:nth-child(1){--srot:-1deg}
+.step:nth-child(3){--srot:1deg}
+.num{display:flex;align-items:center;justify-content:center;width:56px;height:56px;
+  border-radius:50%;border:3px solid var(--ink);box-shadow:0 4px 0 var(--ink);
+  font-family:'Baloo 2',sans-serif;font-weight:800;font-size:1.6rem;color:#fff;margin-bottom:16px}
+.num-purple{background:var(--purple)}.num-coral{background:var(--coral)}.num-sky{background:var(--sky)}
+.step h3{font-size:1.35rem;margin-bottom:8px}
+.step p{font-weight:600}
+
+/* ============ FOOTER ============ */
+.footer{position:relative;background:var(--cream);margin-top:-2px}
+.footer-inner{max-width:1140px;margin:0 auto;padding:34px 24px 56px;text-align:center}
+.footer .logo{font-size:2.3rem}
+.tagline{font-family:'Baloo 2',sans-serif;font-weight:700;font-size:1.25rem;margin:6px 0 14px}
+.fineprint{font-size:.85rem;font-weight:600;opacity:.7}
+
+/* ============ SCROLL REVEALS ============ */
+.reveal{opacity:0;transform:translateY(28px) scale(.96)}
+.reveal.in{opacity:1;transform:none;
+  transition:opacity .55s ease var(--d,0s),
+             transform .65s cubic-bezier(.2,1.5,.35,1) var(--d,0s)}
+
+/* ============ CUSTOM CURSOR ============ */
+
+
+/* ============ PAGE WIPE ============ */
+#wipe{position:fixed;left:50%;top:50%;z-index:400;width:12px;height:12px;border-radius:50%;
+  background:var(--purple);transform:translate(-50%,-50%) scale(0);pointer-events:none}
+
+/* ============ KINETICS ============ */
+.world{overflow:clip}
+.world-inner{position:relative;z-index:1}
+.ghost{position:absolute;top:46%;left:50%;z-index:0;pointer-events:none;user-select:none;
+  font-family:'Baloo 2',sans-serif;font-weight:800;font-size:clamp(5rem,16vw,11.5rem);
+  letter-spacing:.04em;white-space:nowrap;color:transparent;
+  -webkit-text-stroke:3px rgba(255,255,255,.3);transform:translate(-50%,-50%)}
+@supports not (-webkit-text-stroke: 1px #fff){.ghost{color:rgba(255,255,255,.14)}}
+.decos{position:absolute;inset:0;z-index:0;pointer-events:none}
+.deco{position:absolute;font-family:'Baloo 2',sans-serif;font-weight:800;
+  font-size:44px;line-height:1;color:rgba(255,255,255,.38)}
+.deco-ring{width:48px;height:48px;border:9px solid rgba(255,255,255,.38);border-radius:50%}
+.deco-ring.sm{width:30px;height:30px;border-width:7px}
+.hero-grid{perspective:1100px}
+.hero-art{transform-origin:50% 18%;will-change:transform}
+.hero-copy{will-change:transform}
+.btn,.cta,.nav-cta{transition:transform .35s cubic-bezier(.2,1.8,.35,1),box-shadow .35s cubic-bezier(.2,1.8,.35,1)}
+.logo span{display:inline-block}
+.logo:hover span{animation:logobounce .55s cubic-bezier(.2,1.8,.35,1)}
+.logo span:nth-child(2){animation-delay:.045s}
+.logo span:nth-child(3){animation-delay:.09s}
+.logo span:nth-child(4){animation-delay:.135s}
+.logo span:nth-child(5){animation-delay:.18s}
+.logo span:nth-child(6){animation-delay:.225s}
+.logo span:nth-child(7){animation-delay:.27s}
+@keyframes logobounce{40%{transform:translateY(-8px) scale(1.18) rotate(-4deg)}}
+.hw{transition:transform .3s cubic-bezier(.2,1.8,.35,1)}
+.hw-done .hw{animation:none}
+.hw-done .hw:hover{transform:scale(1.14) rotate(-3deg)}
+.spec{transition:transform .3s cubic-bezier(.2,1.8,.35,1)}
+.spec:hover{transform:rotate(0deg) scale(1.14) translateY(-2px)}
+.step:hover .num{animation:numspin .6s cubic-bezier(.3,1.4,.4,1)}
+@keyframes numspin{to{transform:rotate(360deg)}}
+.polaroid:hover .plate,.polaroid.play .plate{animation:platewig .45s cubic-bezier(.2,1.8,.35,1)}
+@keyframes platewig{40%{transform:rotate(2deg) scale(1.1)}}
+.sticker{transition:transform .3s cubic-bezier(.2,1.8,.35,1)}
+.sticker:hover{transform:rotate(2deg) scale(1.06)}
+#rollball{position:fixed;left:8px;bottom:8px;z-index:80;width:30px;height:30px;pointer-events:none}
+@media (max-width:900px){#rollball{display:none}}
+
+/* ============ RESPONSIVE ============ */
+@media (max-width:900px){
+  .hero{padding-top:120px;min-height:0}
+  .hero-grid{grid-template-columns:1fr;gap:36px}
+  .world-inner{grid-template-columns:1fr;gap:40px}
+  .steps{grid-template-columns:1fr;max-width:480px;margin:0 auto}
+  .world{padding-bottom:90px}
+}
+@media (max-width:480px){
+  .ticker-chunk{font-size:.95rem}
+  .nav .logo{font-size:1.15rem}
+  .nav-cta{font-size:.88rem;padding:7px 14px}
+  .polaroid{padding:10px 10px 26px}
+}
+
+/* ============ REDUCED MOTION ============ */
+@media (prefers-reduced-motion: reduce){
+  html{scroll-behavior:auto}
+  *,*::before,*::after{animation:none !important;transition:none !important}
+  #loader{display:none}
+  #cursor{display:none !important}
+  #rollball{display:none !important}
+  .reveal,.hw{opacity:1 !important;transform:none !important}
+}
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<!-- shared starburst shape -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+  <g id="starshape"><polygon fill="var(--sun)" stroke="var(--ink)" stroke-width="3" stroke-linejoin="round"
+    points="46,0 32.8,8.8 39.8,23 24,24 23,39.8 8.8,32.8 0,46 -8.8,32.8 -23,39.8 -24,24 -39.8,23 -32.8,8.8 -46,0 -32.8,-8.8 -39.8,-23 -24,-24 -23,-39.8 -8.8,-32.8 0,-46 8.8,-32.8 23,-39.8 24,-24 39.8,-23 32.8,-8.8"/></g>
+</defs></svg>
+
+<!-- ============ PRELOADER ============ -->
+<div id="loader" aria-hidden="true">
+  <div class="loader-balls"><span class="lball"></span><span class="lball"></span><span class="lball"></span></div>
+  <div class="loader-word">
+    <span class="l1" style="--i:0">S</span><span class="l2" style="--i:1">w</span><span class="l3" style="--i:2">i</span><span class="l4" style="--i:3">n</span><span class="l5" style="--i:4">g</span><span class="l6" style="--i:5">&nbsp;</span><span class="l7" style="--i:6">S</span><span class="l1" style="--i:7">p</span><span class="l2" style="--i:8">o</span><span class="l3" style="--i:9">r</span><span class="l4" style="--i:10">t</span><span class="l5" style="--i:11">s</span>
+  </div>
+</div>
+
+<!-- ============ NAV ============ -->
+<nav class="nav" id="top" aria-label="Main">
+  <a class="logo" href="#top" aria-label="Swing Sports home">
+    <span class="l1">S</span><span class="l2">w</span><span class="l3">i</span><span class="l4">n</span><span class="l5">g</span><span class="l6">&nbsp;</span><span class="l7">S</span><span class="l1">p</span><span class="l2">o</span><span class="l3">r</span><span class="l4">t</span><span class="l5">s</span>
+  </a>
+  <a class="nav-link nl-bowling" href="#bowling">Bowling</a>
+  <a class="nav-link nl-cricket" href="#cricket">Cricket</a>
+  <a class="nav-link nl-golf" href="#golf">Golf</a>
+  <a class="nav-cta" href="#cricket">Play now!</a>
+</nav>
+
+<main id="main">
+<!-- ============ HERO ============ -->
+<header class="hero">
+  <canvas id="confetti" aria-hidden="true"></canvas>
+  <div class="hero-grid">
+    <div class="hero-copy">
+      <span class="kicker">3 GAMES · 0 INSTALLS · 100% SWINGS</span>
+      <h1>
+        <span class="hw" style="--i:0">Your</span>
+        <span class="hw c-purple" style="--i:1">phone</span>
+        <span class="hw" style="--i:2">is</span>
+        <span class="hw" style="--i:3">the</span>
+        <span class="hw c-coral" style="--i:4">controller.</span>
+        <span class="hw" style="--i:5">The</span>
+        <span class="hw c-sky" style="--i:6">TV</span>
+        <span class="hw" style="--i:7">is</span>
+        <span class="hw" style="--i:8">the</span>
+        <span class="hw c-green" style="--i:9">stadium!</span>
+      </h1>
+      <p class="sub">No installs, no controllers to charge, no excuses. Open a game on the big screen, scan the QR with your phone, and swing like you mean it.</p>
+      <div class="hero-btns">
+        <a class="btn btn-sun" href="#bowling">Pick a game <span aria-hidden="true">↓</span></a>
+        <a class="btn" href="#how">How it works</a>
+      </div>
+    </div>
+    <div class="hero-art">
+      <svg viewBox="0 0 520 500" fill="none" aria-hidden="true">
+        <defs><clipPath id="scr"><rect x="92" y="48" width="336" height="190" rx="12"/></clipPath></defs>
+        <!-- TV -->
+        <rect x="70" y="26" width="380" height="234" rx="26" fill="#fff" stroke="var(--ink)" stroke-width="6"/>
+        <rect x="92" y="48" width="336" height="190" rx="12" fill="#bfe6ff" stroke="var(--ink)" stroke-width="4"/>
+        <g clip-path="url(#scr)">
+          <ellipse cx="260" cy="228" rx="172" ry="78" fill="var(--green)" stroke="var(--ink)" stroke-width="4"/>
+          <rect x="243" y="156" width="34" height="78" rx="4" fill="#ecd29b" stroke="var(--ink)" stroke-width="3.5"/>
+          <g stroke="var(--ink)" stroke-width="3" stroke-linecap="round">
+            <path d="M253,164 v-12"/><path d="M260,164 v-12"/><path d="M267,164 v-12"/>
+          </g>
+        </g>
+        <g transform="rotate(-3 163 78)">
+          <rect x="104" y="60" width="118" height="36" rx="12" fill="var(--sun)" stroke="var(--ink)" stroke-width="4"/>
+          <text x="163" y="85" text-anchor="middle" style="font:800 17px 'Baloo 2',sans-serif" fill="var(--ink)">4 RUNS!</text>
+        </g>
+        <path d="M150,260 l-16,28 M370,260 l16,28" stroke="var(--ink)" stroke-width="7" stroke-linecap="round"/>
+        <!-- phone -->
+        <g transform="translate(140,344) rotate(-16)">
+          <rect x="0" y="0" width="88" height="150" rx="18" fill="#fff" stroke="var(--ink)" stroke-width="6"/>
+          <rect x="10" y="14" width="68" height="110" rx="8" fill="#d9ccff" stroke="var(--ink)" stroke-width="3.5"/>
+          <circle cx="44" cy="136" r="5" fill="var(--ink)"/>
+          <circle cx="44" cy="60" r="15" fill="var(--coral)" stroke="var(--ink)" stroke-width="3.5"/>
+        </g>
+        <!-- motion lines -->
+        <g stroke="var(--ink)" stroke-width="5" stroke-linecap="round" fill="none" opacity=".8">
+          <path d="M100,372 q-18,22 -2,44"/>
+          <path d="M76,352 q-26,32 -4,66"/>
+        </g>
+        <!-- flight path + ball -->
+        <path id="flight" d="M236,356 C334,346 474,300 348,168" stroke="var(--ink)" stroke-width="4.5" stroke-linecap="round" stroke-dasharray="1 13" fill="none" opacity=".75"/>
+        <g id="flightBall" transform="translate(236,356)">
+          <circle r="12" fill="var(--coral)" stroke="var(--ink)" stroke-width="4"/>
+          <path d="M-8,-6 Q1,0 -8,6" stroke="#fff" stroke-width="2" fill="none" stroke-dasharray="3 3"/>
+        </g>
+      </svg>
+    </div>
+  </div>
+</header>
+
+<!-- ============ TICKER ============ -->
+<div class="ticker-wrap" aria-hidden="true">
+  <div class="ticker">
+    <div class="ticker-track">
+      <div class="ticker-chunk">
+        <span>BOWLING</span><i>★</i><span>CRICKET</span><i>★</i><span>GOLF</span><i>★</i><span>PASS THE PHONE, NOT THE REMOTE</span><i>★</i><span>STRIKE!</span><i>★</i><span>SIX!</span><i>★</i><span>HOLE-IN-ONE!</span><i>★</i><span>0 INSTALLS</span><i>★</i><span>SWING BIG</span><i>★</i>
+      </div>
+      <div class="ticker-chunk" aria-hidden="true">
+        <span>BOWLING</span><i>★</i><span>CRICKET</span><i>★</i><span>GOLF</span><i>★</i><span>PASS THE PHONE, NOT THE REMOTE</span><i>★</i><span>STRIKE!</span><i>★</i><span>SIX!</span><i>★</i><span>HOLE-IN-ONE!</span><i>★</i><span>0 INSTALLS</span><i>★</i><span>SWING BIG</span><i>★</i>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ============ BOWLING ============ -->
+<section class="world world-bowling" id="bowling" aria-labelledby="bowling-title">
+  <svg class="divider" viewBox="0 0 1440 70" preserveAspectRatio="none" aria-hidden="true"><path class="fill-cream" d="M0,40 C260,78 520,6 760,38 C980,66 1220,8 1440,44 L1440,0 L0,0 Z"/></svg>
+  <span class="ghost" aria-hidden="true">BOWLING</span>
+  <div class="decos" aria-hidden="true">
+    <span class="deco deco-ring" data-spd=".14" style="left:5%;top:16%"></span>
+    <span class="deco" data-spd=".22" style="right:7%;top:13%">✦</span>
+    <span class="deco deco-ring sm" data-spd=".09" style="right:13%;bottom:16%"></span>
+    <span class="deco" data-spd=".18" style="left:9%;bottom:11%">✕</span>
+  </div>
+  <div class="world-inner">
+    <div class="world-info">
+      <span class="sticker reveal">🎳 TEN-PIN · LANE 07 IS OPEN</span>
+      <h2 id="bowling-title" class="reveal" style="--d:.06s">Bowling</h2>
+      <p class="world-desc reveal" style="--d:.12s">Cradle your phone, line up the lane on the telly, and let it rip. Real swing, real spin — gutter guards optional, bragging rights mandatory.</p>
+      <ul class="specs reveal" style="--d:.18s">
+        <li class="spec">1–4 PLAYERS</li>
+        <li class="spec">UNDERARM SWING</li>
+        <li class="spec">10 FRAMES</li>
+      </ul>
+      <a class="cta reveal" style="--d:.24s" href="bowling.html" data-wipe="#7c5cf0">Enter the lane <span aria-hidden="true">→</span></a>
+    </div>
+    <div class="world-art reveal" style="--d:.15s">
+      <div class="scrub"><div class="float-wrap">
+      <div class="polaroid polaroid-bowling">
+        <div class="scene">
+          <svg viewBox="0 0 360 270" aria-hidden="true">
+            <rect width="360" height="270" fill="#f3edff"/>
+            <circle cx="38" cy="44" r="13" fill="var(--sun)" opacity=".85"/>
+            <circle cx="326" cy="226" r="9" fill="var(--coral)" opacity=".7"/>
+            <circle cx="318" cy="58" r="6" fill="var(--green)" opacity=".7"/>
+            <polygon points="140,38 220,38 296,256 64,256" fill="#a98ef6" stroke="var(--ink)" stroke-width="5" stroke-linejoin="round"/>
+            <path d="M166,38 L122,256 M194,38 L238,256" stroke="#8d70ee" stroke-width="3" opacity=".7" fill="none"/>
+            <g fill="#fff" stroke="var(--ink)" stroke-width="4" stroke-linejoin="round">
+              <g transform="translate(152,64) scale(.8)"><g class="pin-in" style="--tx:-84px;--ty:-100px;--rot:-220deg;--pd:.52s">
+                <path d="M0,-20 C5,-20 7.5,-16 6.8,-11 C6.4,-8 5,-6 5,-3 C5,1 9,4.5 9,11 C9,18.5 4.5,22 0,22 C-4.5,22 -9,18.5 -9,11 C-9,4.5 -5,1 -5,-3 C-5,-6 -6.4,-8 -6.8,-11 C-7.5,-16 -5,-20 0,-20 Z"/>
+                <path d="M-6,-6 H6" stroke="var(--coral)" stroke-width="3"/><path d="M-5,-1 H5" stroke="var(--coral)" stroke-width="3"/>
+              </g></g>
+              <g transform="translate(180,56) scale(.8)"><g class="pin-in" style="--tx:0px;--ty:-130px;--rot:200deg;--pd:.56s">
+                <path d="M0,-20 C5,-20 7.5,-16 6.8,-11 C6.4,-8 5,-6 5,-3 C5,1 9,4.5 9,11 C9,18.5 4.5,22 0,22 C-4.5,22 -9,18.5 -9,11 C-9,4.5 -5,1 -5,-3 C-5,-6 -6.4,-8 -6.8,-11 C-7.5,-16 -5,-20 0,-20 Z"/>
+                <path d="M-6,-6 H6" stroke="var(--coral)" stroke-width="3"/><path d="M-5,-1 H5" stroke="var(--coral)" stroke-width="3"/>
+              </g></g>
+              <g transform="translate(208,64) scale(.8)"><g class="pin-in" style="--tx:84px;--ty:-104px;--rot:230deg;--pd:.54s">
+                <path d="M0,-20 C5,-20 7.5,-16 6.8,-11 C6.4,-8 5,-6 5,-3 C5,1 9,4.5 9,11 C9,18.5 4.5,22 0,22 C-4.5,22 -9,18.5 -9,11 C-9,4.5 -5,1 -5,-3 C-5,-6 -6.4,-8 -6.8,-11 C-7.5,-16 -5,-20 0,-20 Z"/>
+                <path d="M-6,-6 H6" stroke="var(--coral)" stroke-width="3"/><path d="M-5,-1 H5" stroke="var(--coral)" stroke-width="3"/>
+              </g></g>
+              <g transform="translate(164,92) scale(.95)"><g class="pin-in" style="--tx:-110px;--ty:-50px;--rot:-180deg;--pd:.42s">
+                <path d="M0,-20 C5,-20 7.5,-16 6.8,-11 C6.4,-8 5,-6 5,-3 C5,1 9,4.5 9,11 C9,18.5 4.5,22 0,22 C-4.5,22 -9,18.5 -9,11 C-9,4.5 -5,1 -5,-3 C-5,-6 -6.4,-8 -6.8,-11 C-7.5,-16 -5,-20 0,-20 Z"/>
+                <path d="M-6,-6 H6" stroke="var(--coral)" stroke-width="3"/><path d="M-5,-1 H5" stroke="var(--coral)" stroke-width="3"/>
+              </g></g>
+              <g transform="translate(196,92) scale(.95)"><g class="pin-in" style="--tx:112px;--ty:-56px;--rot:190deg;--pd:.46s">
+                <path d="M0,-20 C5,-20 7.5,-16 6.8,-11 C6.4,-8 5,-6 5,-3 C5,1 9,4.5 9,11 C9,18.5 4.5,22 0,22 C-4.5,22 -9,18.5 -9,11 C-9,4.5 -5,1 -5,-3 C-5,-6 -6.4,-8 -6.8,-11 C-7.5,-16 -5,-20 0,-20 Z"/>
+                <path d="M-6,-6 H6" stroke="var(--coral)" stroke-width="3"/><path d="M-5,-1 H5" stroke="var(--coral)" stroke-width="3"/>
+              </g></g>
+            </g>
+            <g transform="translate(180,214)"><g class="bb-ball">
+              <path d="M-28,24 L-17,11 M28,24 L17,11" stroke="var(--ink)" stroke-width="4" stroke-linecap="round"/>
+              <circle r="21" fill="var(--sky)" stroke="var(--ink)" stroke-width="5"/>
+              <circle cx="-5" cy="-7" r="2.6" fill="var(--ink)"/><circle cx="2" cy="-10" r="2.6" fill="var(--ink)"/><circle cx="5" cy="-3" r="2.6" fill="var(--ink)"/>
+            </g></g>
+            <g transform="translate(180,96)"><g class="burst burst-bowling">
+              <g transform="scale(1.7,1.2)"><use href="#starshape"/></g>
+              <text y="9" text-anchor="middle" class="burst-text">STRIKE!</text>
+            </g></g>
+          </svg>
+        </div>
+        <p class="plate">Hover for a strike! 🎳</p>
+      </div>
+      </div></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ CRICKET ============ -->
+<section class="world world-cricket" id="cricket" aria-labelledby="cricket-title">
+  <svg class="divider" viewBox="0 0 1440 70" preserveAspectRatio="none" aria-hidden="true"><path class="fill-purple" d="M0,40 C260,78 520,6 760,38 C980,66 1220,8 1440,44 L1440,0 L0,0 Z"/></svg>
+  <span class="ghost" aria-hidden="true">CRICKET</span>
+  <div class="decos" aria-hidden="true">
+    <span class="deco" data-spd=".2" style="left:6%;top:14%">✦</span>
+    <span class="deco deco-ring sm" data-spd=".11" style="right:6%;top:20%"></span>
+    <span class="deco" data-spd=".15" style="right:11%;bottom:12%">✕</span>
+    <span class="deco deco-ring" data-spd=".08" style="left:11%;bottom:18%"></span>
+  </div>
+  <div class="world-inner">
+    <div class="world-info">
+      <span class="sticker reveal">🏏 BACKYARD ASHES · PITCH READY</span>
+      <h2 id="cricket-title" class="reveal" style="--d:.06s">Cricket</h2>
+      <p class="world-desc reveal" style="--d:.12s">Take guard in the lounge room. Swing your phone like a bat and smash sixes over the sofa — two overs of pure backyard chaos.</p>
+      <ul class="specs reveal" style="--d:.18s">
+        <li class="spec">1–2 PLAYERS</li>
+        <li class="spec">BAT SWING</li>
+        <li class="spec">2 OVERS</li>
+      </ul>
+      <a class="cta reveal" style="--d:.24s" href="cricket.html" data-wipe="#ff5a5f">Take guard <span aria-hidden="true">→</span></a>
+    </div>
+    <div class="world-art reveal" style="--d:.15s">
+      <div class="scrub"><div class="float-wrap">
+      <div class="polaroid polaroid-cricket">
+        <div class="scene">
+          <svg viewBox="0 0 360 270" aria-hidden="true">
+            <rect width="360" height="270" fill="#ffe9d8"/>
+            <circle cx="318" cy="42" r="17" fill="var(--sun)" stroke="var(--ink)" stroke-width="4"/>
+            <circle cx="44" cy="52" r="8" fill="var(--sky)" opacity=".7"/>
+            <ellipse cx="180" cy="238" rx="238" ry="118" fill="#6fd98f" stroke="var(--ink)" stroke-width="5"/>
+            <polygon points="148,92 212,92 228,256 132,256" fill="#ecd29b" stroke="var(--ink)" stroke-width="5" stroke-linejoin="round"/>
+            <path d="M152,112 H208" stroke="#fff" stroke-width="3" opacity=".9"/>
+            <path d="M140,238 H220" stroke="#fff" stroke-width="3" opacity=".9"/>
+            <g>
+              <rect x="163" y="56" width="7" height="38" rx="3" fill="#f6e3b5" stroke="var(--ink)" stroke-width="3.5"/>
+              <rect x="176" y="56" width="7" height="38" rx="3" fill="#f6e3b5" stroke="var(--ink)" stroke-width="3.5"/>
+              <rect class="stump-leg" x="189" y="56" width="7" height="38" rx="3" fill="#f6e3b5" stroke="var(--ink)" stroke-width="3.5"/>
+              <rect class="bail bail-a" x="164" y="49" width="15" height="5" rx="2.5" fill="var(--sun)" stroke="var(--ink)" stroke-width="3"/>
+              <rect class="bail bail-b" x="180" y="49" width="15" height="5" rx="2.5" fill="var(--sun)" stroke="var(--ink)" stroke-width="3"/>
+            </g>
+            <g transform="translate(258,200) rotate(40)"><g class="bat-in">
+              <rect x="-4.5" y="-86" width="9" height="30" rx="4.5" fill="var(--ink)"/>
+              <rect x="-12" y="-58" width="24" height="62" rx="9" fill="#f0d6a0" stroke="var(--ink)" stroke-width="5"/>
+              <path d="M0,-48 V-6" stroke="#d9b97f" stroke-width="3"/>
+            </g></g>
+            <path d="M96,206 Q118,118 176,92" stroke="var(--ink)" stroke-width="4" stroke-dasharray="1 12" stroke-linecap="round" fill="none" opacity=".7"/>
+            <g transform="translate(96,206)"><g class="cr-ball">
+              <circle r="14" fill="var(--coral)" stroke="var(--ink)" stroke-width="4.5"/>
+              <path d="M-9,-9 Q3,0 -9,9" stroke="#fff" stroke-width="2.5" fill="none" stroke-dasharray="4 3"/>
+            </g></g>
+            <g transform="translate(106,58)"><g class="burst burst-cricket">
+              <g transform="scale(1.35,1.1)"><use href="#starshape"/></g>
+              <text y="10" text-anchor="middle" class="burst-text">SIX!</text>
+            </g></g>
+          </svg>
+        </div>
+        <p class="plate">Hover for a six! 🏏</p>
+      </div>
+      </div></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ GOLF ============ -->
+<section class="world world-golf" id="golf" aria-labelledby="golf-title">
+  <svg class="divider" viewBox="0 0 1440 70" preserveAspectRatio="none" aria-hidden="true"><path class="fill-coral" d="M0,40 C260,78 520,6 760,38 C980,66 1220,8 1440,44 L1440,0 L0,0 Z"/></svg>
+  <span class="ghost" aria-hidden="true">GOLF</span>
+  <div class="decos" aria-hidden="true">
+    <span class="deco deco-ring sm" data-spd=".13" style="left:7%;top:18%"></span>
+    <span class="deco" data-spd=".21" style="right:8%;top:12%">✦</span>
+    <span class="deco" data-spd=".1" style="left:10%;bottom:14%">✕</span>
+    <span class="deco deco-ring" data-spd=".17" style="right:12%;bottom:20%"></span>
+  </div>
+  <div class="world-inner">
+    <div class="world-info">
+      <span class="sticker reveal">⛳ PAR 3 · SUNNY WITH A CHANCE OF BIRDIES</span>
+      <h2 id="golf-title" class="reveal" style="--d:.06s">Golf</h2>
+      <p class="world-desc reveal" style="--d:.12s">Tee up on the telly. A gentle phone swing putts, a big one drives. Mind the clouds — they're just for show.</p>
+      <ul class="specs reveal" style="--d:.18s">
+        <li class="spec">1–4 PLAYERS</li>
+        <li class="spec">FULL SWING</li>
+        <li class="spec">9 HOLES</li>
+      </ul>
+      <a class="cta reveal" style="--d:.24s" href="golf.html" data-wipe="#3db7ff">Walk to the tee <span aria-hidden="true">→</span></a>
+    </div>
+    <div class="world-art reveal" style="--d:.15s">
+      <div class="scrub"><div class="float-wrap">
+      <div class="polaroid polaroid-golf">
+        <div class="scene">
+          <svg viewBox="0 0 360 270" aria-hidden="true">
+            <rect width="360" height="270" fill="#c4e7ff"/>
+            <g transform="translate(52,52)"><g class="sunny">
+              <circle r="20" fill="var(--sun)" stroke="var(--ink)" stroke-width="4.5"/>
+              <g stroke="var(--ink)" stroke-width="4" stroke-linecap="round">
+                <path d="M0,-30 V-38"/><path d="M21,-21 L27,-27"/><path d="M30,0 H38"/><path d="M21,21 L27,27"/>
+                <path d="M0,30 V38"/><path d="M-21,21 L-27,27"/><path d="M-30,0 H-38"/><path d="M-21,-21 L-27,-27"/>
+              </g>
+            </g></g>
+            <path class="cloud cloud-1" fill="#fff" stroke="var(--ink)" stroke-width="4" stroke-linejoin="round"
+              d="M198,70 Q188,70 188,60 Q188,50 200,50 Q202,38 216,38 Q228,29 240,38 Q254,35 256,47 Q270,47 270,59 Q270,70 258,70 Z"/>
+            <path class="cloud cloud-2" fill="#fff" stroke="var(--ink)" stroke-width="4" stroke-linejoin="round" opacity=".92"
+              d="M102,110 Q94,110 94,102 Q94,95 102,95 Q104,85 115,85 Q124,78 133,85 Q143,84 144,93 Q152,93 152,101 Q152,110 143,110 Z"/>
+            <path d="M0,196 Q80,158 170,188 T360,184 L360,270 L0,270 Z" fill="#5fd584" stroke="var(--ink)" stroke-width="5"/>
+            <path d="M0,232 Q120,200 250,228 T360,222 L360,270 L0,270 Z" fill="#3eb863" stroke="var(--ink)" stroke-width="5"/>
+            <ellipse cx="284" cy="216" rx="15" ry="5.5" fill="var(--ink)"/>
+            <path d="M284,214 V138" stroke="var(--ink)" stroke-width="5" stroke-linecap="round"/>
+            <g transform="translate(284,138)"><polygon class="pennant" points="2,0 44,12 2,24" fill="var(--coral)" stroke="var(--ink)" stroke-width="4" stroke-linejoin="round"/></g>
+            <path d="M70,212 Q176,66 284,206" stroke="var(--ink)" stroke-width="4" stroke-dasharray="1 12" stroke-linecap="round" fill="none" opacity=".65"/>
+            <path d="M62,224 h16 l-5,11 h-6 Z" fill="#e8c98f" stroke="var(--ink)" stroke-width="3.5" stroke-linejoin="round"/>
+            <circle class="gf-ball" r="10" fill="#fff" stroke="var(--ink)" stroke-width="4"/>
+            <g transform="translate(284,104)"><g class="burst burst-golf">
+              <g transform="scale(1.05)"><use href="#starshape"/></g>
+              <text y="10" text-anchor="middle" class="burst-text">IN!</text>
+            </g></g>
+          </svg>
+        </div>
+        <p class="plate">Hover for a hole-in-one! ⛳</p>
+      </div>
+      </div></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ HOW IT WORKS ============ -->
+<section class="how" id="how" aria-labelledby="how-title">
+  <svg class="divider" viewBox="0 0 1440 70" preserveAspectRatio="none" aria-hidden="true"><path class="fill-sky" d="M0,40 C260,78 520,6 760,38 C980,66 1220,8 1440,44 L1440,0 L0,0 Z"/></svg>
+  <div class="how-inner">
+    <h2 id="how-title" class="reveal">From couch to crease in twenty seconds!</h2>
+    <ol class="steps">
+      <li class="step reveal" style="--d:.05s">
+        <span class="num num-purple">1</span>
+        <h3>Open on the big screen</h3>
+        <p>Point any laptop or TV browser at a game — the stadium loads instantly.</p>
+      </li>
+      <li class="step reveal" style="--d:.15s">
+        <span class="num num-coral">2</span>
+        <h3>Scan with your phone</h3>
+        <p>A QR code pops up. One scan and your phone becomes the controller.</p>
+      </li>
+      <li class="step reveal" style="--d:.25s">
+        <span class="num num-sky">3</span>
+        <h3>Swing!</h3>
+        <p>Bowl, bat or drive — your real swing powers the shot.</p>
+      </li>
+    </ol>
+  </div>
+</section>
+</main>
+
+<!-- ============ FOOTER ============ -->
+<footer class="footer">
+  <svg class="divider" viewBox="0 0 1440 70" preserveAspectRatio="none" aria-hidden="true"><path class="fill-sun" d="M0,40 C260,78 520,6 760,38 C980,66 1220,8 1440,44 L1440,0 L0,0 Z"/></svg>
+  <div class="footer-inner">
+    <a class="logo" href="#top">
+      <span class="l1">S</span><span class="l2">w</span><span class="l3">i</span><span class="l4">n</span><span class="l5">g</span><span class="l6">&nbsp;</span><span class="l7">S</span><span class="l1">p</span><span class="l2">o</span><span class="l3">r</span><span class="l4">t</span><span class="l5">s</span>
+    </a>
+    <p class="tagline">Phones in, remotes down.</p>
+    <p class="fineprint">© 2026 Swing Sports · Bowling · Cricket · Golf — built for big screens and quick swings.</p>
+  </div>
+</footer>
+
+<div id="rollball" aria-hidden="true">
+  <svg viewBox="0 0 30 30"><circle cx="15" cy="15" r="12.5" fill="var(--purple)" stroke="var(--ink)" stroke-width="3"/><circle cx="11" cy="11" r="1.8" fill="var(--ink)"/><circle cx="17" cy="9" r="1.8" fill="var(--ink)"/><circle cx="19" cy="15" r="1.8" fill="var(--ink)"/></svg>
+</div>
+<div id="wipe" aria-hidden="true"></div>
+
+
+<script>
+(function(){
+  'use strict';
+  var reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var wipe = document.getElementById('wipe');
+  var arriving = sessionStorage.getItem('swingwipe');
+
+  /* ---------- preloader (failsafe: can never trap the user) ---------- */
+  function ready(){
+    if (document.body.classList.contains('ready')) return;
+    document.body.classList.add('ready');
+    var l = document.getElementById('loader');
+    if (l) setTimeout(function(){ l.remove(); }, 400);
+    /* once the word pop-in is done, hand the headline over to jelly hovers */
+    setTimeout(function(){
+      var h = document.querySelector('.hero h1');
+      if (h) h.classList.add('hw-done');
+    }, 2100);
+  }
+  if (reduced || arriving) ready();
+  else { setTimeout(ready, 1000); setTimeout(ready, 1800); }
+
+  /* ---------- arrival wipe (reverse of the wipe that left a game page) ---------- */
+  function coverScale(x, y){
+    var R = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));
+    return (R * 2) / 12 * 1.1;
+  }
+  if (arriving){
+    sessionStorage.removeItem('swingwipe');
+    if (!reduced){
+      var cx = innerWidth / 2, cy = innerHeight / 2;
+      wipe.style.background = arriving;
+      wipe.style.left = cx + 'px'; wipe.style.top = cy + 'px';
+      wipe.style.transition = 'none';
+      wipe.style.transform = 'translate(-50%,-50%) scale(' + coverScale(cx, cy) + ')';
+      wipe.getBoundingClientRect();
+      requestAnimationFrame(function(){
+        wipe.style.transition = 'transform .55s cubic-bezier(.55,0,.5,1)';
+        wipe.style.transform = 'translate(-50%,-50%) scale(0)';
+      });
+    }
+  }
+
+  /* ---------- departure wipe on game CTAs ---------- */
+  document.querySelectorAll('a[data-wipe]').forEach(function(a){
+    a.addEventListener('click', function(e){
+      if (reduced) return;                       /* plain navigation */
+      if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      e.preventDefault();
+      var x = e.clientX || innerWidth / 2, y = e.clientY || innerHeight / 2;
+      sessionStorage.setItem('swingwipe', a.dataset.wipe);
+      wipe.style.background = a.dataset.wipe;
+      wipe.style.left = x + 'px'; wipe.style.top = y + 'px';
+      wipe.style.transition = 'none';
+      wipe.style.transform = 'translate(-50%,-50%) scale(0)';
+      wipe.getBoundingClientRect();
+      wipe.style.transition = 'transform .55s cubic-bezier(.5,.05,.45,1)';
+      wipe.style.transform = 'translate(-50%,-50%) scale(' + coverScale(x, y) + ')';
+      setTimeout(function(){ location.href = a.getAttribute('href'); }, 570);
+    });
+  });
+
+  /* bfcache restore: clear any leftover overlay state */
+  addEventListener('pageshow', function(e){
+    if (e.persisted){
+      wipe.style.transition = 'none';
+      wipe.style.transform = 'translate(-50%,-50%) scale(0)';
+      ready();
+    }
+  });
+
+  /* ---------- scroll reveals ---------- */
+  var reveals = document.querySelectorAll('.reveal');
+  if (reduced || !('IntersectionObserver' in window)){
+    reveals.forEach(function(el){ el.classList.add('in'); });
+  } else {
+    var io = new IntersectionObserver(function(entries){
+      entries.forEach(function(en){
+        if (en.isIntersecting){ en.target.classList.add('in'); io.unobserve(en.target); }
+      });
+    }, { threshold: .18, rootMargin: '0px 0px -8% 0px' });
+    reveals.forEach(function(el){ io.observe(el); });
+  }
+
+  /* ---------- hero flight ball (follows the dotted SVG path) ---------- */
+  var fp = document.getElementById('flight'), fb = document.getElementById('flightBall');
+  if (fp && fb && !reduced){
+    var L = fp.getTotalLength(), t0 = performance.now();
+    var DUR = 2400, HOLD = 600;
+    (function fly(now){
+      var c = (now - t0) % (DUR + HOLD);
+      var p = c < DUR ? c / DUR : 1;
+      p = p < .5 ? 2 * p * p : 1 - Math.pow(-2 * p + 2, 2) / 2;   /* ease in-out */
+      var pt = fp.getPointAtLength(p * L);
+      fb.setAttribute('transform', 'translate(' + pt.x.toFixed(1) + ',' + pt.y.toFixed(1) + ')');
+      fb.setAttribute('opacity', c > DUR ? '0' : '1');
+      requestAnimationFrame(fly);
+    })(t0);
+  }
+
+  /* ---------- confetti field behind the hero ---------- */
+  var cv = document.getElementById('confetti');
+  if (cv && !reduced){
+    var ctx = cv.getContext('2d');
+    var COLORS = ['#7c5cf0', '#ff5a5f', '#3db7ff', '#ffc93c', '#4ecb71'];
+    var hero = document.querySelector('.hero');
+    var W = 0, H = 0, mx = 0;
+    function size(){
+      var dpr = Math.min(devicePixelRatio || 1, 2);
+      W = hero.clientWidth; H = hero.clientHeight;
+      cv.width = W * dpr; cv.height = H * dpr;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+    size();
+    addEventListener('resize', size);
+    var shapes = [];
+    for (var i = 0; i < 60; i++){
+      shapes.push({
+        x: Math.random(), y: Math.random(),
+        s: 5 + Math.random() * 9, t: i % 4, c: COLORS[i % 5],
+        v: 0.00035 + Math.random() * 0.0008,
+        amp: 8 + Math.random() * 22, ph: Math.random() * 6.28,
+        sp: 0.3 + Math.random() * 0.7, d: 0.35 + Math.random() * 0.65,
+        r: Math.random() * 3.14
+      });
+    }
+    addEventListener('pointermove', function(e){ mx = (e.clientX / innerWidth - .5) * 2; }, { passive: true });
+    var running = true, raf = 0;
+    new IntersectionObserver(function(es){
+      running = es[0].isIntersecting;
+      if (running && !raf) raf = requestAnimationFrame(draw);
+    }).observe(hero);
+    function draw(now){
+      raf = 0;
+      if (!running) return;
+      ctx.clearRect(0, 0, W, H);
+      var t = now / 1000;
+      ctx.globalAlpha = .55;
+      for (var j = 0; j < shapes.length; j++){
+        var sh = shapes[j];
+        sh.y -= sh.v;
+        if (sh.y < -.05){ sh.y = 1.05; sh.x = Math.random(); }
+        var x = sh.x * W + Math.sin(t * sh.sp + sh.ph) * sh.amp + mx * 26 * sh.d;
+        var y = sh.y * H;
+        ctx.fillStyle = sh.c; ctx.strokeStyle = sh.c;
+        if (sh.t === 0){ ctx.beginPath(); ctx.arc(x, y, sh.s / 1.7, 0, 7); ctx.fill(); }
+        else if (sh.t === 1){ ctx.save(); ctx.translate(x, y); ctx.rotate(sh.r + t * .4); ctx.fillRect(-sh.s / 2, -sh.s / 2, sh.s, sh.s); ctx.restore(); }
+        else if (sh.t === 2){ ctx.save(); ctx.translate(x, y); ctx.rotate(sh.r); ctx.lineWidth = 3; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(-sh.s / 2, 0); ctx.lineTo(sh.s / 2, 0); ctx.moveTo(0, -sh.s / 2); ctx.lineTo(0, sh.s / 2); ctx.stroke(); ctx.restore(); }
+        else { ctx.save(); ctx.translate(x, y); ctx.rotate(sh.r + t * .3); ctx.beginPath(); ctx.moveTo(0, -sh.s / 1.5); ctx.lineTo(sh.s / 1.5, sh.s / 1.5); ctx.lineTo(-sh.s / 1.5, sh.s / 1.5); ctx.closePath(); ctx.fill(); ctx.restore(); }
+      }
+      ctx.globalAlpha = 1;
+      raf = requestAnimationFrame(draw);
+    }
+    raf = requestAnimationFrame(draw);
+  }
+
+
+
+  /* ---------- kinetic scroll engine ---------- */
+  if (!reduced){
+    var lerpK = function(a, b, t){ return a + (b - a) * t; };
+    var clampK = function(v, lo, hi){ return Math.max(lo, Math.min(hi, v)); };
+    var heroK = document.querySelector('.hero');
+    var heroArt = document.querySelector('.hero-art');
+    var heroCopy = document.querySelector('.hero-copy');
+    var tickerK = document.querySelector('.ticker');
+    var trackK = document.querySelector('.ticker-track');
+    var ghostsK = [].slice.call(document.querySelectorAll('.ghost'));
+    var decosK = [].slice.call(document.querySelectorAll('.deco'));
+    var scrubsK = [].slice.call(document.querySelectorAll('.scrub'));
+    var ballK = document.getElementById('rollball');
+    var lastYK = scrollY, svK = 0, tkxK = 0, halfK = 0, docHK = 0;
+    if (trackK) trackK.style.animation = 'none';
+    ghostsK.forEach(function(g){ g._sec = g.closest('.world'); });
+    decosK.forEach(function(d){ d._sec = d.closest('.world'); });
+    function measureK(){
+      halfK = trackK ? trackK.scrollWidth / 2 : 0;
+      docHK = document.documentElement.scrollHeight - innerHeight;
+    }
+    measureK();
+    addEventListener('resize', measureK);
+    addEventListener('load', measureK);
+    (function frameK(){
+      var y = scrollY, vh = innerHeight, i, el, r, q, dir;
+      svK = lerpK(svK, y - lastYK, .12); lastYK = y;
+      /* hero: the TV scene tilts back and recedes as you scroll (3D scrub) */
+      if (heroArt && y < vh * 1.2){
+        var hp = clampK(y / (heroK.offsetHeight * .9), 0, 1);
+        heroArt.style.transform = 'rotate(1.2deg) translateY(' + (hp * 80).toFixed(1) +
+          'px) rotateX(' + (hp * 24).toFixed(2) + 'deg) scale(' + (1 - hp * .14).toFixed(3) + ')';
+        heroArt.style.opacity = (1 - hp * .5).toFixed(2);
+        heroCopy.style.transform = 'translateY(' + (hp * 46).toFixed(1) + 'px)';
+      }
+      /* ticker: marquee speeds up and skews with scroll velocity */
+      if (trackK && halfK){
+        tkxK -= 1.2 + Math.min(Math.abs(svK) * .55, 11);
+        if (tkxK <= -halfK) tkxK += halfK;
+        trackK.style.transform = 'translateX(' + tkxK.toFixed(1) + 'px)';
+        tickerK.style.transform = 'rotate(-1.4deg) scale(1.02) skewX(' +
+          clampK(-svK * .45, -7, 7).toFixed(2) + 'deg)';
+      }
+      /* giant ghost titles slide behind each world */
+      for (i = 0; i < ghostsK.length; i++){
+        el = ghostsK[i]; r = el._sec.getBoundingClientRect();
+        if (r.bottom < -80 || r.top > vh + 80) continue;
+        q = clampK((vh / 2 - (r.top + r.height / 2)) / vh, -1, 1);
+        dir = i % 2 ? -1 : 1;
+        el.style.transform = 'translate(-50%,-50%) translateX(' + (q * dir * 190).toFixed(1) +
+          'px) rotate(' + (q * dir * 4).toFixed(2) + 'deg)';
+      }
+      /* polaroids swivel in 3D as they cross the viewport */
+      for (i = 0; i < scrubsK.length; i++){
+        el = scrubsK[i]; r = el.getBoundingClientRect();
+        if (r.bottom < -80 || r.top > vh + 80) continue;
+        q = clampK((vh * .55 - (r.top + r.height / 2)) / (vh * .85), -1, 1);
+        dir = i % 2 ? -1 : 1;
+        el.style.transform = 'rotateY(' + (-q * dir * 16).toFixed(2) + 'deg) rotateX(' +
+          (q * 5).toFixed(2) + 'deg) translateY(' + (q * -14).toFixed(1) + 'px)';
+      }
+      /* parallax deco shapes */
+      for (i = 0; i < decosK.length; i++){
+        el = decosK[i]; r = el._sec.getBoundingClientRect();
+        if (r.bottom < -80 || r.top > vh + 80) continue;
+        q = (vh / 2 - (r.top + r.height / 2)) / vh;
+        var spd = parseFloat(el.dataset.spd || '.1');
+        el.style.transform = 'translateY(' + (q * spd * 420).toFixed(1) + 'px) rotate(' +
+          (q * spd * 160).toFixed(1) + 'deg)';
+      }
+      /* progress ball rolls along the bottom edge */
+      if (ballK && docHK > 0){
+        var bx = clampK(y / docHK, 0, 1) * (innerWidth - 46);
+        ballK.style.transform = 'translateX(' + bx.toFixed(1) + 'px) rotate(' + (bx * 3.8).toFixed(1) + 'deg)';
+      }
+      requestAnimationFrame(frameK);
+    })();
+  }
+
+  /* ---------- 3D pointer tilt + magnetic buttons (fine pointers) ---------- */
+  if (matchMedia('(pointer: fine)').matches && !reduced){
+    var addTilt = function(el, max, shadow){
+      var rx = 0, ry = 0, trx = 0, try_ = 0, raf = 0, over = false;
+      function loop(){
+        raf = 0;
+        rx += (trx - rx) * .2; ry += (try_ - ry) * .2;
+        el.style.setProperty('--rx', rx.toFixed(2) + 'deg');
+        el.style.setProperty('--ry', ry.toFixed(2) + 'deg');
+        if (shadow) el.style.boxShadow = (-ry * 1.1).toFixed(1) + 'px ' + (10 + rx * .9).toFixed(1) + 'px 0 var(--ink)';
+        if (over || Math.abs(trx - rx) > .05 || Math.abs(try_ - ry) > .05) raf = requestAnimationFrame(loop);
+      }
+      el.addEventListener('pointermove', function(e){
+        var r = el.getBoundingClientRect();
+        try_ = ((e.clientX - r.left) / r.width - .5) * 2 * max;
+        trx = -((e.clientY - r.top) / r.height - .5) * 2 * max;
+        over = true;
+        if (!raf) raf = requestAnimationFrame(loop);
+      });
+      el.addEventListener('pointerleave', function(){
+        trx = 0; try_ = 0; over = false;
+        if (!raf) raf = requestAnimationFrame(loop);
+      });
+    };
+    document.querySelectorAll('.polaroid').forEach(function(p){ addTilt(p, 9, true); });
+    document.querySelectorAll('.step').forEach(function(s){ addTilt(s, 6, false); });
+    document.querySelectorAll('.btn, .cta, .nav-cta').forEach(function(b){
+      b.addEventListener('pointermove', function(e){
+        var r = b.getBoundingClientRect();
+        var dx = (e.clientX - r.left - r.width / 2) * .16;
+        var dy = (e.clientY - r.top - r.height / 2) * .22;
+        b.style.transform = 'translate(' + dx.toFixed(1) + 'px,' + (dy - 3).toFixed(1) + 'px)';
+      });
+      b.addEventListener('pointerleave', function(){ b.style.transform = ''; });
+    });
+  }
+
+  /* ---------- tap = hover payoff on touch ---------- */
+  document.querySelectorAll('.polaroid').forEach(function(p){
+    p.addEventListener('click', function(){
+      if (p.classList.contains('play')) return;
+      p.classList.add('play');
+      setTimeout(function(){ p.classList.remove('play'); }, 1900);
+    });
+  });
+})();
+</script>
+</body>
 </html>

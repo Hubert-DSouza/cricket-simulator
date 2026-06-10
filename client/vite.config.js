@@ -19,5 +19,13 @@ export default defineConfig({
         ws: true
       }
     }
+  },
+  build: {
+    rollupOptions: {
+      input: {
+        main: './index.html',
+        cricket: './cricket.html'
+      }
+    }
   }
 })

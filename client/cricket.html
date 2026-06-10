@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ccircle cx='50' cy='50' r='40' fill='%237c5cf0' stroke='%232d2440' stroke-width='9'/%3E%3Ccircle cx='38' cy='40' r='6' fill='%232d2440'/%3E%3Ccircle cx='55' cy='32' r='6' fill='%232d2440'/%3E%3Ccircle cx='60' cy='50' r='6' fill='%232d2440'/%3E%3C/svg%3E" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <meta name="description" content="Immersive first-person 3D cricket batting simulator powered by smartphone motion controls and WebSockets." />
+    <meta name="theme-color" content="#fff6e8" />
+    <title>Swing Sports — Cricket</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@700;800&family=Nunito:wght@500;600;700;800&display=swap" rel="stylesheet">
+    <style>
+      /* ============ TOKENS ============ */
+      :root{
+        --cream:#fff6e8; --ink:#2d2440;
+        --purple:#7c5cf0; --coral:#ff5a5f; --sky:#3db7ff;
+        --sun:#ffc93c; --green:#4ecb71;
+      }
+      *{box-sizing:border-box;margin:0;padding:0}
+      html{scroll-behavior:smooth}
+      html,body{overflow-x:clip}
+      body{
+        font-family:'Nunito',sans-serif;font-weight:600;
+        background:var(--cream);color:var(--ink);line-height:1.5;
+      }
+      h1,h2,h3{font-family:'Baloo 2',sans-serif;font-weight:800;line-height:1.05}
+      ::selection{background:var(--sun);color:var(--ink)}
+
+      /* ============ PRELOADER ============ */
+      #loader{position:fixed;inset:0;z-index:500;background:var(--cream);
+        display:flex;flex-direction:column;align-items:center;justify-content:center;gap:30px}
+      .loader-balls{display:flex;gap:16px}
+      .lball{width:28px;height:28px;border-radius:50%;border:3px solid var(--ink);
+        box-shadow:0 4px 0 var(--ink);animation:juggle .72s ease-in-out infinite}
+      .lball:nth-child(1){background:var(--purple)}
+      .lball:nth-child(2){background:var(--coral);animation-delay:.14s}
+      .lball:nth-child(3){background:var(--sky);animation-delay:.28s}
+      @keyframes juggle{
+        0%,100%{transform:translateY(0) scale(1.15,.85)}
+        40%{transform:translateY(-30px) scale(.92,1.1)}
+        70%{transform:translateY(-4px) scale(1,1)}
+      }
+      .loader-word{display:flex;font-family:'Baloo 2',sans-serif;font-weight:800;font-size:2.2rem;letter-spacing:2px}
+      .loader-word span{display:inline-block;animation:letterpop .5s cubic-bezier(.2,1.5,.35,1) both;
+        animation-delay:calc(var(--i)*60ms + .1s)}
+      @keyframes letterpop{from{opacity:0;transform:translateY(22px) scale(.4) rotate(-8deg)}}
+      body.ready #loader{opacity:0;visibility:hidden;transition:opacity .3s,visibility .3s}
+
+      .l1, .l2, .l3, .l4, .l5, .l6, .l7{color:var(--ink)}
+
+
+
+      /* ============ PAGE WIPE ============ */
+      #wipe{position:fixed;left:50%;top:50%;z-index:400;width:12px;height:12px;border-radius:50%;
+        background:var(--purple);transform:translate(-50%,-50%) scale(0);pointer-events:none}
+
+      /* ============ REDUCED MOTION ============ */
+      @media (prefers-reduced-motion: reduce){
+        *,*::before,*::after{animation:none !important;transition:none !important}
+        #loader{display:none}
+
+      }
+    </style>
+  </head>
+  <body>
+    <!-- ============ PRELOADER ============ -->
+    <div id="loader" aria-hidden="true">
+      <div class="loader-balls"><span class="lball"></span><span class="lball"></span><span class="lball"></span></div>
+      <div class="loader-word">
+        <span class="l1" style="--i:0">S</span><span class="l2" style="--i:1">w</span><span class="l3" style="--i:2">i</span><span class="l4" style="--i:3">n</span><span class="l5" style="--i:4">g</span><span class="l6" style="--i:5">&nbsp;</span><span class="l7" style="--i:6">S</span><span class="l1" style="--i:7">p</span><span class="l2" style="--i:8">o</span><span class="l3" style="--i:9">r</span><span class="l4" style="--i:10">t</span><span class="l5" style="--i:11">s</span>
+      </div>
+    </div>
+
+    <div id="root"></div>
+
+    <div id="wipe" aria-hidden="true"></div>
+
+
+    <script>
+      (function(){
+        'use strict';
+        var reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+        var wipe = document.getElementById('wipe');
+        var arriving = sessionStorage.getItem('swingwipe');
+
+        /* ---------- preloader (failsafe: can never trap the user) ---------- */
+        function ready(){
+          if (document.body.classList.contains('ready')) return;
+          document.body.classList.add('ready');
+          var l = document.getElementById('loader');
+          if (l) setTimeout(function(){ l.remove(); }, 400);
+        }
+        if (reduced || arriving) ready();
+        else {
+          window.addEventListener('load', ready);
+          setTimeout(ready, 1500);
+        }
+
+        /* ---------- arrival wipe ---------- */
+        function coverScale(x, y){
+          var R = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));
+          return (R * 2) / 12 * 1.1;
+        }
+        if (arriving){
+          sessionStorage.removeItem('swingwipe');
+          if (!reduced){
+            var cx = innerWidth / 2, cy = innerHeight / 2;
+            wipe.style.background = arriving;
+            wipe.style.left = cx + 'px'; wipe.style.top = cy + 'px';
+            wipe.style.transition = 'none';
+            wipe.style.transform = 'translate(-50%,-50%) scale(' + coverScale(cx, cy) + ')';
+            wipe.getBoundingClientRect();
+            requestAnimationFrame(function(){
+              wipe.style.transition = 'transform .55s cubic-bezier(.55,0,.5,1)';
+              wipe.style.transform = 'translate(-50%,-50%) scale(0)';
+            });
+          }
+        }
+
+
+      })();
+    </script>
+    <script type="module" src="/src/main.jsx"></script>
+  </body>
+</html>

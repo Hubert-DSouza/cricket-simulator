@@ -1,10 +1,20 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
+import { io } from 'socket.io-client';
 import GameScreen from './components/GameScreen';
 import ControllerScreen from './components/ControllerScreen';
+import LandingPage from './components/LandingPage';
+import MainMenu from './components/MainMenu';
 
 function App() {
   const [isMobile, setIsMobile] = useState(false);
   const [roomCode, setRoomCode] = useState('');
+  const [localIp, setLocalIp] = useState('');
+  const [view, setView] = useState('landing'); // 'landing', 'menu', or 'game'
+  const [socket, setSocket] = useState(null);
+  const [controllerConnected, setControllerConnected] = useState(false);
+  const [gameModeConfig, setGameModeConfig] = useState(null);
+
+  const [playerName, setPlayerName] = useState('GUEST');
 
   useEffect(() => {
     // Detect mobile device
@@ -28,12 +38,80 @@ function App() {
     return () => window.removeEventListener('resize', checkDevice);
   }, []);
 
+  // Initialize socket at the root level if not mobile
+  useEffect(() => {
+    if (isMobile) return;
+
+    const newSocket = io(window.location.origin, {
+      secure: true,
+      rejectUnauthorized: false
+    });
+    setSocket(newSocket);
+
+    newSocket.on('connect', () => {
+      newSocket.emit('create-room');
+    });
+
+    newSocket.on('room-created', ({ roomCode, localIp }) => {
+      setRoomCode(roomCode);
+      setLocalIp(localIp);
+    });
+
+    newSocket.on('controller-connected', () => {
+      setControllerConnected(true);
+      setView('menu'); // Auto-transition to main menu view on pairing!
+    });
+
+    newSocket.on('controller-disconnected', () => {
+      setControllerConnected(false);
+    });
+
+    return () => {
+      newSocket.disconnect();
+    };
+  }, [isMobile]);
+
+  // Compute pairing URL dynamically based on roomCode and localIp
+  const pairingUrl = roomCode ? (
+    localIp && (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')
+      ? `${window.location.protocol}//${localIp}:${window.location.port}/cricket.html?room=${roomCode}`
+      : `${window.location.origin}/cricket.html?room=${roomCode}`
+  ) : '';
+
   return (
     <div className="w-full h-full flex flex-col justify-center items-center">
       {isMobile ? (
         <ControllerScreen initialRoomCode={roomCode} />
+      ) : view === 'landing' ? (
+        <LandingPage 
+          onPlayNow={() => setView('menu')} 
+          roomCode={roomCode}
+          localIp={localIp}
+          pairingUrl={pairingUrl}
+          controllerConnected={controllerConnected}
+        />
+      ) : view === 'menu' ? (
+        <MainMenu 
+          onStartGame={(config) => {
+            setGameModeConfig(config);
+            setView('game');
+          }}
+          onBackToConnect={() => setView('landing')}
+          controllerConnected={controllerConnected}
+          playerName={playerName}
+          setPlayerName={setPlayerName}
+        />
       ) : (
-        <GameScreen />
+        <GameScreen 
+          socket={socket} 
+          initialRoomCode={roomCode}
+          initialLocalIp={localIp}
+          initialPairingUrl={pairingUrl}
+          initialControllerConnected={controllerConnected}
+          gameModeConfig={gameModeConfig}
+          onBackToMenu={() => setView('menu')}
+          playerName={playerName}
+        />
       )}
     </div>
   );
