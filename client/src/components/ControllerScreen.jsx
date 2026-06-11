@@ -37,10 +37,12 @@ function ControllerScreen({ initialRoomCode }) {
   const packetSendCountRef = useRef(0);
   const lastSendTimeRef = useRef(0);
 
-  const roleRef = useRef('host');
+  const roleRef = useRef(initialRole);
   useEffect(() => {
     roleRef.current = role;
   }, [role]);
+
+  const pairedDesktopIpRef = useRef(null);
 
   const peerConnectionRef = useRef(null);
   const dataChannelRef = useRef(null);
@@ -70,9 +72,13 @@ function ControllerScreen({ initialRoomCode }) {
       socket.emit('join-room', code, roleRef.current);
     });
 
-    socket.on('joined-successfully', () => {
+    socket.on('joined-successfully', (data) => {
       setStatus('connected');
       localStorage.setItem('lastRoomCode', code);
+      if (data && data.desktopIp) {
+        pairedDesktopIpRef.current = data.desktopIp;
+        console.log('Paired desktop IP resolved from server:', data.desktopIp);
+      }
 
       // Ping server every 2 seconds to measure end-to-end round trip latency
       if (localPingInterval) clearInterval(localPingInterval);
@@ -153,16 +159,16 @@ function ControllerScreen({ initialRoomCode }) {
           };
 
           let sdpObj = data.sdp;
-          const host = window.location.hostname;
-          const isLocal = host === 'localhost' || host === '127.0.0.1' || host.startsWith('192.168.') || host.startsWith('10.') || host.startsWith('172.');
+          const targetHost = pairedDesktopIpRef.current || window.location.hostname;
+          const isLocal = targetHost === 'localhost' || targetHost === '127.0.0.1' || targetHost.startsWith('192.168.') || targetHost.startsWith('10.') || targetHost.startsWith('172.');
 
           if (isLocal && sdpObj.sdp && sdpObj.sdp.includes('.local')) {
             const mdnsRegex = /[a-zA-Z0-9-]+\.local/g;
             sdpObj = {
               ...sdpObj,
-              sdp: sdpObj.sdp.replace(mdnsRegex, host)
+              sdp: sdpObj.sdp.replace(mdnsRegex, targetHost)
             };
-            console.log('Rewrote mDNS hostnames in SDP offer to:', host);
+            console.log('Rewrote mDNS hostnames in SDP offer to:', targetHost);
           }
 
           await pc.setRemoteDescription(new RTCSessionDescription(sdpObj));
@@ -186,18 +192,18 @@ function ControllerScreen({ initialRoomCode }) {
         } else if (data.candidate) {
           const pc = peerConnectionRef.current;
           let finalCandidate = data.candidate;
-          const host = window.location.hostname;
-          const isLocal = host === 'localhost' || host === '127.0.0.1' || host.startsWith('192.168.') || host.startsWith('10.') || host.startsWith('172.');
+          const targetHost = pairedDesktopIpRef.current || window.location.hostname;
+          const isLocal = targetHost === 'localhost' || targetHost === '127.0.0.1' || targetHost.startsWith('192.168.') || targetHost.startsWith('10.') || targetHost.startsWith('172.');
 
           if (isLocal && finalCandidate.candidate && finalCandidate.candidate.includes('.local')) {
             const parts = finalCandidate.candidate.split(' ');
             if (parts[4] && parts[4].endsWith('.local')) {
-              parts[4] = host;
+              parts[4] = targetHost;
               finalCandidate = {
                 ...finalCandidate,
                 candidate: parts.join(' ')
               };
-              console.log('Rewrote desktop candidate host to:', host);
+              console.log('Rewrote desktop candidate host to:', targetHost);
             }
           }
 
@@ -236,12 +242,28 @@ function ControllerScreen({ initialRoomCode }) {
       }
     });
 
+    socket.on('duel-ready-status', (readyStatus) => {
+      const isMeReady = (roleRef.current === 'host' || roleRef.current === 'playerA') ? (readyStatus.playerA || readyStatus.host) : (readyStatus.playerB || readyStatus.guest);
+      setIsReady(!!isMeReady);
+    });
+
     socket.on('duel-start', () => {
       setIsReady(true);
     });
 
     socket.on('duel-reset', () => {
       setIsReady(false);
+    });
+
+    socket.on('role-changed', ({ role, roomCode, desktopIp }) => {
+      setRole(role);
+      setRoomCode(roomCode);
+      if (desktopIp) {
+        pairedDesktopIpRef.current = desktopIp;
+        console.log(`Controller role updated dynamically: ${role} in room ${roomCode}, desktopIp: ${desktopIp}`);
+      } else {
+        console.log(`Controller role updated dynamically: ${role} in room ${roomCode}`);
+      }
     });
 
     socket.on('error-msg', (msg) => {
@@ -506,10 +528,7 @@ function ControllerScreen({ initialRoomCode }) {
           </div>
         ) : (
           <div className="flex flex-col gap-6 items-center justify-center w-full">
-            {/* Role Header */}
-            <div className="text-center font-bold text-xs uppercase tracking-widest p-2 border-2 border-black bg-white w-full shadow-[2px_2px_0px_var(--ink)]">
-              ROLE: <span className="font-black text-[var(--purple)]">{role === 'host' ? 'PLAYER 1 (HOST)' : 'PLAYER 2 (GUEST)'}</span>
-            </div>
+
 
             {/* Ready Toggle Button */}
             <button
@@ -517,7 +536,7 @@ function ControllerScreen({ initialRoomCode }) {
                 const nextReady = !isReady;
                 setIsReady(nextReady);
                 if (socketRef.current && socketRef.current.connected) {
-                  socketRef.current.emit('duel-ready', { role });
+                  socketRef.current.emit('duel-ready', { roomCode, role: roleRef.current, ready: nextReady });
                 }
               }}
               className="w-full py-4 text-lg font-black uppercase tracking-wider border-3 border-black shadow-[4px_4px_0px_var(--ink)] transition"

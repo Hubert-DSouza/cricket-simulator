@@ -61,6 +61,21 @@ export class CricketGame {
 
     this.audioCtx = null;
 
+    // ── Replica Mode (Duel RIGHT viewport) ─────────────────────────────────
+    // When true this instance NEVER runs collision/physics/scoring.
+    // It only renders the opponent's bat, driven by a 100ms interpolation buffer.
+    this.isReplica = false;
+    this.replicaBuffer   = [];   // [{ qx, qy, qz, qw, timestamp }, ...]
+    this.replicaRenderDelay = 100; // ms – how far behind we render
+    this._replicaQ0 = new THREE.Quaternion();
+    this._replicaQ1 = new THREE.Quaternion();
+
+    // Network FPS counter (updated by pushReplicaState)
+    this.networkFrameCount = 0;
+    this.networkFps = 0;
+    this._lastNetworkFpsTime = 0;
+    // ───────────────────────────────────────────────────────────────────────
+
     this.init();
   }
 
@@ -717,6 +732,90 @@ export class CricketGame {
     console.log(`Swing Speed Multiplier set to: ${multiplier}`);
   }
 
+  // ── Replica API ─────────────────────────────────────────────────────────
+
+  /**
+   * Called by GameScreen when a bat-state-update arrives from the server.
+   * Pushes {qx,qy,qz,qw,timestamp} into the interpolation buffer and trims
+   * old entries (> 500 ms behind current render target) to keep memory lean.
+   */
+  pushReplicaState(state) {
+    this.replicaBuffer.push(state);
+    const cutoff = Date.now() - 500;
+    while (this.replicaBuffer.length > 2 && this.replicaBuffer[0].timestamp < cutoff) {
+      this.replicaBuffer.shift();
+    }
+    // Network FPS accounting
+    this.networkFrameCount++;
+    const now = performance.now();
+    if (now - this._lastNetworkFpsTime >= 1000) {
+      this.networkFps = Math.round(
+        (this.networkFrameCount * 1000) / (now - this._lastNetworkFpsTime)
+      );
+      this.networkFrameCount = 0;
+      this._lastNetworkFpsTime = now;
+    }
+  }
+
+  /**
+   * Returns the current authoritative bat quaternion + metadata for
+   * transmission to the server (30 hz loop in GameScreen).
+   */
+  getBatState() {
+    if (!this.batGroup) return null;
+    const q = this.batGroup.quaternion;
+    return {
+      qx: q.x, qy: q.y, qz: q.z, qw: q.w,
+      swingState: this.swingSpeed > 2.5 ? 'swinging' : 'idle',
+      timestamp: Date.now()
+    };
+  }
+
+  /**
+   * Applies buffered interpolation so the replica bat renders 100 ms behind
+   * real-time. This prevents jitter from irregular network delivery.
+   * Called every frame from animate() when isReplica === true.
+   */
+  _applyReplicaInterpolation() {
+    const renderTime = Date.now() - this.replicaRenderDelay;
+    const buf = this.replicaBuffer;
+    if (buf.length === 0) return;
+
+    // Find the two bracket frames
+    let prev = null;
+    let next = null;
+    for (let i = 0; i < buf.length; i++) {
+      if (buf[i].timestamp <= renderTime) {
+        prev = buf[i];
+      } else {
+        next = buf[i];
+        break;
+      }
+    }
+
+    let targetQ;
+    if (prev && next) {
+      // Interpolate between prev and next
+      const t = (renderTime - prev.timestamp) / (next.timestamp - prev.timestamp);
+      this._replicaQ0.set(prev.qx, prev.qy, prev.qz, prev.qw);
+      this._replicaQ1.set(next.qx, next.qy, next.qz, next.qw);
+      targetQ = this._replicaQ0.slerp(this._replicaQ1, Math.max(0, Math.min(1, t)));
+    } else if (prev) {
+      // All frames are in the past – hold the most recent
+      this._replicaQ0.set(prev.qx, prev.qy, prev.qz, prev.qw);
+      targetQ = this._replicaQ0;
+    } else {
+      // All frames are in the future – hold the oldest
+      this._replicaQ0.set(buf[0].qx, buf[0].qy, buf[0].qz, buf[0].qw);
+      targetQ = this._replicaQ0;
+    }
+
+    // Apply smoothly (light slerp to avoid teleporting on sudden network bursts)
+    this.batGroup.quaternion.slerp(targetQ, 0.25);
+  }
+
+  // ────────────────────────────────────────────────────────────────────────
+
   calibrate(alpha, beta, gamma) {
     if (alpha === null || beta === null || gamma === null ||
         isNaN(alpha) || isNaN(beta) || isNaN(gamma)) {
@@ -789,7 +888,9 @@ export class CricketGame {
       const targetQCombined = new THREE.Quaternion().multiplyQuaternions(q_swing, q_twist);
 
       this.targetEuler.set(pitchAngle, twistAngle, swingAngle, 'YXZ');
-      this.targetQ.slerp(targetQCombined, 0.55); // Smooth network jitter with higher responsiveness
+      // Direct copy: animate()'s own slerp provides smooth visual tracking.
+      // Partial slerp here caused the bat to perpetually lag behind, creating jitter.
+      this.targetQ.copy(targetQCombined);
     }
   }
 
@@ -1211,9 +1312,14 @@ export class CricketGame {
     if (isNaN(this.prevTargetEuler.y)) this.prevTargetEuler.y = this.baseRotation.y;
     if (isNaN(this.prevTargetEuler.z)) this.prevTargetEuler.z = this.baseRotation.z;
 
-    // 1. Smoothly interpolate orientation to target (frame-rate independent slerp)
-    const slerpFactor = 1 - Math.exp(-15 * dt);
-    this.batGroup.quaternion.slerp(this.targetQ, slerpFactor);
+    // 1. Bat rotation — replica uses interpolation buffer; local uses direct slerp
+    if (this.isReplica) {
+      this._applyReplicaInterpolation();
+    } else {
+      // 1. Smoothly interpolate orientation to target (frame-rate independent slerp)
+      const slerpFactor = 1 - Math.exp(-15 * dt);
+      this.batGroup.quaternion.slerp(this.targetQ, slerpFactor);
+    }
 
     // 2. Calculate swing speed based on the change in the bat's actual quaternion
     const angleDiff = this.batGroup.quaternion.angleTo(this.prevBatQ);
@@ -1255,20 +1361,40 @@ export class CricketGame {
       this.batGroup.position.y += (0.05 - lowestY);
     }
 
-    // Ball physics
+    // Ball physics — replica instances have no authoritative physics
+    if (this.isReplica) {
+      // Still render bails / screen shake / camera for visual realism
+      // but skip all collision, scoring and flight physics
+      if (this.screenShake > 0.01) {
+        this.camera.position.x = this.cameraBasePos.x + (Math.random() - 0.5) * this.screenShake;
+        this.camera.position.y = this.cameraBasePos.y + (Math.random() - 0.5) * this.screenShake;
+        this.screenShake *= 0.88;
+      } else {
+        this.camera.position.x = this.cameraBasePos.x;
+        this.camera.position.y = this.cameraBasePos.y;
+        this.camera.position.z = this.cameraBasePos.z;
+      }
+      const lookTargetR = new THREE.Vector3(0, 0.1, 4.0);
+      lookTargetR.x += this.cameraLookOffsetX || 0;
+      this.camera.lookAt(lookTargetR);
+      this.renderer.render(this.scene, this.camera);
+      return;
+    }
+
+    // ── Authoritative ball physics (local game only) ──────────────────────
     if (this.ball && this.ballInFlight) {
       // Safety out-of-bounds and time limit checks to prevent soft-locks (NaN or out of range)
       // Since boundary distance is 50, safety limits should be wider (e.g. 65)
       this.ballFlightTime = (this.ballFlightTime || 0) + dt;
-      if (this.ballFlightTime > 6.0 || 
-          this.ball.position.z < -35 || 
-          this.ball.position.z > 35 || 
+      if (this.ballFlightTime > 6.0 ||
+          this.ball.position.z < -35 ||
+          this.ball.position.z > 35 ||
           Math.abs(this.ball.position.x) > 35 ||
           isNaN(this.ball.position.x)) {
         this.ballInFlight = false;
         this.ballFlightTime = 0;
         if (this.pitchMarker) this.pitchMarker.visible = false;
-        
+
         if (this.collisionDetected) {
           // Calculate runs based on final position
           const dX = this.ball.position.x;
@@ -1280,10 +1406,10 @@ export class CricketGame {
             runs = isSix ? 6 : 4;
           } else if (distance > 10) runs = 2;
           else if (distance > 4) runs = 1;
-          
+
           this.score += runs;
           this.runsLog.push(runs);
-          
+
           let statusStr = runs === 6 ? 'SIXER!' : runs === 4 ? 'FOUR!' : runs === 0 ? 'Dot Ball' : `${runs} Run${runs > 1 ? 's' : ''}`;
           this.onGameEvent('status', statusStr);
           this.onGameEvent('score', this.score);
