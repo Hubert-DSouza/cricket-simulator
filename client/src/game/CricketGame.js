@@ -205,31 +205,31 @@ export class CricketGame {
     // Striker Popping Crease (approx 1.22m from wickets, mapped to canvas Y coords)
     // Release is at bottom (Y=950), striker is at top (Y=70)
     pCtx.beginPath();
-    pCtx.moveTo(0, 840);
-    pCtx.lineTo(256, 840);
+    pCtx.moveTo(0, 890);
+    pCtx.lineTo(256, 890);
     pCtx.stroke();
 
     // Bowler Popping Crease
     pCtx.beginPath();
-    pCtx.moveTo(0, 184);
-    pCtx.lineTo(256, 184);
+    pCtx.moveTo(0, 134);
+    pCtx.lineTo(256, 134);
     pCtx.stroke();
 
     // Side return creases
     pCtx.lineWidth = 4;
     pCtx.beginPath();
-    pCtx.moveTo(48, 840);
+    pCtx.moveTo(48, 890);
     pCtx.lineTo(48, 950);
-    pCtx.moveTo(208, 840);
+    pCtx.moveTo(208, 890);
     pCtx.lineTo(208, 950);
-    pCtx.moveTo(48, 184);
+    pCtx.moveTo(48, 134);
     pCtx.lineTo(48, 70);
-    pCtx.moveTo(208, 184);
+    pCtx.moveTo(208, 134);
     pCtx.lineTo(208, 70);
     pCtx.stroke();
 
     const pitchTex = new THREE.CanvasTexture(pitchCanvas);
-    const pitchGeo = new THREE.PlaneGeometry(3.05, 22);
+    const pitchGeo = new THREE.PlaneGeometry(3.05, 22.56);
     const pitchMat = new THREE.MeshStandardMaterial({
       map: pitchTex,
       roughness: 0.82,
@@ -269,7 +269,7 @@ export class CricketGame {
     
     positionsX.forEach((xPos) => {
       const stump = new THREE.Mesh(stumpGeo, woodenMat);
-      stump.position.set(xPos, stumpHeight / 2, 10.5);
+      stump.position.set(xPos, stumpHeight / 2, 11.01);
       stump.castShadow = true;
       stump.receiveShadow = true;
       this.wickets.add(stump);
@@ -282,13 +282,13 @@ export class CricketGame {
     
     this.bail1 = new THREE.Mesh(bailGeo, woodenMat);
     this.bail1.rotation.z = Math.PI / 2;
-    this.bail1.position.set(-0.05, stumpHeight + bailRadius, 10.5);
+    this.bail1.position.set(-0.05, stumpHeight + bailRadius, 11.01);
     this.bail1.castShadow = true;
     this.wickets.add(this.bail1);
 
     this.bail2 = new THREE.Mesh(bailGeo, woodenMat);
     this.bail2.rotation.z = Math.PI / 2;
-    this.bail2.position.set(0.05, stumpHeight + bailRadius, 10.5);
+    this.bail2.position.set(0.05, stumpHeight + bailRadius, 11.01);
     this.bail2.castShadow = true;
     this.wickets.add(this.bail2);
 
@@ -377,7 +377,7 @@ export class CricketGame {
   createBat() {
     this.batGroup = new THREE.Group();
     // Position the bat group pivot higher (Y=1.15) to clear the ground
-    this.batGroup.position.set(0.0, 1.15, 9.4);
+    this.batGroup.position.set(0.0, 1.15, 8.84);
 
     // Handle extends DOWNWARDS from hand pivot (0 to -0.3)
     const handleGeo = new THREE.CylinderGeometry(0.015, 0.015, 0.3, 12);
@@ -453,33 +453,89 @@ export class CricketGame {
     stadium.position.set(0, 6.0, 4.0);
     this.scene.add(stadium);
 
-    // 2. Large Centered background Sponsor LED Video Screen (cinch board)
-    // Matches photo's prominent purple/indigo display screen
-    const screenCanvas = document.createElement('canvas');
-    screenCanvas.width = 512;
-    screenCanvas.height = 256;
-    const sCtx = screenCanvas.getContext('2d');
-    
-    // Draw purple/violet gradient
-    const grad = sCtx.createLinearGradient(0, 0, 512, 256);
-    grad.addColorStop(0, '#553c9a'); // cinch purple
-    grad.addColorStop(1, '#b794f4'); // light purple
-    sCtx.fillStyle = grad;
-    sCtx.fillRect(0, 0, 512, 256);
-    
-    // Write sponsor text
-    sCtx.fillStyle = '#ffffff';
-    sCtx.font = 'bold 44px sans-serif';
-    sCtx.textAlign = 'center';
-    sCtx.textBaseline = 'middle';
-    sCtx.fillText('cinch', 256, 110);
-    
-    sCtx.font = 'normal 18px sans-serif';
-    sCtx.fillText('Cars without the faff', 256, 170);
+    // 1.2 Circular Roof Ring structure on top of the stands
+    const roofGeo = new THREE.TorusGeometry(45, 1.0, 8, 64);
+    const roofMat = new THREE.MeshStandardMaterial({ color: '#1e293b', roughness: 0.6 });
+    const roof = new THREE.Mesh(roofGeo, roofMat);
+    roof.rotation.x = Math.PI / 2;
+    roof.position.set(0, 12.0, 4.0);
+    this.scene.add(roof);
 
-    const screenTex = new THREE.CanvasTexture(screenCanvas);
+    // 1.3 Stadium Boundary Advertising Boards (at boundary distance of 24m)
+    const boardCanvas = document.createElement('canvas');
+    boardCanvas.width = 512;
+    boardCanvas.height = 64;
+    const bCtx = boardCanvas.getContext('2d');
+    bCtx.fillStyle = '#0f172a'; // Navy board
+    bCtx.fillRect(0, 0, 512, 64);
+    
+    // Draw neon neobrutalist borders & branding
+    bCtx.strokeStyle = '#f59e0b';
+    bCtx.lineWidth = 4;
+    bCtx.strokeRect(0, 0, 512, 64);
+    bCtx.fillStyle = '#ffffff';
+    bCtx.font = 'bold 22px sans-serif';
+    bCtx.textAlign = 'center';
+    bCtx.fillText('★ CRICKET SIMULATOR ★', 256, 38);
+    
+    const boardTex = new THREE.CanvasTexture(boardCanvas);
+    boardTex.wrapS = THREE.RepeatWrapping;
+    boardTex.repeat.set(16, 1); // Repeat around the circumference
+    
+    const boardGeo = new THREE.CylinderGeometry(23.9, 23.9, 0.4, 64, 1, true);
+    const boardMat = new THREE.MeshStandardMaterial({ map: boardTex, side: THREE.DoubleSide, roughness: 0.7 });
+    const boardMesh = new THREE.Mesh(boardGeo, boardMat);
+    boardMesh.position.set(0, 0.2, 4.0);
+    this.scene.add(boardMesh);
+
+    // 1.4 Giant Floodlight Towers at 4 corners
+    const towerGroup = new THREE.Group();
+    const angles = [Math.PI / 4, 3 * Math.PI / 4, -Math.PI / 4, -3 * Math.PI / 4];
+    angles.forEach((angle) => {
+      const r = 46.5;
+      const lx = r * Math.sin(angle);
+      const lz = 4.0 + r * Math.cos(angle);
+      
+      // Light Pole structure
+      const poleGeo = new THREE.CylinderGeometry(0.18, 0.4, 22, 8);
+      const poleMat = new THREE.MeshStandardMaterial({ color: '#475569', metalness: 0.6, roughness: 0.3 });
+      const pole = new THREE.Mesh(poleGeo, poleMat);
+      pole.position.set(lx, 11, lz);
+      towerGroup.add(pole);
+      
+      // Light Head Grid
+      const headGeo = new THREE.BoxGeometry(2.8, 1.8, 0.4);
+      const headMat = new THREE.MeshStandardMaterial({ color: '#1e293b' });
+      const head = new THREE.Mesh(headGeo, headMat);
+      head.position.set(lx, 22, lz);
+      head.lookAt(0, 1.5, 4.0);
+      
+      // Array of small glowing bulb points
+      const bulbGeo = new THREE.SphereGeometry(0.15, 8, 8);
+      const bulbMat = new THREE.MeshBasicMaterial({ color: '#fffbeb' }); // Warm white glow
+      for (let xOff = -1.0; xOff <= 1.0; xOff += 0.5) {
+        for (let yOff = -0.6; yOff <= 0.6; yOff += 0.4) {
+          const bulb = new THREE.Mesh(bulbGeo, bulbMat);
+          bulb.position.set(xOff, yOff, 0.22);
+          head.add(bulb);
+        }
+      }
+      towerGroup.add(head);
+    });
+    this.scene.add(towerGroup);
+
+    // 2. Large Centered background Sponsor LED Video Screen (Stadium Jumbotron)
+    this.screenCanvas = document.createElement('canvas');
+    this.screenCanvas.width = 512;
+    this.screenCanvas.height = 256;
+    this.sCtx = this.screenCanvas.getContext('2d');
+    this.screenTex = new THREE.CanvasTexture(this.screenCanvas);
+
+    // Initial draw of the jumbotron
+    this.updateJumbotron();
+
     const screenGeo = new THREE.BoxGeometry(16, 7.5, 0.4);
-    const screenMat = new THREE.MeshBasicMaterial({ map: screenTex });
+    const screenMat = new THREE.MeshBasicMaterial({ map: this.screenTex });
     const screenMesh = new THREE.Mesh(screenGeo, screenMat);
     // Positioned in the middle background, facing the camera/batsman
     screenMesh.position.set(0, 7.2, -35.0);
@@ -491,6 +547,85 @@ export class CricketGame {
     const pillar = new THREE.Mesh(pillarGeo, pillarMat);
     pillar.position.set(0, 2, -35.0);
     this.scene.add(pillar);
+  }
+
+  addRunsLog(value) {
+    this.runsLog.push(value);
+    this.updateJumbotron();
+  }
+
+  updateJumbotron() {
+    if (!this.sCtx || !this.screenTex) return;
+
+    // Clear background
+    this.sCtx.fillStyle = '#0b0f19'; // Clean dark blue/slate theme matching Neobrutalism
+    this.sCtx.fillRect(0, 0, 512, 256);
+
+    // Draw frame/border
+    this.sCtx.strokeStyle = '#f59e0b'; // Gold border
+    this.sCtx.lineWidth = 12;
+    this.sCtx.strokeRect(0, 0, 512, 256);
+
+    // Calculate match stats
+    const scoreVal = this.score || 0;
+    const wicketsVal = this.runsLog.filter(x => x === 'W').length;
+    const ballsCount = this.runsLog.length;
+    const completedOvers = Math.floor(ballsCount / 6);
+    const remainingBalls = ballsCount % 6;
+    const oversStr = `${completedOvers}.${remainingBalls}`;
+
+    // Get last ball outcome
+    const lastOutcome = this.runsLog.length > 0 ? this.runsLog[this.runsLog.length - 1] : null;
+
+    // Draw Scoreboard Details
+    this.sCtx.textAlign = 'center';
+    this.sCtx.textBaseline = 'middle';
+    this.sCtx.fillStyle = '#ffffff';
+    this.sCtx.font = 'bold 72px sans-serif';
+    this.sCtx.fillText(`${scoreVal} - ${wicketsVal}`, 256, 95);
+
+    this.sCtx.font = 'bold 26px sans-serif';
+    this.sCtx.fillStyle = '#94a3b8';
+    this.sCtx.fillText(`Overs: ${oversStr}`, 256, 155);
+
+    // Dynamic Flash Banners for events (6, 4, OUT, Runs)
+    if (lastOutcome === 6) {
+      this.sCtx.fillStyle = '#7c3aed'; // Deep purple banner for 6
+      this.sCtx.fillRect(16, 192, 480, 48);
+      this.sCtx.fillStyle = '#ffffff';
+      this.sCtx.font = 'bold 32px sans-serif';
+      this.sCtx.fillText('★ SIXER! ★', 256, 226);
+    } else if (lastOutcome === 4) {
+      this.sCtx.fillStyle = '#0891b2'; // Cyan banner for 4
+      this.sCtx.fillRect(16, 192, 480, 48);
+      this.sCtx.fillStyle = '#ffffff';
+      this.sCtx.font = 'bold 32px sans-serif';
+      this.sCtx.fillText('★ FOUR! ★', 256, 226);
+    } else if (lastOutcome === 'W') {
+      this.sCtx.fillStyle = '#dc2626'; // Vivid red banner for OUT
+      this.sCtx.fillRect(16, 192, 480, 48);
+      this.sCtx.fillStyle = '#ffffff';
+      this.sCtx.font = 'bold 32px sans-serif';
+      this.sCtx.fillText('☠ OUT! ☠', 256, 226);
+    } else if (lastOutcome !== null) {
+      // Normal runs or dot ball
+      this.sCtx.fillStyle = '#1e293b';
+      this.sCtx.fillRect(16, 192, 480, 48);
+      this.sCtx.fillStyle = lastOutcome === 0 ? '#64748b' : '#10b981';
+      this.sCtx.font = 'bold 22px sans-serif';
+      const lastOutcomeText = lastOutcome === 0 ? 'DOT BALL' : `LAST BALL: +${lastOutcome} RUNS`;
+      this.sCtx.fillText(lastOutcomeText, 256, 224);
+    } else {
+      // Game start / ready
+      this.sCtx.fillStyle = '#1e293b';
+      this.sCtx.fillRect(16, 192, 480, 48);
+      this.sCtx.fillStyle = '#e2e8f0';
+      this.sCtx.font = 'bold 20px sans-serif';
+      this.sCtx.fillText('READY TO PLAY', 256, 224);
+    }
+
+    // Flag Three.js texture for update
+    this.screenTex.needsUpdate = true;
   }
 
   createFielders() {
@@ -717,7 +852,7 @@ export class CricketGame {
     while (!isValid && attempts < 25) {
       attempts++;
       
-      // Determine pitching length target Z coordinates (release Z is -11.2, batsman crease is 9.4)
+      // Determine pitching length target Z coordinates (release Z is -11.2, batsman crease is 8.84)
       if (length === 'short') {
         bounceZ = -2.5 + Math.random() * 2.0; // short bouncer
       } else if (length === 'good') {
@@ -764,7 +899,7 @@ export class CricketGame {
           }
 
           if (simHasBounced) {
-            if (simPos.z < 9.4) {
+            if (simPos.z < 8.84) {
               simDead = true;
               break;
             }
@@ -772,7 +907,7 @@ export class CricketGame {
 
           simPos.y = ballRadius;
           simVel.y = -simVel.y * 0.75;
-          simVel.z *= 0.95;
+          simVel.z *= 0.91; // Higher pitch friction
           simHasBounced = true;
 
           if (spinType === 'leg-spin' || spinType === 'off-spin') {
@@ -846,9 +981,9 @@ export class CricketGame {
     this.prevBallPos = this.ball.position.clone();
 
     this.bailsFlying = false;
-    this.bail1.position.set(-0.05, 0.718, 10.5);
+    this.bail1.position.set(-0.05, 0.718, 11.01);
     this.bail1.rotation.set(0, 0, Math.PI / 2);
-    this.bail2.position.set(0.05, 0.718, 10.5);
+    this.bail2.position.set(0.05, 0.718, 11.01);
     this.bail2.rotation.set(0, 0, Math.PI / 2);
 
     this.balls += 1;
@@ -992,14 +1127,14 @@ export class CricketGame {
       if (isSix) {
         this.gameStatus = 'six';
         this.score += 6;
-        this.runsLog.push(6);
+        this.addRunsLog(6);
         this.onGameEvent('status', 'SIXER!');
         this.onGameEvent('score', this.score);
         this.onGameEvent('runs-log', this.runsLog);
       } else {
         this.gameStatus = 'boundary';
         this.score += 4;
-        this.runsLog.push(4);
+        this.addRunsLog(4);
         this.onGameEvent('status', 'FOUR!');
         this.onGameEvent('score', this.score);
         this.onGameEvent('runs-log', this.runsLog);
@@ -1014,7 +1149,7 @@ export class CricketGame {
       else if (distance > 4) runs = 1;
 
       this.score += runs;
-      this.runsLog.push(runs);
+      this.addRunsLog(runs);
       
       const runsStr = runs === 0 ? 'Dot Ball' : `${runs} Run${runs > 1 ? 's' : ''}`;
       this.onGameEvent('status', runsStr);
@@ -1231,33 +1366,33 @@ export class CricketGame {
           } else {
             this.ballVelocity.y = 0; // Roll on ground
           }
-          // Ground rolling friction
-          this.ballVelocity.x *= 0.96;
-          this.ballVelocity.z *= 0.96;
+          // Ground rolling friction (lower friction: 0.985 instead of 0.96)
+          this.ballVelocity.x *= 0.985;
+          this.ballVelocity.z *= 0.985;
         } else {
           // Pre-strike delivery bounce logic
           const onPitch = Math.abs(this.ball.position.x) < 1.5 && Math.abs(this.ball.position.z) < 11;
           if (onPitch) {
             if (this.ballHasBounced) {
               // Already bounced once! A second bounce before the crease is a dead ball/double bounce.
-              if (this.ball.position.z < 9.4) {
+              if (this.ball.position.z < 8.84) {
                 this.ballInFlight = false;
                 this.ledMat.color.set('#ef4444');
                 if (this.pitchMarker) this.pitchMarker.visible = false;
-                this.runsLog.push(0);
+                this.addRunsLog(0);
                 this.onGameEvent('status', 'Dead Ball (Double Bounce)');
                 this.onGameEvent('runs-log', this.runsLog);
                 return;
               }
             }
             this.ball.position.y = ballRadius;
-            const t2 = (9.4 - this.ball.position.z) / this.ballVelocity.z;
+            const t2 = (8.84 - this.ball.position.z) / this.ballVelocity.z;
             if (t2 > 0.05) {
               this.ballVelocity.y = (this.targetY - ballRadius + 0.5 * this.gravity * t2 * t2) / t2;
             } else {
               this.ballVelocity.y = -this.ballVelocity.y * 0.75;
             }
-            this.ballVelocity.z *= 0.95;
+            this.ballVelocity.z *= 0.91; // Higher pitch bounce friction
             this.ballHasBounced = true;
 
             // Restore normal gravity after bounce to ensure the ball carries smoothly and doesn't double-bounce
@@ -1276,7 +1411,7 @@ export class CricketGame {
             this.ballInFlight = false;
             this.ledMat.color.set('#ef4444');
             if (this.pitchMarker) this.pitchMarker.visible = false;
-            this.runsLog.push(0);
+            this.addRunsLog(0);
             this.onGameEvent('status', 'Dead Ball (Off Pitch)');
             this.onGameEvent('runs-log', this.runsLog);
             return;
@@ -1300,7 +1435,7 @@ export class CricketGame {
               this.ledMat.color.set('#ef4444');
               this.playSound('wickets');
               this.onGameEvent('haptic', 'wicket');
-              this.runsLog.push('W');
+              this.addRunsLog('W');
               this.onGameEvent('status', `CAUGHT OUT! (${fielder.name})`);
               this.onGameEvent('runs-log', this.runsLog);
               wasCaught = true;
@@ -1313,8 +1448,8 @@ export class CricketGame {
         }
       } else {
         let hitStumps = false;
-        if (this.prevBallPos && this.prevBallPos.z < 10.5 && this.ball.position.z >= 10.5) {
-          const t = (10.5 - this.prevBallPos.z) / (this.ball.position.z - this.prevBallPos.z);
+        if (this.prevBallPos && this.prevBallPos.z < 11.01 && this.ball.position.z >= 11.01) {
+          const t = (11.01 - this.prevBallPos.z) / (this.ball.position.z - this.prevBallPos.z);
           const xAtWickets = this.prevBallPos.x + t * (this.ball.position.x - this.prevBallPos.x);
           const yAtWickets = this.prevBallPos.y + t * (this.ball.position.y - this.prevBallPos.y);
           
@@ -1323,8 +1458,8 @@ export class CricketGame {
           }
         } else {
           // Fallback static check
-          hitStumps = this.ball.position.z >= 10.46 && 
-                     this.ball.position.z <= 10.54 &&
+          hitStumps = this.ball.position.z >= 10.97 && 
+                     this.ball.position.z <= 11.05 &&
                      Math.abs(this.ball.position.x) < 0.13 &&
                      this.ball.position.y < 0.74;
         }
@@ -1335,7 +1470,7 @@ export class CricketGame {
           this.ledMat.color.set('#ef4444');
           this.playSound('wickets');
           this.onGameEvent('haptic', 'wicket');
-          this.runsLog.push('W');
+          this.addRunsLog('W');
           this.onGameEvent('status', 'BOWLED! OUT!');
           this.onGameEvent('runs-log', this.runsLog);
 
@@ -1348,7 +1483,7 @@ export class CricketGame {
           this.ballInFlight = false;
           this.gameStatus = 'missed';
           this.ledMat.color.set('#ef4444');
-          this.runsLog.push(0);
+          this.addRunsLog(0);
           this.onGameEvent('status', 'Missed');
           this.onGameEvent('runs-log', this.runsLog);
         }
@@ -1543,14 +1678,14 @@ export class CricketGame {
             break;
           }
           if (simHasBounced) {
-            if (simPos.z < 9.4) {
+            if (simPos.z < 8.84) {
               simDead = true;
               break;
             }
           }
           simPos.y = ballRadius;
           simVel.y = -simVel.y * 0.75;
-          simVel.z *= 0.95;
+          simVel.z *= 0.91; // Higher pitch friction
           simHasBounced = true;
           if (spinType === 'leg-spin' || spinType === 'off-spin') {
             simVel.x += currentSpinVal;
@@ -1594,13 +1729,13 @@ export class CricketGame {
 
       if (pos.y <= ballRadius && vel.y < 0) {
         pos.y = ballRadius;
-        const t2 = (9.4 - pos.z) / vel.z;
+        const t2 = (8.84 - pos.z) / vel.z;
         if (t2 > 0.05) {
           vel.y = (targetY - ballRadius + 0.5 * this.gravity * t2 * t2) / t2;
         } else {
           vel.y = -vel.y * 0.75;
         }
-        vel.z *= 0.95;
+        vel.z *= 0.91; // Higher pitch friction
         hasBounced = true;
 
         if (spinType === 'leg-spin' || spinType === 'off-spin') {

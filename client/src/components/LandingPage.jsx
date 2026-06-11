@@ -4,6 +4,48 @@ import { QRCodeCanvas } from 'qrcode.react';
 function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected }) {
   const [copied, setCopied] = useState(false);
 
+  const handleCopy = () => {
+    const textToCopy = pairingUrl || 'https://swing.gg';
+    if (navigator.clipboard && window.isSecureContext) {
+      navigator.clipboard.writeText(textToCopy)
+        .then(() => {
+          setCopied(true);
+          setTimeout(() => setCopied(false), 2000);
+        })
+        .catch((err) => {
+          console.error('Failed to copy text: ', err);
+          fallbackCopy(textToCopy);
+        });
+    } else {
+      fallbackCopy(textToCopy);
+    }
+  };
+
+  const fallbackCopy = (text) => {
+    const textArea = document.createElement("textarea");
+    textArea.value = text;
+    // Avoid scrolling to bottom
+    textArea.style.top = "0";
+    textArea.style.left = "0";
+    textArea.style.position = "fixed";
+    textArea.style.opacity = "0";
+    document.body.appendChild(textArea);
+    textArea.focus();
+    textArea.select();
+    try {
+      const successful = document.execCommand('copy');
+      if (successful) {
+        setCopied(true);
+        setTimeout(() => setCopied(false), 2000);
+      } else {
+        console.error('Fallback copy was unsuccessful');
+      }
+    } catch (err) {
+      console.error('Fallback: Oops, unable to copy', err);
+    }
+    document.body.removeChild(textArea);
+  };
+
   return (
     <div className="pairing-container">
       
@@ -23,7 +65,9 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected }) {
           <span className="l4">t</span>
           <span className="l5">s</span>
         </a>
-        <a href="/" className="nav-link nl-cricket">← Sports Hub</a>
+        <a href="/" className="nav-link nl-cricket">Home</a>
+        <a href="#faq" className="nav-link nl-cricket">FAQ</a>
+        <a href="https://discord.gg" target="_blank" rel="noreferrer" className="nav-link nl-cricket">Discord</a>
       </nav>
 
       {/* MAIN HERO CONTENT */}
@@ -94,18 +138,44 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected }) {
             </div>
 
             {/* Copy Link Widget */}
-            <div className="pairing-input-widget">
-              <span className="truncate font-mono select-all flex-1 text-xs" style={{ maxWidth: '180px', color: 'var(--ink)', fontWeight: 'bold' }} title={pairingUrl}>
+            <div className="pairing-input-widget" style={{ gap: '12px' }}>
+              <span className="font-mono select-all flex-1 text-xs break-all text-left leading-normal" style={{ color: 'var(--ink)', fontWeight: 'bold' }} title={pairingUrl}>
                 {pairingUrl || 'https://swing.gg'}
               </span>
               <button 
-                onClick={() => {
-                  navigator.clipboard.writeText(pairingUrl || 'https://swing.gg');
-                  setCopied(true);
-                  setTimeout(() => setCopied(false), 2000);
+                onClick={handleCopy}
+                className="pairing-copy-btn"
+                style={{
+                  backgroundColor: 'var(--purple)',
+                  color: '#ffffff',
+                  border: '2.5px solid var(--ink)',
+                  borderRadius: '999px',
+                  padding: '6px 14px',
+                  fontFamily: "'Baloo 2', sans-serif",
+                  fontWeight: '800',
+                  fontSize: '0.75rem',
+                  textTransform: 'uppercase',
+                  cursor: 'pointer',
+                  boxShadow: '0 3px 0 var(--ink)',
+                  transition: 'transform 0.1s, box-shadow 0.1s',
+                  flexShrink: 0
                 }}
-                className="font-black uppercase text-xs hover:underline bg-transparent border-none cursor-pointer"
-                style={{ color: 'var(--purple)', paddingLeft: '10px', borderLeft: '1px solid var(--ink)' }}
+                onMouseEnter={(e) => {
+                  e.currentTarget.style.transform = 'translateY(-1px)';
+                  e.currentTarget.style.boxShadow = '0 4px 0 var(--ink)';
+                }}
+                onMouseLeave={(e) => {
+                  e.currentTarget.style.transform = 'none';
+                  e.currentTarget.style.boxShadow = '0 3px 0 var(--ink)';
+                }}
+                onMouseDown={(e) => {
+                  e.currentTarget.style.transform = 'translateY(2px)';
+                  e.currentTarget.style.boxShadow = '0 1px 0 var(--ink)';
+                }}
+                onMouseUp={(e) => {
+                  e.currentTarget.style.transform = 'translateY(-1px)';
+                  e.currentTarget.style.boxShadow = '0 4px 0 var(--ink)';
+                }}
               >
                 {copied ? 'Copied!' : 'Copy'}
               </button>

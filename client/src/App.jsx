@@ -100,6 +100,8 @@ function App() {
           controllerConnected={controllerConnected}
           playerName={playerName}
           setPlayerName={setPlayerName}
+          pairingUrl={pairingUrl}
+          roomCode={roomCode}
         />
       ) : (
         <GameScreen 

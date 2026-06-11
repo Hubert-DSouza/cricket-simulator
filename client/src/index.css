@@ -1691,6 +1691,34 @@ h1, h2, h3 {
   box-shadow: 0 1px 0 var(--ink);
 }
 
+.pitch-ball-giant-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  width: 100%;
+  height: 220px;
+  background-color: var(--coral);
+  color: #fff;
+  border: 3px solid var(--ink);
+  border-radius: 16px;
+  box-shadow: 0 8px 0 var(--ink);
+  cursor: pointer;
+  transition: transform 0.1s ease, box-shadow 0.1s;
+  text-shadow: 1.5px 1.5px 0px var(--ink);
+}
+
+.pitch-ball-giant-btn:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 10px 0 var(--ink);
+}
+
+.pitch-ball-giant-btn:active {
+  transform: translateY(4px);
+  box-shadow: 0 4px 0 var(--ink);
+}
+
 .pairing-input-widget {
   width: 100%;
   display: flex;
@@ -1897,8 +1925,8 @@ h1, h2, h3 {
   border: 3px solid var(--ink) !important;
   border-radius: 14px !important;
   box-shadow: 0 4px 0 var(--ink) !important;
-  padding: 0.8rem 1rem !important;
-  margin-bottom: 0.8rem !important;
+  padding: 0.55rem 0.85rem !important;
+  margin-bottom: 0.55rem !important;
 }
 .settings-input-group {
   display: flex !important;

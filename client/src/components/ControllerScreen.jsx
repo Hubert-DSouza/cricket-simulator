@@ -484,44 +484,18 @@ function ControllerScreen({ initialRoomCode }) {
             {errorMsg && <p className="text-xs text-rose-500 font-mono font-bold">{errorMsg}</p>}
           </div>
         ) : (
-          <div className="flex flex-col gap-6 items-center justify-center">
-            {/* Active Control Area */}
-            <div className="relative w-40 h-40 rounded-full border-3 border-black bg-white flex flex-col items-center justify-center shadow-[4px_4px_0px_rgba(45,36,64,1)]">
-              <Smartphone className="w-12 h-12" style={{ color: 'var(--purple)' }} />
-              <span className="text-[10px] text-slate-500 mt-2 font-mono uppercase tracking-wider font-bold">STREAMING DATA</span>
-            </div>
-
-            {/* Sensor Data HUD */}
-            <div className="grid grid-cols-3 gap-3 w-full max-w-xs font-mono text-center text-xs text-slate-700">
-              <div className="bg-white p-2 border-3 border-black shadow-[3px_3px_0px_rgba(45,36,64,1)]">
-                <div className="text-slate-500 font-bold">Roll (γ)</div>
-                <div className="text-sm font-black" style={{ color: 'var(--purple)' }}>{orientationData.gamma}°</div>
-              </div>
-              <div className="bg-white p-2 border-3 border-black shadow-[3px_3px_0px_rgba(45,36,64,1)]">
-                <div className="text-slate-500 font-bold">Pitch (β)</div>
-                <div className="text-sm font-black" style={{ color: 'var(--purple)' }}>{orientationData.beta}°</div>
-              </div>
-              <div className="bg-white p-2 border-3 border-black shadow-[3px_3px_0px_rgba(45,36,64,1)]">
-                <div className="text-slate-500 font-bold">Yaw (α)</div>
-                <div className="text-sm font-black" style={{ color: 'var(--purple)' }}>{orientationData.alpha}°</div>
-              </div>
-            </div>
-
-            {/* Big Pitch Ball Button */}
+          <div className="flex flex-col gap-6 items-center justify-center w-full">
+            {/* Big Pitch Ball Button (Squarish, occupying top half of space) */}
             <button
               onClick={() => {
                 if (socketRef.current && socketRef.current.connected) {
                   socketRef.current.emit('trigger-bowl');
                 }
               }}
-              className="pairing-btn-action w-full py-5 text-xl tracking-widest uppercase flex items-center justify-center gap-3"
-              style={{
-                backgroundColor: 'var(--coral)',
-                color: '#ffffff',
-                textShadow: '1px 1px 0px var(--ink)'
-              }}
+              className="pitch-ball-giant-btn"
             >
-              <Play className="w-6 h-6 fill-current" /> PITCH BALL
+              <Play className="w-10 h-10 fill-current" />
+              <span className="font-black text-2xl uppercase tracking-widest" style={{ fontFamily: "'Baloo 2', sans-serif" }}>PITCH BALL</span>
             </button>
 
             {/* Adjust View Panel */}
@@ -564,7 +538,7 @@ function ControllerScreen({ initialRoomCode }) {
               </div>
             </div>
 
-            {/* Actions Panel */}
+            {/* Actions Panel (Calibrate and Reconnect) */}
             <div className="flex gap-3 w-full">
               <button
                 onClick={handleCalibrate}
@@ -573,7 +547,7 @@ function ControllerScreen({ initialRoomCode }) {
                   backgroundColor: 'var(--purple)',
                   color: '#ffffff',
                   textShadow: '1px 1px 0 var(--ink)',
-                  flex: 2
+                  flex: 1
                 }}
               >
                 <RefreshCw className="w-5 h-5" /> CALIBRATE
@@ -581,11 +555,32 @@ function ControllerScreen({ initialRoomCode }) {
 
               <button
                 onClick={handleReconnect}
-                className="bg-white hover:bg-slate-100 border-3 border-black cursor-pointer shadow-[3px_3px_0px_var(--ink)] active:translate-y-0.5 active:shadow-[1px_1px_0px_var(--ink)] transition py-4 text-xs font-black uppercase flex flex-col items-center justify-center gap-1"
-                style={{ flex: 1, color: 'var(--ink)' }}
+                className="pairing-btn-action py-4 text-lg uppercase flex items-center justify-center gap-3"
+                style={{
+                  backgroundColor: 'var(--green)',
+                  color: '#ffffff',
+                  textShadow: '1px 1px 0 var(--ink)',
+                  flex: 1
+                }}
               >
-                <RefreshCw className="w-4 h-4" /> RECONNECT
+                <RefreshCw className="w-5 h-5" /> RECONNECT
               </button>
+            </div>
+
+            {/* Sensor Data HUD (Moved under Calibrate / Reconnect) */}
+            <div className="grid grid-cols-3 gap-3 w-full font-mono text-center text-xs text-slate-700">
+              <div className="bg-white p-2 border-3 border-black shadow-[3px_3px_0px_rgba(45,36,64,1)]">
+                <div className="text-slate-500 font-bold">Roll (γ)</div>
+                <div className="text-sm font-black" style={{ color: 'var(--purple)' }}>{orientationData.gamma}°</div>
+              </div>
+              <div className="bg-white p-2 border-3 border-black shadow-[3px_3px_0px_rgba(45,36,64,1)]">
+                <div className="text-slate-500 font-bold">Pitch (β)</div>
+                <div className="text-sm font-black" style={{ color: 'var(--purple)' }}>{orientationData.beta}°</div>
+              </div>
+              <div className="bg-white p-2 border-3 border-black shadow-[3px_3px_0px_rgba(45,36,64,1)]">
+                <div className="text-slate-500 font-bold">Yaw (α)</div>
+                <div className="text-sm font-black" style={{ color: 'var(--purple)' }}>{orientationData.alpha}°</div>
+              </div>
             </div>
           </div>
         )}
