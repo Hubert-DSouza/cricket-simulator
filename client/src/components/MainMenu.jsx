@@ -2,14 +2,19 @@ import React, { useState } from 'react';
 import { Play, Shield, Trophy, Users, QrCode } from 'lucide-react';
 import { QRCodeCanvas } from 'qrcode.react';
 
-function MainMenu({ onStartGame, onBackToConnect, controllerConnected, playerName, setPlayerName, pairingUrl, roomCode }) {
-  const [selectedMode, setSelectedMode] = useState('practice'); // 'practice', 'chase', 'survival'
+
+
+function MainMenu({ onStartGame, onBackToConnect, controllerConnected, playerName, setPlayerName, pairingUrl, roomCode, socket, playerRole, setPlayerRole, setRoomCode }) {
+  const [selectedMode, setSelectedMode] = useState('practice'); // 'practice', 'chase', 'survival', 'duel'
   const [showQr, setShowQr] = useState(false);
   const [hoveredHome, setHoveredHome] = useState(false);
   
   // Submode options
   const [practiceType, setPracticeType] = useState('unlimited'); // 'unlimited', 'controls', 'config'
   const [chaseOvers, setChaseOvers] = useState('1'); // '1', '3', '5'
+  const [duelBalls, setDuelBalls] = useState('18'); // '6', '18', '30'
+  const [joinRoomCode, setJoinRoomCode] = useState('');
+  const [joinError, setJoinError] = useState('');
 
   const handleLaunch = () => {
     if (selectedMode === 'challenge') return; // disabled
@@ -18,15 +23,27 @@ function MainMenu({ onStartGame, onBackToConnect, controllerConnected, playerNam
     if (selectedMode === 'chase') {
       const oversNum = parseInt(chaseOvers) || 1;
       if (oversNum === 1) {
-        // 1 over: random between 8 and 22
         target = Math.floor(Math.random() * 15) + 8;
       } else if (oversNum === 3) {
-        // 3 overs: random between 18 and 50
         target = Math.floor(Math.random() * 33) + 18;
       } else {
-        // 5 overs: random between 30 and 80
         target = Math.floor(Math.random() * 51) + 30;
       }
+    }
+
+    if (selectedMode === 'duel') {
+      // Setup as Host
+      setPlayerRole('host');
+      if (socket) {
+        socket.emit('duel-init', { matchLength: parseInt(duelBalls) });
+      }
+      onStartGame({
+        mode: 'duel',
+        role: 'host',
+        overs: (parseInt(duelBalls) / 6).toString(),
+        target: 0
+      });
+      return;
     }
 
     let config = {
@@ -36,6 +53,19 @@ function MainMenu({ onStartGame, onBackToConnect, controllerConnected, playerNam
       submode: selectedMode === 'practice' ? practiceType : 'standard'
     };
     onStartGame(config);
+  };
+
+  const handleJoinDuel = () => {
+    if (!joinRoomCode || joinRoomCode.length !== 4) {
+      setJoinError('Please enter a valid 4-digit code');
+      return;
+    }
+    setJoinError('');
+    setPlayerRole('guest');
+    setRoomCode(joinRoomCode);
+    if (socket) {
+      socket.emit('join-room-desktop', joinRoomCode);
+    }
   };
 
   const getCardStyle = (mode) => {
@@ -65,6 +95,14 @@ function MainMenu({ onStartGame, onBackToConnect, controllerConnected, playerNam
           borderWidth: '3px',
           borderRadius: '16px'
         };
+      } else if (mode === 'duel') {
+        return {
+          backgroundColor: '#f5f3ff',
+          borderColor: 'var(--ink)',
+          boxShadow: '0 8px 0 var(--purple)',
+          borderWidth: '3px',
+          borderRadius: '16px'
+        };
       }
     }
     return {
@@ -81,6 +119,7 @@ function MainMenu({ onStartGame, onBackToConnect, controllerConnected, playerNam
       if (mode === 'practice') return 'var(--sky)';
       if (mode === 'chase') return 'var(--coral)';
       if (mode === 'survival') return 'var(--sun)';
+      if (mode === 'duel') return 'var(--purple)';
     }
     return 'var(--ink)';
   };
@@ -89,6 +128,7 @@ function MainMenu({ onStartGame, onBackToConnect, controllerConnected, playerNam
     if (selectedMode === 'practice') return 'var(--sky)';
     if (selectedMode === 'chase') return 'var(--coral)';
     if (selectedMode === 'survival') return 'var(--sun)';
+    if (selectedMode === 'duel') return 'var(--purple)';
     return 'var(--ink)';
   };
 
@@ -273,25 +313,29 @@ function MainMenu({ onStartGame, onBackToConnect, controllerConnected, playerNam
                 {selectedMode === 'survival' ? '● ACTIVE' : '1-WICKET TEST'}
               </span>
             </div>
-
-            {/* MODE 4: CHALLENGE FRIEND */}
-            <div className="menu-mode-card menu-mode-placeholder" style={{ border: '3px solid var(--ink)', boxShadow: '0 8px 0 var(--ink)', borderRadius: '16px', backgroundColor: '#f1f5f9', opacity: 0.6 }}>
+            
+            {/* MODE 4: BATTING DUEL */}
+            <div 
+              onClick={() => setSelectedMode('duel')}
+              className="menu-mode-card"
+              style={getCardStyle('duel')}
+            >
               <div className="menu-mode-title-row">
-                <span className="menu-mode-title" style={{ color: '#64748b' }}>CHALLENGE FRIEND</span>
-                <Users className="w-5 h-5 text-slate-500" />
+                <span className="menu-mode-title" style={{ color: getThemeColor('duel') }}>BATTING DUEL</span>
+                <Users className="w-5 h-5" style={{ color: getThemeColor('duel') }} />
               </div>
               <p className="menu-mode-desc">
-                Batting duel or bowler vs batter options. Challenge a friend local/remote to a shadow batting match.
+                Real-time split screen multiplayer. Both players face the exact same balls. Highest score wins!
               </p>
-              <span className="menu-mode-indicator" style={{ color: '#64748b', fontSize: '9px' }}>
-                COMING SOON
+              <span className="menu-mode-indicator" style={{ color: getThemeColor('duel') }}>
+                {selectedMode === 'duel' ? '● ACTIVE' : 'MULTIPLAYER'}
               </span>
             </div>
 
           </div>
 
           {/* Configuration details for active mode */}
-          <div className="menu-config-panel" style={{ border: '3px solid var(--ink)', boxShadow: '0 8px 0 var(--ink)', borderRadius: '16px', backgroundColor: '#ffffff' }}>
+          <div className="menu-config-panel" style={{ border: '3px solid var(--ink)', boxShadow: '0 8px 0 var(--ink)', borderRadius: '16px', backgroundColor: '#ffffff', padding: '1.5rem', display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
             {selectedMode === 'chase' && (
               <div className="menu-config-row">
                 <span className="menu-config-heading" style={{ color: 'var(--ink)' }}>OVERS LIMIT</span>
@@ -318,46 +362,145 @@ function MainMenu({ onStartGame, onBackToConnect, controllerConnected, playerNam
               </div>
             )}
 
-            {/* Launch Button */}
-            <button
-              onClick={handleLaunch}
-              className="menu-btn-start"
-              style={{
-                backgroundColor: getActiveModeColor(),
-                color: 'var(--ink)',
-                boxShadow: '0 5px 0 var(--ink)',
-                border: '3px solid var(--ink)',
-                borderRadius: '999px',
-                fontFamily: "'Baloo 2', sans-serif",
-                fontWeight: '800',
-                padding: '12px 24px',
-                cursor: 'pointer',
-                transition: 'transform 0.1s ease, box-shadow 0.1s ease'
-              }}
-              onMouseEnter={(e) => {
-                e.currentTarget.style.transform = 'translateY(-2px)';
-                e.currentTarget.style.boxShadow = '0 7px 0 var(--ink)';
-              }}
-              onMouseLeave={(e) => {
-                e.currentTarget.style.transform = 'none';
-                e.currentTarget.style.boxShadow = '0 5px 0 var(--ink)';
-              }}
-              onMouseDown={(e) => {
-                e.currentTarget.style.transform = 'translateY(2px)';
-                e.currentTarget.style.boxShadow = '0 1px 0 var(--ink)';
-              }}
-              onMouseUp={(e) => {
-                e.currentTarget.style.transform = 'translateY(-2px)';
-                e.currentTarget.style.boxShadow = '0 7px 0 var(--ink)';
-              }}
-            >
-              START GAME
-            </button>
-          </div>
+            {selectedMode === 'duel' && (
+              <div className="flex flex-col gap-6 w-full">
+                {/* Create Duel Row */}
+                <div className="flex flex-col gap-2 w-full text-left">
+                  <h3 className="text-xs font-mono font-bold text-slate-400 uppercase tracking-wider block mb-1">1. CREATE BATTING DUEL</h3>
+                  <div className="menu-config-row flex justify-between items-center w-full">
+                    <span className="menu-config-heading text-sm font-black uppercase" style={{ color: 'var(--ink)' }}>MATCH LENGTH</span>
+                    <div className="menu-config-buttons flex gap-2">
+                      {['6', '18', '30'].map((b) => (
+                        <button
+                          key={b}
+                          onClick={() => setDuelBalls(b)}
+                          className={`menu-btn-choice ${duelBalls === b ? 'menu-btn-choice-active' : ''}`}
+                          style={{
+                            borderRadius: '999px',
+                            border: '2px solid var(--ink)',
+                            fontFamily: "'Baloo 2', sans-serif",
+                            fontWeight: '800',
+                            backgroundColor: duelBalls === b ? 'var(--ink)' : '#ffffff',
+                            color: duelBalls === b ? '#ffffff' : 'var(--ink)',
+                            padding: '6px 16px'
+                          }}
+                        >
+                          {b} Balls
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  <button
+                    onClick={handleLaunch}
+                    className="menu-btn-start w-full mt-2"
+                    style={{
+                      backgroundColor: 'var(--purple)',
+                      color: '#ffffff',
+                      boxShadow: '0 5px 0 var(--ink)',
+                      border: '3px solid var(--ink)',
+                      borderRadius: '999px',
+                      fontFamily: "'Baloo 2', sans-serif",
+                      fontWeight: '800',
+                      padding: '12px 24px',
+                      cursor: 'pointer'
+                    }}
+                  >
+                    CREATE LOBBY & PLAY
+                  </button>
+                </div>
 
-        </div>
+                <hr style={{ border: 'none', borderTop: '2px dashed rgba(45,36,64,0.15)', margin: '0.5rem 0' }} />
 
-      </main>
+                {/* Join Duel Row */}
+                <div className="flex flex-col gap-2 w-full text-left">
+                  <h3 className="text-xs font-mono font-bold text-slate-400 uppercase tracking-wider block mb-1">2. JOIN FRIEND'S DUEL</h3>
+                  <div className="flex gap-3 w-full">
+                    <input
+                      type="number"
+                      pattern="[0-9]*"
+                      inputMode="numeric"
+                      placeholder="Enter 4-Digit Room Code"
+                      value={joinRoomCode}
+                      onChange={(e) => setJoinRoomCode(e.target.value.slice(0, 4))}
+                      style={{
+                        flex: 1,
+                        boxSizing: 'border-box',
+                        border: '3px solid var(--ink)',
+                        borderRadius: '12px',
+                        padding: '10px 16px',
+                        fontWeight: '900',
+                        fontSize: '1rem',
+                        textAlign: 'center',
+                        color: 'var(--ink)',
+                        boxShadow: '0 4px 0 var(--ink)',
+                        letterSpacing: '0.1em'
+                      }}
+                    />
+                    <button
+                      onClick={handleJoinDuel}
+                      className="menu-btn-choice"
+                      style={{
+                        borderRadius: '999px',
+                        border: '3px solid var(--ink)',
+                        fontFamily: "'Baloo 2', sans-serif",
+                        fontWeight: '800',
+                        backgroundColor: 'var(--sun)',
+                        color: 'var(--ink)',
+                        padding: '10px 24px',
+                        boxShadow: '0 4px 0 var(--ink)',
+                        cursor: 'pointer'
+                      }}
+                    >
+                      JOIN DUEL
+                    </button>
+                  </div>
+                  {joinError && (
+                    <span className="text-xs font-bold text-rose-500 mt-1 block">✕ {joinError}</span>
+                  )}
+                </div>
+              </div>
+            )}
+
+            {selectedMode !== 'duel' && (
+              /* Launch Button for other modes */
+              <button
+                onClick={handleLaunch}
+                className="menu-btn-start"
+                style={{
+                  backgroundColor: getActiveModeColor(),
+                  color: 'var(--ink)',
+                  boxShadow: '0 5px 0 var(--ink)',
+                  border: '3px solid var(--ink)',
+                  borderRadius: '999px',
+                  fontFamily: "'Baloo 2', sans-serif",
+                  fontWeight: '800',
+                  padding: '12px 24px',
+                  cursor: 'pointer',
+                  transition: 'transform 0.1s ease, box-shadow 0.1s ease'
+                }}
+                onMouseEnter={(e) => {
+                  e.currentTarget.style.transform = 'translateY(-2px)';
+                  e.currentTarget.style.boxShadow = '0 7px 0 var(--ink)';
+                }}
+                onMouseLeave={(e) => {
+                  e.currentTarget.style.transform = 'none';
+                  e.currentTarget.style.boxShadow = '0 5px 0 var(--ink)';
+                }}
+                onMouseDown={(e) => {
+                  e.currentTarget.style.transform = 'translateY(2px)';
+                  e.currentTarget.style.boxShadow = '0 1px 0 var(--ink)';
+                }}
+                onMouseUp={(e) => {
+                  e.currentTarget.style.transform = 'translateY(-2px)';
+                  e.currentTarget.style.boxShadow = '0 7px 0 var(--ink)';
+                }}
+              >
+                START GAME
+              </button>
+            )}
+          </div>    </div>
+
+        </main>
 
       {/* PAIRING CONTROLLER POPUP MODAL */}
       {showQr && (

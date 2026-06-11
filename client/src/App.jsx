@@ -13,8 +13,8 @@ function App() {
   const [socket, setSocket] = useState(null);
   const [controllerConnected, setControllerConnected] = useState(false);
   const [gameModeConfig, setGameModeConfig] = useState(null);
-
   const [playerName, setPlayerName] = useState('GUEST');
+  const [playerRole, setPlayerRole] = useState('host'); // 'host' or 'guest'
 
   useEffect(() => {
     // Detect mobile device
@@ -34,6 +34,10 @@ function App() {
     if (roomParam) {
       setRoomCode(roomParam);
     }
+    const roleParam = params.get('role');
+    if (roleParam === 'guest' || roleParam === 'host') {
+      setPlayerRole(roleParam);
+    }
 
     return () => window.removeEventListener('resize', checkDevice);
   }, []);
@@ -49,6 +53,7 @@ function App() {
     setSocket(newSocket);
 
     newSocket.on('connect', () => {
+      // By default, create a room (host). If we join as guest, we will call join-room-desktop later.
       newSocket.emit('create-room');
     });
 
@@ -57,7 +62,13 @@ function App() {
       setLocalIp(localIp);
     });
 
-    newSocket.on('controller-connected', () => {
+    newSocket.on('joined-desktop-successfully', ({ matchLength }) => {
+      setPlayerRole('guest');
+      setGameModeConfig({ mode: 'duel', role: 'guest', overs: matchLength.toString() });
+      setView('game');
+    });
+
+    newSocket.on('controller-connected', ({ role }) => {
       setControllerConnected(true);
       setView('menu'); // Auto-transition to main menu view on pairing!
     });
@@ -74,9 +85,10 @@ function App() {
   // Compute pairing URL dynamically based on roomCode and localIp
   const pairingUrl = roomCode ? (
     localIp && (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')
-      ? `${window.location.protocol}//${localIp}:${window.location.port}/cricket.html?room=${roomCode}`
-      : `${window.location.origin}/cricket.html?room=${roomCode}`
+      ? `${window.location.protocol}//${localIp}:${window.location.port}/cricket.html?room=${roomCode}&role=${playerRole}`
+      : `${window.location.origin}/cricket.html?room=${roomCode}&role=${playerRole}`
   ) : '';
+
 
   return (
     <div className="w-full h-full flex flex-col justify-center items-center">
@@ -92,6 +104,10 @@ function App() {
         />
       ) : view === 'menu' ? (
         <MainMenu 
+          socket={socket}
+          playerRole={playerRole}
+          setPlayerRole={setPlayerRole}
+          setRoomCode={setRoomCode}
           onStartGame={(config) => {
             setGameModeConfig(config);
             setView('game');

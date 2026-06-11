@@ -2,8 +2,16 @@ import React, { useState, useEffect, useRef } from 'react';
 import { io } from 'socket.io-client';
 import { Smartphone, RefreshCw, Compass, ShieldAlert, Wifi, WifiOff, Play, ChevronLeft, ChevronRight } from 'lucide-react';
 
+
+
 function ControllerScreen({ initialRoomCode }) {
-  const [roomCode, setRoomCode] = useState(initialRoomCode || '');
+  const params = new URLSearchParams(window.location.search);
+  const initialRole = params.get('role') || 'host';
+  const initialRoom = params.get('room') || initialRoomCode || '';
+
+  const [roomCode, setRoomCode] = useState(initialRoom);
+  const [role, setRole] = useState(initialRole);
+  const [isReady, setIsReady] = useState(false);
   const [status, setStatus] = useState('disconnected'); // disconnected, connecting, connected, error
   const [sensorState, setSensorState] = useState('prompt'); // unsupported, prompt, active
   const [errorMsg, setErrorMsg] = useState('');
@@ -28,6 +36,11 @@ function ControllerScreen({ initialRoomCode }) {
   const sensorEventCountRef = useRef(0);
   const packetSendCountRef = useRef(0);
   const lastSendTimeRef = useRef(0);
+
+  const roleRef = useRef('host');
+  useEffect(() => {
+    roleRef.current = role;
+  }, [role]);
 
   const peerConnectionRef = useRef(null);
   const dataChannelRef = useRef(null);
@@ -54,7 +67,7 @@ function ControllerScreen({ initialRoomCode }) {
     let localPingInterval = null;
 
     socket.on('connect', () => {
-      socket.emit('join-room', code);
+      socket.emit('join-room', code, roleRef.current);
     });
 
     socket.on('joined-successfully', () => {
@@ -221,6 +234,14 @@ function ControllerScreen({ initialRoomCode }) {
           window.navigator.vibrate(300); // long pulse
         }
       }
+    });
+
+    socket.on('duel-start', () => {
+      setIsReady(true);
+    });
+
+    socket.on('duel-reset', () => {
+      setIsReady(false);
     });
 
     socket.on('error-msg', (msg) => {
@@ -485,6 +506,31 @@ function ControllerScreen({ initialRoomCode }) {
           </div>
         ) : (
           <div className="flex flex-col gap-6 items-center justify-center w-full">
+            {/* Role Header */}
+            <div className="text-center font-bold text-xs uppercase tracking-widest p-2 border-2 border-black bg-white w-full shadow-[2px_2px_0px_var(--ink)]">
+              ROLE: <span className="font-black text-[var(--purple)]">{role === 'host' ? 'PLAYER 1 (HOST)' : 'PLAYER 2 (GUEST)'}</span>
+            </div>
+
+            {/* Ready Toggle Button */}
+            <button
+              onClick={() => {
+                const nextReady = !isReady;
+                setIsReady(nextReady);
+                if (socketRef.current && socketRef.current.connected) {
+                  socketRef.current.emit('duel-ready', { role });
+                }
+              }}
+              className="w-full py-4 text-lg font-black uppercase tracking-wider border-3 border-black shadow-[4px_4px_0px_var(--ink)] transition"
+              style={{
+                backgroundColor: isReady ? 'var(--green)' : 'var(--coral)',
+                color: '#ffffff',
+                textShadow: '1px 1px 0px var(--ink)',
+                cursor: 'pointer'
+              }}
+            >
+              {isReady ? 'READY (WAITING...)' : 'TAP TO READY'}
+            </button>
+
             {/* Big Pitch Ball Button (Squarish, occupying top half of space) */}
             <button
               onClick={() => {

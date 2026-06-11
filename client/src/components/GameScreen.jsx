@@ -3,7 +3,8 @@ import ReactDOM from 'react-dom';
 import { io } from 'socket.io-client';
 import { QRCodeCanvas } from 'qrcode.react';
 import { CricketGame } from '../game/CricketGame';
-import { Play, RotateCcw, Smartphone, HelpCircle, AlertTriangle, Activity } from 'lucide-react';
+import * as THREE from 'three';
+import { Play, RotateCcw, Smartphone, HelpCircle, AlertTriangle, Activity, Users, Trophy } from 'lucide-react';
 
 // Seeded PRNG generator using a basic hashing function and LCG-like calculation
 function seededRandom(seedStr) {
@@ -111,7 +112,8 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
   const [controllerConnected, setControllerConnected] = useState(initialControllerConnected);
   
   const mode = gameModeConfig?.mode || 'practice';
-  const initialOversLimit = mode === 'chase' ? (gameModeConfig?.overs || '1') : 'unlimited';
+  const role = gameModeConfig?.role || 'host'; // 'host' or 'guest'
+  const initialOversLimit = mode === 'chase' ? (gameModeConfig?.overs || '1') : (mode === 'duel' ? (gameModeConfig?.overs || '3') : 'unlimited');
   const [oversLimit, setOversLimit] = useState(initialOversLimit);
   
   // Game HUD state
@@ -121,9 +123,28 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
   const [hitSpeed, setHitSpeed] = useState('');
   const [runsLog, setRunsLog] = useState([]);
 
+  // Batting Duel States
+  const [duelState, setDuelState] = useState(mode === 'duel' ? 'lobby' : 'playing'); // 'lobby', 'playing', 'finished'
+  const [duelReady, setDuelReady] = useState({ host: false, guest: false });
+  const [duelScores, setDuelScores] = useState({ host: 0, guest: 0 });
+  const [duelWickets, setDuelWickets] = useState({ host: 0, guest: 0 });
+  const [duelBallsProgress, setDuelBallsProgress] = useState({ host: 0, guest: 0 });
+  const [currentBallIndex, setCurrentBallIndex] = useState(0);
+  const [hostFeedback, setHostFeedback] = useState('');
+  const [guestFeedback, setGuestFeedback] = useState('');
+  const [countdown, setCountdown] = useState(0);
+
   const socketRef = useRef(null);
+  
+  // ThreeJS Refs
   const gameContainerRef = useRef(null);
+  const gameLeftContainerRef = useRef(null);
+  const gameRightContainerRef = useRef(null);
+  
   const gameRef = useRef(null);
+  const gameLeftRef = useRef(null);
+  const gameRightRef = useRef(null);
+  
   const radarCanvasRef = useRef(null);
 
   const controlModeRef = useRef('phone');
@@ -156,7 +177,6 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
   useEffect(() => {
     const oneWay = ping / 2;
     const frameDelay = 1000 / (fps || 60);
-    // Estimated latency includes: Phone capture + network + server routing + slerp/interpolation + render delay
     const estTotal = Math.round(oneWay + frameDelay + 25);
     setTotalLatency(estTotal);
   }, [ping, fps]);
@@ -168,11 +188,6 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
   }, [transportMode]);
 
   const [webrtcState, setWebrtcState] = useState('Signaling Connected');
-  const webrtcStateRef = useRef('Signaling Connected');
-  useEffect(() => {
-    webrtcStateRef.current = webrtcState;
-  }, [webrtcState]);
-
   const [webrtcPing, setWebrtcPing] = useState(0);
   const [diagnosticsLog, setDiagnosticsLog] = useState('Idle');
   const [showTutorial, setShowTutorial] = useState(false);
@@ -180,10 +195,8 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
   const [fov, setFov] = useState(65);
   
   useEffect(() => {
-    // Remove custom cursor class in-game to keep normal pointer cursor
     document.body.classList.remove('fine-cursor');
     return () => {
-      // Restore custom cursor when returning to menus
       if (window.matchMedia('(pointer: fine)').matches) {
         document.body.classList.add('fine-cursor');
       }
@@ -195,6 +208,7 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
       setShowTutorial(true);
     }
   }, [gameModeConfig]);
+
   const [showPreviewPath, setShowPreviewPath] = useState(true);
   const [showHitPath, setShowHitPath] = useState(true);
   const [showPairingQr, setShowPairingQr] = useState(false);
@@ -204,15 +218,17 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
   const [mobileRates, setMobileRates] = useState({ sensorRate: 0, packetRate: 0 });
 
   useEffect(() => {
-    if (gameRef.current) {
-      gameRef.current.showPreviewPath = showPreviewPath;
-      gameRef.current.showHitPath = showHitPath;
-      gameRef.current.battingAssistEnabled = battingAssistEnabled;
-      gameRef.current.battingAssistStrength = battingAssistStrength;
-      if (typeof gameRef.current.predictTrajectory === 'function') {
-        updateTrajectoryPreview();
+    const applyToGames = (g) => {
+      if (g) {
+        g.showPreviewPath = showPreviewPath;
+        g.showHitPath = showHitPath;
+        g.battingAssistEnabled = battingAssistEnabled;
+        g.battingAssistStrength = battingAssistStrength;
       }
-    }
+    };
+    applyToGames(gameRef.current);
+    applyToGames(gameLeftRef.current);
+    applyToGames(gameRightRef.current);
   }, [showPreviewPath, showHitPath, battingAssistEnabled, battingAssistStrength]);
 
   useEffect(() => {
@@ -236,15 +252,42 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
     ballsRef.current = balls;
   }, [balls]);
 
-  const [sliderSpeed, setSliderSpeed] = useState(75); // in km/h (40 - 140)
-  const [deliveryLength, setDeliveryLength] = useState('good'); // short, good, full, yorker, bouncer
-  const [deliveryLine, setDeliveryLine] = useState('middle'); // outside-off, off, middle, leg, outside-leg
-  const [deliveryMovement, setDeliveryMovement] = useState('none'); // none, inswing, outswing, seam-off, seam-leg, off-spin, leg-spin
+  const [sliderSpeed, setSliderSpeed] = useState(75);
+  const [deliveryLength, setDeliveryLength] = useState('good');
+  const [deliveryLine, setDeliveryLine] = useState('middle');
+  const [deliveryMovement, setDeliveryMovement] = useState('none');
 
   const slidersRef = useRef({ speed: 75, length: 'good', line: 'middle', movement: 'none' });
   useEffect(() => {
     slidersRef.current = { speed: sliderSpeed, length: deliveryLength, line: deliveryLine, movement: deliveryMovement };
   }, [sliderSpeed, deliveryLength, deliveryLine, deliveryMovement]);
+
+  // Opponent Auto-Swing controller loop
+  useEffect(() => {
+    let animId;
+    const updateOpponentBat = () => {
+      const oppGame = role === 'host' ? gameRightRef.current : gameLeftRef.current;
+      if (oppGame && oppGame.ball && oppGame.ballInFlight) {
+        const ballZ = oppGame.ball.position.z;
+        // Auto swing when ball is close to crease (Z pivot is 8.84)
+        if (ballZ > 2.0 && ballZ < 9.2) {
+          const progress = (ballZ - 2.0) / 7.2; // 0 to 1
+          const pitch = -Math.sin(progress * Math.PI) * 1.35;
+          const swing = Math.sin(progress * Math.PI) * 0.45;
+          const q_pitch = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), pitch);
+          const q_swing = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), swing);
+          oppGame.targetQ.multiplyQuaternions(q_swing, q_pitch);
+        } else {
+          oppGame.targetQ.set(0, 0, 0, 1);
+        }
+      }
+      animId = requestAnimationFrame(updateOpponentBat);
+    };
+    if (mode === 'duel') {
+      updateOpponentBat();
+    }
+    return () => cancelAnimationFrame(animId);
+  }, [role, mode]);
 
   // Bind socket connection from prop
   useEffect(() => {
@@ -253,7 +296,6 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
 
     const setupDataChannel = (dc) => {
       dc.onopen = () => {
-        console.log('WebRTC DataChannel opened!');
         setWebrtcState('WebRTC Connected');
         setDiagnosticsLog('DC Opened');
         
@@ -265,7 +307,6 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
         }, 2000);
       };
       dc.onclose = () => {
-        console.log('WebRTC DataChannel closed');
         setDiagnosticsLog('DC Closed');
         if (webrtcPingIntervalRef.current) {
           clearInterval(webrtcPingIntervalRef.current);
@@ -281,8 +322,9 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
           } else if (data.alpha !== undefined) {
             packetCountRef.current++;
             if (transportModeRef.current === 'webrtc') {
-              if (gameRef.current) {
-                gameRef.current.updateOrientation(data.alpha, data.beta, data.gamma);
+              const localGame = mode === 'duel' ? (role === 'host' ? gameLeftRef.current : gameRightRef.current) : gameRef.current;
+              if (localGame) {
+                localGame.updateOrientation(data.alpha, data.beta, data.gamma);
               }
             }
           }
@@ -293,7 +335,6 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
     };
 
     const initiateWebRTC = async () => {
-      console.log('Initiating WebRTC PeerConnection...');
       setWebrtcState('WebRTC Connecting');
       setDiagnosticsLog('PC Init');
 
@@ -321,7 +362,6 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
       };
 
       pc.onconnectionstatechange = () => {
-        console.log('WebRTC Connection State Change:', pc.connectionState);
         setDiagnosticsLog(`State: ${pc.connectionState}`);
         if (pc.connectionState === 'connected') {
           setWebrtcState('WebRTC Connected');
@@ -342,7 +382,10 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
       }
     };
 
-     socket.on('controller-connected', () => {
+     socket.on('controller-connected', ({ role: controllerRole }) => {
+       // Only pair the controller matching our role
+       if (mode === 'duel' && controllerRole !== role) return;
+
        setControllerConnected(true);
        setStatus('playing');
        setControlMode('phone');
@@ -385,12 +428,9 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
       try {
         if (data.sdp) {
           if (data.sdp.type === 'answer') {
-            console.log('Desktop received answer');
             setDiagnosticsLog('Ans Recv');
             if (pc) {
               await pc.setRemoteDescription(new RTCSessionDescription(data.sdp));
-              
-              // Process queued candidates
               while (iceCandidatesQueueRef.current.length > 0) {
                 const cand = iceCandidatesQueueRef.current.shift();
                 try {
@@ -415,60 +455,112 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
       }
     });
 
-    // Receive WebRTC diagnostics from Mobile
-    socket.on('webrtc-diag', (msg) => {
-      setDiagnosticsLog(`Mob: ${msg}`);
+    // Batting Duel Listeners
+    socket.on('duel-ready-status', (readyStatus) => {
+      setDuelReady(readyStatus);
     });
 
-    // Receive mobile rates report (Raw sensor event rate and packet send rate)
-    socket.on('desktop-rates-report', (rates) => {
-      setMobileRates(rates);
+    socket.on('duel-start', () => {
+      setDuelState('playing');
+      startCountdown();
+    });
+
+    socket.on('duel-score-update', ({ scores, wickets: wicks, balls: bProgress, lastOutcome }) => {
+      setDuelScores(scores);
+      setDuelWickets(wicks);
+      setDuelBallsProgress(bProgress);
+
+      if (lastOutcome) {
+        const { role: scorer, runs, outcomeMsg } = lastOutcome;
+        let outcomeBanner = 'DOT';
+        if (runs === 6) outcomeBanner = '6️⃣ SIX!';
+        else if (runs === 4) outcomeBanner = '4️⃣ FOUR!';
+        else if (runs === 'W') outcomeBanner = '☠ OUT!';
+        else if (runs > 0) outcomeBanner = `${runs} RUNS`;
+
+        if (scorer === 'host') {
+          setHostFeedback(outcomeBanner);
+          setTimeout(() => setHostFeedback(''), 2200);
+        } else {
+          setGuestFeedback(outcomeBanner);
+          setTimeout(() => setGuestFeedback(''), 2200);
+        }
+      }
+
+      // Check if both players have finished the current ball index
+      const limit = parseInt(oversLimit) * 6;
+      if (bProgress.host === currentBallIndex + 1 && bProgress.guest === currentBallIndex + 1) {
+        const nextIndex = currentBallIndex + 1;
+        if (nextIndex < limit) {
+          setTimeout(() => {
+            setCurrentBallIndex(nextIndex);
+            startCountdown();
+          }, 2600);
+        } else {
+          setTimeout(() => {
+            setDuelState('finished');
+          }, 2600);
+        }
+      }
+    });
+
+    socket.on('duel-reset', ({ matchSeed: newSeed }) => {
+      setMatchSeed(newSeed);
+      setDuelScores({ host: 0, guest: 0 });
+      setDuelWickets({ host: 0, guest: 0 });
+      setDuelBallsProgress({ host: 0, guest: 0 });
+      setCurrentBallIndex(0);
+      setDuelState('lobby');
+      setDuelReady({ host: false, guest: false });
+      setScore(0);
+      setBalls(0);
+      setRunsLog([]);
+      setHitSpeed('');
     });
 
     // Receive motion updates
     socket.on('bat-motion', (data) => {
       packetCountRef.current++;
       if (transportModeRef.current === 'socketio') {
-        if (gameRef.current) {
-          gameRef.current.updateOrientation(data.alpha, data.beta, data.gamma);
+        const localGame = mode === 'duel' ? (role === 'host' ? gameLeftRef.current : gameRightRef.current) : gameRef.current;
+        if (localGame) {
+          localGame.updateOrientation(data.alpha, data.beta, data.gamma);
         }
       }
     });
 
-    // Receive calibration trigger
     socket.on('bat-calibrate', () => {
-      if (gameRef.current) {
-        // Reset offsets so the next incoming frame becomes the neutral baseline
-        gameRef.current.offsetAlpha = null; 
+      const localGame = mode === 'duel' ? (role === 'host' ? gameLeftRef.current : gameRightRef.current) : gameRef.current;
+      if (localGame) {
+        localGame.offsetAlpha = null; 
         setStatusMsg('Bat calibrated! Stance recentered.');
       }
     });
 
-    // Receive bowl trigger from phone controller
     socket.on('desktop-bowl', () => {
-      triggerBowl();
+      if (mode === 'duel') {
+        triggerBowl();
+      } else {
+        triggerBowlSingle();
+      }
     });
 
     // Receive view adjustment command from phone controller
     socket.on('desktop-adjust-view', (direction) => {
-      if (gameRef.current) {
-        gameRef.current.adjustView(direction);
+      const localGame = mode === 'duel' ? (role === 'host' ? gameLeftRef.current : gameRightRef.current) : gameRef.current;
+      if (localGame) {
+        localGame.adjustView(direction);
       }
     });
 
-    // Respond to sensor-ping with sensor-pong to calculate round trip time
     socket.on('sensor-ping', (data) => {
       socket.emit('sensor-pong', data);
     });
 
-    // Receive latency report from mobile
     socket.on('latency-report', (val) => {
       setPing(val);
-      const oneWay = val / 2;
-      setNetLatency(Math.round(oneWay));
-      // Server processing latency: estimate 12% of RTT, minimum 1ms
-      const serverEst = Math.max(1, Math.round(val * 0.12));
-      setServerLatency(serverEst);
+      setNetLatency(Math.round(val / 2));
+      setServerLatency(Math.max(1, Math.round(val * 0.12)));
     });
 
     const statsInterval = setInterval(() => {
@@ -484,26 +576,20 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
     }, 1000);
 
     return () => {
-      // Shared socket is disconnected at App level, not here
       clearInterval(statsInterval);
-      if (peerConnectionRef.current) {
-        peerConnectionRef.current.close();
-      }
-      if (webrtcPingIntervalRef.current) {
-        clearInterval(webrtcPingIntervalRef.current);
-      }
+      if (peerConnectionRef.current) peerConnectionRef.current.close();
+      if (webrtcPingIntervalRef.current) clearInterval(webrtcPingIntervalRef.current);
     };
-  }, [socket]); // Empty dependency array means socket never disconnects on controlMode toggle!
+  }, [socket, currentBallIndex, matchSeed, duelState]);
 
   const updatePreviewRef = useRef(null);
 
   const updateTrajectoryPreview = () => {
-    if (!gameRef.current) return;
+    const localGame = mode === 'duel' ? (role === 'host' ? gameLeftRef.current : gameRightRef.current) : gameRef.current;
+    if (!localGame) return;
 
-    // Convert km/h to m/s
     const speed = sliderSpeed / 3.6;
 
-    // Map line to targetX (averages/midpoints)
     let targetX = 0;
     if (deliveryLine === 'outside-off') targetX = 0.305;
     else if (deliveryLine === 'off') targetX = 0.165;
@@ -511,7 +597,6 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
     else if (deliveryLine === 'leg') targetX = -0.225;
     else if (deliveryLine === 'outside-leg') targetX = -0.425;
 
-    // Map length to targetY (averages/midpoints)
     let targetY = 0.65;
     if (deliveryLength === 'yorker') targetY = 0.2;
     else if (deliveryLength === 'full') targetY = 0.475;
@@ -519,7 +604,6 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
     else if (deliveryLength === 'short') targetY = 1.325;
     else if (deliveryLength === 'bouncer') targetY = 1.775;
 
-    // Map movement to spinType and spinVal (averages/midpoints)
     let spinType = 'none';
     let spinVal = 0;
     if (deliveryMovement === 'inswing') {
@@ -542,18 +626,21 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
       spinVal = 0.875;
     }
 
-    gameRef.current.predictTrajectory(speed, targetY, targetX, spinType, spinVal, deliveryLength);
+    localGame.predictTrajectory(speed, targetY, targetX, spinType, spinVal, deliveryLength);
   };
 
   updatePreviewRef.current = updateTrajectoryPreview;
 
-  // Trigger preview update when sliders change or game switches to playing
   useEffect(() => {
-    updateTrajectoryPreview();
+    if (mode !== 'duel') {
+      updateTrajectoryPreview();
+    }
   }, [sliderSpeed, deliveryLength, deliveryLine, deliveryMovement, status]);
 
-  // Initialize Three.js Game Engine once connected
+  // Initialise Single Player Game
   useEffect(() => {
+    if (mode === 'duel') return;
+
     if (status === 'playing' && gameContainerRef.current && !gameRef.current) {
       const game = new CricketGame(gameContainerRef.current, (event, value) => {
         if (event === 'score') setScore(value);
@@ -588,34 +675,144 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
 
     return () => {
       if (gameRef.current) {
-        // Find if destroy method is available, otherwise just clear references or create a stub destroy
         if (typeof gameRef.current.destroy === 'function') {
           gameRef.current.destroy();
-        } else {
-          // Fallback cleanup if destroy is not defined
-          if (gameRef.current.renderer && gameRef.current.renderer.domElement) {
-            gameRef.current.renderer.domElement.remove();
-          }
+        } else if (gameRef.current.renderer && gameRef.current.renderer.domElement) {
+          gameRef.current.renderer.domElement.remove();
         }
         gameRef.current = null;
       }
     };
-  }, [status]);
+  }, [status, mode]);
 
+  // Initialise Multiplayer Duel Games
+  useEffect(() => {
+    if (mode !== 'duel') return;
+    if (duelState !== 'playing') return;
 
-  // Bind Space key for desktop-triggered bowling
+    if (gameLeftContainerRef.current && !gameLeftRef.current) {
+      const gameL = new CricketGame(gameLeftContainerRef.current, (event, value) => {
+        if (role === 'host') {
+          // Sync host scoring events
+          if (event === 'score') setScore(value);
+          if (event === 'balls') setBalls(value);
+          if (event === 'status') setStatusMsg(value);
+          if (event === 'hit-speed') setHitSpeed(value);
+          if (event === 'runs-log') setRunsLog([...value]);
+          
+          if (event === 'haptic' && socketRef.current?.connected) {
+            socketRef.current.emit('haptic-trigger', { type: value });
+          }
+
+          if (event === 'ball-stopped') {
+            socketRef.current.emit('duel-ball-outcome', {
+              role: 'host',
+              runs: gameL.runsLog[gameL.runsLog.length - 1],
+              wicketsCount: gameL.runsLog[gameL.runsLog.length - 1] === 'W' ? 1 : 0,
+              ballIndex: currentBallIndex,
+              outcomeMsg: gameL.gameStatus
+            });
+          }
+        }
+      });
+      // Host side is paired to controller if host is host, else keyboard/mouse/none
+      gameL.setControlMode(role === 'host' ? controlMode : 'none');
+      gameL.showHitPath = showHitPath;
+      gameL.battingAssistEnabled = battingAssistEnabled;
+      gameL.battingAssistStrength = battingAssistStrength;
+      gameLeftRef.current = gameL;
+    }
+
+    if (gameRightContainerRef.current && !gameRightRef.current) {
+      const gameR = new CricketGame(gameRightContainerRef.current, (event, value) => {
+        if (role === 'guest') {
+          // Sync guest scoring events
+          if (event === 'score') setScore(value);
+          if (event === 'balls') setBalls(value);
+          if (event === 'status') setStatusMsg(value);
+          if (event === 'hit-speed') setHitSpeed(value);
+          if (event === 'runs-log') setRunsLog([...value]);
+          
+          if (event === 'haptic' && socketRef.current?.connected) {
+            socketRef.current.emit('haptic-trigger', { type: value });
+          }
+
+          if (event === 'ball-stopped') {
+            socketRef.current.emit('duel-ball-outcome', {
+              role: 'guest',
+              runs: gameR.runsLog[gameR.runsLog.length - 1],
+              wicketsCount: gameR.runsLog[gameR.runsLog.length - 1] === 'W' ? 1 : 0,
+              ballIndex: currentBallIndex,
+              outcomeMsg: gameR.gameStatus
+            });
+          }
+        }
+      });
+      gameR.setControlMode(role === 'guest' ? controlMode : 'none');
+      gameR.showHitPath = showHitPath;
+      gameR.battingAssistEnabled = battingAssistEnabled;
+      gameR.battingAssistStrength = battingAssistStrength;
+      gameRightRef.current = gameR;
+    }
+
+    return () => {
+      const cleanup = (ref) => {
+        if (ref.current) {
+          if (typeof ref.current.destroy === 'function') ref.current.destroy();
+          else if (ref.current.renderer?.domElement) ref.current.renderer.domElement.remove();
+          ref.current = null;
+        }
+      };
+      cleanup(gameLeftRef);
+      cleanup(gameRightRef);
+    };
+  }, [duelState, mode]);
+
+  // Bind Space key for manual trigger
   useEffect(() => {
     const handleKeyDown = (e) => {
       if (e.code === 'Space') {
         e.preventDefault();
-        triggerBowl();
+        if (mode === 'duel') {
+          if (role === 'host' && duelState === 'playing') {
+            socketRef.current.emit('duel-trigger-bowl');
+          }
+        } else {
+          triggerBowlSingle();
+        }
       }
     };
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [status, balls]);
+  }, [status, balls, duelState]);
 
+  // Bind Mouse controls to local split screen bat
+  useEffect(() => {
+    const handleMouseMove = (e) => {
+      if (controlMode !== 'mouse') return;
+      const localGame = mode === 'duel' ? (role === 'host' ? gameLeftRef.current : gameRightRef.current) : gameRef.current;
+      if (!localGame) return;
+
+      const rect = localGame.renderer.domElement.getBoundingClientRect();
+      const x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+      const y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+
+      localGame.prevTargetEuler.copy(localGame.targetEuler);
+      localGame.targetEuler.set(
+        localGame.baseRotation.x + y * 1.0,
+        localGame.baseRotation.y + x * 1.5,
+        localGame.baseRotation.z - x * 0.4,
+        'YXZ'
+      );
+      localGame.targetQ.setFromEuler(localGame.targetEuler);
+    };
+
+    window.addEventListener('mousemove', handleMouseMove);
+    return () => window.removeEventListener('mousemove', handleMouseMove);
+  }, [controlMode, mode, role, duelState]);
+
+  // Radar logic
   useEffect(() => {
     let animId;
     const canvas = radarCanvasRef.current;
@@ -626,48 +823,40 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
       if (!canvas) return;
       ctx.clearRect(0, 0, canvas.width, canvas.height);
 
-      // Centered coordinate system
       const cx = canvas.width / 2;
       const cy = canvas.height / 2;
-      const scale = canvas.width / 54; // boundary radius is 24m, let's fit it inside 27m radius
+      const scale = canvas.width / 54;
 
-      // Draw outer boundary circle (4/6 runs)
-      ctx.strokeStyle = '#2d2440'; // var(--ink)
+      ctx.strokeStyle = '#2d2440';
       ctx.lineWidth = 2;
       ctx.beginPath();
       ctx.arc(cx, cy, 24 * scale, 0, Math.PI * 2);
       ctx.stroke();
 
-      // Draw 2-run boundary circle (10m radius)
-      ctx.strokeStyle = 'rgba(45, 36, 64, 0.35)'; // var(--ink) with opacity
+      ctx.strokeStyle = 'rgba(45, 36, 64, 0.35)';
       ctx.lineWidth = 1.5;
       ctx.setLineDash([4, 4]);
       ctx.beginPath();
       ctx.arc(cx, cy, 10 * scale, 0, Math.PI * 2);
       ctx.stroke();
 
-      // Draw 1-run boundary circle (4m radius)
-      ctx.strokeStyle = 'rgba(45, 36, 64, 0.45)'; // var(--ink) with opacity
       ctx.beginPath();
       ctx.arc(cx, cy, 4 * scale, 0, Math.PI * 2);
       ctx.stroke();
-      ctx.setLineDash([]); // Reset line dash for other drawings
+      ctx.setLineDash([]);
 
-      // Pitch styling centered on field center Z=4.0 (pitch runs from Z=-11.2 to Z=10.5)
-      ctx.fillStyle = 'rgba(255, 201, 60, 0.35)'; // var(--sun) with opacity
+      ctx.fillStyle = 'rgba(255, 201, 60, 0.35)';
       ctx.fillRect(cx - (1.52 * scale), cy - (15.2 * scale), 3.04 * scale, 21.7 * scale);
 
-      // Draw wickets
-      ctx.fillStyle = '#ff5a5f'; // var(--coral)
-      // Batsman wickets at Z = 10.5
+      ctx.fillStyle = '#ff5a5f';
       ctx.fillRect(cx - 2.5, cy + (6.5 * scale) - 2.5, 5, 5);
-      // Bowler wickets/machine at Z = -11.2
       ctx.fillRect(cx - 2.5, cy - (15.2 * scale) - 2.5, 5, 5);
 
-      // Draw fielders relative to field center Z = 4.0
-      if (gameRef.current && gameRef.current.fielders) {
-        ctx.fillStyle = '#7c5cf0'; // var(--purple)
-        gameRef.current.fielders.forEach(f => {
+      const activeGame = mode === 'duel' ? (role === 'host' ? gameLeftRef.current : gameRightRef.current) : gameRef.current;
+
+      if (activeGame && activeGame.fielders) {
+        ctx.fillStyle = '#7c5cf0';
+        activeGame.fielders.forEach(f => {
           const screenX = cx + f.position.x * scale;
           const screenY = cy + (f.position.z - 4.0) * scale;
           ctx.beginPath();
@@ -676,66 +865,52 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
         });
       }
 
-      // Draw ball relative to field center Z = 4.0
-      if (gameRef.current && gameRef.current.ball && gameRef.current.ballInFlight) {
-        const bPos = gameRef.current.ball.position;
+      if (activeGame && activeGame.ball && activeGame.ballInFlight) {
+        const bPos = activeGame.ball.position;
         const screenX = cx + bPos.x * scale;
         const screenY = cy + (bPos.z - 4.0) * scale;
-        ctx.fillStyle = '#ff5a5f'; // var(--coral)
+        ctx.fillStyle = '#ff5a5f';
         ctx.beginPath();
         ctx.arc(screenX, screenY, 4, 0, Math.PI * 2);
         ctx.fill();
       }
 
-      // Draw Batsman (Player) at Z = 9.4 relative to field center Z = 4.0
-      ctx.fillStyle = '#2d2440'; // var(--ink)
+      ctx.fillStyle = '#2d2440';
       ctx.beginPath();
       ctx.arc(cx, cy + (5.4 * scale), 4, 0, Math.PI * 2);
       ctx.fill();
-
-      if (gameRef.current) {
-        const multSpan = document.getElementById('telemetry-assist-mult') || document.getElementById('settings-assist-mult');
-        if (multSpan) {
-          multSpan.textContent = (gameRef.current.currentAssistMultiplier || 1.0).toFixed(2);
-        }
-
-        // Calculate deltaX, deltaY, deltaZ, targetPosX
-        const deltaX = gameRef.current.targetEuler ? (gameRef.current.targetEuler.x - (gameRef.current.baseRotation ? gameRef.current.baseRotation.x : 0)) : 0;
-        const deltaY = gameRef.current.targetEuler ? (gameRef.current.targetEuler.y - (gameRef.current.baseRotation ? gameRef.current.baseRotation.y : 0)) : 0;
-        const deltaZ = gameRef.current.targetEuler ? (gameRef.current.targetEuler.z - (gameRef.current.baseRotation ? gameRef.current.baseRotation.z : 0)) : 0;
-        const targetPosX = gameRef.current.batGroup ? gameRef.current.batGroup.position.x : 0;
-
-        const dxSpan = document.getElementById('telemetry-delta-x') || document.getElementById('settings-delta-x');
-        const dySpan = document.getElementById('telemetry-delta-y') || document.getElementById('settings-delta-y');
-        const dzSpan = document.getElementById('telemetry-delta-z') || document.getElementById('settings-delta-z');
-        const posxSpan = document.getElementById('telemetry-pos-x') || document.getElementById('settings-pos-x');
-
-        if (dxSpan) dxSpan.textContent = deltaX.toFixed(3);
-        if (dySpan) dySpan.textContent = deltaY.toFixed(3);
-        if (dzSpan) dzSpan.textContent = deltaZ.toFixed(3);
-        if (posxSpan) posxSpan.textContent = targetPosX.toFixed(3);
-      }
 
       animId = requestAnimationFrame(drawRadar);
     };
 
     drawRadar();
     return () => cancelAnimationFrame(animId);
-  }, [status]);
+  }, [status, mode]);
 
-  const triggerBowl = () => {
+  const startCountdown = () => {
+    setCountdown(3);
+    const interval = setInterval(() => {
+      setCountdown(prev => {
+        if (prev <= 1) {
+          clearInterval(interval);
+          triggerBowl();
+          return 0;
+        }
+        return prev - 1;
+      });
+    }, 1000);
+  };
+
+  const triggerBowlSingle = () => {
     if (gameRef.current) {
       const totalLimit = oversLimitRef.current === 'unlimited' ? Infinity : parseInt(oversLimitRef.current) * 6;
       const currentScore = gameRef.current.score || 0;
       const currentWickets = (gameRef.current.runsLog || []).filter(x => x === 'W').length;
       
-      const isOver = 
-        (mode === 'chase' && (currentScore >= targetScore || ballsRef.current >= totalLimit)) ||
-        (mode === 'survival' && currentWickets >= 1);
+      const isOver = (mode === 'chase' && (currentScore >= targetScore || ballsRef.current >= totalLimit)) ||
+                     (mode === 'survival' && currentWickets >= 1);
         
-      if (isOver) {
-        return; // Block bowling if game is already over
-      }
+      if (isOver) return;
 
       setHitSpeed('');
       
@@ -755,7 +930,7 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
         const ballParams = getBallParams(overIndex, ballIndex, matchSeed, bowler.classKey);
         
         speedKmH = ballParams.speed;
-        lengthParam = ballParams.movement === 'none' ? (ballParams.length === 'bouncer' ? 'good' : ballParams.length) : ballParams.length; // Spinners don't have bouncers
+        lengthParam = ballParams.movement === 'none' ? (ballParams.length === 'bouncer' ? 'good' : ballParams.length) : ballParams.length;
         lineParam = ballParams.line;
         movementParam = ballParams.movement;
         
@@ -763,46 +938,34 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
         rngY = ballParams.rngVal2;
         rngSpin = ballParams.rngVal3;
 
-        // Sync local React states to update the options card visually
         setSliderSpeed(Math.round(speedKmH));
         setDeliveryLength(lengthParam);
         setDeliveryLine(lineParam);
         setDeliveryMovement(movementParam);
       } else if (isRandomizedRef.current) {
-        // Random speed between 40 and 75 km/h
         speedKmH = 40 + Math.random() * 35;
-
-        // Length variations (excluding bouncer)
         const lengths = ['yorker', 'full', 'good', 'short'];
         lengthParam = lengths[Math.floor(Math.random() * lengths.length)];
-
-        // Line variations (middle stump, off stump, outside off)
         const lines = ['outside-off', 'off', 'middle'];
         lineParam = lines[Math.floor(Math.random() * lines.length)];
-
-        // Random movement/spin combination
         const movements = ['none', 'inswing', 'outswing', 'seam-off', 'off-spin', 'leg-spin'];
         movementParam = movements[Math.floor(Math.random() * movements.length)];
 
-        // Sync local React states to update the options card visually
         setSliderSpeed(Math.round(speedKmH));
         setDeliveryLength(lengthParam);
         setDeliveryLine(lineParam);
         setDeliveryMovement(movementParam);
       }
 
-      // Convert km/h to m/s for physics engine
       const speed = speedKmH / 3.6;
 
-      // Map lineParam to targetX (positive is off-side / right for RH batsman)
       let targetX = 0;
-      if (lineParam === 'outside-off') targetX = 0.25 + rngX * 0.11; // well within horizontal bat reach (0.25 to 0.36)
-      else if (lineParam === 'off') targetX = 0.11 + rngX * 0.11; // close off-stump range (0.11 to 0.22)
-      else if (lineParam === 'middle') targetX = -0.05 + rngX * 0.1; // middle-stump range (-0.05 to 0.05)
+      if (lineParam === 'outside-off') targetX = 0.25 + rngX * 0.11;
+      else if (lineParam === 'off') targetX = 0.11 + rngX * 0.11;
+      else if (lineParam === 'middle') targetX = -0.05 + rngX * 0.1;
       else if (lineParam === 'leg') targetX = -0.15 - rngX * 0.15;
       else if (lineParam === 'outside-leg') targetX = -0.35 - rngX * 0.15;
 
-      // Map lengthParam to realistic hitting height targetY at crease Z = 9.4
       let targetY = 0.65;
       if (lengthParam === 'yorker') targetY = 0.15 + rngY * 0.1;
       else if (lengthParam === 'full') targetY = 0.4 + rngY * 0.15;
@@ -810,34 +973,103 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
       else if (lengthParam === 'short') targetY = 1.25 + rngY * 0.15;
       else if (lengthParam === 'bouncer') targetY = 1.65 + rngY * 0.25;
 
-      // Map movementParam to spinType and spinVal
       let spinType = 'none';
       let spinVal = 0;
       if (movementParam === 'inswing') {
         spinType = 'swing';
-        spinVal = -0.7 - rngSpin * 0.6; // swing in to RH batsman (left)
+        spinVal = -0.7 - rngSpin * 0.6;
       } else if (movementParam === 'outswing') {
         spinType = 'swing';
-        spinVal = 0.7 + rngSpin * 0.6; // swing away from RH batsman (right)
+        spinVal = 0.7 + rngSpin * 0.6;
       } else if (movementParam === 'seam-off') {
         spinType = 'seam-off';
-        spinVal = -0.35 - rngSpin * 0.25; // cuts in on bounce
+        spinVal = -0.35 - rngSpin * 0.25;
       } else if (movementParam === 'seam-leg') {
         spinType = 'seam-leg';
-        spinVal = 0.35 + rngSpin * 0.25; // cuts away on bounce
+        spinVal = 0.35 + rngSpin * 0.25;
       } else if (movementParam === 'off-spin') {
         spinType = 'off-spin';
-        spinVal = -0.65 - rngSpin * 0.45; // off-spinner sharp break
+        spinVal = -0.65 - rngSpin * 0.45;
       } else if (movementParam === 'leg-spin') {
         spinType = 'leg-spin';
-        spinVal = 0.65 + rngSpin * 0.45; // leg-spinner sharp break
+        spinVal = 0.65 + rngSpin * 0.45;
       }
 
       gameRef.current.bowl(speed, targetY, targetX, spinType, spinVal, lengthParam);
     }
   };
 
+  const triggerBowl = () => {
+    setHitSpeed('');
+    
+    const overIndex = Math.floor(currentBallIndex / 6);
+    const ballIndex = currentBallIndex % 6;
+    const bowler = getBowlerForOver(overIndex, matchSeed);
+    const ballParams = getBallParams(overIndex, ballIndex, matchSeed, bowler.classKey);
+    
+    const speedKmH = ballParams.speed;
+    const lengthParam = ballParams.movement === 'none' ? (ballParams.length === 'bouncer' ? 'good' : ballParams.length) : ballParams.length;
+    const lineParam = ballParams.line;
+    const movementParam = ballParams.movement;
+    
+    const rngX = ballParams.rngVal1;
+    const rngY = ballParams.rngVal2;
+    const rngSpin = ballParams.rngVal3;
+
+    const speed = speedKmH / 3.6;
+
+    let targetX = 0;
+    if (lineParam === 'outside-off') targetX = 0.25 + rngX * 0.11;
+    else if (lineParam === 'off') targetX = 0.11 + rngX * 0.11;
+    else if (lineParam === 'middle') targetX = -0.05 + rngX * 0.1;
+    else if (lineParam === 'leg') targetX = -0.15 - rngX * 0.15;
+    else if (lineParam === 'outside-leg') targetX = -0.35 - rngX * 0.15;
+
+    let targetY = 0.65;
+    if (lengthParam === 'yorker') targetY = 0.15 + rngY * 0.1;
+    else if (lengthParam === 'full') targetY = 0.4 + rngY * 0.15;
+    else if (lengthParam === 'good') targetY = 0.75 + rngY * 0.15;
+    else if (lengthParam === 'short') targetY = 1.25 + rngY * 0.15;
+    else if (lengthParam === 'bouncer') targetY = 1.65 + rngY * 0.25;
+
+    let spinType = 'none';
+    let spinVal = 0;
+    if (movementParam === 'inswing') {
+      spinType = 'swing';
+      spinVal = -0.7 - rngSpin * 0.6;
+    } else if (movementParam === 'outswing') {
+      spinType = 'swing';
+      spinVal = 0.7 + rngSpin * 0.6;
+    } else if (movementParam === 'seam-off') {
+      spinType = 'seam-off';
+      spinVal = -0.35 - rngSpin * 0.25;
+    } else if (movementParam === 'seam-leg') {
+      spinType = 'seam-leg';
+      spinVal = 0.35 + rngSpin * 0.25;
+    } else if (movementParam === 'off-spin') {
+      spinType = 'off-spin';
+      spinVal = -0.65 - rngSpin * 0.45;
+    } else if (movementParam === 'leg-spin') {
+      spinType = 'leg-spin';
+      spinVal = 0.65 + rngSpin * 0.45;
+    }
+
+    if (gameLeftRef.current) {
+      gameLeftRef.current.bowl(speed, targetY, targetX, spinType, spinVal, lengthParam);
+    }
+    if (gameRightRef.current) {
+      gameRightRef.current.bowl(speed, targetY, targetX, spinType, spinVal, lengthParam);
+    }
+  };
+
   const resetGame = () => {
+    if (mode === 'duel') {
+      if (socketRef.current?.connected) {
+        socketRef.current.emit('duel-rematch');
+      }
+      return;
+    }
+
     if (gameRef.current) {
       gameRef.current.score = 0;
       gameRef.current.balls = 0;
@@ -856,127 +1088,148 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
     }
   };
 
-  const handleTransportToggle = (mode) => {
-    setTransportMode(mode);
-    if (socketRef.current && socketRef.current.connected) {
-      socketRef.current.emit('change-transport', mode);
-    }
-  };
-
   const getActiveBowler = () => {
-    if (mode === 'chase' || mode === 'survival') {
-      const overIndex = Math.floor(balls / 6);
-      return getBowlerForOver(overIndex, matchSeed);
-    }
-    return { name: 'M. STARC', type: 'FAST BOWLER' };
+    const ballsCount = mode === 'duel' ? currentBallIndex : balls;
+    const overIndex = Math.floor(ballsCount / 6);
+    return getBowlerForOver(overIndex, matchSeed);
   };
   const activeBowler = getActiveBowler();
 
   const pairingUrl = roomCode ? (
     localIp && (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')
-      ? `${window.location.protocol}//${localIp}:${window.location.port}/cricket.html?room=${roomCode}`
-      : `${window.location.origin}/cricket.html?room=${roomCode}`
+      ? `${window.location.protocol}//${localIp}:${window.location.port}/cricket.html?room=${roomCode}&role=${role}`
+      : `${window.location.origin}/cricket.html?room=${roomCode}&role=${role}`
   ) : '';
-  const strikeRate = balls > 0 ? ((score / balls) * 100).toFixed(1) : '0.0';
-  const wickets = runsLog.filter(x => x === 'W').length;
-  const oversStr = Math.floor(balls / 6) + '.' + (balls % 6);
-  const totalLimit = oversLimit === 'unlimited' ? Infinity : parseInt(oversLimit) * 6;
   
+  const wickets = mode === 'duel' ? duelWickets[role] : runsLog.filter(x => x === 'W').length;
+  const oversStr = mode === 'duel' ? `${Math.floor(currentBallIndex / 6)}.${currentBallIndex % 6}` : `${Math.floor(balls / 6)}.${balls % 6}`;
+  const totalLimit = oversLimit === 'unlimited' ? Infinity : parseInt(oversLimit) * 6;
   const targetScore = gameModeConfig?.target || 0;
-  const isGameOver = 
+  
+  const isGameOver = mode !== 'duel' && (
     (mode === 'chase' && (score >= targetScore || balls >= totalLimit)) ||
-    (mode === 'survival' && wickets >= 1);
+    (mode === 'survival' && wickets >= 1)
+  );
   const didWinChase = mode === 'chase' && score >= targetScore;
 
+  // Lead calculation helper for duel HUD
+  const getLeadText = () => {
+    const diff = duelScores.host - duelScores.guest;
+    if (diff === 0) return 'Scores Tied';
+    return diff > 0 ? `Host +${diff}` : `Guest +${Math.abs(diff)}`;
+  };
+
+  // Momentum tensions logic
+  const getTensionMessage = () => {
+    const limit = parseInt(oversLimit) * 6;
+    if (currentBallIndex !== limit - 1 || duelState !== 'playing') return '';
+    
+    // Last ball scenario
+    const diff = duelScores.host - duelScores.guest;
+    if (role === 'host') {
+      if (diff === 0) return 'Need 1 run to win!';
+      return diff > 0 ? `Defend the lead of ${diff}!` : `Need ${Math.abs(diff) + 1} to win!`;
+    } else {
+      if (diff === 0) return 'Need 1 run to win!';
+      return diff < 0 ? `Defend the lead of ${Math.abs(diff)}!` : `Need ${diff + 1} to win!`;
+    }
+  };
+
+  // Determine winner card details
+  const getWinnerCard = () => {
+    const p1 = duelScores.host;
+    const p2 = duelScores.guest;
+    if (p1 > p2) return { text: '🏆 Host Wins!', desc: `Host ${p1} - ${p2} Guest` };
+    if (p2 > p1) return { text: '🏆 Guest Wins!', desc: `Guest ${p2} - ${p1} Host` };
+    return { text: '🤝 Match Drawn', desc: `Both scored ${p1} runs` };
+  };
+
   return (
-    <div className="relative w-full h-full overflow-hidden bg-slate-950 text-slate-100">
+    <div className="relative w-full h-full overflow-hidden bg-slate-950 text-slate-100 flex flex-col justify-between">
       
-
-
-      {/* Disconnection Warning Overlay */}
-      {status === 'controller-disconnected' && (
-        <div className="absolute inset-0 bg-[rgba(25,18,36,0.85)] backdrop-blur-md z-[9999] flex justify-center items-center p-6">
-          <div 
-            className="flex flex-col items-center text-center gap-5 p-8 border-4 border-black" 
-            style={{ 
-              borderRadius: '24px', 
-              boxShadow: '0 12px 0 var(--ink)', 
-              maxWidth: '400px', 
-              width: '90%',
-              backgroundColor: 'var(--cream)',
-              color: 'var(--ink)'
-            }}
-          >
-            <AlertTriangle className="w-16 h-16 text-rose-500 animate-bounce" style={{ filter: 'drop-shadow(2px 2px 0 var(--ink))' }} />
-            
-            <h2 className="text-2xl font-black uppercase tracking-wider text-rose-500" style={{ fontFamily: "'Baloo 2', sans-serif", margin: 0 }}>
-              Connection Lost
+      {/* 1. Duel Lobby View */}
+      {mode === 'duel' && duelState === 'lobby' && (
+        <div className="absolute inset-0 bg-slate-900 z-50 flex flex-col items-center justify-center p-8 text-[var(--ink)] bg-[var(--cream)]" style={{ fontFamily: "'Space Grotesk', sans-serif" }}>
+          <div className="border-4 border-black p-8 max-w-md w-full bg-white shadow-[8px_8px_0px_var(--ink)] flex flex-col items-center gap-6">
+            <h2 className="text-3xl font-black uppercase tracking-tight text-[var(--ink)]" style={{ fontFamily: "'Baloo 2', sans-serif" }}>
+              BATTING DUEL
             </h2>
-            
-            <p className="text-xs font-bold leading-relaxed" style={{ color: 'var(--ink)', opacity: 0.85, margin: 0 }}>
-              The phone controller was disconnected. Please check that the app is still open on your phone or scan the QR code to pair again.
-            </p>
 
-            <div className="swing-qr-glow-frame flex items-center justify-center p-3.5" style={{ border: '3.5px solid var(--ink)', borderRadius: '16px', backgroundColor: '#000000' }}>
-              <QRCodeCanvas value={pairingUrl} size={150} bgColor="#000000" fgColor="#ffffff" />
+            <div className="w-full text-center">
+              <span className="text-xs font-black uppercase text-slate-400 block mb-1">Room Code</span>
+              <span className="text-3xl font-black text-rose-500 tracking-wider bg-slate-100 border-2 border-black rounded px-6 py-2">{roomCode}</span>
             </div>
 
-            {roomCode && (
-              <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '0.25rem', width: '100%' }}>
-                <span className="text-[10px] font-mono font-bold text-slate-500 uppercase tracking-wider">Pairing Code</span>
-                <div 
-                  style={{ 
-                    fontFamily: "'Space Grotesk', sans-serif", 
-                    fontSize: '1.5rem', 
-                    fontWeight: '900', 
-                    letterSpacing: '0.15em', 
-                    color: 'var(--coral)',
-                    backgroundColor: '#ffffff',
-                    border: '2.5px solid var(--ink)',
-                    borderRadius: '12px',
-                    padding: '4px 12px',
-                    boxShadow: '0 4px 0 var(--ink)',
-                    textAlign: 'center',
-                    width: '100%',
-                    boxSizing: 'border-box'
-                  }}
-                >
-                  {roomCode}
+            {/* Players Status Checklist */}
+            <div className="w-full flex flex-col gap-3 font-bold text-xs uppercase bg-[var(--cream)] p-4 border-3 border-black shadow-[4px_4px_0px_var(--ink)]">
+              <div className="flex justify-between items-center">
+                <span>Player 1 (Host):</span>
+                <span className={duelReady.host ? 'text-emerald-600 font-black' : 'text-slate-400'}>
+                  {duelReady.host ? '● READY' : '○ WAITING'}
+                </span>
+              </div>
+              <div className="flex justify-between items-center">
+                <span>Player 2 (Guest):</span>
+                <span className={duelReady.guest ? 'text-emerald-600 font-black' : 'text-slate-400'}>
+                  {duelReady.guest ? '● READY' : '○ WAITING'}
+                </span>
+              </div>
+            </div>
+
+            {/* Local Client Readiness triggers */}
+            <div className="flex flex-col gap-3 w-full">
+              <button
+                onClick={() => {
+                  if (socketRef.current?.connected) {
+                    socketRef.current.emit('duel-ready', { role });
+                  }
+                }}
+                className="w-full py-4 text-white font-black text-sm uppercase tracking-wider border-3 border-black shadow-[4px_4px_0px_var(--ink)] active:translate-y-0.5 active:shadow-[1px_1px_0px_var(--ink)] transition"
+                style={{ backgroundColor: 'var(--green)' }}
+              >
+                {duelReady[role] ? 'YOU ARE READY' : 'READY UP'}
+              </button>
+
+              <button
+                onClick={onBackToMenu}
+                className="w-full py-3 bg-white text-[var(--ink)] font-black text-xs uppercase tracking-wider border-3 border-black shadow-[4px_4px_0px_var(--ink)]"
+              >
+                Leave Lobby
+              </button>
+            </div>
+
+            {/* Pairing Widget inside Lobby */}
+            {!controllerConnected && (
+              <div className="flex flex-col items-center gap-3 pt-3 border-t-2 border-slate-100 w-full">
+                <span className="text-[10px] font-black text-slate-400">PAIR CONTROLLER PHONE</span>
+                <div className="bg-black p-2 rounded border-2 border-black">
+                  <QRCodeCanvas value={pairingUrl} size={100} bgColor="#000000" fgColor="#ffffff" />
                 </div>
               </div>
             )}
+          </div>
+        </div>
+      )}
 
+      {/* Disconnection Warning Overlay */}
+      {status === 'controller-disconnected' && mode !== 'duel' && (
+        <div className="absolute inset-0 bg-[rgba(25,18,36,0.85)] backdrop-blur-md z-[9999] flex justify-center items-center p-6">
+          <div className="flex flex-col items-center text-center gap-5 p-8 border-4 border-black" style={{ borderRadius: '24px', boxShadow: '0 12px 0 var(--ink)', maxWidth: '400px', width: '90%', backgroundColor: 'var(--cream)', color: 'var(--ink)' }}>
+            <AlertTriangle className="w-16 h-16 text-rose-500 animate-bounce" style={{ filter: 'drop-shadow(2px 2px 0 var(--ink))' }} />
+            <h2 className="text-2xl font-black uppercase tracking-wider text-rose-500" style={{ fontFamily: "'Baloo 2', sans-serif" }}>Connection Lost</h2>
+            <p className="text-xs font-bold leading-relaxed">The phone controller was disconnected. Please check that the app is still open on your phone or scan the QR code to pair again.</p>
+            <div className="swing-qr-glow-frame flex items-center justify-center p-3.5" style={{ border: '3.5px solid var(--ink)', borderRadius: '16px', backgroundColor: '#000000' }}>
+              <QRCodeCanvas value={pairingUrl} size={150} bgColor="#000000" fgColor="#ffffff" />
+            </div>
             <button
               onClick={() => {
                 setControlMode('mouse');
-                if (gameRef.current) gameRef.current.setControlMode('mouse');
+                const localGame = mode === 'duel' ? (role === 'host' ? gameLeftRef.current : gameRightRef.current) : gameRef.current;
+                if (localGame) localGame.setControlMode('mouse');
                 setStatus('playing');
                 setStatusMsg('Desktop Mouse control active!');
               }}
-              style={{
-                backgroundColor: 'var(--sun)',
-                color: 'var(--ink)',
-                border: '2.5px solid var(--ink)',
-                borderRadius: '999px',
-                padding: '12px 24px',
-                fontFamily: "'Baloo 2', sans-serif",
-                fontWeight: '900',
-                fontSize: '0.9rem',
-                textTransform: 'uppercase',
-                boxShadow: '0 4px 0 var(--ink)',
-                cursor: 'pointer',
-                width: '100%',
-                transition: 'transform 0.1s, box-shadow 0.1s',
-                marginTop: '6px'
-              }}
-              onMouseEnter={(e) => {
-                e.currentTarget.style.transform = 'translateY(-1.5px)';
-                e.currentTarget.style.boxShadow = '0 5.5px 0 var(--ink)';
-              }}
-              onMouseLeave={(e) => {
-                e.currentTarget.style.transform = 'translateY(0)';
-                e.currentTarget.style.boxShadow = '0 4px 0 var(--ink)';
-              }}
+              style={{ backgroundColor: 'var(--sun)', color: 'var(--ink)', border: '2.5px solid var(--ink)', borderRadius: '999px', padding: '12px 24px', fontFamily: "'Baloo 2', sans-serif", fontWeight: '900', fontSize: '0.9rem', textTransform: 'uppercase', boxShadow: '0 4px 0 var(--ink)', cursor: 'pointer', width: '100%' }}
             >
               Switch to Mouse Control instead
             </button>
@@ -984,65 +1237,79 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
         </div>
       )}
 
-      {/* Playing / Three.js Arena screen */}
-      {status === 'playing' && (
-        <div className="w-full h-full absolute inset-0 z-0">
-          {/* Game Canvas Container */}
-          <div ref={gameContainerRef} className="w-full h-full absolute inset-0 z-0" />
+      {/* 2. Main Arena View */}
+      {status === 'playing' && duelState === 'playing' && (
+        <div className="w-full h-full absolute inset-0 z-0 flex flex-col">
+          
+          {/* Dual Split Screen canvases for duel mode */}
+          {mode === 'duel' ? (
+            <div className="w-full h-full flex flex-row items-stretch overflow-hidden relative">
+              {/* Left Screen (Player 1 / Host) */}
+              <div className="relative flex-1 border-r-4 border-black h-full bg-slate-900">
+                <div ref={gameLeftContainerRef} className="w-full h-full absolute inset-0 z-0" />
+                {hostFeedback && (
+                  <div className="absolute top-1/4 left-1/2 -translate-x-1/2 -translate-y-1/2 z-30 font-black text-6xl uppercase animate-bounce text-yellow-400 drop-shadow-[4px_4px_0px_rgba(0,0,0,1)] font-mono" style={{ fontFamily: "'Baloo 2', sans-serif" }}>
+                    {hostFeedback}
+                  </div>
+                )}
+                <div className="absolute bottom-20 left-4 z-20 bg-black/80 px-4 py-2 border-2 border-white rounded font-bold text-xs uppercase">
+                  {role === 'host' ? `${playerName} (YOU)` : 'HOST OPPONENT'}
+                </div>
+              </div>
 
-          {/* LEFT COLUMN: REDESIGNED NETS SIMULATOR OPTIONS PANEL (ONLY IN NETS MODE) */}
+              {/* Right Screen (Player 2 / Guest) */}
+              <div className="relative flex-1 h-full bg-slate-900">
+                <div ref={gameRightContainerRef} className="w-full h-full absolute inset-0 z-0" />
+                {guestFeedback && (
+                  <div className="absolute top-1/4 left-1/2 -translate-x-1/2 -translate-y-1/2 z-30 font-black text-6xl uppercase animate-bounce text-yellow-400 drop-shadow-[4px_4px_0px_rgba(0,0,0,1)] font-mono" style={{ fontFamily: "'Baloo 2', sans-serif" }}>
+                    {guestFeedback}
+                  </div>
+                )}
+                <div className="absolute bottom-20 right-4 z-20 bg-black/80 px-4 py-2 border-2 border-white rounded font-bold text-xs uppercase">
+                  {role === 'guest' ? `${playerName} (YOU)` : 'GUEST OPPONENT'}
+                </div>
+              </div>
+
+              {/* Tension overlay message */}
+              {getTensionMessage() && (
+                <div className="absolute top-2/3 left-1/2 -translate-x-1/2 -translate-y-1/2 z-30 bg-rose-600/90 text-white border-4 border-black font-black uppercase text-xl px-6 py-3 shadow-[6px_6px_0px_var(--ink)] animate-pulse">
+                  {getTensionMessage()}
+                </div>
+              )}
+
+              {/* Sync Countdown indicator */}
+              {countdown > 0 && (
+                <div className="absolute inset-0 z-40 bg-black/40 backdrop-blur-xs flex items-center justify-center text-white flex-col gap-4 font-black">
+                  <span className="text-lg tracking-widest text-slate-300 uppercase">BALL {currentBallIndex + 1} RELEASE IN</span>
+                  <span className="text-8xl animate-ping" style={{ fontFamily: "'Baloo 2', sans-serif" }}>{countdown}</span>
+                </div>
+              )}
+            </div>
+          ) : (
+            /* Standard Single Player canvas */
+            <div ref={gameContainerRef} className="w-full h-full absolute inset-0 z-0" />
+          )}
+
+          {/* Left panel for practice Nets */}
           {mode === 'practice' && (
             <div className="absolute left-6 z-10 pointer-events-auto flex flex-col gap-3" style={{ width: '290px', top: 0, bottom: '96px', margin: 'auto 0', height: 'fit-content' }}>
               <div className="nets-options-card">
-                
-                {/* Reset Match Button */}
-                <button
-                  onClick={resetGame}
-                  className="nets-btn-reset"
-                >
-                  Reset Match
-                </button>
-
-                {/* Random Delivery */}
+                <button onClick={resetGame} className="nets-btn-reset">Reset Match</button>
                 <label className="nets-label-box select-none cursor-pointer">
                   <span className="font-black text-xs uppercase tracking-wide">Random Delivery</span>
-                  <input
-                    type="checkbox"
-                    checked={isRandomized}
-                    onChange={(e) => setIsRandomized(e.target.checked)}
-                    className="accent-[var(--purple)] h-4 w-4 cursor-pointer"
-                  />
+                  <input type="checkbox" checked={isRandomized} onChange={(e) => setIsRandomized(e.target.checked)} className="accent-[var(--purple)] h-4 w-4 cursor-pointer" />
                 </label>
-
-                {/* Speed Slider */}
                 <div className="nets-slider-box">
                   <div className="flex justify-between font-black text-xs uppercase tracking-wide">
                     <span>Speed:</span>
                     <span className="text-[var(--purple)]">{sliderSpeed} KM/H</span>
                   </div>
-                  <input
-                    type="range"
-                    min="40"
-                    max="140"
-                    step="1"
-                    value={sliderSpeed}
-                    disabled={isRandomized}
-                    onChange={(e) => setSliderSpeed(parseInt(e.target.value))}
-                    className="w-full cursor-pointer h-1.5 accent-[var(--purple)]"
-                  />
+                  <input type="range" min="40" max="140" step="1" value={sliderSpeed} disabled={isRandomized} onChange={(e) => setSliderSpeed(parseInt(e.target.value))} className="w-full cursor-pointer h-1.5 accent-[var(--purple)]" />
                 </div>
-
-                {/* Dropdowns Group */}
                 <div className="flex flex-col gap-1">
-                  {/* Length */}
                   <div className="nets-select-row">
                     <span className="font-black text-xs uppercase tracking-wide">Length</span>
-                    <select
-                      value={deliveryLength}
-                      disabled={isRandomized}
-                      onChange={(e) => setDeliveryLength(e.target.value)}
-                      className="nets-select-input"
-                    >
+                    <select value={deliveryLength} disabled={isRandomized} onChange={(e) => setDeliveryLength(e.target.value)} className="nets-select-input">
                       <option value="yorker">Yorker</option>
                       <option value="full">Full Length</option>
                       <option value="good">Good Length</option>
@@ -1050,16 +1317,9 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
                       <option value="bouncer">Bouncer</option>
                     </select>
                   </div>
-
-                  {/* Line */}
                   <div className="nets-select-row">
                     <span className="font-black text-xs uppercase tracking-wide">Line</span>
-                    <select
-                      value={deliveryLine}
-                      disabled={isRandomized}
-                      onChange={(e) => setDeliveryLine(e.target.value)}
-                      className="nets-select-input"
-                    >
+                    <select value={deliveryLine} disabled={isRandomized} onChange={(e) => setDeliveryLine(e.target.value)} className="nets-select-input">
                       <option value="outside-off">Outside Off</option>
                       <option value="off">Off Stump</option>
                       <option value="middle">Middle Stump</option>
@@ -1067,16 +1327,9 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
                       <option value="outside-leg">Outside Leg</option>
                     </select>
                   </div>
-
-                  {/* Spin */}
                   <div className="nets-select-row">
                     <span className="font-black text-xs uppercase tracking-wide">Spin/Cut</span>
-                    <select
-                      value={deliveryMovement}
-                      disabled={isRandomized}
-                      onChange={(e) => setDeliveryMovement(e.target.value)}
-                      className="nets-select-input"
-                    >
+                    <select value={deliveryMovement} disabled={isRandomized} onChange={(e) => setDeliveryMovement(e.target.value)} className="nets-select-input">
                       <option value="none">Straight</option>
                       <option value="inswing">Inswing</option>
                       <option value="outswing">Outswing</option>
@@ -1087,160 +1340,151 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
                     </select>
                   </div>
                 </div>
-
               </div>
             </div>
           )}
 
-
-
-          {/* TV-BROADCAST HUD SCOREBOARD TICKER (REDESIGNED SEGMENTED STYLE) */}
+          {/* TV Broadcaster HUD Scoreboard */}
           <div className="absolute inset-x-0 bottom-0 z-20 pointer-events-auto p-4 flex items-center justify-between gap-4 w-full" style={{ fontFamily: "'Nunito', sans-serif" }}>
-            {/* Segmented Scoreboard Bar */}
-            <div className="flex-1 flex items-stretch border-3 border-black shadow-[4px_4px_0px_var(--ink)] overflow-hidden" style={{ height: '64px' }}>
-              
-              {/* Segment 1: Runs / Wickets (Dark blue/ink background) */}
-              <div className="flex items-center justify-center px-4 text-white" style={{ backgroundColor: 'var(--ink)', width: '130px', minWidth: '130px', flexShrink: 0 }}>
-                <div style={{ fontFamily: "'Baloo 2', sans-serif", fontSize: '2rem', fontWeight: 900, lineHeight: 1 }}>
-                  {score}<span className="opacity-60 mx-2">/</span>{wickets}
+            
+            {mode === 'duel' ? (
+              /* DUEL MULTIPLAYER HUD */
+              <div className="flex-1 flex items-stretch border-3 border-black shadow-[4px_4px_0px_var(--ink)] overflow-hidden" style={{ height: '68px' }}>
+                {/* Segment 1: Ball index */}
+                <div className="flex flex-col items-center justify-center px-4 text-white" style={{ backgroundColor: 'var(--ink)', width: '130px', minWidth: '130px', flexShrink: 0 }}>
+                  <span className="text-[9px] font-bold text-slate-400 block tracking-widest uppercase">BALL</span>
+                  <div style={{ fontFamily: "'Baloo 2', sans-serif", fontSize: '1.75rem', fontWeight: 900, lineHeight: 1 }}>
+                    {currentBallIndex + 1}<span className="opacity-55 mx-1.5">/</span>{parseInt(oversLimit) * 6}
+                  </div>
                 </div>
-              </div>
+                
+                {/* Segment 2: Host player status (Left Score) */}
+                <div className="flex-1 flex flex-col justify-center py-2 px-4 text-white text-left border-l-2 border-black bg-slate-800">
+                  <span className="text-[9px] font-black text-slate-400 block tracking-widest uppercase">HOST SCORE</span>
+                  <div className="flex justify-between items-baseline">
+                    <span className="text-xl font-black" style={{ fontFamily: "'Baloo 2', sans-serif" }}>{duelScores.host} / {duelWickets.host}</span>
+                    <span className="text-xs text-slate-400">({duelBallsProgress.host}b)</span>
+                  </div>
+                </div>
 
-              {/* Segment 2: Striker Batter Details (Darker grey/blue background) */}
-              <div className="flex-1 flex flex-col justify-between py-2 px-4 text-white text-left border-l-2 border-black" style={{ backgroundColor: '#334155' }}>
-                {/* Row 1 */}
-                <div className="flex items-baseline justify-between h-[28px]">
-                  <div className="text-lg font-black uppercase truncate pr-2" style={{ fontFamily: "'Baloo 2', sans-serif", lineHeight: 1 }}>
-                    {playerName || 'GUEST'}
-                  </div>
-                  <div className="text-lg font-black font-mono leading-none" style={{ fontFamily: "'Baloo 2', sans-serif" }}>
-                    {score} <span className="text-xs text-slate-400 font-normal" style={{ fontFamily: "'Space Grotesk', sans-serif" }}>({balls})</span>
+                {/* Segment 3: Lead indicators (Middle Card) */}
+                <div className="flex flex-col items-center justify-center py-2 px-6 text-white text-center border-l-2 border-black" style={{ backgroundColor: 'var(--purple)', minWidth: '150px' }}>
+                  <span className="text-[9px] font-black text-slate-300 tracking-wider uppercase">LEADER</span>
+                  <div className="text-lg font-black" style={{ fontFamily: "'Baloo 2', sans-serif", color: 'var(--sun)' }}>
+                    {getLeadText()}
                   </div>
                 </div>
-                {/* Row 2 */}
-                <div className="flex items-center justify-between h-[20px]">
-                  <div className="text-[9px] font-black tracking-wider flex items-center gap-1" style={{ color: 'var(--cream)' }}>
-                    {runsLog.length === 0 ? (
-                      <span>WAITING BALL</span>
-                    ) : (
-                      <div style={{ display: 'flex', gap: '4px', alignItems: 'center' }}>
-                        {runsLog.slice(-6).map((run, idx) => (
-                          <span
-                            key={idx}
-                            style={{
-                              display: 'flex',
-                              alignItems: 'center',
-                              justifyContent: 'center',
-                              width: '20px',
-                              height: '20px',
-                              minWidth: '20px',
-                              minHeight: '20px',
-                              borderRadius: '4px',
-                              border: '2px solid var(--ink)',
-                              backgroundColor:
-                                run === 6 ? 'var(--purple)' :
-                                run === 4 ? 'var(--sky)' :
-                                run === 'W' ? 'var(--coral)' : '#ffffff',
-                              color: run === 'W' || run === 6 ? '#ffffff' : 'var(--ink)',
-                              fontFamily: "'Baloo 2', sans-serif",
-                              fontSize: '12px',
-                              fontWeight: '800',
-                              lineHeight: 1,
-                              boxSizing: 'border-box'
-                            }}
-                          >
-                            {run}
-                          </span>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                  <div className="text-[8px] font-bold text-slate-400 font-mono">
-                    4s: {runsLog.filter(x => x === 4).length} | 6s: {runsLog.filter(x => x === 6).length}
+
+                {/* Segment 4: Guest player status (Right Score) */}
+                <div className="flex-1 flex flex-col justify-center py-2 px-4 text-white text-right border-l-2 border-black bg-slate-800">
+                  <span className="text-[9px] font-black text-slate-400 block tracking-widest uppercase">GUEST SCORE</span>
+                  <div className="flex justify-between items-baseline flex-row-reverse">
+                    <span className="text-xl font-black" style={{ fontFamily: "'Baloo 2', sans-serif" }}>{duelScores.guest} / {duelWickets.guest}</span>
+                    <span className="text-xs text-slate-400">({duelBallsProgress.guest}b)</span>
                   </div>
                 </div>
               </div>
-
-              {/* Segment 3: Bowler Details (Cream/off-white background) */}
-              <div className="flex-1 flex flex-col justify-between py-2 px-4 text-left border-l-2 border-black" style={{ backgroundColor: 'var(--cream)', color: 'var(--ink)' }}>
-                {/* Row 1 */}
-                <div className="flex items-baseline justify-between h-[28px]">
-                  <div className="text-lg font-black uppercase truncate pr-2" style={{ fontFamily: "'Baloo 2', sans-serif", lineHeight: 1 }}>
-                    {activeBowler.name}
-                  </div>
-                  <div className="text-lg font-black font-mono leading-none" style={{ fontFamily: "'Baloo 2', sans-serif" }}>
-                    0-{score}
+            ) : (
+              /* SINGLE PLAYER HUD */
+              <div className="flex-1 flex items-stretch border-3 border-black shadow-[4px_4px_0px_var(--ink)] overflow-hidden" style={{ height: '64px' }}>
+                <div className="flex items-center justify-center px-4 text-white" style={{ backgroundColor: 'var(--ink)', width: '130px', minWidth: '130px', flexShrink: 0 }}>
+                  <div style={{ fontFamily: "'Baloo 2', sans-serif", fontSize: '2rem', fontWeight: 900, lineHeight: 1 }}>
+                    {score}<span className="opacity-60 mx-2">/</span>{wickets}
                   </div>
                 </div>
-                {/* Row 2 */}
-                <div className="flex items-center justify-between h-[20px]">
-                  <div className="text-[8px] font-black uppercase tracking-wider text-slate-500">
-                    {activeBowler.type}
+                <div className="flex-1 flex flex-col justify-between py-2 px-4 text-white text-left border-l-2 border-black" style={{ backgroundColor: '#334155' }}>
+                  <div className="flex items-baseline justify-between h-[28px]">
+                    <div className="text-lg font-black uppercase truncate pr-2" style={{ fontFamily: "'Baloo 2', sans-serif", lineHeight: 1 }}>
+                      {playerName || 'GUEST'}
+                    </div>
+                    <div className="text-lg font-black font-mono leading-none" style={{ fontFamily: "'Baloo 2', sans-serif" }}>
+                      {score} <span className="text-xs text-slate-400 font-normal" style={{ fontFamily: "'Space Grotesk', sans-serif" }}>({balls})</span>
+                    </div>
                   </div>
-                  <div className="text-[8px] font-bold text-slate-500 font-mono">
-                    Overs: {oversStr}
+                  <div className="flex items-center justify-between h-[20px]">
+                    <div className="text-[9px] font-black tracking-wider flex items-center gap-1" style={{ color: 'var(--cream)' }}>
+                      {runsLog.length === 0 ? (
+                        <span>WAITING BALL</span>
+                      ) : (
+                        <div style={{ display: 'flex', gap: '4px', items: 'center' }}>
+                          {runsLog.slice(-6).map((run, idx) => (
+                            <span key={idx} style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', width: '20px', height: '20px', minWidth: '20px', minHeight: '20px', borderRadius: '4px', border: '2px solid var(--ink)', backgroundColor: run === 6 ? 'var(--purple)' : run === 4 ? 'var(--sky)' : run === 'W' ? 'var(--coral)' : '#ffffff', color: run === 'W' || run === 6 ? '#ffffff' : 'var(--ink)', fontFamily: "'Baloo 2', sans-serif", fontSize: '12px', fontWeight: '800', lineHeight: 1, boxSizing: 'border-box' }}>
+                              {run}
+                            </span>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                    <div className="text-[8px] font-bold text-slate-400 font-mono">
+                      4s: {runsLog.filter(x => x === 4).length} | 6s: {runsLog.filter(x => x === 6).length}
+                    </div>
+                  </div>
+                </div>
+                <div className="flex-1 flex flex-col justify-between py-2 px-4 text-left border-l-2 border-black" style={{ backgroundColor: 'var(--cream)', color: 'var(--ink)' }}>
+                  <div className="flex items-baseline justify-between h-[28px]">
+                    <div className="text-lg font-black uppercase truncate pr-2" style={{ fontFamily: "'Baloo 2', sans-serif", lineHeight: 1 }}>
+                      {activeBowler.name}
+                    </div>
+                    <div className="text-lg font-black font-mono leading-none" style={{ fontFamily: "'Baloo 2', sans-serif" }}>
+                      0-{score}
+                    </div>
+                  </div>
+                  <div className="flex items-center justify-between h-[20px]">
+                    <div className="text-[8px] font-black uppercase tracking-wider text-slate-500">
+                      {activeBowler.type}
+                    </div>
+                    <div className="text-[8px] font-bold text-slate-500 font-mono">
+                      Overs: {oversStr}
+                    </div>
+                  </div>
+                </div>
+                <div className="flex flex-col justify-between py-2 px-6 text-white text-center border-l-2 border-black" style={{ backgroundColor: 'var(--purple)', minWidth: '110px' }}>
+                  <div className="flex items-baseline justify-center h-[28px]">
+                    <div className="text-lg font-black leading-none" style={{ fontFamily: "'Baloo 2', sans-serif" }}>
+                      {balls > 0 ? ((score / balls) * 6).toFixed(2) : '0.00'}
+                    </div>
+                  </div>
+                  <div className="flex items-center justify-center h-[20px]">
+                    <div className="text-[8px] font-black uppercase tracking-wider" style={{ color: 'var(--sun)' }}>RUN RATE</div>
+                  </div>
+                </div>
+                <div className="flex flex-col justify-between py-2 px-6 text-white text-center border-l-2 border-black" style={{ backgroundColor: 'var(--purple)', minWidth: '100px' }}>
+                  <div className="flex items-baseline justify-center h-[28px]">
+                    <div className="text-lg font-black leading-none" style={{ fontFamily: "'Baloo 2', sans-serif" }}>{oversStr}</div>
+                  </div>
+                  <div className="flex items-center justify-center h-[20px]">
+                    <div className="text-[8px] font-black uppercase tracking-wider" style={{ color: 'var(--sun)' }}>OVERS</div>
                   </div>
                 </div>
               </div>
+            )}
 
-              {/* Segment 4: Run Rate (Purple/blue background) */}
-              <div className="flex flex-col justify-between py-2 px-6 text-white text-center border-l-2 border-black" style={{ backgroundColor: 'var(--purple)', minWidth: '110px' }}>
-                {/* Row 1 */}
-                <div className="flex items-baseline justify-center h-[28px]">
-                  <div className="text-lg font-black leading-none" style={{ fontFamily: "'Baloo 2', sans-serif" }}>
-                    {balls > 0 ? ((score / balls) * 6).toFixed(2) : '0.00'}
-                  </div>
-                </div>
-                {/* Row 2 */}
-                <div className="flex items-center justify-center h-[20px]">
-                  <div className="text-[8px] font-black uppercase tracking-wider" style={{ color: 'var(--sun)' }}>
-                    RUN RATE
-                  </div>
-                </div>
-              </div>
+            {mode !== 'duel' && (
+              <button
+                onClick={triggerBowlSingle}
+                className="pairing-btn-action px-6 py-4 flex items-center gap-2 font-black uppercase border-3 border-black shadow-[4px_4px_0px_var(--ink)] active:translate-y-0.5 active:shadow-[1px_1px_0px_var(--ink)] transition"
+                style={{ backgroundColor: 'var(--green)', color: '#fff', textShadow: '1px 1px 0px var(--ink)', fontSize: '1.1rem', height: '64px', borderRadius: 0 }}
+              >
+                <Play className="w-5 h-5 fill-current" /> PITCH BALL (SPACE)
+              </button>
+            )}
 
-              {/* Segment 5: Overs Completed (Purple/blue background) */}
-              <div className="flex flex-col justify-between py-2 px-6 text-white text-center border-l-2 border-black" style={{ backgroundColor: 'var(--purple)', minWidth: '100px' }}>
-                {/* Row 1 */}
-                <div className="flex items-baseline justify-center h-[28px]">
-                  <div className="text-lg font-black leading-none" style={{ fontFamily: "'Baloo 2', sans-serif" }}>
-                    {oversStr}
-                  </div>
-                </div>
-                {/* Row 2 */}
-                <div className="flex items-center justify-center h-[20px]">
-                  <div className="text-[8px] font-black uppercase tracking-wider" style={{ color: 'var(--sun)' }}>
-                    OVERS
-                  </div>
-                </div>
-              </div>
-
-            </div>
-
-            {/* Pitch Ball Button */}
-            <button
-              onClick={triggerBowl}
-              className="pairing-btn-action px-6 py-4 flex items-center gap-2 font-black uppercase border-3 border-black shadow-[4px_4px_0px_var(--ink)] active:translate-y-0.5 active:shadow-[1px_1px_0px_var(--ink)] transition"
-              style={{
-                backgroundColor: 'var(--green)',
-                color: '#fff',
-                textShadow: '1px 1px 0px var(--ink)',
-                fontSize: '1.1rem',
-                height: '64px',
-                borderRadius: 0
-              }}
-            >
-              <Play className="w-5 h-5 fill-current" /> PITCH BALL (SPACE)
-            </button>
+            {/* Duel Host trigger bowl option */}
+            {mode === 'duel' && role === 'host' && (
+              <button
+                onClick={() => socketRef.current.emit('duel-trigger-bowl')}
+                className="pairing-btn-action px-6 py-4 flex items-center gap-2 font-black uppercase border-3 border-black shadow-[4px_4px_0px_var(--ink)] active:translate-y-0.5 active:shadow-[1px_1px_0px_var(--ink)] transition"
+                style={{ backgroundColor: 'var(--green)', color: '#fff', textShadow: '1px 1px 0px var(--ink)', fontSize: '1.1rem', height: '64px', borderRadius: 0 }}
+              >
+                <Play className="w-5 h-5 fill-current" /> PITCH (HOST SPACE)
+              </button>
+            )}
           </div>
 
           {/* Innings Completed Game Over Overlay */}
           {isGameOver && (
             <div className="absolute inset-0 bg-slate-950/70 backdrop-blur-sm flex items-center justify-center z-50 pointer-events-auto p-4">
-              <div 
-                className="border-4 border-black p-8 max-w-sm w-full text-center shadow-[8px_8px_0px_var(--ink)] text-[var(--ink)] flex flex-col gap-6" 
-                style={{ backgroundColor: 'var(--cream)', fontFamily: "'Space Grotesk', sans-serif" }}
-              >
+              <div className="border-4 border-black p-8 max-w-sm w-full text-center shadow-[8px_8px_0px_var(--ink)] text-[var(--ink)] flex flex-col gap-6" style={{ backgroundColor: 'var(--cream)', fontFamily: "'Space Grotesk', sans-serif" }}>
                 <div>
                   {mode === 'chase' ? (
                     <>
@@ -1250,34 +1494,23 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
                       <h2 className="text-3xl font-black uppercase tracking-tight text-[var(--ink)] mt-3" style={{ fontFamily: "'Baloo 2', sans-serif" }}>
                         {didWinChase ? 'You Won!' : 'You Lost'}
                       </h2>
-                      <p className="text-sm font-bold text-slate-700 mt-1">
-                        Chased: {score}/{wickets} (Target: {targetScore})
-                      </p>
+                      <p className="text-sm font-bold text-slate-700 mt-1">Chased: {score}/{wickets} (Target: {targetScore})</p>
                     </>
                   ) : mode === 'survival' ? (
                     <>
-                      <span className="inline-block px-3 py-1 border-2 border-black text-xs font-black uppercase tracking-widest text-white" style={{ backgroundColor: 'var(--coral)' }}>
-                        Out! Game Over
-                      </span>
-                      <h2 className="text-3xl font-black uppercase tracking-tight text-[var(--ink)] mt-3" style={{ fontFamily: "'Baloo 2', sans-serif" }}>
-                        Survived {balls} Balls
-                      </h2>
+                      <span className="inline-block px-3 py-1 border-2 border-black text-xs font-black uppercase tracking-widest text-white" style={{ backgroundColor: 'var(--coral)' }}>Out! Game Over</span>
+                      <h2 className="text-3xl font-black uppercase tracking-tight text-[var(--ink)] mt-3" style={{ fontFamily: "'Baloo 2', sans-serif" }}>Survived {balls} Balls</h2>
                       <p className="text-sm font-bold text-slate-700 mt-1">Final Score: {score} Runs</p>
                     </>
                   ) : (
                     <>
-                      <span className="inline-block px-3 py-1 border-2 border-black text-xs font-black uppercase tracking-widest text-white" style={{ backgroundColor: 'var(--purple)' }}>
-                        Innings Completed
-                      </span>
-                      <h2 className="text-3xl font-black uppercase tracking-tight text-[var(--ink)] mt-3" style={{ fontFamily: "'Baloo 2', sans-serif" }}>
-                        Score: {score}/{wickets}
-                      </h2>
+                      <span className="inline-block px-3 py-1 border-2 border-black text-xs font-black uppercase tracking-widest text-white" style={{ backgroundColor: 'var(--purple)' }}>Innings Completed</span>
+                      <h2 className="text-3xl font-black uppercase tracking-tight text-[var(--ink)] mt-3" style={{ fontFamily: "'Baloo 2', sans-serif" }}>Score: {score}/{wickets}</h2>
                       <p className="text-sm font-bold text-slate-700 mt-1">Completed in {oversStr} overs</p>
                     </>
                   )}
                 </div>
                 
-                {/* Stats list */}
                 <div className="bg-white border-3 border-black p-4 text-left text-xs font-bold flex flex-col gap-3 shadow-[4px_4px_0px_var(--ink)]">
                   <div className="flex justify-between items-center border-b border-slate-200 pb-1.5">
                     <span className="text-slate-600">Run Rate:</span>
@@ -1300,40 +1533,54 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
                 </div>
 
                 <div className="flex flex-col gap-3 mt-2">
-                  {mode === 'survival' && (
-                    <button
-                      onClick={() => {
-                        const txt = `I survived ${balls} balls and scored ${score} runs as ${playerName || 'GUEST'} in Survival Mode in Cricket Simulator! Can you beat me?`;
-                        navigator.clipboard.writeText(txt);
-                        alert('Score copied to clipboard! Share it with your friends.');
-                      }}
-                      className="w-full py-3 text-white font-black text-sm uppercase tracking-wider border-3 border-black shadow-[4px_4px_0px_var(--ink)] active:translate-y-0.5 active:shadow-[1px_1px_0px_var(--ink)] transition"
-                      style={{ backgroundColor: 'var(--purple)' }}
-                    >
-                      Share Score
-                    </button>
-                  )}
-                  
-                  <button
-                    onClick={resetGame}
-                    className="w-full py-3 text-white font-black text-sm uppercase tracking-wider border-3 border-black shadow-[4px_4px_0px_var(--ink)] active:translate-y-0.5 active:shadow-[1px_1px_0px_var(--ink)] transition"
-                    style={{ backgroundColor: 'var(--green)' }}
-                  >
-                    Play Again
-                  </button>
+                  <button onClick={resetGame} className="w-full py-3 text-white font-black text-sm uppercase tracking-wider border-3 border-black shadow-[4px_4px_0px_var(--ink)]" style={{ backgroundColor: 'var(--green)' }}>Play Again</button>
+                  <button onClick={onBackToMenu} className="w-full py-3 bg-white hover:bg-slate-100 text-[var(--ink)] font-black text-sm uppercase tracking-wider border-3 border-black shadow-[4px_4px_0px_var(--ink)]">Main Menu</button>
+                </div>
+              </div>
+            </div>
+          )}
 
-                  <button
-                    onClick={() => {
-                      if (onBackToMenu) {
-                        onBackToMenu();
-                      } else {
-                        window.location.reload();
-                      }
-                    }}
-                    className="w-full py-3 bg-white hover:bg-slate-100 text-[var(--ink)] font-black text-sm uppercase tracking-wider border-3 border-black shadow-[4px_4px_0px_var(--ink)] active:translate-y-0.5 active:shadow-[1px_1px_0px_var(--ink)] transition"
-                  >
-                    Main Menu
-                  </button>
+          {/* DUEL RESULTS SCREEN OVERLAY */}
+          {mode === 'duel' && duelState === 'finished' && (
+            <div className="absolute inset-0 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center z-50 pointer-events-auto p-4">
+              <div className="border-4 border-black p-8 max-w-sm w-full text-center shadow-[8px_8px_0px_var(--ink)] text-[var(--ink)] flex flex-col gap-6" style={{ backgroundColor: 'var(--cream)', fontFamily: "'Space Grotesk', sans-serif" }}>
+                <div>
+                  <span className="inline-block px-3 py-1 border-2 border-black text-xs font-black uppercase tracking-widest text-white bg-indigo-600">
+                    DUEL COMPLETE
+                  </span>
+                  <h2 className="text-3xl font-black uppercase tracking-tight text-[var(--ink)] mt-3" style={{ fontFamily: "'Baloo 2', sans-serif" }}>
+                    {getWinnerCard().text}
+                  </h2>
+                  <p className="text-sm font-black text-slate-700 mt-1">{getWinnerCard().desc}</p>
+                </div>
+                
+                {/* Score Stats breakdown */}
+                <div className="bg-white border-3 border-black p-4 text-left text-xs font-bold flex flex-col gap-3 shadow-[4px_4px_0px_var(--ink)]">
+                  <div className="flex justify-between items-center border-b border-slate-200 pb-1.5 font-black text-slate-700">
+                    <span>STAT</span>
+                    <span>HOST</span>
+                    <span>GUEST</span>
+                  </div>
+                  <div className="flex justify-between items-center border-b border-slate-200 pb-1">
+                    <span className="text-slate-500">Score:</span>
+                    <span className="font-black">{duelScores.host} / {duelWickets.host}</span>
+                    <span className="font-black">{duelScores.guest} / {duelWickets.guest}</span>
+                  </div>
+                  <div className="flex justify-between items-center border-b border-slate-200 pb-1">
+                    <span className="text-slate-500">Balls:</span>
+                    <span>{duelBallsProgress.host}</span>
+                    <span>{duelBallsProgress.guest}</span>
+                  </div>
+                  <div className="flex justify-between items-center">
+                    <span className="text-slate-500">Strike Rate:</span>
+                    <span>{duelBallsProgress.host > 0 ? ((duelScores.host / duelBallsProgress.host) * 100).toFixed(1) : '0'}</span>
+                    <span>{duelBallsProgress.guest > 0 ? ((duelScores.guest / duelBallsProgress.guest) * 100).toFixed(1) : '0'}</span>
+                  </div>
+                </div>
+
+                <div className="flex flex-col gap-3 mt-2">
+                  <button onClick={resetGame} className="w-full py-3 text-white font-black text-sm uppercase tracking-wider border-3 border-black shadow-[4px_4px_0px_var(--ink)]" style={{ backgroundColor: 'var(--green)' }}>Rematch</button>
+                  <button onClick={onBackToMenu} className="w-full py-3 bg-white hover:bg-slate-100 text-[var(--ink)] font-black text-sm uppercase tracking-wider border-3 border-black shadow-[4px_4px_0px_var(--ink)]">New Duel</button>
                 </div>
               </div>
             </div>
@@ -1342,389 +1589,70 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
         </div>
       )}
 
-      {/* TOP-RIGHT CONTROLS: SETTINGS & FIELD MAP â€” rendered at root level above canvas */}
-      {/* â”€â”€ GAME HUD OVERLAYS via Portal (renders directly into document.body) â”€â”€ */}
+      {/* TOP-RIGHT CONTROLS: SETTINGS & FIELD MAP */}
       {ReactDOM.createPortal(
         <>
-          {/* TOP-RIGHT: SETTINGS BUTTON + FIELD MAP */}
-          {status === 'playing' && (
-            <div
-              style={{
-                position: 'fixed',
-                top: '24px',
-                right: '24px',
-                zIndex: 9000,
-                display: 'flex',
-                flexDirection: 'column',
-                alignItems: 'center',
-                gap: '12px',
-              }}
-            >
-              <button
-                onClick={() => setShowSettings(true)}
-                className="settings-trigger-btn"
-              >
-                SETTINGS
-              </button>
-
-              <div className="flex flex-col items-center">
-                <div className="field-map-container">
-                  <canvas
-                    ref={radarCanvasRef}
-                    width="120"
-                    height="120"
-                    className="rounded-full"
-                  />
+          {status === 'playing' && duelState === 'playing' && (
+            <div style={{ position: 'fixed', top: '24px', right: '24px', zIndex: 9000, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '12px' }}>
+              <button onClick={() => setShowSettings(true)} className="settings-trigger-btn">SETTINGS</button>
+              {mode !== 'duel' && (
+                <div className="flex flex-col items-center">
+                  <div className="field-map-container">
+                    <canvas ref={radarCanvasRef} width="120" height="120" className="rounded-full" />
+                  </div>
+                  <span className="field-map-label">FIELD MAP</span>
                 </div>
-                <span className="field-map-label">FIELD MAP</span>
-              </div>
+              )}
             </div>
           )}
 
           {/* SETTINGS MODAL */}
           {showSettings && (
-            <div
-              style={{ position: 'fixed', inset: 0, zIndex: 9100, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '16px', background: 'rgba(2,6,23,0.80)', backdropFilter: 'blur(4px)' }}
-            >
-              <div className="settings-modal-card w-full max-w-md flex flex-col max-h-[90vh]">
-                {/* Modal Header */}
-                <div className="settings-modal-header">
+            <div style={{ position: 'fixed', inset: 0, zIndex: 9100, display: 'flex', alignItems: 'center', justifycontent: 'center', padding: '16px', background: 'rgba(2,6,23,0.80)', backdropFilter: 'blur(4px)' }}>
+              <div className="settings-modal-card w-full max-w-md flex flex-col max-h-[90vh] mx-auto my-auto" style={{ border: '4px solid var(--ink)', boxShadow: '0 12px 0 var(--ink)', backgroundColor: '#fff', color: 'var(--ink)' }}>
+                <div className="settings-modal-header" style={{ padding: '1.25rem', borderBottom: '3.5px solid var(--ink)', display: 'flex', justifyContent: 'between', alignItems: 'center', fontWeight: '900' }}>
                   <span>Game Settings</span>
-                  <button
-                    onClick={() => setShowSettings(false)}
-                    className="settings-modal-close"
-                  >
-                    ✕
-                  </button>
+                  <button onClick={() => setShowSettings(false)} className="settings-modal-close" style={{ border: 'none', background: 'none', fontSize: '1.25rem', fontWeight: '900', cursor: 'pointer' }}>✕</button>
                 </div>
-
-                {/* Modal Body */}
                 <div className="p-3 flex flex-col overflow-y-auto" style={{ gap: '8px', minHeight: 0 }}>
-
-                  {/* Batter Input Selection */}
                   <div className="settings-row-card" style={{ marginBottom: 0 }}>
-                    <span className="font-black text-xs uppercase tracking-wide block" style={{ color: 'var(--ink)', marginBottom: '4px' }}>
-                      Batter Input
-                    </span>
-                    <div className="settings-input-group" style={{ marginTop: '4px' }}>
+                    <span className="font-black text-xs uppercase tracking-wide block" style={{ color: 'var(--ink)', marginBottom: '4px' }}>Batter Input</span>
+                    <div className="settings-input-group" style={{ marginTop: '4px', display: 'flex', gap: '4px' }}>
                       {['phone', 'mouse', 'keyboard'].map((m) => (
                         <button
                           key={m}
                           onClick={() => {
                             setControlMode(m);
-                            if (gameRef.current) gameRef.current.setControlMode(m);
+                            const localGame = mode === 'duel' ? (role === 'host' ? gameLeftRef.current : gameRightRef.current) : gameRef.current;
+                            if (localGame) localGame.setControlMode(m);
                             setStatusMsg(`Input: ${m.toUpperCase()}`);
                           }}
                           className={`settings-input-btn ${controlMode === m ? 'settings-input-btn-active' : ''}`}
+                          style={{ flex: 1, padding: '8px 12px', border: '2px solid var(--ink)', borderRadius: '8px', cursor: 'pointer', fontWeight: 'bold' }}
                         >
                           {m}
                         </button>
                       ))}
                     </div>
-
-                    {controlMode === 'phone' && (
-                      <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', marginTop: '8px' }}>
-                        <div className="flex justify-between items-center text-xs">
-                          <span className="font-bold text-slate-500">Phone Status:</span>
-                          <span className={`font-black uppercase flex items-center gap-1 ${status !== 'controller-disconnected' ? 'text-emerald-500' : 'text-rose-500'}`}>
-                            <span style={{ fontSize: '0.75rem', lineHeight: 1 }}>●</span> {status !== 'controller-disconnected' ? 'CONNECTED' : 'DISCONNECTED'}
-                          </span>
-                        </div>
-
-                        <button
-                          onClick={() => setShowPairingQr(true)}
-                          className="settings-btn-action w-full text-xs"
-                        >
-                          Show Pairing QR for Reconnection
-                        </button>
-                      </div>
-                    )}
                   </div>
-
-                  {/* Visual Paths Options */}
-                  <div className="settings-row-card" style={{ marginBottom: 0 }}>
-                    <span className="font-black text-xs uppercase tracking-wide block" style={{ color: 'var(--ink)', marginBottom: '8px' }}>
-                      Visual Paths
-                    </span>
-
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                      <label className="flex items-center justify-between cursor-pointer select-none text-xs">
-                        <span className="font-bold text-slate-600">Hologram Path (Blue)</span>
-                        <input
-                          type="checkbox"
-                          checked={showPreviewPath}
-                          onChange={(e) => setShowPreviewPath(e.target.checked)}
-                          className="accent-[var(--purple)] h-4 w-4 cursor-pointer"
-                        />
-                      </label>
-
-                      <label className="flex items-center justify-between cursor-pointer select-none text-xs">
-                        <span className="font-bold text-slate-600">Hit Trace Path (Red)</span>
-                        <input
-                          type="checkbox"
-                          checked={showHitPath}
-                          onChange={(e) => setShowHitPath(e.target.checked)}
-                          className="accent-[var(--purple)] h-4 w-4 cursor-pointer"
-                        />
-                      </label>
-                    </div>
-                  </div>
-
-                  {/* Camera FOV Option */}
-                  <div className="settings-row-card" style={{ marginBottom: 0 }}>
-                    <div className="flex justify-between items-center" style={{ marginBottom: '6px' }}>
-                      <span className="font-black text-xs uppercase tracking-wide block" style={{ color: 'var(--ink)' }}>
-                        Camera FOV
-                      </span>
-                      <span className="font-mono text-xs font-bold text-slate-500">{fov}°</span>
-                    </div>
-                    <div className="flex items-center gap-3">
-                      <span className="text-[10px] font-bold text-slate-400">Narrow</span>
-                      <input
-                        type="range"
-                        min="45"
-                        max="90"
-                        value={fov}
-                        onChange={(e) => {
-                          const val = parseInt(e.target.value);
-                          setFov(val);
-                          if (gameRef.current && gameRef.current.camera) {
-                            gameRef.current.camera.fov = val;
-                            gameRef.current.camera.updateProjectionMatrix();
-                          }
-                        }}
-                        style={{ accentColor: 'var(--purple)', cursor: 'pointer', flex: 1 }}
-                      />
-                      <span className="text-[10px] font-bold text-slate-400">Wide</span>
-                    </div>
-                  </div>
-
-                  {/* Calibration & Telemetry Section */}
-                  <div className="settings-row-card" style={{ marginBottom: 0 }}>
-                    <span className="font-black text-xs uppercase tracking-wide block" style={{ color: 'var(--ink)', marginBottom: '6px' }}>
-                      Calibration &amp; Telemetry
-                    </span>
-
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', marginBottom: '8px' }} className="font-mono text-[11px] text-slate-600">
-                      <div className="flex justify-between">
-                        <span>FPS:</span>
-                        <span className="font-bold text-[var(--ink)]">{fps} fps</span>
-                      </div>
-                      <div className="flex justify-between">
-                        <span>Average Latency:</span>
-                        <span className="font-bold text-[var(--ink)]">{ping} ms</span>
-                      </div>
-                    </div>
-
-                    <button
-                      onClick={() => {
-                        setShowTutorial(true);
-                        setShowSettings(false);
-                      }}
-                      className="settings-btn-action w-full"
-                    >
-                      Show Calibration Tutorial
-                    </button>
-                  </div>
-
-                  {/* Exit to Main Menu */}
                   <button
                     onClick={() => {
-                      if (onBackToMenu) {
-                        onBackToMenu();
-                      } else {
-                        window.location.reload();
-                      }
+                      if (onBackToMenu) onBackToMenu();
+                      else window.location.reload();
                     }}
                     className="settings-btn-action settings-btn-danger w-full text-center"
-                    style={{ marginTop: '4px' }}
+                    style={{ marginTop: '12px', backgroundColor: 'var(--coral)', color: '#fff', border: '3.5px solid var(--ink)', padding: '12px 24px', fontWeight: 'bold', cursor: 'pointer', borderRadius: '8px' }}
                   >
                     Exit to Main Lobby
                   </button>
-
                 </div>
-              </div>
-            </div>
-          )}
-
-          {/* PAIRING QR MODAL POPUP */}
-          {showPairingQr && (
-            <div
-              style={{
-                position: 'fixed',
-                inset: 0,
-                backgroundColor: 'rgba(45, 36, 64, 0.6)',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                zIndex: 9500
-              }}
-              onClick={() => setShowPairingQr(false)}
-            >
-              <div
-                style={{
-                  backgroundColor: '#ffffff',
-                  border: '4px solid var(--ink)',
-                  borderRadius: '24px',
-                  padding: '2.5rem 2rem 2rem 2rem',
-                  boxShadow: '0 12px 0 var(--ink)',
-                  position: 'relative',
-                  maxWidth: '360px',
-                  width: '90%',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  alignItems: 'center',
-                  gap: '1.5rem',
-                  boxSizing: 'border-box'
-                }}
-                onClick={(e) => e.stopPropagation()}
-              >
-                {/* Close Button X */}
-                <button
-                  onClick={() => setShowPairingQr(false)}
-                  style={{
-                    position: 'absolute',
-                    top: '16px',
-                    right: '16px',
-                    border: 'none',
-                    background: 'none',
-                    fontSize: '1.5rem',
-                    fontWeight: '900',
-                    cursor: 'pointer',
-                    color: 'var(--ink)',
-                    fontFamily: "'Space Grotesk', sans-serif"
-                  }}
-                >
-                  ✕
-                </button>
-
-                <h2 style={{ fontSize: '1.6rem', color: 'var(--ink)', margin: 0, textTransform: 'uppercase', letterSpacing: '0.05em', fontFamily: "'Space Grotesk', sans-serif", fontWeight: '900' }}>
-                  Pair Controller
-                </h2>
-
-                <div className="swing-qr-glow-frame flex items-center justify-center p-3" style={{ border: '2.5px solid var(--ink)', borderRadius: '12px', backgroundColor: '#000000' }}>
-                  <QRCodeCanvas
-                    value={pairingUrl || 'https://swing.gg'}
-                    size={160}
-                    bgColor="#000000"
-                    fgColor="#ffffff"
-                  />
-                </div>
-
-                {roomCode && (
-                  <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '0.25rem', width: '100%' }}>
-                    <span className="text-[10px] font-mono font-bold text-slate-500 uppercase tracking-wider">Pairing Code</span>
-                    <div 
-                      style={{ 
-                        fontFamily: "'Space Grotesk', sans-serif", 
-                        fontSize: '1.75rem', 
-                        fontWeight: '900', 
-                        letterSpacing: '0.15em', 
-                        color: 'var(--coral)',
-                        backgroundColor: 'var(--cream)',
-                        border: '2.5px solid var(--ink)',
-                        borderRadius: '12px',
-                        padding: '6px 16px',
-                        boxShadow: '0 4px 0 var(--ink)',
-                        textAlign: 'center',
-                        width: '100%',
-                        boxSizing: 'border-box'
-                      }}
-                    >
-                      {roomCode}
-                    </div>
-                  </div>
-                )}
-
-                <span className="text-xs font-bold leading-relaxed text-center" style={{ color: '#475569', fontFamily: "'Space Grotesk', sans-serif" }}>
-                  Scan this QR code with your phone browser to pair it as a motion controller bat handle.
-                </span>
-
-                <button
-                  onClick={() => setShowPairingQr(false)}
-                  style={{
-                    backgroundColor: 'var(--sun)',
-                    color: 'var(--ink)',
-                    border: '2.5px solid var(--ink)',
-                    borderRadius: '999px',
-                    padding: '8px 20px',
-                    fontFamily: "'Baloo 2', sans-serif",
-                    fontWeight: '800',
-                    fontSize: '0.85rem',
-                    textTransform: 'uppercase',
-                    boxShadow: '0 4px 0 var(--ink)',
-                    cursor: 'pointer',
-                    width: '120px',
-                    transition: 'transform 0.1s, box-shadow 0.1s'
-                  }}
-                  onMouseEnter={(e) => {
-                    e.currentTarget.style.transform = 'translateY(-1px)';
-                    e.currentTarget.style.boxShadow = '0 5px 0 var(--ink)';
-                  }}
-                  onMouseLeave={(e) => {
-                    e.currentTarget.style.transform = 'translateY(0)';
-                    e.currentTarget.style.boxShadow = '0 4px 0 var(--ink)';
-                  }}
-                >
-                  Close
-                </button>
-              </div>
-            </div>
-          )}
-
-          {/* TUTORIAL MODAL */}
-          {showTutorial && (
-            <div style={{ position: 'fixed', inset: 0, zIndex: 9100, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '16px', background: 'rgba(2,6,23,0.85)', backdropFilter: 'blur(4px)' }}>
-              <div className="glass-panel max-w-md w-full p-6 border-slate-800 flex flex-col gap-6 relative text-left">
-                <button
-                  onClick={() => setShowTutorial(false)}
-                  className="absolute top-4 right-4 text-slate-400 hover:text-slate-100 font-bold text-lg border-none bg-transparent cursor-pointer"
-                >
-                  ✕
-                </button>
-                <div>
-                  <h2 className="text-xl font-bold text-blue-400 border-b border-slate-800 pb-2 mb-4 flex items-center gap-2">
-                    <Smartphone className="w-5 h-5 text-blue-400" />
-                    How to Set Up &amp; Calibrate
-                  </h2>
-
-                  <div className="flex items-start gap-4 mb-4">
-                    <div className="w-8 h-8 rounded-full bg-blue-500/10 border border-blue-500/30 flex items-center justify-center font-mono font-bold text-blue-400 flex-shrink-0">1</div>
-                    <div>
-                      <h3 className="font-semibold text-sm text-slate-200">Hold like a Bat Handle</h3>
-                      <p className="text-xs text-slate-400 mt-0.5">Hold your phone vertically in portrait mode, exactly like you are holding the handle of a cricket bat.</p>
-                    </div>
-                  </div>
-
-                  <div className="flex items-start gap-4 mb-4">
-                    <div className="w-8 h-8 rounded-full bg-blue-500/10 border border-blue-500/30 flex items-center justify-center font-mono font-bold text-blue-400 flex-shrink-0">2</div>
-                    <div>
-                      <h3 className="font-semibold text-sm text-slate-200">Point at the Monitor</h3>
-                      <p className="text-xs text-slate-400 mt-0.5">Stand facing your monitor, and point the top of your phone directly at the game screen. Keep it steady.</p>
-                    </div>
-                  </div>
-
-                  <div className="flex items-start gap-4">
-                    <div className="w-8 h-8 rounded-full bg-blue-500/10 border border-blue-500/30 flex items-center justify-center font-mono font-bold text-blue-400 flex-shrink-0">3</div>
-                    <div>
-                      <h3 className="font-semibold text-sm text-slate-200">Tap "Calibrate Bat"</h3>
-                      <p className="text-xs text-slate-400 mt-0.5">Tap the blue <strong>Calibrate</strong> button on your phone screen to sync the bat angle. Recalibrate anytime if it drifts!</p>
-                    </div>
-                  </div>
-                </div>
-
-                <button
-                  onClick={() => setShowTutorial(false)}
-                  className="btn-primary py-2.5 text-sm font-bold w-full"
-                >
-                  Got it!
-                </button>
               </div>
             </div>
           )}
         </>,
         document.body
       )}
+
     </div>
   );
 }
