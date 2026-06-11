@@ -1166,54 +1166,63 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
   };
 
   return (
-    <div className="relative w-full h-full overflow-hidden bg-slate-950 text-slate-100 flex flex-col justify-between">
+    <div style={{ position: 'relative', width: '100%', height: '100%', overflow: 'hidden', backgroundColor: 'var(--ink)', color: '#f1f5f9', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
       
       {/* 1. Duel Lobby View */}
       {mode === 'duel' && duelState === 'lobby' && (
-        <div className="absolute inset-0 bg-slate-900 z-50 flex flex-col items-center justify-center p-8 text-[var(--ink)] bg-[var(--cream)]" style={{ fontFamily: "'Space Grotesk', sans-serif" }}>
-          <div className="border-4 border-black p-8 max-w-md w-full bg-white shadow-[8px_8px_0px_var(--ink)] flex flex-col items-center gap-6">
-            <h2 className="text-3xl font-black uppercase tracking-tight text-[var(--ink)]" style={{ fontFamily: "'Baloo 2', sans-serif" }}>
+        <div style={{ position: 'absolute', inset: 0, backgroundColor: 'var(--cream)', zIndex: 50, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '2rem', fontFamily: "'Nunito', sans-serif" }}>
+          <div style={{ backgroundColor: '#ffffff', border: '4px solid var(--ink)', borderRadius: '24px', padding: '2.5rem 2rem', boxShadow: '0 12px 0 var(--ink)', maxWidth: '400px', width: '100%', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '1.5rem', boxSizing: 'border-box' }}>
+            <h2 style={{ fontFamily: "'Baloo 2', sans-serif", fontSize: '2.2rem', fontWeight: 900, textTransform: 'uppercase', letterSpacing: '0.05em', margin: 0, color: 'var(--ink)', textAlign: 'center', lineHeight: 1 }}>
               BATTING DUEL
             </h2>
 
-            <div className="w-full text-center">
-              <span className="text-xs font-black uppercase text-slate-400 block mb-1">Room Code</span>
-              <span className="text-3xl font-black text-rose-500 tracking-wider bg-slate-100 border-2 border-black rounded px-6 py-2">{roomCode}</span>
+            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '0.25rem', width: '100%' }}>
+              <span style={{ fontSize: '10px', fontFamily: 'monospace', fontWeight: 'bold', color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.1em' }}>Room Code</span>
+              <div style={{ fontFamily: "'Space Grotesk', sans-serif", fontSize: '2rem', fontWeight: 900, letterSpacing: '0.15em', color: 'var(--coral)', backgroundColor: 'var(--cream)', border: '2.5px solid var(--ink)', borderRadius: '12px', padding: '8px 16px', boxShadow: '0 4px 0 var(--ink)', textAlign: 'center', width: '100%', boxSizing: 'border-box' }}>
+                {roomCode}
+              </div>
             </div>
 
             {/* Players Status Checklist */}
-            <div className="w-full flex flex-col gap-3 font-bold text-xs uppercase bg-[var(--cream)] p-4 border-3 border-black shadow-[4px_4px_0px_var(--ink)]">
-              <div className="flex justify-between items-center">
-                <span>Player 1 (Host):</span>
-                <span className={duelReady.host ? 'text-emerald-600 font-black' : 'text-slate-400'}>
+            <div style={{ width: '100%', display: 'flex', flexDirection: 'column', gap: '1rem', fontWeight: 'bold', fontSize: '0.85rem', textTransform: 'uppercase', backgroundColor: 'var(--cream)', padding: '1.25rem', border: '3px solid var(--ink)', boxShadow: '0 4px 0 var(--ink)', borderRadius: '12px', boxSizing: 'border-box' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <span style={{ color: 'var(--ink)' }}>Player 1 (Host):</span>
+                <span style={{ color: duelReady.host ? 'var(--green)' : '#94a3b8', fontWeight: 900 }}>
                   {duelReady.host ? '● READY' : '○ WAITING'}
                 </span>
               </div>
-              <div className="flex justify-between items-center">
-                <span>Player 2 (Guest):</span>
-                <span className={duelReady.guest ? 'text-emerald-600 font-black' : 'text-slate-400'}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <span style={{ color: 'var(--ink)' }}>Player 2 (Guest):</span>
+                <span style={{ color: duelReady.guest ? 'var(--green)' : '#94a3b8', fontWeight: 900 }}>
                   {duelReady.guest ? '● READY' : '○ WAITING'}
                 </span>
               </div>
             </div>
 
             {/* Local Client Readiness triggers */}
-            <div className="flex flex-col gap-3 w-full">
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem', width: '100%' }}>
               <button
                 onClick={() => {
                   if (socketRef.current?.connected) {
                     socketRef.current.emit('duel-ready', { role });
                   }
                 }}
-                className="w-full py-4 text-white font-black text-sm uppercase tracking-wider border-3 border-black shadow-[4px_4px_0px_var(--ink)] active:translate-y-0.5 active:shadow-[1px_1px_0px_var(--ink)] transition"
-                style={{ backgroundColor: 'var(--green)' }}
+                style={{ width: '100%', padding: '16px', color: '#ffffff', fontWeight: 900, fontSize: '1rem', textTransform: 'uppercase', letterSpacing: '0.05em', border: '3px solid var(--ink)', boxShadow: '0 6px 0 var(--ink)', borderRadius: '999px', backgroundColor: 'var(--green)', cursor: 'pointer', fontFamily: "'Baloo 2', sans-serif", transition: 'transform 0.1s, box-shadow 0.1s' }}
+                onMouseEnter={(e) => { e.currentTarget.style.transform = 'translateY(-2px)'; e.currentTarget.style.boxShadow = '0 8px 0 var(--ink)'; }}
+                onMouseLeave={(e) => { e.currentTarget.style.transform = 'none'; e.currentTarget.style.boxShadow = '0 6px 0 var(--ink)'; }}
+                onMouseDown={(e) => { e.currentTarget.style.transform = 'translateY(2px)'; e.currentTarget.style.boxShadow = '0 2px 0 var(--ink)'; }}
+                onMouseUp={(e) => { e.currentTarget.style.transform = 'translateY(-2px)'; e.currentTarget.style.boxShadow = '0 8px 0 var(--ink)'; }}
               >
                 {duelReady[role] ? 'YOU ARE READY' : 'READY UP'}
               </button>
 
               <button
                 onClick={onBackToMenu}
-                className="w-full py-3 bg-white text-[var(--ink)] font-black text-xs uppercase tracking-wider border-3 border-black shadow-[4px_4px_0px_var(--ink)]"
+                style={{ width: '100%', padding: '12px', color: 'var(--ink)', fontWeight: 900, fontSize: '0.85rem', textTransform: 'uppercase', letterSpacing: '0.05em', border: '3px solid var(--ink)', boxShadow: '0 4px 0 var(--ink)', borderRadius: '999px', backgroundColor: '#ffffff', cursor: 'pointer', fontFamily: "'Baloo 2', sans-serif", transition: 'transform 0.1s, box-shadow 0.1s' }}
+                onMouseEnter={(e) => { e.currentTarget.style.transform = 'translateY(-1px)'; e.currentTarget.style.boxShadow = '0 5px 0 var(--ink)'; }}
+                onMouseLeave={(e) => { e.currentTarget.style.transform = 'none'; e.currentTarget.style.boxShadow = '0 4px 0 var(--ink)'; }}
+                onMouseDown={(e) => { e.currentTarget.style.transform = 'translateY(2px)'; e.currentTarget.style.boxShadow = '0 1px 0 var(--ink)'; }}
+                onMouseUp={(e) => { e.currentTarget.style.transform = 'translateY(-1px)'; e.currentTarget.style.boxShadow = '0 5px 0 var(--ink)'; }}
               >
                 Leave Lobby
               </button>
@@ -1221,10 +1230,10 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
 
             {/* Pairing Widget inside Lobby */}
             {!controllerConnected && (
-              <div className="flex flex-col items-center gap-3 pt-3 border-t-2 border-slate-100 w-full">
-                <span className="text-[10px] font-black text-slate-400">PAIR CONTROLLER PHONE</span>
-                <div className="bg-black p-2 rounded border-2 border-black">
-                  <QRCodeCanvas value={pairingUrl} size={100} bgColor="#000000" fgColor="#ffffff" />
+              <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '0.75rem', paddingTop: '1.25rem', borderTop: '2px dashed rgba(45,36,64,0.15)', width: '100%', marginTop: '0.5rem' }}>
+                <span style={{ fontSize: '10px', fontFamily: 'monospace', fontWeight: 'bold', color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.1em' }}>PAIR CONTROLLER PHONE</span>
+                <div className="swing-qr-glow-frame" style={{ border: '2.5px solid var(--ink)', borderRadius: '12px', backgroundColor: '#000000', padding: '12px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                  <QRCodeCanvas value={pairingUrl} size={120} bgColor="#000000" fgColor="#ffffff" />
                 </div>
               </div>
             )}
