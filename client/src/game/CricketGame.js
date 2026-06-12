@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { soundManager } from '../utils/soundEffects';
 
 export class CricketGame {
   constructor(container, onGameEvent, gameMode = 'practice') {
@@ -1355,7 +1356,20 @@ export class CricketGame {
     this.onGameEvent('hit-speed', (speed * 3.6).toFixed(1) + ' km/h');
   }
 
-  playSound(type) {
+  playSound(type, volume = 1.0) {
+    if (type === 'hit') {
+      soundManager.playBat();
+      return;
+    }
+    if (type === 'bounce') {
+      soundManager.playBall(volume);
+      return;
+    }
+    if (type === 'wicket') {
+      soundManager.playWicket(volume);
+      return;
+    }
+
     if (!this.audioCtx) return;
     try {
       const osc = this.audioCtx.createOscillator();
@@ -1364,15 +1378,7 @@ export class CricketGame {
       gain.connect(this.audioCtx.destination);
       const now = this.audioCtx.currentTime;
 
-      if (type === 'hit') {
-        osc.type = 'triangle';
-        osc.frequency.setValueAtTime(140, now);
-        osc.frequency.exponentialRampToValueAtTime(80, now + 0.08);
-        gain.gain.setValueAtTime(0.8, now);
-        gain.gain.exponentialRampToValueAtTime(0.01, now + 0.12);
-        osc.start(now);
-        osc.stop(now + 0.15);
-      } else if (type === 'wickets') {
+      if (type === 'wickets') {
         osc.type = 'sawtooth';
         osc.frequency.setValueAtTime(250, now);
         osc.frequency.linearRampToValueAtTime(100, now + 0.35);
@@ -1740,7 +1746,9 @@ export class CricketGame {
           this.ballVelocity.x = -this.ballVelocity.x * 0.35; // Bounce with dampening
           this.ballVelocity.z *= 0.85; // Sliding friction
           this.ballVelocity.y *= 0.85;
-          this.playSound('hit');
+          const bounceDist = this.ball.position.distanceTo(new THREE.Vector3(0, 0.048, 8.84));
+          const bounceVol = Math.max(0.05, Math.min(1.0, 1.0 - bounceDist / 35.0));
+          this.playSound('bounce', bounceVol);
           this.postStrikeBounced = true;
         }
 
@@ -1750,7 +1758,9 @@ export class CricketGame {
           this.ballVelocity.z = -this.ballVelocity.z * 0.35;
           this.ballVelocity.x *= 0.85;
           this.ballVelocity.y *= 0.85;
-          this.playSound('hit');
+          const bounceDist = this.ball.position.distanceTo(new THREE.Vector3(0, 0.048, 8.84));
+          const bounceVol = Math.max(0.05, Math.min(1.0, 1.0 - bounceDist / 35.0));
+          this.playSound('bounce', bounceVol);
           this.postStrikeBounced = true;
         }
 
@@ -1760,7 +1770,9 @@ export class CricketGame {
           this.ballVelocity.z = -this.ballVelocity.z * 0.35;
           this.ballVelocity.x *= 0.85;
           this.ballVelocity.y *= 0.85;
-          this.playSound('hit');
+          const bounceDist = this.ball.position.distanceTo(new THREE.Vector3(0, 0.048, 8.84));
+          const bounceVol = Math.max(0.05, Math.min(1.0, 1.0 - bounceDist / 35.0));
+          this.playSound('bounce', bounceVol);
           this.postStrikeBounced = true;
         }
 
@@ -1770,7 +1782,9 @@ export class CricketGame {
           this.ballVelocity.y = -this.ballVelocity.y * 0.35;
           this.ballVelocity.x *= 0.85;
           this.ballVelocity.z *= 0.85;
-          this.playSound('hit');
+          const bounceDist = this.ball.position.distanceTo(new THREE.Vector3(0, 0.048, 8.84));
+          const bounceVol = Math.max(0.05, Math.min(1.0, 1.0 - bounceDist / 35.0));
+          this.playSound('bounce', bounceVol);
           this.postStrikeBounced = true;
         }
       }
@@ -1800,6 +1814,9 @@ export class CricketGame {
           this.postStrikeBounced = true;
           if (Math.abs(this.ballVelocity.y) > 0.5) {
             this.ballVelocity.y = -this.ballVelocity.y * 0.45; // Dampened grass bounce
+            const bounceDist = this.ball.position.distanceTo(new THREE.Vector3(0, 0.048, 8.84));
+            const bounceVol = Math.max(0.05, Math.min(1.0, 1.0 - bounceDist / 35.0));
+            this.playSound('bounce', bounceVol);
           } else {
             this.ballVelocity.y = 0; // Roll on ground
           }
@@ -1832,6 +1849,9 @@ export class CricketGame {
             }
             this.ballVelocity.z *= 0.91; // Higher pitch bounce friction
             this.ballHasBounced = true;
+            const bounceDist = this.ball.position.distanceTo(new THREE.Vector3(0, 0.048, 8.84));
+            const bounceVol = Math.max(0.05, Math.min(1.0, 1.0 - bounceDist / 35.0));
+            this.playSound('bounce', bounceVol);
 
             // Restore normal gravity after bounce to ensure the ball carries smoothly and doesn't double-bounce
             this.currentBallGravity = this.gravity;
@@ -1906,7 +1926,7 @@ export class CricketGame {
           this.ballInFlight = false;
           this.gameStatus = 'wicket';
           this.ledMat.color.set('#ef4444');
-          this.playSound('wickets');
+          this.playSound('wicket');
           this.onGameEvent('haptic', 'wicket');
           this.addRunsLog('W');
           this.onGameEvent('status', 'BOWLED! OUT!');
@@ -1966,6 +1986,8 @@ export class CricketGame {
         this.onGameEvent('ball-stopped');
       }
     }
+
+
 
     const lookTarget = new THREE.Vector3(0, 0.1, 4.0);
     lookTarget.x += this.cameraLookOffsetX || 0;

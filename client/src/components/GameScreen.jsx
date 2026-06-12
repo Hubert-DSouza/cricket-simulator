@@ -5,6 +5,7 @@ import { QRCodeCanvas } from 'qrcode.react';
 import { CricketGame } from '../game/CricketGame';
 import * as THREE from 'three';
 import { supabase } from '../lib/supabaseClient';
+import { soundManager } from '../utils/soundEffects';
 
 // Seeded PRNG generator using a basic hashing function and LCG-like calculation
 function seededRandom(seedStr) {
@@ -189,6 +190,17 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
   const [controllerConnected, setControllerConnected] = useState(initialControllerConnected);
   
   const mode = gameModeConfig?.mode || 'practice';
+
+  // Ambient crowd noise background control
+  useEffect(() => {
+    if (mode !== 'practice') {
+      soundManager.playCrowd();
+    }
+    return () => {
+      soundManager.stopCrowd();
+    };
+  }, [mode]);
+
   const role = gameModeConfig?.role || 'host'; // 'host' or 'guest'
   const initialOversLimit = mode === 'chase' ? (gameModeConfig?.overs || '1') : 'unlimited';
   const [oversLimit, setOversLimit] = useState(initialOversLimit);
@@ -601,6 +613,9 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
 
       if (lastOutcome) {
         const { role: scorer, runs, outcomeMsg } = lastOutcome;
+        if (scorer !== role && (runs === 6 || runs === 4)) {
+          soundManager.triggerCheer();
+        }
         let outcomeBanner = 'DOT';
         if (runs === 6) outcomeBanner = 'SIX!';
         else if (runs === 4) outcomeBanner = 'FOUR!';
@@ -804,7 +819,12 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
       const game = new CricketGame(gameContainerRef.current, (event, value) => {
         if (event === 'score') setScore(value);
         if (event === 'balls') setBalls(value);
-        if (event === 'status') setStatusMsg(value);
+        if (event === 'status') {
+          setStatusMsg(value);
+          if (value === 'SIXER!' || value === 'FOUR!') {
+            soundManager.triggerCheer();
+          }
+        }
         if (event === 'hit-speed') setHitSpeed(value);
         if (event === 'runs-log') setRunsLog([...value]);
         if (event === 'fps') setFps(value);
@@ -854,7 +874,12 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
         // LEFT is always the LOCAL player — always authoritative regardless of host/guest
         if (event === 'score') setScore(value);
         if (event === 'balls') setBalls(value);
-        if (event === 'status') setStatusMsg(value);
+        if (event === 'status') {
+          setStatusMsg(value);
+          if (value === 'SIXER!' || value === 'FOUR!') {
+            soundManager.triggerCheer();
+          }
+        }
         if (event === 'hit-speed') setHitSpeed(value);
         if (event === 'runs-log') setRunsLog([...value]);
         
