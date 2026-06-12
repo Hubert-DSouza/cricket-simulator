@@ -440,19 +440,27 @@ function ControllerScreen({ initialRoomCode }) {
           </h1>
         </div>
         <div className="flex items-center gap-2">
-          {status === 'connected' ? (
-            <span className="flex items-center gap-1 text-xs text-white font-black px-3 py-1 border-2 border-black" style={{ backgroundColor: 'var(--green)', boxShadow: '2px 2px 0 var(--ink)' }}>
-              Connected
-            </span>
-          ) : status === 'connecting' ? (
-            <span className="flex items-center gap-1 text-xs text-white font-black px-3 py-1 border-2 border-black" style={{ backgroundColor: 'var(--sun)', color: 'var(--ink)', boxShadow: '2px 2px 0 var(--ink)' }}>
-              Pairing
-            </span>
-          ) : (
-            <span className="flex items-center gap-1 text-xs text-white font-black px-3 py-1 border-2 border-black" style={{ backgroundColor: 'var(--coral)', boxShadow: '2px 2px 0 var(--ink)' }}>
-              Disconnected
-            </span>
-          )}
+          <button
+            onClick={handleReconnect}
+            className="pairing-btn-action uppercase flex items-center justify-center gap-1.5 text-xs text-white font-black px-3 py-1"
+            style={{
+              backgroundColor: status === 'connected' ? 'var(--green)' : 'var(--coral)',
+              color: '#ffffff',
+              textShadow: '1px 1px 0 var(--ink)',
+              padding: '6px 12px',
+              fontSize: '0.75rem',
+              fontWeight: '900',
+              borderRadius: '8px',
+              border: '2px solid var(--ink)',
+              boxShadow: '2px 2px 0px var(--ink)',
+              cursor: 'pointer',
+              width: 'auto',
+              minHeight: 0,
+              boxSizing: 'border-box'
+            }}
+          >
+            <RefreshCw className="w-3.5 h-3.5" /> Reconnect
+          </button>
         </div>
       </header>
 
@@ -476,11 +484,11 @@ function ControllerScreen({ initialRoomCode }) {
                   boxSizing: 'border-box',
                   backgroundColor: '#fff',
                   border: '3px solid var(--ink)',
-                  padding: '12px',
+                  padding: '16px 12px',
                   textAlign: 'center',
-                  fontSize: '1.75rem',
+                  fontSize: '2.75rem',
                   fontWeight: '900',
-                  letterSpacing: '0.15em',
+                  letterSpacing: '0.25em',
                   color: 'var(--ink)',
                   boxShadow: '0 4px 0 var(--ink)'
                 }}
@@ -527,28 +535,9 @@ function ControllerScreen({ initialRoomCode }) {
             {errorMsg && <p className="text-xs text-rose-500 font-mono font-bold">{errorMsg}</p>}
           </div>
         ) : (
-          <div className="flex flex-col gap-6 items-center justify-center w-full">
+          <div className="flex flex-col gap-6 items-center justify-center w-full max-w-md mx-auto" style={{ boxSizing: 'border-box' }}>
 
 
-            {/* Ready Toggle Button */}
-            <button
-              onClick={() => {
-                const nextReady = !isReady;
-                setIsReady(nextReady);
-                if (socketRef.current && socketRef.current.connected) {
-                  socketRef.current.emit('duel-ready', { roomCode, role: roleRef.current, ready: nextReady });
-                }
-              }}
-              className="w-full py-4 text-lg font-black uppercase tracking-wider border-3 border-black shadow-[4px_4px_0px_var(--ink)] transition"
-              style={{
-                backgroundColor: isReady ? 'var(--green)' : 'var(--coral)',
-                color: '#ffffff',
-                textShadow: '1px 1px 0px var(--ink)',
-                cursor: 'pointer'
-              }}
-            >
-              {isReady ? 'READY (WAITING...)' : 'TAP TO READY'}
-            </button>
 
             {/* Big Pitch Ball Button (Squarish, occupying top half of space) */}
             <button
@@ -603,32 +592,21 @@ function ControllerScreen({ initialRoomCode }) {
               </div>
             </div>
 
-            {/* Actions Panel (Calibrate and Reconnect) */}
-            <div className="flex gap-3 w-full">
+            {/* Actions Panel (Calibrate - Full Width) */}
+            <div className="w-full">
               <button
                 onClick={handleCalibrate}
-                className="pairing-btn-action py-4 text-lg uppercase flex items-center justify-center gap-3"
+                className="pairing-btn-action uppercase flex items-center justify-center gap-1.5"
                 style={{
                   backgroundColor: 'var(--purple)',
                   color: '#ffffff',
                   textShadow: '1px 1px 0 var(--ink)',
-                  flex: 1
+                  width: '100%',
+                  padding: '14px 12px',
+                  fontSize: '0.95rem'
                 }}
               >
-                <RefreshCw className="w-5 h-5" /> CALIBRATE
-              </button>
-
-              <button
-                onClick={handleReconnect}
-                className="pairing-btn-action py-4 text-lg uppercase flex items-center justify-center gap-3"
-                style={{
-                  backgroundColor: 'var(--green)',
-                  color: '#ffffff',
-                  textShadow: '1px 1px 0 var(--ink)',
-                  flex: 1
-                }}
-              >
-                <RefreshCw className="w-5 h-5" /> RECONNECT
+                <RefreshCw className="w-5 h-5 animate-spin-slow" /> CALIBRATE BAT
               </button>
             </div>
 

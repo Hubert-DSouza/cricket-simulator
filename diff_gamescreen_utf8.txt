@@ -1,0 +1,570 @@
+﻿diff --git a/client/src/components/GameScreen.jsx b/client/src/components/GameScreen.jsx
+index 0319df2..d37930a 100644
+--- a/client/src/components/GameScreen.jsx
++++ b/client/src/components/GameScreen.jsx
+@@ -262,37 +262,61 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
+     slidersRef.current = { speed: sliderSpeed, length: deliveryLength, line: deliveryLine, movement: deliveryMovement };
+   }, [sliderSpeed, deliveryLength, deliveryLine, deliveryMovement]);
+ 
+-  // Opponent Auto-Swing controller loop
++  // Emit local bat state to opponent at 30Hz
+   useEffect(() => {
+-    let animId;
+-    const updateOpponentBat = () => {
+-      const oppGame = role === 'host' ? gameRightRef.current : gameLeftRef.current;
+-      if (oppGame && oppGame.ball && oppGame.ballInFlight) {
+-        const ballZ = oppGame.ball.position.z;
+-        // Auto swing when ball is close to crease (Z pivot is 8.84)
+-        if (ballZ > 2.0 && ballZ < 9.2) {
+-          const progress = (ballZ - 2.0) / 7.2; // 0 to 1
+-          const pitch = -Math.sin(progress * Math.PI) * 1.35;
+-          const swing = Math.sin(progress * Math.PI) * 0.45;
+-          const q_pitch = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), pitch);
+-          const q_swing = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), swing);
+-          oppGame.targetQ.multiplyQuaternions(q_swing, q_pitch);
+-        } else {
+-          oppGame.targetQ.set(0, 0, 0, 1);
++    if (mode !== 'duel' || duelState !== 'playing' || !socket) return;
++    
++    let lastEmitTime = 0;
++    let animFrameId;
++    
++    const emitBatState = () => {
++      const localGame = gameLeftRef.current;
++      if (localGame) {
++        const now = performance.now();
++        if (now - lastEmitTime >= 33) { // 30Hz limit
++          socket.emit('bat-state-update', {
++            playerId: role === 'host' ? 'playerA' : 'playerB',
++            quaternion: [
++              localGame.batGroup.quaternion.x,
++              localGame.batGroup.quaternion.y,
++              localGame.batGroup.quaternion.z,
++              localGame.batGroup.quaternion.w
++            ],
++            position: [
++              localGame.batGroup.position.x,
++              localGame.batGroup.position.y,
++              localGame.batGroup.position.z
++            ],
++            timestamp: Date.now()
++          });
++          lastEmitTime = now;
+         }
+       }
+-      animId = requestAnimationFrame(updateOpponentBat);
++      animFrameId = requestAnimationFrame(emitBatState);
+     };
+-    if (mode === 'duel') {
+-      updateOpponentBat();
+-    }
+-    return () => cancelAnimationFrame(animId);
+-  }, [role, mode]);
++    
++    emitBatState();
++    return () => {
++      cancelAnimationFrame(animFrameId);
++    };
++  }, [socket, mode, duelState, role]);
+ 
+   // Bind socket connection from prop
+   useEffect(() => {
+     if (!socket) return;
+     socketRef.current = socket;
++    
++    // Explicitly rejoin the room right now
++    socket.emit('rejoin-room-desktop', { roomCode, role });
++    socket.emit('duel-get-status', roomCode);
++
++    const handleConnect = () => {
++      console.log('Desktop socket connected, rejoining room:', roomCode);
++      socket.emit('rejoin-room-desktop', { roomCode, role });
++      socket.emit('duel-get-status', roomCode);
++    };
++
++    socket.on('connect', handleConnect);
+ 
+     const setupDataChannel = (dc) => {
+       dc.onopen = () => {
+@@ -322,7 +346,7 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
+           } else if (data.alpha !== undefined) {
+             packetCountRef.current++;
+             if (transportModeRef.current === 'webrtc') {
+-              const localGame = mode === 'duel' ? (role === 'host' ? gameLeftRef.current : gameRightRef.current) : gameRef.current;
++              const localGame = mode === 'duel' ? gameLeftRef.current : gameRef.current;
+               if (localGame) {
+                 localGame.updateOrientation(data.alpha, data.beta, data.gamma);
+               }
+@@ -383,8 +407,12 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
+     };
+ 
+      socket.on('controller-connected', ({ role: controllerRole }) => {
+-       // Only pair the controller matching our role
+-       if (mode === 'duel' && controllerRole !== role) return;
++       // Only pair the controller matching our role (map playerA -> host, playerB -> guest)
++       let normalizedControllerRole = controllerRole;
++       if (controllerRole === 'playerA') normalizedControllerRole = 'host';
++       if (controllerRole === 'playerB') normalizedControllerRole = 'guest';
++
++       if (mode === 'duel' && normalizedControllerRole !== role) return;
+ 
+        setControllerConnected(true);
+        setStatus('playing');
+@@ -403,7 +431,14 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
+        initiateWebRTC();
+      }
+  
+-     socket.on('controller-disconnected', () => {
++     socket.on('controller-disconnected', ({ role: controllerRole } = {}) => {
++       if (mode === 'duel' && controllerRole) {
++         let normalizedControllerRole = controllerRole;
++         if (controllerRole === 'playerA') normalizedControllerRole = 'host';
++         if (controllerRole === 'playerB') normalizedControllerRole = 'guest';
++         if (normalizedControllerRole !== role) return;
++       }
++
+        setControllerConnected(false);
+        if (controlModeRef.current === 'phone') {
+          setStatus('controller-disconnected');
+@@ -460,9 +495,20 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
+       setDuelReady(readyStatus);
+     });
+ 
+-    socket.on('duel-start', () => {
++    socket.on('duel-start', ({ startTimestamp }) => {
+       setDuelState('playing');
+-      startCountdown();
++      
++      const updateCountdown = () => {
++        const remaining = startTimestamp - Date.now();
++        if (remaining <= 0) {
++          setCountdown(0);
++          triggerBowl();
++        } else {
++          setCountdown(Math.ceil(remaining / 1000));
++          setTimeout(updateCountdown, 100);
++        }
++      };
++      updateCountdown();
+     });
+ 
+     socket.on('duel-score-update', ({ scores, wickets: wicks, balls: bProgress, lastOutcome }) => {
+@@ -478,7 +524,7 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
+         else if (runs === 'W') outcomeBanner = 'Γÿá OUT!';
+         else if (runs > 0) outcomeBanner = `${runs} RUNS`;
+ 
+-        if (scorer === 'host') {
++        if (scorer === 'host' || scorer === 'playerA') {
+           setHostFeedback(outcomeBanner);
+           setTimeout(() => setHostFeedback(''), 2200);
+         } else {
+@@ -489,12 +535,11 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
+ 
+       // Check if both players have finished the current ball index
+       const limit = parseInt(oversLimit) * 6;
+-      if (bProgress.host === currentBallIndex + 1 && bProgress.guest === currentBallIndex + 1) {
++      if (bProgress.playerA === currentBallIndex + 1 && bProgress.playerB === currentBallIndex + 1) {
+         const nextIndex = currentBallIndex + 1;
+         if (nextIndex < limit) {
+           setTimeout(() => {
+             setCurrentBallIndex(nextIndex);
+-            startCountdown();
+           }, 2600);
+         } else {
+           setTimeout(() => {
+@@ -506,12 +551,12 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
+ 
+     socket.on('duel-reset', ({ matchSeed: newSeed }) => {
+       setMatchSeed(newSeed);
+-      setDuelScores({ host: 0, guest: 0 });
+-      setDuelWickets({ host: 0, guest: 0 });
+-      setDuelBallsProgress({ host: 0, guest: 0 });
++      setDuelScores({ host: 0, guest: 0, playerA: 0, playerB: 0 });
++      setDuelWickets({ host: 0, guest: 0, playerA: 0, playerB: 0 });
++      setDuelBallsProgress({ host: 0, guest: 0, playerA: 0, playerB: 0 });
+       setCurrentBallIndex(0);
+       setDuelState('lobby');
+-      setDuelReady({ host: false, guest: false });
++      setDuelReady({ host: false, guest: false, playerA: false, playerB: false });
+       setScore(0);
+       setBalls(0);
+       setRunsLog([]);
+@@ -521,19 +566,41 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
+     // Receive motion updates
+     socket.on('bat-motion', (data) => {
+       packetCountRef.current++;
+-      if (transportModeRef.current === 'socketio') {
+-        const localGame = mode === 'duel' ? (role === 'host' ? gameLeftRef.current : gameRightRef.current) : gameRef.current;
+-        if (localGame) {
+-          localGame.updateOrientation(data.alpha, data.beta, data.gamma);
++      if (mode === 'duel') {
++        const localPlayerId = role === 'host' ? 'playerA' : 'playerB';
++        const targetGame = data.playerId === localPlayerId ? gameLeftRef.current : gameRightRef.current;
++        if (targetGame) {
++          targetGame.updateOrientation(data.alpha, data.beta, data.gamma);
++        }
++      } else {
++        if (gameRef.current) {
++          gameRef.current.updateOrientation(data.alpha, data.beta, data.gamma);
+         }
+       }
+     });
+ 
+-    socket.on('bat-calibrate', () => {
+-      const localGame = mode === 'duel' ? (role === 'host' ? gameLeftRef.current : gameRightRef.current) : gameRef.current;
+-      if (localGame) {
+-        localGame.offsetAlpha = null; 
+-        setStatusMsg('Bat calibrated! Stance recentered.');
++    socket.on('bat-state-update', (data) => {
++      if (mode === 'duel') {
++        const opponentGame = gameRightRef.current;
++        if (opponentGame) {
++          opponentGame.pushStateUpdate(data);
++        }
++      }
++    });
++
++    socket.on('bat-calibrate', (data) => {
++      if (mode === 'duel') {
++        const localPlayerId = role === 'host' ? 'playerA' : 'playerB';
++        const targetGame = data.playerId === localPlayerId ? gameLeftRef.current : gameRightRef.current;
++        if (targetGame) {
++          targetGame.offsetAlpha = null; 
++          setStatusMsg(`Bat calibrated for ${data.playerId === localPlayerId ? 'You' : 'Opponent'}!`);
++        }
++      } else {
++        if (gameRef.current) {
++          gameRef.current.offsetAlpha = null; 
++          setStatusMsg('Bat calibrated! Stance recentered.');
++        }
+       }
+     });
+ 
+@@ -547,7 +614,7 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
+ 
+     // Receive view adjustment command from phone controller
+     socket.on('desktop-adjust-view', (direction) => {
+-      const localGame = mode === 'duel' ? (role === 'host' ? gameLeftRef.current : gameRightRef.current) : gameRef.current;
++      const localGame = mode === 'duel' ? gameLeftRef.current : gameRef.current;
+       if (localGame) {
+         localGame.adjustView(direction);
+       }
+@@ -579,13 +646,29 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
+       clearInterval(statsInterval);
+       if (peerConnectionRef.current) peerConnectionRef.current.close();
+       if (webrtcPingIntervalRef.current) clearInterval(webrtcPingIntervalRef.current);
++
++      // Clean up socket listeners to prevent duplication and stale closure memory leaks
++      socket.off('connect', handleConnect);
++      socket.off('controller-connected');
++      socket.off('controller-disconnected');
++      socket.off('webrtc-signal');
++      socket.off('duel-ready-status');
++      socket.off('duel-start');
++      socket.off('duel-score-update');
++      socket.off('duel-reset');
++      socket.off('bat-motion');
++      socket.off('bat-calibrate');
++      socket.off('desktop-bowl');
++      socket.off('desktop-adjust-view');
++      socket.off('sensor-ping');
++      socket.off('latency-report');
+     };
+-  }, [socket, currentBallIndex, matchSeed, duelState]);
++  }, [socket, currentBallIndex, matchSeed, duelState, roomCode, role]);
+ 
+   const updatePreviewRef = useRef(null);
+ 
+   const updateTrajectoryPreview = () => {
+-    const localGame = mode === 'duel' ? (role === 'host' ? gameLeftRef.current : gameRightRef.current) : gameRef.current;
++    const localGame = mode === 'duel' ? gameLeftRef.current : gameRef.current;
+     if (!localGame) return;
+ 
+     const speed = sliderSpeed / 3.6;
+@@ -692,31 +775,29 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
+ 
+     if (gameLeftContainerRef.current && !gameLeftRef.current) {
+       const gameL = new CricketGame(gameLeftContainerRef.current, (event, value) => {
+-        if (role === 'host') {
+-          // Sync host scoring events
+-          if (event === 'score') setScore(value);
+-          if (event === 'balls') setBalls(value);
+-          if (event === 'status') setStatusMsg(value);
+-          if (event === 'hit-speed') setHitSpeed(value);
+-          if (event === 'runs-log') setRunsLog([...value]);
+-          
+-          if (event === 'haptic' && socketRef.current?.connected) {
+-            socketRef.current.emit('haptic-trigger', { type: value });
+-          }
++        // Sync local scoring events
++        if (event === 'score') setScore(value);
++        if (event === 'balls') setBalls(value);
++        if (event === 'status') setStatusMsg(value);
++        if (event === 'hit-speed') setHitSpeed(value);
++        if (event === 'runs-log') setRunsLog([...value]);
++        
++        if (event === 'haptic' && socketRef.current?.connected) {
++          socketRef.current.emit('haptic-trigger', { type: value });
++        }
+ 
+-          if (event === 'ball-stopped') {
+-            socketRef.current.emit('duel-ball-outcome', {
+-              role: 'host',
+-              runs: gameL.runsLog[gameL.runsLog.length - 1],
+-              wicketsCount: gameL.runsLog[gameL.runsLog.length - 1] === 'W' ? 1 : 0,
+-              ballIndex: currentBallIndex,
+-              outcomeMsg: gameL.gameStatus
+-            });
+-          }
++        if (event === 'ball-stopped') {
++          socketRef.current.emit('duel-ball-outcome', {
++            role: role,
++            runs: gameL.runsLog[gameL.runsLog.length - 1],
++            wicketsCount: gameL.runsLog[gameL.runsLog.length - 1] === 'W' ? 1 : 0,
++            ballIndex: currentBallIndex,
++            outcomeMsg: gameL.gameStatus
++          });
+         }
+       });
+-      // Host side is paired to controller if host is host, else keyboard/mouse/none
+-      gameL.setControlMode(role === 'host' ? controlMode : 'none');
++      // Left side is always local player
++      gameL.setControlMode(controlMode);
+       gameL.showHitPath = showHitPath;
+       gameL.battingAssistEnabled = battingAssistEnabled;
+       gameL.battingAssistStrength = battingAssistStrength;
+@@ -725,30 +806,11 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
+ 
+     if (gameRightContainerRef.current && !gameRightRef.current) {
+       const gameR = new CricketGame(gameRightContainerRef.current, (event, value) => {
+-        if (role === 'guest') {
+-          // Sync guest scoring events
+-          if (event === 'score') setScore(value);
+-          if (event === 'balls') setBalls(value);
+-          if (event === 'status') setStatusMsg(value);
+-          if (event === 'hit-speed') setHitSpeed(value);
+-          if (event === 'runs-log') setRunsLog([...value]);
+-          
+-          if (event === 'haptic' && socketRef.current?.connected) {
+-            socketRef.current.emit('haptic-trigger', { type: value });
+-          }
+-
+-          if (event === 'ball-stopped') {
+-            socketRef.current.emit('duel-ball-outcome', {
+-              role: 'guest',
+-              runs: gameR.runsLog[gameR.runsLog.length - 1],
+-              wicketsCount: gameR.runsLog[gameR.runsLog.length - 1] === 'W' ? 1 : 0,
+-              ballIndex: currentBallIndex,
+-              outcomeMsg: gameR.gameStatus
+-            });
+-          }
+-        }
++        // Right side is opponent, score is handled via server sync
+       });
+-      gameR.setControlMode(role === 'guest' ? controlMode : 'none');
++      // Right side is always opponent
++      gameR.isReplica = true;
++      gameR.setControlMode('none');
+       gameR.showHitPath = showHitPath;
+       gameR.battingAssistEnabled = battingAssistEnabled;
+       gameR.battingAssistStrength = battingAssistStrength;
+@@ -791,7 +853,7 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
+   useEffect(() => {
+     const handleMouseMove = (e) => {
+       if (controlMode !== 'mouse') return;
+-      const localGame = mode === 'duel' ? (role === 'host' ? gameLeftRef.current : gameRightRef.current) : gameRef.current;
++      const localGame = mode === 'duel' ? gameLeftRef.current : gameRef.current;
+       if (!localGame) return;
+ 
+       const rect = localGame.renderer.domElement.getBoundingClientRect();
+@@ -852,7 +914,7 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
+       ctx.fillRect(cx - 2.5, cy + (6.5 * scale) - 2.5, 5, 5);
+       ctx.fillRect(cx - 2.5, cy - (15.2 * scale) - 2.5, 5, 5);
+ 
+-      const activeGame = mode === 'duel' ? (role === 'host' ? gameLeftRef.current : gameRightRef.current) : gameRef.current;
++      const activeGame = mode === 'duel' ? gameLeftRef.current : gameRef.current;
+ 
+       if (activeGame && activeGame.fielders) {
+         ctx.fillStyle = '#7c5cf0';
+@@ -1116,7 +1178,7 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
+   const getLeadText = () => {
+     const diff = duelScores.host - duelScores.guest;
+     if (diff === 0) return 'Scores Tied';
+-    return diff > 0 ? `Host +${diff}` : `Guest +${Math.abs(diff)}`;
++    return diff > 0 ? `Player A +${diff}` : `Player B +${Math.abs(diff)}`;
+   };
+ 
+   // Momentum tensions logic
+@@ -1139,8 +1201,8 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
+   const getWinnerCard = () => {
+     const p1 = duelScores.host;
+     const p2 = duelScores.guest;
+-    if (p1 > p2) return { text: '≡ƒÅå Host Wins!', desc: `Host ${p1} - ${p2} Guest` };
+-    if (p2 > p1) return { text: '≡ƒÅå Guest Wins!', desc: `Guest ${p2} - ${p1} Host` };
++    if (p1 > p2) return { text: '≡ƒÅå Player A (Host) Wins!', desc: `Player A ${p1} - ${p2} Player B` };
++    if (p2 > p1) return { text: '≡ƒÅå Player B (Receiver) Wins!', desc: `Player B ${p2} - ${p1} Player A` };
+     return { text: '≡ƒñ¥ Match Drawn', desc: `Both scored ${p1} runs` };
+   };
+ 
+@@ -1163,15 +1225,15 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
+             {/* Players Status Checklist */}
+             <div className="w-full flex flex-col gap-3 font-bold text-xs uppercase bg-[var(--cream)] p-4 border-3 border-black shadow-[4px_4px_0px_var(--ink)]">
+               <div className="flex justify-between items-center">
+-                <span>Player 1 (Host):</span>
+-                <span className={duelReady.host ? 'text-emerald-600 font-black' : 'text-slate-400'}>
+-                  {duelReady.host ? 'ΓùÅ READY' : 'Γùï WAITING'}
++                <span>Player A:</span>
++                <span className={(duelReady.playerA || duelReady.host) ? 'text-emerald-600 font-black' : 'text-slate-400'}>
++                  {(duelReady.playerA || duelReady.host) ? 'ΓùÅ READY' : 'Γùï WAITING'}
+                 </span>
+               </div>
+               <div className="flex justify-between items-center">
+-                <span>Player 2 (Guest):</span>
+-                <span className={duelReady.guest ? 'text-emerald-600 font-black' : 'text-slate-400'}>
+-                  {duelReady.guest ? 'ΓùÅ READY' : 'Γùï WAITING'}
++                <span>Player B:</span>
++                <span className={(duelReady.playerB || duelReady.guest) ? 'text-emerald-600 font-black' : 'text-slate-400'}>
++                  {(duelReady.playerB || duelReady.guest) ? 'ΓùÅ READY' : 'Γùï WAITING'}
+                 </span>
+               </div>
+             </div>
+@@ -1181,13 +1243,14 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
+               <button
+                 onClick={() => {
+                   if (socketRef.current?.connected) {
+-                    socketRef.current.emit('duel-ready', { role });
++                    const localReady = role === 'host' ? (duelReady.playerA || duelReady.host) : (duelReady.playerB || duelReady.guest);
++                    socketRef.current.emit('duel-ready', { roomCode, role, ready: !localReady });
+                   }
+                 }}
+                 className="w-full py-4 text-white font-black text-sm uppercase tracking-wider border-3 border-black shadow-[4px_4px_0px_var(--ink)] active:translate-y-0.5 active:shadow-[1px_1px_0px_var(--ink)] transition"
+-                style={{ backgroundColor: 'var(--green)' }}
++                style={{ backgroundColor: (role === 'host' ? (duelReady.playerA || duelReady.host) : (duelReady.playerB || duelReady.guest)) ? 'var(--green)' : 'var(--coral)' }}
+               >
+-                {duelReady[role] ? 'YOU ARE READY' : 'READY UP'}
++                {(role === 'host' ? (duelReady.playerA || duelReady.host) : (duelReady.playerB || duelReady.guest)) ? 'Γ£ô YOU ARE READY (TAP TO UNREADY)' : 'READY UP'}
+               </button>
+ 
+               <button
+@@ -1224,7 +1287,7 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
+             <button
+               onClick={() => {
+                 setControlMode('mouse');
+-                const localGame = mode === 'duel' ? (role === 'host' ? gameLeftRef.current : gameRightRef.current) : gameRef.current;
++                const localGame = mode === 'duel' ? gameLeftRef.current : gameRef.current;
+                 if (localGame) localGame.setControlMode('mouse');
+                 setStatus('playing');
+                 setStatusMsg('Desktop Mouse control active!');
+@@ -1247,26 +1310,26 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
+               {/* Left Screen (Player 1 / Host) */}
+               <div className="relative flex-1 border-r-4 border-black h-full bg-slate-900">
+                 <div ref={gameLeftContainerRef} className="w-full h-full absolute inset-0 z-0" />
+-                {hostFeedback && (
++                {(role === 'host' ? hostFeedback : guestFeedback) && (
+                   <div className="absolute top-1/4 left-1/2 -translate-x-1/2 -translate-y-1/2 z-30 font-black text-6xl uppercase animate-bounce text-yellow-400 drop-shadow-[4px_4px_0px_rgba(0,0,0,1)] font-mono" style={{ fontFamily: "'Baloo 2', sans-serif" }}>
+-                    {hostFeedback}
++                    {role === 'host' ? hostFeedback : guestFeedback}
+                   </div>
+                 )}
+                 <div className="absolute bottom-20 left-4 z-20 bg-black/80 px-4 py-2 border-2 border-white rounded font-bold text-xs uppercase">
+-                  {role === 'host' ? `${playerName} (YOU)` : 'HOST OPPONENT'}
++                  {role === 'host' ? `${playerName} (PLAYER A - YOU)` : `${playerName} (PLAYER B - YOU)`}
+                 </div>
+               </div>
+ 
+               {/* Right Screen (Player 2 / Guest) */}
+               <div className="relative flex-1 h-full bg-slate-900">
+                 <div ref={gameRightContainerRef} className="w-full h-full absolute inset-0 z-0" />
+-                {guestFeedback && (
++                {(role === 'host' ? guestFeedback : hostFeedback) && (
+                   <div className="absolute top-1/4 left-1/2 -translate-x-1/2 -translate-y-1/2 z-30 font-black text-6xl uppercase animate-bounce text-yellow-400 drop-shadow-[4px_4px_0px_rgba(0,0,0,1)] font-mono" style={{ fontFamily: "'Baloo 2', sans-serif" }}>
+-                    {guestFeedback}
++                    {role === 'host' ? guestFeedback : hostFeedback}
+                   </div>
+                 )}
+                 <div className="absolute bottom-20 right-4 z-20 bg-black/80 px-4 py-2 border-2 border-white rounded font-bold text-xs uppercase">
+-                  {role === 'guest' ? `${playerName} (YOU)` : 'GUEST OPPONENT'}
++                  {role === 'host' ? 'PLAYER B (RECEIVER)' : 'PLAYER A (HOST)'}
+                 </div>
+               </div>
+ 
+@@ -1360,7 +1423,7 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
+                 
+                 {/* Segment 2: Host player status (Left Score) */}
+                 <div className="flex-1 flex flex-col justify-center py-2 px-4 text-white text-left border-l-2 border-black bg-slate-800">
+-                  <span className="text-[9px] font-black text-slate-400 block tracking-widest uppercase">HOST SCORE</span>
++                  <span className="text-[9px] font-black text-slate-400 block tracking-widest uppercase">PLAYER A (HOST)</span>
+                   <div className="flex justify-between items-baseline">
+                     <span className="text-xl font-black" style={{ fontFamily: "'Baloo 2', sans-serif" }}>{duelScores.host} / {duelWickets.host}</span>
+                     <span className="text-xs text-slate-400">({duelBallsProgress.host}b)</span>
+@@ -1377,7 +1440,7 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
+ 
+                 {/* Segment 4: Guest player status (Right Score) */}
+                 <div className="flex-1 flex flex-col justify-center py-2 px-4 text-white text-right border-l-2 border-black bg-slate-800">
+-                  <span className="text-[9px] font-black text-slate-400 block tracking-widest uppercase">GUEST SCORE</span>
++                  <span className="text-[9px] font-black text-slate-400 block tracking-widest uppercase">PLAYER B (RECEIVER)</span>
+                   <div className="flex justify-between items-baseline flex-row-reverse">
+                     <span className="text-xl font-black" style={{ fontFamily: "'Baloo 2', sans-serif" }}>{duelScores.guest} / {duelWickets.guest}</span>
+                     <span className="text-xs text-slate-400">({duelBallsProgress.guest}b)</span>
+@@ -1469,15 +1532,43 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
+               </button>
+             )}
+ 
+-            {/* Duel Host trigger bowl option */}
+-            {mode === 'duel' && role === 'host' && (
+-              <button
+-                onClick={() => socketRef.current.emit('duel-trigger-bowl')}
+-                className="pairing-btn-action px-6 py-4 flex items-center gap-2 font-black uppercase border-3 border-black shadow-[4px_4px_0px_var(--ink)] active:translate-y-0.5 active:shadow-[1px_1px_0px_var(--ink)] transition"
+-                style={{ backgroundColor: 'var(--green)', color: '#fff', textShadow: '1px 1px 0px var(--ink)', fontSize: '1.1rem', height: '64px', borderRadius: 0 }}
+-              >
+-                <Play className="w-5 h-5 fill-current" /> PITCH (HOST SPACE)
+-              </button>
++            {/* Duel Synchronized Ready System */}
++            {mode === 'duel' && (
++              <div className="flex gap-4 items-center">
++                {/* Local player ready button */}
++                <button
++                  onClick={() => {
++                    const localReady = role === 'host' ? (duelReady.playerA || duelReady.host) : (duelReady.playerB || duelReady.guest);
++                    if (socketRef.current?.connected) {
++                      socketRef.current.emit('duel-ready', { roomCode, role, ready: !localReady });
++                    }
++                  }}
++                  className="pairing-btn-action px-6 py-4 flex items-center gap-2 font-black uppercase border-3 border-black shadow-[4px_4px_0px_var(--ink)] active:translate-y-0.5 active:shadow-[1px_1px_0px_var(--ink)] transition"
++                  style={{
++                    backgroundColor: (role === 'host' ? (duelReady.playerA || duelReady.host) : (duelReady.playerB || duelReady.guest)) ? 'var(--green)' : 'var(--coral)',
++                    color: '#fff',
++                    textShadow: '1px 1px 0px var(--ink)',
++                    fontSize: '1.1rem',
++                    height: '64px',
++                    borderRadius: 0
++                  }}
++                >
++                  <Play className="w-5 h-5 fill-current" />
++                  {(role === 'host' ? (duelReady.playerA || duelReady.host) : (duelReady.playerB || duelReady.guest)) ? 'READY' : 'PITCH NEXT BALL'}
++                </button>
++
++                {/* Opponent ready indicator */}
++                <div className="flex flex-col justify-center px-4 bg-slate-800 border-2 border-black text-white h-[64px]" style={{ minWidth: '150px' }}>
++                  <span className="text-[9px] font-black text-slate-400 block tracking-widest uppercase">OPPONENT STATE</span>
++                  <span className="text-sm font-black uppercase tracking-tight">
++                    {(role === 'host' ? (duelReady.playerB || duelReady.guest) : (duelReady.playerA || duelReady.host)) ? (
++                      <span className="text-emerald-500 font-black">ΓùÅ READY</span>
++                    ) : (
++                      <span className="text-rose-500 font-black">Γùï WAITING</span>
++                    )}
++                  </span>
++                </div>
++              </div>
+             )}
+           </div>
+ 
+@@ -1623,7 +1714,7 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
+                           key={m}
+                           onClick={() => {
+                             setControlMode(m);
+-                            const localGame = mode === 'duel' ? (role === 'host' ? gameLeftRef.current : gameRightRef.current) : gameRef.current;
++                            const localGame = mode === 'duel' ? gameLeftRef.current : gameRef.current;
+                             if (localGame) localGame.setControlMode(m);
+                             setStatusMsg(`Input: ${m.toUpperCase()}`);
+                           }}

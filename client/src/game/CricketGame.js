@@ -1,9 +1,10 @@
 import * as THREE from 'three';
 
 export class CricketGame {
-  constructor(container, onGameEvent) {
+  constructor(container, onGameEvent, gameMode = 'practice') {
     this.container = container;
     this.onGameEvent = onGameEvent;
+    this.gameMode = gameMode;
 
     this.width = container.clientWidth || window.innerWidth;
     this.height = container.clientHeight || window.innerHeight;
@@ -81,8 +82,10 @@ export class CricketGame {
 
   init() {
     this.scene = new THREE.Scene();
-    this.scene.background = new THREE.Color('#bae6fd');
-    this.scene.fog = new THREE.FogExp2('#bae6fd', 0.008);
+    const isPractice = this.gameMode === 'practice';
+    const bgColor = isPractice ? '#e2e8f0' : '#bae6fd';
+    this.scene.background = new THREE.Color(bgColor);
+    this.scene.fog = new THREE.FogExp2(bgColor, isPractice ? 0.012 : 0.008);
 
     this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
     this.renderer.setSize(this.width, this.height);
@@ -96,7 +99,7 @@ export class CricketGame {
     this.camera.lookAt(0, 0.45, 2.0);
 
     // Lighting
-    const ambientLight = new THREE.AmbientLight('#ffffff', 0.95);
+    const ambientLight = new THREE.AmbientLight('#ffffff', isPractice ? 1.45 : 0.95);
     this.scene.add(ambientLight);
 
     const sunLight = new THREE.DirectionalLight('#fffbeb', 1.5);
@@ -119,8 +122,13 @@ export class CricketGame {
     this.createWickets();
     this.createBallMachine();
     this.createBat();
-    this.createStadium();
+    if (this.gameMode !== 'practice') {
+      this.createStadium();
+    }
     this.createFielders();
+    if (this.gameMode === 'practice') {
+      this.createPracticeNets();
+    }
 
     // Setup input listeners
     this.setupInputs();
@@ -188,7 +196,9 @@ export class CricketGame {
     grass.rotation.x = -Math.PI / 2;
     grass.position.set(0, 0, 4.0);
     grass.receiveShadow = true;
-    this.scene.add(grass);
+    if (this.gameMode !== 'practice') {
+      this.scene.add(grass);
+    }
 
     // 2. Programmatically generate a realistic straw-colored/beige clay pitch texture
     const pitchCanvas = document.createElement('canvas');
@@ -497,7 +507,7 @@ export class CricketGame {
     boardTex.wrapS = THREE.RepeatWrapping;
     boardTex.repeat.set(16, 1); // Repeat around the circumference
     
-    const boardGeo = new THREE.CylinderGeometry(23.9, 23.9, 0.4, 64, 1, true);
+    const boardGeo = new THREE.CylinderGeometry(34.9, 34.9, 0.4, 64, 1, true);
     const boardMat = new THREE.MeshStandardMaterial({ map: boardTex, side: THREE.DoubleSide, roughness: 0.7 });
     const boardMesh = new THREE.Mesh(boardGeo, boardMat);
     boardMesh.position.set(0, 0.2, 4.0);
@@ -645,6 +655,9 @@ export class CricketGame {
 
   createFielders() {
     this.fielders = [];
+    if (this.gameMode === 'practice') {
+      return;
+    }
     
     // Positions relative to batsman at (0, 0, 9.4)
     // Angles: 0 is straight down the pitch (towards negative Z), positive is off-side (positive X)
@@ -692,12 +705,262 @@ export class CricketGame {
     });
   }
 
+  createPracticeNets() {
+    this.practiceNetsGroup = new THREE.Group();
+
+    // Nets geometry dimensions
+    const length = 31.8;
+    const height = 5.95;
+    const width = 9.9;
+
+    // Create indoor room walls (White walls + Blue bowler back wall)
+    const whiteWallMat = new THREE.MeshStandardMaterial({
+      color: '#f8fafc', // Clean plaster white
+      roughness: 0.85,
+      metalness: 0.05
+    });
+
+    const blueWallMat = new THREE.MeshBasicMaterial({
+      color: '#1e40af', // Rich royal blue end wall
+    });
+
+    const roomLength = 32.0;
+    const roomWidth = 10.0;
+    const roomHeight = 6.0;
+
+    // Left wall: X = -roomWidth/2 (White)
+    const leftWallGeo = new THREE.PlaneGeometry(roomLength, roomHeight);
+    const leftWall = new THREE.Mesh(leftWallGeo, whiteWallMat);
+    leftWall.position.set(-roomWidth / 2, roomHeight / 2, 0);
+    leftWall.rotation.y = Math.PI / 2;
+    leftWall.receiveShadow = true;
+    this.practiceNetsGroup.add(leftWall);
+
+    // Right wall: X = roomWidth/2 (White)
+    const rightWallGeo = new THREE.PlaneGeometry(roomLength, roomHeight);
+    const rightWall = new THREE.Mesh(rightWallGeo, whiteWallMat);
+    rightWall.position.set(roomWidth / 2, roomHeight / 2, 0);
+    rightWall.rotation.y = -Math.PI / 2;
+    rightWall.receiveShadow = true;
+    this.practiceNetsGroup.add(rightWall);
+
+    // Back wall (behind batsman): Z = roomLength/2 (White)
+    const backWallGeo = new THREE.PlaneGeometry(roomWidth, roomHeight);
+    const backWall = new THREE.Mesh(backWallGeo, whiteWallMat);
+    backWall.position.set(0, roomHeight / 2, roomLength / 2);
+    backWall.receiveShadow = true;
+    this.practiceNetsGroup.add(backWall);
+
+    // Front wall (behind bowling machine): Z = -roomLength/2 (Dark Blue/Teal)
+    const frontWallGeo = new THREE.PlaneGeometry(roomWidth, roomHeight);
+    const frontWall = new THREE.Mesh(frontWallGeo, blueWallMat);
+    frontWall.position.set(0, roomHeight / 2, -roomLength / 2);
+    frontWall.rotation.y = Math.PI;
+    frontWall.receiveShadow = true;
+    this.practiceNetsGroup.add(frontWall);
+
+    // Ceiling: Y = roomHeight (White/Light Grey)
+    const ceilingGeo = new THREE.PlaneGeometry(roomWidth, roomLength);
+    const ceilingMat = new THREE.MeshStandardMaterial({
+      color: '#f1f5f9',
+      roughness: 0.9,
+      metalness: 0.05
+    });
+    const ceiling = new THREE.Mesh(ceilingGeo, ceilingMat);
+    ceiling.position.set(0, roomHeight, 0);
+    ceiling.rotation.x = Math.PI / 2;
+    ceiling.receiveShadow = true;
+    this.practiceNetsGroup.add(ceiling);
+
+    // Rectangular green turf floor (instead of the round circle grass field)
+    const floorGeo = new THREE.PlaneGeometry(roomWidth, roomLength);
+    const floorMat = new THREE.MeshStandardMaterial({
+      color: '#14422b', // Indoor turf dark green
+      roughness: 0.9,
+      metalness: 0.05
+    });
+    const floor = new THREE.Mesh(floorGeo, floorMat);
+    floor.position.set(0, 0.001, 0);
+    floor.rotation.x = -Math.PI / 2;
+    floor.receiveShadow = true;
+    this.practiceNetsGroup.add(floor);
+
+    // Overhead LED Spotlights in the ceiling
+    const ledLightGeo = new THREE.CylinderGeometry(0.15, 0.15, 0.02, 16);
+    const ledLightMat = new THREE.MeshBasicMaterial({ color: '#fffbeb' }); // bright warm white glow
+    const ledFrameMat = new THREE.MeshStandardMaterial({ color: '#27272a', roughness: 0.5 });
+
+    // Let's place 4 ceiling lights along the Z axis (e.g. at Z = -10, -3.3, 3.3, 10)
+    const ceilingZ = [-10.0, -3.3, 3.3, 10.0];
+    ceilingZ.forEach((z, index) => {
+      // Light fixture frame
+      const frameGeo = new THREE.CylinderGeometry(0.18, 0.18, 0.03, 16);
+      const frameMesh = new THREE.Mesh(frameGeo, ledFrameMat);
+      frameMesh.position.set(0, roomHeight - 0.015, z);
+      this.practiceNetsGroup.add(frameMesh);
+
+      // Glowing LED bulb mesh
+      const bulbMesh = new THREE.Mesh(ledLightGeo, ledLightMat);
+      bulbMesh.position.set(0, roomHeight - 0.03, z);
+      this.practiceNetsGroup.add(bulbMesh);
+
+      // Actual light source pointing down
+      const pointLight = new THREE.PointLight('#fffbeb', 1.8, 12);
+      pointLight.position.set(0, roomHeight - 0.4, z);
+      pointLight.castShadow = index % 2 === 0; // only cast shadow from some lights to save performance
+      pointLight.shadow.bias = -0.002;
+      this.practiceNetsGroup.add(pointLight);
+    });
+
+    // 1. Programmatically generate a wire mesh/net texture using a small canvas
+    const netCanvas = document.createElement('canvas');
+    netCanvas.width = 64;
+    netCanvas.height = 64;
+    const nCtx = netCanvas.getContext('2d');
+    
+    // Clear and draw grid pattern
+    nCtx.clearRect(0, 0, 64, 64);
+    nCtx.strokeStyle = 'rgba(16, 185, 129, 0.8)'; // green netting color with some alpha
+    nCtx.lineWidth = 1.5;
+    
+    // Diagonal lines (diamond chain-link appearance)
+    nCtx.beginPath();
+    nCtx.moveTo(0, 0); nCtx.lineTo(64, 64);
+    nCtx.moveTo(64, 0); nCtx.lineTo(0, 64);
+    nCtx.stroke();
+    
+    const netTex = new THREE.CanvasTexture(netCanvas);
+    netTex.wrapS = THREE.RepeatWrapping;
+    netTex.wrapT = THREE.RepeatWrapping;
+
+    // We want the textures to repeat so the pattern looks fine-grained
+    // Let's create materials
+    const netMat = new THREE.MeshStandardMaterial({
+      map: netTex,
+      transparent: true,
+      side: THREE.DoubleSide,
+      roughness: 0.9,
+      metalness: 0.1,
+      alphaTest: 0.05
+    });
+
+    // Support poles material (metallic steel cylinders)
+    const poleMat = new THREE.MeshStandardMaterial({
+      color: '#64748b',
+      roughness: 0.3,
+      metalness: 0.8
+    });
+
+    // Set texture repeat based on aspect ratio
+    // Left/Right side nets (length = 26.0, height = 4.0)
+    const sideNetTex = netTex.clone();
+    sideNetTex.repeat.set(length * 5, height * 5);
+    const sideNetMat = netMat.clone();
+    sideNetMat.map = sideNetTex;
+
+    // Back net (width = 4.5, height = 4.0)
+    const backNetTex = netTex.clone();
+    backNetTex.repeat.set(width * 5, height * 5);
+    const backNetMat = netMat.clone();
+    backNetMat.map = backNetTex;
+
+    // Roof net (width = 4.5, length = 26.0)
+    const roofNetTex = netTex.clone();
+    roofNetTex.repeat.set(width * 5, length * 5);
+    const roofNetMat = netMat.clone();
+    roofNetMat.map = roofNetTex;
+
+    // Left net plane: at x = -width/2, running along Z from -13.0 to 13.0
+    const sideNetGeo = new THREE.PlaneGeometry(length, height);
+    const leftNet = new THREE.Mesh(sideNetGeo, sideNetMat);
+    leftNet.position.set(-width / 2, height / 2, 0);
+    leftNet.rotation.y = Math.PI / 2;
+    leftNet.receiveShadow = true;
+    leftNet.castShadow = false;
+    this.practiceNetsGroup.add(leftNet);
+
+    // Right net plane: at x = width/2, running along Z from -13.0 to 13.0
+    const rightNet = new THREE.Mesh(sideNetGeo, sideNetMat);
+    rightNet.position.set(width / 2, height / 2, 0);
+    rightNet.rotation.y = -Math.PI / 2;
+    rightNet.receiveShadow = true;
+    rightNet.castShadow = false;
+    this.practiceNetsGroup.add(rightNet);
+
+    // Back net plane: at z = 13.0, from x = -width/2 to width/2
+    const backNetGeo = new THREE.PlaneGeometry(width, height);
+    const backNet = new THREE.Mesh(backWallGeo.geometry, backNetMat); // reuse backWallGeo for proper sizing if desired, or use backNetGeo
+    backNet.position.set(0, height / 2, length / 2 - 0.05); // slightly inset from wall
+    backNet.receiveShadow = true;
+    backNet.castShadow = false;
+    this.practiceNetsGroup.add(backNet);
+
+    // Roof net plane: at y = height, from x = -width/2 to width/2, z = -13.0 to 13.0
+    const roofNetGeo = new THREE.PlaneGeometry(width, length);
+    const roofNet = new THREE.Mesh(roofNetGeo, roofNetMat);
+    roofNet.position.set(0, height - 0.05, 0); // slightly under ceiling
+    roofNet.rotation.x = Math.PI / 2;
+    roofNet.receiveShadow = true;
+    roofNet.castShadow = false;
+    this.practiceNetsGroup.add(roofNet);
+
+    // Add support poles along the side nets and corners
+    const poleRadius = 0.04;
+    const poleGeo = new THREE.CylinderGeometry(poleRadius, poleRadius, height, 8);
+
+    // Positions for vertical poles: Left and Right sides at Z = [-13.0, -8.66, -4.33, 0.0, 4.33, 8.66, 13.0]
+    const zPositions = [-13.0, -8.66, -4.33, 0.0, 4.33, 8.66, 13.0];
+    const xPositions = [-width / 2, width / 2];
+
+    xPositions.forEach(x => {
+      zPositions.forEach(z => {
+        const pole = new THREE.Mesh(poleGeo, poleMat);
+        pole.position.set(x, height / 2, z);
+        pole.castShadow = true;
+        pole.receiveShadow = true;
+        this.practiceNetsGroup.add(pole);
+      });
+    });
+
+    // Add horizontal top bars linking the poles
+    const topBarLength = length;
+    const topBarGeo = new THREE.CylinderGeometry(poleRadius * 0.8, poleRadius * 0.8, topBarLength, 8);
+    
+    // Left top bar
+    const leftTopBar = new THREE.Mesh(topBarGeo, poleMat);
+    leftTopBar.position.set(-width / 2, height, 0);
+    leftTopBar.rotation.x = Math.PI / 2;
+    leftTopBar.castShadow = true;
+    this.practiceNetsGroup.add(leftTopBar);
+
+    // Right top bar
+    const rightTopBar = new THREE.Mesh(topBarGeo, poleMat);
+    rightTopBar.position.set(width / 2, height, 0);
+    rightTopBar.rotation.x = Math.PI / 2;
+    rightTopBar.castShadow = true;
+    this.practiceNetsGroup.add(rightTopBar);
+
+    // Cross bars linking left and right top corners at each Z pole position
+    const crossBarLength = width;
+    const crossBarGeo = new THREE.CylinderGeometry(poleRadius * 0.8, poleRadius * 0.8, crossBarLength, 8);
+    
+    zPositions.forEach(z => {
+      const crossBar = new THREE.Mesh(crossBarGeo, poleMat);
+      crossBar.position.set(0, height, z);
+      crossBar.rotation.z = Math.PI / 2;
+      crossBar.castShadow = true;
+      this.practiceNetsGroup.add(crossBar);
+    });
+
+    this.scene.add(this.practiceNetsGroup);
+  }
+
   setupInputs() {
     window.addEventListener('mousemove', (e) => {
       if (this.controlMode !== 'mouse') return;
 
       const rect = this.renderer.domElement.getBoundingClientRect();
-      const x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+      const x = -(((e.clientX - rect.left) / rect.width) * 2 - 1);
       const y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
 
       this.prevTargetEuler.copy(this.targetEuler);
@@ -1000,7 +1263,7 @@ export class CricketGame {
           }
 
           if (simHasBounced) {
-            if (simPos.z < 8.84) {
+            if (simPos.z < 11.0) {
               simDead = true;
               break;
             }
@@ -1011,7 +1274,7 @@ export class CricketGame {
           simVel.z *= 0.91; // Higher pitch friction
           simHasBounced = true;
 
-          if (spinType === 'leg-spin' || spinType === 'off-spin') {
+          if (spinType === 'leg-spin' || spinType === 'off-spin' || spinType === 'seam-off' || spinType === 'seam-leg') {
             simVel.x += spinVal;
           }
         }
@@ -1221,8 +1484,8 @@ export class CricketGame {
     const dZ = this.ball.position.z - 4.0;
     const distance = Math.sqrt(dX * dX + dZ * dZ);
 
-    if (distance >= 24) {
-      const isSix = this.ball.position.y > 0.45;
+    if (distance >= 35) {
+      const isSix = !this.postStrikeBounced;
       this.ballInFlight = false;
 
       if (isSix) {
@@ -1401,8 +1664,8 @@ export class CricketGame {
           const dZ = this.ball.position.z - 4.0;
           const distance = Math.sqrt(dX * dX + dZ * dZ);
           let runs = 0;
-          if (distance >= 24) {
-            const isSix = this.ball.position.y > 0.45;
+          if (distance >= 35) {
+            const isSix = !this.postStrikeBounced;
             runs = isSix ? 6 : 4;
           } else if (distance > 10) runs = 2;
           else if (distance > 4) runs = 1;
@@ -1464,6 +1727,54 @@ export class CricketGame {
 
       this.ball.position.addScaledVector(this.ballVelocity, ballDt);
 
+      // Practice Nets Cage Collisions
+      if (this.gameMode === 'practice') {
+        const ballRadius = 0.048;
+        const netWidth = 2.25;
+        const netHeight = 4.0;
+        const netLength = 13.0;
+
+        // Collision with Left/Right side nets
+        if (Math.abs(this.ball.position.x) >= netWidth - ballRadius && Math.abs(this.ball.position.z) <= netLength) {
+          this.ball.position.x = Math.sign(this.ball.position.x) * (netWidth - ballRadius);
+          this.ballVelocity.x = -this.ballVelocity.x * 0.35; // Bounce with dampening
+          this.ballVelocity.z *= 0.85; // Sliding friction
+          this.ballVelocity.y *= 0.85;
+          this.playSound('hit');
+          this.postStrikeBounced = true;
+        }
+
+        // Collision with Back net behind stumps
+        if (this.ball.position.z >= netLength - ballRadius && Math.abs(this.ball.position.x) <= netWidth) {
+          this.ball.position.z = netLength - ballRadius;
+          this.ballVelocity.z = -this.ballVelocity.z * 0.35;
+          this.ballVelocity.x *= 0.85;
+          this.ballVelocity.y *= 0.85;
+          this.playSound('hit');
+          this.postStrikeBounced = true;
+        }
+
+        // Collision with Front net (by the bowling machine)
+        if (this.ball.position.z <= -netLength + ballRadius && Math.abs(this.ball.position.x) <= netWidth) {
+          this.ball.position.z = -netLength + ballRadius;
+          this.ballVelocity.z = -this.ballVelocity.z * 0.35;
+          this.ballVelocity.x *= 0.85;
+          this.ballVelocity.y *= 0.85;
+          this.playSound('hit');
+          this.postStrikeBounced = true;
+        }
+
+        // Collision with Roof net
+        if (this.ball.position.y >= netHeight - ballRadius && Math.abs(this.ball.position.x) <= netWidth && Math.abs(this.ball.position.z) <= netLength) {
+          this.ball.position.y = netHeight - ballRadius;
+          this.ballVelocity.y = -this.ballVelocity.y * 0.35;
+          this.ballVelocity.x *= 0.85;
+          this.ballVelocity.z *= 0.85;
+          this.playSound('hit');
+          this.postStrikeBounced = true;
+        }
+      }
+
       if (this.collisionDetected) {
         this.hitPathPoints.push(this.ball.position.clone());
       } else {
@@ -1492,16 +1803,16 @@ export class CricketGame {
           } else {
             this.ballVelocity.y = 0; // Roll on ground
           }
-          // Ground rolling friction (lower friction: 0.985 instead of 0.96)
-          this.ballVelocity.x *= 0.985;
-          this.ballVelocity.z *= 0.985;
+          // Ground rolling friction (lower friction: 0.993 instead of 0.985)
+          this.ballVelocity.x *= 0.993;
+          this.ballVelocity.z *= 0.993;
         } else {
           // Pre-strike delivery bounce logic
           const onPitch = Math.abs(this.ball.position.x) < 1.5 && Math.abs(this.ball.position.z) < 11;
           if (onPitch) {
             if (this.ballHasBounced) {
               // Already bounced once! A second bounce before the crease is a dead ball/double bounce.
-              if (this.ball.position.z < 8.84) {
+              if (this.ball.position.z < 11.0) {
                 this.ballInFlight = false;
                 this.ledMat.color.set('#ef4444');
                 if (this.pitchMarker) this.pitchMarker.visible = false;
@@ -1514,7 +1825,8 @@ export class CricketGame {
             this.ball.position.y = ballRadius;
             const t2 = (8.84 - this.ball.position.z) / this.ballVelocity.z;
             if (t2 > 0.05) {
-              this.ballVelocity.y = (this.targetY - ballRadius + 0.5 * this.gravity * t2 * t2) / t2;
+              const targetVy = (this.targetY - ballRadius + 0.5 * this.gravity * t2 * t2) / t2;
+              this.ballVelocity.y = Math.min(5.5, targetVy);
             } else {
               this.ballVelocity.y = -this.ballVelocity.y * 0.75;
             }
@@ -1524,8 +1836,8 @@ export class CricketGame {
             // Restore normal gravity after bounce to ensure the ball carries smoothly and doesn't double-bounce
             this.currentBallGravity = this.gravity;
 
-            // Apply Spin break (leg-spin / off-spin deviation) on bounce
-            if (this.spinType === 'leg-spin' || this.spinType === 'off-spin') {
+            // Apply Spin break (leg-spin / off-spin / seam-off / seam-leg deviation) on bounce
+            if (this.spinType === 'leg-spin' || this.spinType === 'off-spin' || this.spinType === 'seam-off' || this.spinType === 'seam-leg') {
               this.ballVelocity.x += this.spinVal;
               this.spinType = 'none'; // Only apply once
             }
@@ -1721,7 +2033,7 @@ export class CricketGame {
       return mesh;
     };
 
-    if (this.showHitPath && this.hitPathPoints && this.hitPathPoints.length >= 2) {
+    if (this.gameMode !== 'practice' && this.showHitPath && this.hitPathPoints && this.hitPathPoints.length >= 2) {
       const mesh = createTubeMesh(this.hitPathPoints, '#ef4444', 0.8); // Bold Red hit path
       if (mesh) this.hawkEyeMeshes.push(mesh);
     }
@@ -1804,7 +2116,7 @@ export class CricketGame {
             break;
           }
           if (simHasBounced) {
-            if (simPos.z < 8.84) {
+            if (simPos.z < 11.0) {
               simDead = true;
               break;
             }
@@ -1857,7 +2169,8 @@ export class CricketGame {
         pos.y = ballRadius;
         const t2 = (8.84 - pos.z) / vel.z;
         if (t2 > 0.05) {
-          vel.y = (targetY - ballRadius + 0.5 * this.gravity * t2 * t2) / t2;
+          const targetVy = (targetY - ballRadius + 0.5 * this.gravity * t2 * t2) / t2;
+          vel.y = Math.min(5.5, targetVy);
         } else {
           vel.y = -vel.y * 0.75;
         }

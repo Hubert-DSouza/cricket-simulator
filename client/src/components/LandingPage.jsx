@@ -109,36 +109,76 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected }) {
                 </p>
               </div>
             </div>
+
+
+            <button
+              id="play-now-btn"
+              onClick={onPlayNow}
+              style={{
+                width: '100%',
+                fontFamily: "'Baloo 2', sans-serif",
+                fontWeight: '800',
+                fontSize: '1.25rem',
+                textTransform: 'uppercase',
+                letterSpacing: '0.05em',
+                backgroundColor: 'var(--coral)',
+                color: 'var(--ink)',
+                border: '3px solid var(--ink)',
+                borderRadius: '999px',
+                padding: '14px 28px',
+                boxShadow: '0 6px 0 var(--ink)',
+                cursor: 'pointer',
+                transition: 'transform 0.15s, box-shadow 0.15s',
+              }}
+              onMouseEnter={(e) => {
+                e.currentTarget.style.transform = 'translateY(-3px)';
+                e.currentTarget.style.boxShadow = '0 9px 0 var(--ink)';
+              }}
+              onMouseLeave={(e) => {
+                e.currentTarget.style.transform = 'none';
+                e.currentTarget.style.boxShadow = '0 6px 0 var(--ink)';
+              }}
+              onMouseDown={(e) => {
+                e.currentTarget.style.transform = 'translateY(3px)';
+                e.currentTarget.style.boxShadow = '0 2px 0 var(--ink)';
+              }}
+              onMouseUp={(e) => {
+                e.currentTarget.style.transform = 'translateY(-3px)';
+                e.currentTarget.style.boxShadow = '0 9px 0 var(--ink)';
+              }}
+            >
+              Play Now
+            </button>
           </div>
         </div>
 
         {/* Right Column: QR Scanner & Status */}
         <div className="menu-sidebar" style={{ flex: 1 }}>
-          <div className="pairing-card-right p-8 flex flex-col items-center justify-between gap-6" style={{ height: '100%' }}>
+          <div className="pairing-card-right p-8 flex flex-col items-center justify-end gap-6" style={{ height: '100%' }}>
             
             <div className="text-center w-full">
               <h2 style={{ color: 'var(--ink)', fontSize: '1.5rem', margin: 0 }}>
                 SCAN TO PAIR
               </h2>
-              <div className="text-xs font-mono font-bold mt-1 uppercase tracking-widest" style={{ color: 'var(--coral)' }}>
+              <div className="font-mono font-bold mt-1 uppercase tracking-widest" style={{ color: 'var(--coral)', fontSize: '1.1rem' }}>
                 SESSION ID: {roomCode || '77-BETA-PRIME'}
               </div>
             </div>
 
             {/* Glow Frame */}
-            <div className="swing-qr-glow-frame flex items-center justify-center py-4 px-6 my-2" style={{ border: '3px solid var(--ink)', borderRadius: '16px' }}>
-              <div className="bg-black p-2 rounded">
+            <div className="swing-qr-glow-frame flex items-center justify-center py-4 px-6 my-2" style={{ border: '3px solid var(--ink)', borderRadius: '16px', backgroundColor: '#ffffff' }}>
+              <div className="bg-white p-2 rounded">
                 <QRCodeCanvas 
                   value={pairingUrl || 'https://swing.gg'} 
                   size={160} 
-                  bgColor="#000000" 
-                  fgColor="#ffffff" 
+                  bgColor="#ffffff" 
+                  fgColor="#000000" 
                 />
               </div>
             </div>
 
             {/* Copy Link Widget */}
-            <div className="pairing-input-widget" style={{ gap: '12px' }}>
+            <div className="pairing-input-widget" style={{ gap: '12px', marginBottom: '8px' }}>
               <span className="font-mono select-all flex-1 text-xs break-all text-left leading-normal" style={{ color: 'var(--ink)', fontWeight: 'bold' }} title={pairingUrl}>
                 {pairingUrl || 'https://swing.gg'}
               </span>

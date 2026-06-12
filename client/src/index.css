@@ -577,19 +577,6 @@ body {
   padding: 1.5rem;
   border-radius: 6px;
   position: relative;
-  box-shadow: 0 0 15px rgba(16, 185, 129, 0.4);
-}
-.swing-qr-glow-frame::before {
-  content: '';
-  position: absolute;
-  inset: -3px;
-  border: 3px solid transparent;
-  border-radius: 9px;
-  background: linear-gradient(135deg, #10b981, #06b6d4) border-box;
-  -webkit-mask: linear-gradient(#fff 0 0) padding-box, linear-gradient(#fff 0 0);
-  -webkit-mask-composite: destination-out;
-  mask-composite: exclude;
-  pointer-events: none;
 }
 
 /* Manually Enter Code Button */
@@ -2042,13 +2029,98 @@ h1, h2, h3 {
   margin-top: 6px !important;
 }
 
+/* Challenges split view container */
+.challenges-split-container {
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+  width: 100%;
+}
 
+.challenges-right-pane {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  border-top: 2px dashed rgba(45,36,64,0.15);
+  padding-top: 1.5rem;
+}
 
+@media (min-width: 768px) {
+  .challenges-split-container {
+    flex-direction: row;
+  }
+  .challenges-right-pane {
+    border-top: none;
+    border-left: 2px dashed rgba(45,36,64,0.15);
+    padding-top: 0;
+    padding-left: 1.5rem;
+  }
+}
 
+/* Hide scrollbar for WebKit browsers (Chrome, Safari, Opera) */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+/* Hide scrollbar for IE, Edge and Firefox */
+.no-scrollbar {
+  -ms-overflow-style: none;  /* IE and Edge */
+  scrollbar-width: none;  /* Firefox */
+}
 
+/* Premium Neobrutalist Button styles */
+.neo-btn {
+  font-family: 'Space Grotesk', sans-serif;
+  font-weight: 900;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  border: 3px solid var(--ink) !important;
+  box-shadow: 0 6px 0 var(--ink) !important;
+  transition: transform 0.1s, box-shadow 0.1s;
+  cursor: pointer;
+  border-radius: 16px !important;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.neo-btn:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 0 var(--ink) !important;
+}
+.neo-btn:active {
+  transform: translateY(2px);
+  box-shadow: 0 4px 0 var(--ink) !important;
+}
+.neo-btn-purple {
+  background-color: var(--purple) !important;
+  color: #ffffff !important;
+}
+.neo-btn-green {
+  background-color: var(--green) !important;
+  color: #ffffff !important;
+}
+.neo-btn-white {
+  background-color: #ffffff !important;
+  color: var(--ink) !important;
+}
+.neo-btn-white:hover {
+  background-color: #f8fafc !important;
+}
+.neo-btn-rose {
+  background-color: var(--coral) !important;
+  color: #ffffff !important;
+}
 
+/* Slow spin animation for Lucide icons */
+.animate-spin-slow {
+  animation: spin-slow 8s linear infinite;
+}
 
-
-
-
-
+@keyframes spin-slow {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
