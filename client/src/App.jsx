@@ -16,6 +16,11 @@ function App() {
   const [playerName, setPlayerName] = useState('GUEST');
   const [playerRole, setPlayerRole] = useState('host'); // 'host' or 'guest'
 
+  const viewRef = useRef(view);
+  useEffect(() => {
+    viewRef.current = view;
+  }, [view]);
+
   useEffect(() => {
     // Detect mobile device
     const checkDevice = () => {
@@ -70,7 +75,9 @@ function App() {
 
     newSocket.on('controller-connected', ({ role }) => {
       setControllerConnected(true);
-      setView('menu'); // Auto-transition to main menu view on pairing!
+      if (viewRef.current === 'landing') {
+        setView('menu'); // Auto-transition to main menu view ONLY on initial pairing!
+      }
     });
 
     newSocket.on('controller-disconnected', () => {

@@ -430,7 +430,7 @@ function ControllerScreen({ initialRoomCode }) {
   };
 
   return (
-    <div className="w-full min-h-screen flex flex-col justify-between p-4 bg-cream text-ink select-none overflow-y-auto" style={{ boxSizing: 'border-box', backgroundColor: 'var(--cream)', color: 'var(--ink)' }}>
+    <div id="controller-screen-root" className="w-full min-h-screen flex flex-col justify-between p-4 bg-cream text-ink select-none overflow-y-auto" style={{ boxSizing: 'border-box', backgroundColor: 'var(--cream)', color: 'var(--ink)' }}>
       {/* Header */}
       <header className="flex justify-between items-center pb-4 mb-6" style={{ borderBottom: '3px solid var(--ink)' }}>
         <div className="flex items-center gap-2">

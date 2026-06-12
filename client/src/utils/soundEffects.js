@@ -199,7 +199,7 @@ class SoundManager {
         // Fade in: rise gain to 0.70 (peak volume) over 0.2s (instant response for boundary hits)
         this.crowdGain.gain.linearRampToValueAtTime(peakVolume, now + 0.2);
 
-        // Schedule fade out back to ambient background after 6.0 seconds sustain
+        // Schedule fade out back to ambient background after 4.5 seconds sustain
         this.cheerTimeout = setTimeout(() => {
           try {
             const then = this.audioCtx.currentTime;
@@ -217,7 +217,7 @@ class SoundManager {
             this.isBoundaryCheering = false;
           }
           this.cheerTimeout = null;
-        }, 6000);
+        }, 4500);
       } catch (e) {
         console.warn('SoundManager: Web Audio cheer failed, falling back to volume', e);
         this.fallbackCheer(peakVolume, ambientVolume);
@@ -248,7 +248,7 @@ class SoundManager {
           }
         }, 100);
         this.cheerTimeout = null;
-      }, 6000);
+      }, 4500);
     } catch (e) {
       console.warn('SoundManager: Fallback cheer failed', e);
       this.crowdAudio.volume = ambientVolume;
@@ -297,18 +297,15 @@ if (typeof window !== 'undefined') {
     const target = e.target;
     if (!target) return;
 
+    // Check if we are currently on the phone controller screen (by checking if the ControllerScreen element is rendered)
+    const isPhoneController = document.getElementById('controller-screen-root') !== null;
+    if (isPhoneController) {
+      return;
+    }
+
     // Find closest interactive element
     const interactive = target.closest('button, a, [role="button"], input[type="button"], input[type="submit"], .menu-mode-card, .pairing-copy-btn');
     if (interactive) {
-      // Don't play click sound for calibrate bat and pitch ball buttons on phone controller
-      const text = (interactive.textContent || '').trim().toUpperCase();
-      if (
-        text.includes('CALIBRATE BAT') ||
-        text.includes('PITCH BALL') ||
-        interactive.classList.contains('pitch-ball-giant-btn')
-      ) {
-        return;
-      }
       soundManager.playClick();
     }
   };

@@ -21,6 +21,7 @@ export class CricketGame {
     this.ball = null;
     this.ballVelocity = new THREE.Vector3();
     this.ballInFlight = false;
+    this.ballState = 'none';
     this.ballHasBounced = false;
     this.collisionDetected = false;
     this.gravity = 14.0;
@@ -92,6 +93,8 @@ export class CricketGame {
     this.renderer.setSize(this.width, this.height);
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    this.renderer.toneMappingExposure = 1.05;
     this.container.appendChild(this.renderer.domElement);
 
     this.camera = new THREE.PerspectiveCamera(65, this.width / this.height, 0.1, 150);
@@ -99,12 +102,14 @@ export class CricketGame {
     this.camera.position.copy(this.cameraBasePos);
     this.camera.lookAt(0, 0.45, 2.0);
 
-    // Lighting
-    const ambientLight = new THREE.AmbientLight('#ffffff', isPractice ? 1.45 : 0.95);
-    this.scene.add(ambientLight);
+    // Lighting — Minecraft Shader Style (Golden hour warm sun / cool blue shadows)
+    const skyColor = isPractice ? '#cbd5e1' : '#a5f3fc'; // clear blue sky color
+    const groundColor = isPractice ? '#334155' : '#1e3a1e'; // grass green/dark ground bounce
+    const hemiLight = new THREE.HemisphereLight(skyColor, groundColor, isPractice ? 1.0 : 0.65);
+    this.scene.add(hemiLight);
 
-    const sunLight = new THREE.DirectionalLight('#fffbeb', 1.5);
-    sunLight.position.set(10, 35, 10);
+    const sunLight = new THREE.DirectionalLight('#ffedd5', isPractice ? 1.6 : 2.4);
+    sunLight.position.set(26, 14, 10); // angled side light for late-afternoon long shadows
     sunLight.castShadow = true;
     sunLight.shadow.mapSize.width = 2048;
     sunLight.shadow.mapSize.height = 2048;
@@ -121,12 +126,15 @@ export class CricketGame {
     // Environment & Pitch
     this.createField();
     this.createWickets();
+    this.createBallMaterial();
     this.createBallMachine();
+    this.createBowler();
     this.createBat();
     if (this.gameMode !== 'practice') {
       this.createStadium();
     }
     this.createFielders();
+    this.createSkyElements();
     if (this.gameMode === 'practice') {
       this.createPracticeNets();
     }
@@ -290,6 +298,7 @@ export class CricketGame {
     const stumpGeo = new THREE.CylinderGeometry(stumpRadius, stumpRadius, stumpHeight, 8);
     const woodenMat = new THREE.MeshStandardMaterial({ color: '#d97706', roughness: 0.6 });
 
+    // 1. Striker's End Wickets (at Z = 11.01)
     this.stumps = [];
     const positionsX = [-0.1, 0, 0.1];
     
@@ -317,6 +326,27 @@ export class CricketGame {
     this.bail2.position.set(0.05, stumpHeight + bailRadius, 11.01);
     this.bail2.castShadow = true;
     this.wickets.add(this.bail2);
+
+    // 2. Bowler's End Wickets (at Z = -11.01)
+    positionsX.forEach((xPos) => {
+      const stump = new THREE.Mesh(stumpGeo, woodenMat);
+      stump.position.set(xPos, stumpHeight / 2, -11.01);
+      stump.castShadow = true;
+      stump.receiveShadow = true;
+      this.wickets.add(stump);
+    });
+
+    const bowlerBail1 = new THREE.Mesh(bailGeo, woodenMat);
+    bowlerBail1.rotation.z = Math.PI / 2;
+    bowlerBail1.position.set(-0.05, stumpHeight + bailRadius, -11.01);
+    bowlerBail1.castShadow = true;
+    this.wickets.add(bowlerBail1);
+
+    const bowlerBail2 = new THREE.Mesh(bailGeo, woodenMat);
+    bowlerBail2.rotation.z = Math.PI / 2;
+    bowlerBail2.position.set(0.05, stumpHeight + bailRadius, -11.01);
+    bowlerBail2.castShadow = true;
+    this.wickets.add(bowlerBail2);
 
     this.scene.add(this.wickets);
 
@@ -398,6 +428,83 @@ export class CricketGame {
     this.ballMachine.add(led);
 
     this.scene.add(this.ballMachine);
+    if (this.gameMode === 'survival') {
+      this.ballMachine.visible = false;
+    }
+  }
+
+  createBowler() {
+    this.bowlerGroup = new THREE.Group();
+    this.bowlerGroup.position.set(0, 0, -11.8);
+
+    const whiteMat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.6 });
+    const trousersMat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.7 });
+    const skinMat = new THREE.MeshStandardMaterial({ color: '#ffdbac', roughness: 0.8 });
+    const hairMat = new THREE.MeshStandardMaterial({ color: '#d97706', roughness: 0.8 });
+    const ballMat = new THREE.MeshStandardMaterial({ color: '#ef4444', roughness: 0.35, metalness: 0.1 });
+
+    const torsoGeo = new THREE.BoxGeometry(0.35, 0.6, 0.2);
+    const headGeo = new THREE.BoxGeometry(0.25, 0.25, 0.25);
+    const hairGeo = new THREE.BoxGeometry(0.26, 0.08, 0.26);
+    const neckGeo = new THREE.CylinderGeometry(0.06, 0.06, 0.08, 8);
+
+    const legGeo = new THREE.BoxGeometry(0.12, 0.6, 0.12);
+    legGeo.translate(0, -0.3, 0);
+
+    const armGeo = new THREE.BoxGeometry(0.1, 0.5, 0.1);
+    armGeo.translate(0, -0.25, 0);
+
+    const torso = new THREE.Mesh(torsoGeo, whiteMat);
+    torso.position.y = 0.9;
+    torso.castShadow = true;
+    torso.receiveShadow = true;
+    this.bowlerGroup.add(torso);
+
+    const head = new THREE.Mesh(headGeo, skinMat);
+    head.position.y = 1.35;
+    head.castShadow = true;
+    this.bowlerGroup.add(head);
+
+    const hair = new THREE.Mesh(hairGeo, hairMat);
+    hair.position.y = 1.49;
+    this.bowlerGroup.add(hair);
+
+    const neck = new THREE.Mesh(neckGeo, skinMat);
+    neck.position.y = 1.195;
+    this.bowlerGroup.add(neck);
+
+    this.bowlerLeftLeg = new THREE.Mesh(legGeo, trousersMat);
+    this.bowlerLeftLeg.position.set(-0.1, 0.6, 0);
+    this.bowlerLeftLeg.castShadow = true;
+    this.bowlerGroup.add(this.bowlerLeftLeg);
+
+    this.bowlerRightLeg = new THREE.Mesh(legGeo, trousersMat);
+    this.bowlerRightLeg.position.set(0.1, 0.6, 0);
+    this.bowlerRightLeg.castShadow = true;
+    this.bowlerGroup.add(this.bowlerRightLeg);
+
+    const leftArm = new THREE.Mesh(armGeo, skinMat);
+    leftArm.position.set(-0.23, 1.15, 0);
+    leftArm.castShadow = true;
+    this.bowlerGroup.add(leftArm);
+
+    this.bowlerShoulderPivot = new THREE.Group();
+    this.bowlerShoulderPivot.position.set(0.23, 1.15, 0);
+    this.bowlerGroup.add(this.bowlerShoulderPivot);
+
+    const bowlingArmMesh = new THREE.Mesh(armGeo, skinMat);
+    bowlingArmMesh.castShadow = true;
+    this.bowlerShoulderPivot.add(bowlingArmMesh);
+
+    const fakeBallGeo = new THREE.SphereGeometry(0.048, 16, 16);
+    this.fakeBall = new THREE.Mesh(fakeBallGeo, this.ballMaterial);
+    this.fakeBall.position.set(0, -0.5, 0);
+    this.bowlerShoulderPivot.add(this.fakeBall);
+
+    this.bowlerShoulderPivot.rotation.x = Math.PI * 0.8;
+
+    this.scene.add(this.bowlerGroup);
+    this.bowlerGroup.visible = (this.gameMode === 'survival');
   }
 
   createBat() {
@@ -673,36 +780,208 @@ export class CricketGame {
       { name: 'Third Man', angle: 3 * Math.PI / 4, radius: 17.0 }
     ];
 
-    const bodyGeo = new THREE.CylinderGeometry(0.18, 0.18, 1.3, 8);
-    const headGeo = new THREE.SphereGeometry(0.24, 8, 8);
-    const shirtMat = new THREE.MeshStandardMaterial({ color: '#2563eb', roughness: 0.6 }); // Blue Team
+    const whiteMat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.6 });
+    const trousersMat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.7 });
     const skinMat = new THREE.MeshStandardMaterial({ color: '#ffdbac', roughness: 0.8 });
+    const hairMat = new THREE.MeshStandardMaterial({ color: '#d97706', roughness: 0.8 });
+
+    // Leg geometry with hip pivot at the top of the leg
+    const legGeo = new THREE.BoxGeometry(0.12, 0.6, 0.12);
+    legGeo.translate(0, -0.3, 0);
+
+    // Arm geometry with shoulder pivot at the top of the arm
+    const armGeo = new THREE.BoxGeometry(0.1, 0.5, 0.1);
+    armGeo.translate(0, -0.25, 0);
+
+    const torsoGeo = new THREE.BoxGeometry(0.35, 0.6, 0.2);
+    const headGeo = new THREE.BoxGeometry(0.25, 0.25, 0.25);
+    const hairGeo = new THREE.BoxGeometry(0.26, 0.08, 0.26);
+    const neckGeo = new THREE.CylinderGeometry(0.06, 0.06, 0.08, 8);
 
     positions.forEach((pos) => {
-      // Calculate absolute positions (batsman is at X=0, Z=9.4)
       const absX = pos.radius * Math.sin(pos.angle);
       const absZ = 9.4 - pos.radius * Math.cos(pos.angle);
 
       const fielderGroup = new THREE.Group();
-      fielderGroup.position.set(absX, 0.65, absZ);
+      fielderGroup.position.set(absX, 0.0, absZ); // base at ground level Y=0
 
-      const body = new THREE.Mesh(bodyGeo, shirtMat);
-      body.castShadow = true;
-      body.receiveShadow = true;
-      fielderGroup.add(body);
+      // Torso
+      const torso = new THREE.Mesh(torsoGeo, whiteMat);
+      torso.position.y = 0.9;
+      torso.castShadow = true;
+      torso.receiveShadow = true;
+      fielderGroup.add(torso);
 
+      // Head
       const head = new THREE.Mesh(headGeo, skinMat);
-      head.position.y = 0.8;
+      head.position.y = 1.35;
       head.castShadow = true;
       fielderGroup.add(head);
+
+      // Hair
+      const hair = new THREE.Mesh(hairGeo, hairMat);
+      hair.position.y = 1.49;
+      fielderGroup.add(hair);
+
+      // Neck
+      const neck = new THREE.Mesh(neckGeo, skinMat);
+      neck.position.y = 1.195;
+      fielderGroup.add(neck);
+
+      // Left Leg
+      const leftLeg = new THREE.Mesh(legGeo, trousersMat);
+      leftLeg.position.set(-0.1, 0.6, 0);
+      leftLeg.castShadow = true;
+      fielderGroup.add(leftLeg);
+
+      // Right Leg
+      const rightLeg = new THREE.Mesh(legGeo, trousersMat);
+      rightLeg.position.set(0.1, 0.6, 0);
+      rightLeg.castShadow = true;
+      fielderGroup.add(rightLeg);
+
+      // Left Arm
+      const leftArm = new THREE.Mesh(armGeo, skinMat);
+      leftArm.position.set(-0.23, 1.15, 0);
+      leftArm.castShadow = true;
+      fielderGroup.add(leftArm);
+
+      // Right Arm
+      const rightArm = new THREE.Mesh(armGeo, skinMat);
+      rightArm.position.set(0.23, 1.15, 0);
+      rightArm.castShadow = true;
+      fielderGroup.add(rightArm);
+
+      const initialPos = new THREE.Vector3(absX, 0.0, absZ);
 
       this.scene.add(fielderGroup);
       this.fielders.push({
         name: pos.name,
         mesh: fielderGroup,
-        position: new THREE.Vector3(absX, 0.65, absZ),
-        radius: 1.6 // reduced catching radius to 1.6m
+        leftLeg: leftLeg,
+        rightLeg: rightLeg,
+        leftArm: leftArm,
+        rightArm: rightArm,
+        initialPosition: initialPos,
+        position: fielderGroup.position,
+        state: 'idle',
+        speed: 4.5,
+        radius: 0.6,
+        animationTime: Math.random() * 100,
+        wanderTarget: null,
+        wanderTimer: 0
       });
+    });
+  }
+
+  createSkyElements() {
+    if (this.gameMode === 'practice') return; // keep indoor nets clean!
+
+    // 1. Voxel Sun
+    const sunGeo = new THREE.BoxGeometry(5.0, 5.0, 5.0);
+    const sunMat = new THREE.MeshBasicMaterial({ color: '#fef08a' }); // Glowing yellow/amber sun
+    const sunMesh = new THREE.Mesh(sunGeo, sunMat);
+    // Align with the directional light direction: position set to (26 * 1.6, 14 * 1.6, 10 * 1.6)
+    sunMesh.position.set(41.6, 22.4, 16.0);
+    this.scene.add(sunMesh);
+
+    // 2. Voxel Clouds
+    this.clouds = [];
+    const cloudMat = new THREE.MeshStandardMaterial({
+      color: '#ffffff',
+      roughness: 0.95,
+      metalness: 0.05,
+      transparent: true,
+      opacity: 0.85
+    });
+
+    const cloudConfigs = [
+      { x: -35, z: -35, y: 22, scaleX: 14, scaleZ: 7 },
+      { x: 28, z: -20, y: 26, scaleX: 12, scaleZ: 9 },
+      { x: -22, z: 25, y: 20, scaleX: 9, scaleZ: 9 },
+      { x: 32, z: 30, y: 25, scaleX: 16, scaleZ: 7 }
+    ];
+
+    cloudConfigs.forEach((cfg) => {
+      const cloudGroup = new THREE.Group();
+      
+      // Base layer
+      const baseGeo = new THREE.BoxGeometry(cfg.scaleX, 1.6, cfg.scaleZ);
+      const base = new THREE.Mesh(baseGeo, cloudMat);
+      base.castShadow = true;
+      base.receiveShadow = true;
+      cloudGroup.add(base);
+
+      // Top block
+      const topGeo = new THREE.BoxGeometry(cfg.scaleX * 0.65, 1.2, cfg.scaleZ * 0.7);
+      const topMesh = new THREE.Mesh(topGeo, cloudMat);
+      topMesh.position.set(cfg.scaleX * 0.1, 1.3, -cfg.scaleZ * 0.05);
+      topMesh.castShadow = true;
+      topMesh.receiveShadow = true;
+      cloudGroup.add(topMesh);
+
+      // Bottom/side extension
+      const sideGeo = new THREE.BoxGeometry(cfg.scaleX * 0.5, 1.0, cfg.scaleZ * 0.5);
+      const sideMesh = new THREE.Mesh(sideGeo, cloudMat);
+      sideMesh.position.set(-cfg.scaleX * 0.2, -0.7, cfg.scaleZ * 0.1);
+      sideMesh.castShadow = true;
+      sideMesh.receiveShadow = true;
+      cloudGroup.add(sideMesh);
+
+      cloudGroup.position.set(cfg.x, cfg.y, cfg.z);
+      this.scene.add(cloudGroup);
+      
+      this.clouds.push({
+        mesh: cloudGroup,
+        speed: 0.2 + Math.random() * 0.3,
+        initialX: cfg.x
+      });
+    });
+  }
+
+  createBallMaterial() {
+    const ballCanvas = document.createElement('canvas');
+    ballCanvas.width = 128;
+    ballCanvas.height = 128;
+    const bCtx = ballCanvas.getContext('2d');
+    
+    // Fill with a deep red/maroon leather color
+    bCtx.fillStyle = '#6e1212';
+    bCtx.fillRect(0, 0, 128, 128);
+    
+    // Add subtle leather texture noise/shading
+    for (let i = 0; i < 400; i++) {
+      const rx = Math.random() * 128;
+      const ry = Math.random() * 128;
+      bCtx.fillStyle = Math.random() > 0.5 ? '#530c0c' : '#7d1818';
+      bCtx.fillRect(rx, ry, 2, 2);
+    }
+    
+    // Draw white stitched seam in the middle (equator wraps Y=64)
+    bCtx.strokeStyle = '#f8fafc'; // white stitches
+    bCtx.lineWidth = 3.5;
+    bCtx.setLineDash([4, 4]); // stitched dashes
+    bCtx.beginPath();
+    bCtx.moveTo(0, 64);
+    bCtx.lineTo(128, 64);
+    bCtx.stroke();
+
+    // Draw dark seam indentations flanking the white stitches
+    bCtx.strokeStyle = '#3b0707'; // very dark leather crease
+    bCtx.lineWidth = 1.5;
+    bCtx.setLineDash([]); // solid line
+    bCtx.beginPath();
+    bCtx.moveTo(0, 60);
+    bCtx.lineTo(128, 60);
+    bCtx.moveTo(0, 68);
+    bCtx.lineTo(128, 68);
+    bCtx.stroke();
+    
+    const ballTex = new THREE.CanvasTexture(ballCanvas);
+    this.ballMaterial = new THREE.MeshStandardMaterial({
+      map: ballTex,
+      roughness: 0.18, // polished shiny leather finish
+      metalness: 0.08
     });
   }
 
@@ -1181,17 +1460,20 @@ export class CricketGame {
 
     this.ledMat.color.set('#22c55e');
 
+    if (this.gameMode === 'survival') {
+       this.bowlerAnimTime = 0.0;
+       if (this.fakeBall) this.fakeBall.visible = true;
+     }
+
+     this.ballState = 'delivered';
+     this.retrievingFielder = null;
+
     if (this.ball) {
       this.scene.remove(this.ball);
     }
 
     const ballGeo = new THREE.SphereGeometry(0.048, 16, 16);
-    const ballMat = new THREE.MeshStandardMaterial({
-      color: '#ef4444',
-      roughness: 0.35,
-      metalness: 0.1
-    });
-    this.ball = new THREE.Mesh(ballGeo, ballMat);
+    this.ball = new THREE.Mesh(ballGeo, this.ballMaterial);
     this.ball.position.set(0, 2.0, -11.2); // Released from top of realistic tripod machine
     this.ball.castShadow = true;
     this.scene.add(this.ball);
@@ -1652,6 +1934,58 @@ export class CricketGame {
 
     // ── Authoritative ball physics (local game only) ──────────────────────
     if (this.ball && this.ballInFlight) {
+      if (this.ballState === 'snapped-to-fielder') {
+        const f = this.retrievingFielder;
+        if (f) {
+          this.fielderRetrieveTimer += dt;
+          f.rightArm.rotation.x = -Math.PI * 0.8;
+          const localHand = new THREE.Vector3(0.23, 1.15, 0).add(
+            new THREE.Vector3(0, -0.5, 0).applyQuaternion(f.rightArm.quaternion)
+          );
+          const worldHand = localHand.applyMatrix4(f.mesh.matrixWorld);
+          this.ball.position.copy(worldHand);
+
+          if (this.fielderRetrieveTimer >= 0.6) {
+            this.ballState = 'thrown-to-bowler';
+            this.throwProgress = 0.0;
+            this.throwStartPos = this.ball.position.clone();
+          }
+        }
+      } else if (this.ballState === 'thrown-to-bowler') {
+        const f = this.retrievingFielder;
+        this.throwProgress += dt * 1.25;
+        const t = Math.min(1.0, this.throwProgress);
+
+        if (f) {
+          f.rightArm.rotation.x = -Math.PI * 0.8 * (1.0 - t);
+        }
+
+        if (this.bowlerShoulderPivot && this.bowlerGroup) {
+          this.bowlerShoulderPivot.rotation.x = Math.PI * 0.8;
+
+          const localBowlerHand = new THREE.Vector3(0.23, 1.15, 0).add(
+            new THREE.Vector3(0, -0.5, 0).applyQuaternion(this.bowlerShoulderPivot.quaternion)
+          );
+          const worldBowlerHand = localBowlerHand.applyMatrix4(this.bowlerGroup.matrixWorld);
+
+          this.ball.position.lerpVectors(this.throwStartPos, worldBowlerHand, t);
+          const arcHeight = 3.0 * Math.sin(t * Math.PI);
+          this.ball.position.y += arcHeight;
+
+          if (t >= 1.0) {
+            this.ballState = 'snapped-to-bowler';
+            this.ballInFlight = false;
+            this.ball.position.copy(worldBowlerHand);
+            if (this.fakeBall) this.fakeBall.visible = true;
+            this.scene.remove(this.ball);
+            this.ball = null;
+          }
+        } else {
+          this.ballInFlight = false;
+          this.scene.remove(this.ball);
+          this.ball = null;
+        }
+      } else {
       // Safety out-of-bounds and time limit checks to prevent soft-locks (NaN or out of range)
       // Since boundary distance is 50, safety limits should be wider (e.g. 65)
       this.ballFlightTime = (this.ballFlightTime || 0) + dt;
@@ -1732,6 +2066,14 @@ export class CricketGame {
       this.prevBallPos.copy(this.ball.position);
 
       this.ball.position.addScaledVector(this.ballVelocity, ballDt);
+
+      // Rotate the ball in flight to make the seam spin dynamically
+      this.ball.rotation.x += 15 * ballDt; // forward roll
+      if (this.spinVal) {
+        this.ball.rotation.y += this.spinVal * 5 * ballDt; // spin deflection roll
+      } else {
+        this.ball.rotation.y += 3 * ballDt; // default wobble
+      }
 
       // Practice Nets Cage Collisions
       if (this.gameMode === 'practice') {
@@ -1946,6 +2288,7 @@ export class CricketGame {
           this.onGameEvent('runs-log', this.runsLog);
         }
       }
+      }
     }
 
     // Bail physics
@@ -1987,7 +2330,179 @@ export class CricketGame {
       }
     }
 
+    // ── Bowler Arm-Swing Animation (Survival Mode Only) ──────────────────
+    if (this.gameMode === 'survival' && this.bowlerShoulderPivot) {
+      if (this.bowlerAnimTime !== undefined && this.bowlerAnimTime < 0.4) {
+        this.bowlerAnimTime += dt;
+        
+        // Swing arm forward from Math.PI * 0.8 down to -Math.PI * 0.2
+        const progress = Math.min(1.0, this.bowlerAnimTime / 0.3); // swing takes 0.3s
+        const angle = Math.PI * 0.8 - progress * (Math.PI * 1.0);
+        this.bowlerShoulderPivot.rotation.x = angle;
 
+        if (this.bowlerAnimTime >= 0.15) {
+          if (this.fakeBall) this.fakeBall.visible = false;
+        }
+      } else {
+        // Reset to idle
+        this.bowlerShoulderPivot.rotation.x = Math.PI * 0.8;
+        if (this.fakeBall) this.fakeBall.visible = true;
+        this.bowlerAnimTime = undefined;
+      }
+    }
+
+    // ── Fielder AI and Animations (Survival Mode/Stadium games) ───────────
+    if (this.fielders && this.fielders.length > 0) {
+      let nearestFielder = null;
+      let minDistance = Infinity;
+
+      // Only chase the ball if it is in flight AND has been hit (post-strike) and has not been snapped yet
+      if (this.ball && this.ballInFlight && this.collisionDetected && this.ballState === 'delivered') {
+        this.fielders.forEach(f => {
+          const dist = f.position.distanceTo(this.ball.position);
+          if (dist < minDistance) {
+            minDistance = dist;
+            nearestFielder = f;
+          }
+        });
+      }
+
+      this.fielders.forEach(f => {
+        if ((this.ballState === 'snapped-to-fielder' || this.ballState === 'thrown-to-bowler') && f === this.retrievingFielder) {
+          f.state = 'idle';
+          f.mesh.lookAt(0, f.mesh.position.y, -11.8); // look at bowler crease when throwing
+        } else if (f === nearestFielder) {
+          const dir = new THREE.Vector3(this.ball.position.x - f.position.x, 0, this.ball.position.z - f.position.z);
+          const distXZ = dir.length();
+          if (distXZ > 0.05) {
+            f.state = 'chasing';
+            dir.normalize();
+            const moveDist = f.speed * dt;
+            if (moveDist >= distXZ) {
+              f.position.x = this.ball.position.x;
+              f.position.z = this.ball.position.z;
+              f.state = 'idle';
+            } else {
+              f.position.addScaledVector(dir, moveDist);
+            }
+            f.mesh.lookAt(this.ball.position.x, f.mesh.position.y, this.ball.position.z);
+            f.animationTime += dt * 15;
+          } else {
+            f.state = 'idle';
+          }
+
+          // Shitty fielding retrieval check: snap ball if close enough in 2D (horizontal < 0.8) and height is reasonable
+          if (distXZ < 0.8 && this.ball.position.y < 1.5 && this.ballState === 'delivered') {
+            this.ballState = 'snapped-to-fielder';
+            this.retrievingFielder = f;
+            this.fielderRetrieveTimer = 0.0;
+            this.ledMat.color.set('#ef4444');
+            if (this.pitchMarker) this.pitchMarker.visible = false;
+
+            const dX = this.ball.position.x;
+            const dZ = this.ball.position.z - 4.0;
+            const distance = Math.sqrt(dX * dX + dZ * dZ);
+            let runs = 0;
+            if (distance > 15) runs = 2;
+            else if (distance > 6) runs = 1;
+
+            this.score += runs;
+            this.runsLog.push(runs);
+
+            const runsStr = runs === 0 ? `Fielded by ${f.name} (Dot Ball)` : `Fielded by ${f.name} (+${runs} Run${runs > 1 ? 's' : ''})`;
+            this.onGameEvent('status', runsStr);
+            this.onGameEvent('score', this.score);
+            this.onGameEvent('runs-log', this.runsLog);
+          }
+        } else {
+          // Returning or wandering behavior
+          const distToInitial = f.position.distanceTo(f.initialPosition);
+          
+          if (distToInitial > 0.15 && f.state !== 'wandering') {
+            const dir = new THREE.Vector3(f.initialPosition.x - f.position.x, 0, f.initialPosition.z - f.position.z);
+            const distXZ = dir.length();
+            if (distXZ > 0.05) {
+              f.state = 'returning';
+              dir.normalize();
+              const moveDist = (f.speed * 0.7) * dt;
+              if (moveDist >= distXZ) {
+                f.position.copy(f.initialPosition);
+                f.state = 'idle';
+                f.wanderTimer = Math.random() * 10 + 5;
+              } else {
+                f.position.addScaledVector(dir, moveDist);
+              }
+              f.mesh.lookAt(f.initialPosition.x, f.mesh.position.y, f.initialPosition.z);
+              f.animationTime += dt * 10;
+            } else {
+              f.position.copy(f.initialPosition);
+              f.state = 'idle';
+              f.wanderTimer = Math.random() * 10 + 5;
+            }
+          } else {
+            // Wandering or Idle state
+            if (f.state === 'wandering' && f.wanderTarget) {
+              const dir = new THREE.Vector3(f.wanderTarget.x - f.position.x, 0, f.wanderTarget.z - f.position.z);
+              const distXZ = dir.length();
+              if (distXZ > 0.05) {
+                dir.normalize();
+                const moveDist = 0.8 * dt; // wander slowly
+                f.position.addScaledVector(dir, moveDist);
+                f.mesh.lookAt(f.wanderTarget.x, f.mesh.position.y, f.wanderTarget.z);
+                f.animationTime += dt * 5;
+              } else {
+                f.position.copy(f.wanderTarget);
+                f.state = 'idle';
+                f.wanderTimer = Math.random() * 20 + 15; // stay idle for 15 to 35 seconds
+              }
+            } else {
+              // Idle state
+              f.state = 'idle';
+              f.mesh.lookAt(0, f.mesh.position.y, 8.84); // look at batsman
+              
+              f.wanderTimer -= dt;
+              if (f.wanderTimer <= 0 && !this.ballInFlight) {
+                const angle = Math.random() * Math.PI * 2;
+                const dist = Math.random() * 1.5; // small wander radius
+                f.wanderTarget = new THREE.Vector3(
+                  f.initialPosition.x + dist * Math.cos(angle),
+                  f.initialPosition.y,
+                  f.initialPosition.z + dist * Math.sin(angle)
+                );
+                f.state = 'wandering';
+              }
+            }
+          }
+        }
+
+        // Swaying stick legs animation based on speed / state
+        if (f.state === 'idle') {
+          f.leftLeg.rotation.x = 0;
+          f.rightLeg.rotation.x = 0;
+          f.leftArm.rotation.x = 0;
+          if (f !== this.retrievingFielder || (this.ballState !== 'snapped-to-fielder' && this.ballState !== 'thrown-to-bowler')) {
+            f.rightArm.rotation.x = 0;
+          }
+        } else {
+          const swayAmt = f.state === 'chasing' ? 0.6 : 0.4;
+          f.leftLeg.rotation.x = Math.sin(f.animationTime) * swayAmt;
+          f.rightLeg.rotation.x = -Math.sin(f.animationTime) * swayAmt;
+          f.leftArm.rotation.x = -Math.sin(f.animationTime) * (swayAmt * 0.6);
+          f.rightArm.rotation.x = Math.sin(f.animationTime) * (swayAmt * 0.6);
+        }
+      });
+    }
+
+    // ── Cloud Drift Animation ─────────────────────────────────────────────
+    if (this.clouds) {
+      this.clouds.forEach(c => {
+        c.mesh.position.x += c.speed * dt;
+        // Wrap around if they drift too far out
+        if (c.mesh.position.x > 65) {
+          c.mesh.position.x = -65;
+        }
+      });
+    }
 
     const lookTarget = new THREE.Vector3(0, 0.1, 4.0);
     lookTarget.x += this.cameraLookOffsetX || 0;
@@ -2042,7 +2557,7 @@ export class CricketGame {
       const tubeMat = new THREE.MeshStandardMaterial({
         color: colorCode,
         emissive: colorCode,
-        emissiveIntensity: 0.6,
+        emissiveIntensity: 0.8,
         roughness: 0.2,
         metalness: 0.1,
         transparent: true,
@@ -2212,11 +2727,11 @@ export class CricketGame {
 
     if (this.showPreviewPath && points.length >= 2) {
       const curve = new THREE.CatmullRomCurve3(points);
-      const tubeGeo = new THREE.TubeGeometry(curve, 64, 0.018, 8, false);
+      const tubeGeo = new THREE.TubeGeometry(curve, 64, 0.02, 8, false);
       const tubeMat = new THREE.MeshBasicMaterial({
-        color: '#06b6d4', // Cyan preview
+        color: '#2563eb', // Darker royal blue shade
         transparent: true,
-        opacity: 0.15,
+        opacity: 0.55, // Increased visibility
         side: THREE.DoubleSide
       });
       this.previewPathMesh = new THREE.Mesh(tubeGeo, tubeMat);
