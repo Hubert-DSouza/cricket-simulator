@@ -47,6 +47,7 @@ export class CricketGame {
     this.previewPathMesh = null;
     this.hawkEyeMeshes = [];
     this.cameraLookOffsetX = 0;
+    this.cameraLookTarget = new THREE.Vector3(0, 0.1, 4.0);
     this.showHitPath = true;
     this.showPreviewPath = true;
 
@@ -78,6 +79,10 @@ export class CricketGame {
     this.networkFps = 0;
     this._lastNetworkFpsTime = 0;
     // ───────────────────────────────────────────────────────────────────────
+
+    // Ball meteor trail properties
+    this.trailHistory = [];
+    this.trailMeshes = [];
 
     this.init();
   }
@@ -1545,6 +1550,13 @@ export class CricketGame {
       this.hawkEyeMeshes = [];
     }
 
+    // Clear previous meteor trail
+    if (this.trailMeshes) {
+      this.trailMeshes.forEach(mesh => this.scene.remove(mesh));
+      this.trailMeshes = [];
+    }
+    this.trailHistory = [];
+
     this.deliveryPathPoints = [];
     this.hitPathPoints = [];
 
@@ -2378,6 +2390,72 @@ export class CricketGame {
       }
     }
 
+    // Update ball meteor trail (survival mode only, after ball is hit)
+    if (this.gameMode === 'survival') {
+      if (this.ball && this.ballInFlight && this.collisionDetected && this.ballState === 'delivered') {
+        this.trailHistory.push(this.ball.position.clone());
+        if (this.trailHistory.length > 20) {
+          this.trailHistory.shift();
+        }
+      } else {
+        // Slowly shrink/fade trail when ball is dead, caught or fielded
+        if (this.trailHistory && this.trailHistory.length > 0) {
+          this.trailHistory.shift();
+        }
+      }
+
+      // Ensure we have correct number of meshes in the scene
+      while (this.trailMeshes.length < this.trailHistory.length) {
+        const size = 0.12;
+        const geo = new THREE.BoxGeometry(size, size, size);
+        const mat = new THREE.MeshStandardMaterial({
+          transparent: true,
+          roughness: 0.1,
+          metalness: 0.1
+        });
+        const mesh = new THREE.Mesh(geo, mat);
+        this.scene.add(mesh);
+        this.trailMeshes.push(mesh);
+      }
+
+      // Position, size, color and fade meshes
+      for (let i = 0; i < this.trailMeshes.length; i++) {
+        const mesh = this.trailMeshes[i];
+        if (i < this.trailHistory.length) {
+          mesh.position.copy(this.trailHistory[i]);
+          mesh.visible = true;
+
+          // Distance relative to field center (0, 0, 4.0)
+          const dX = mesh.position.x;
+          const dZ = mesh.position.z - 4.0;
+          const distance = Math.sqrt(dX * dX + dZ * dZ);
+
+          const fade = i / this.trailHistory.length; // 0 (tail) to 1 (head)
+          const scaleVal = 0.3 + 1.2 * fade;
+          mesh.scale.set(scaleVal, scaleVal, scaleVal);
+
+          if (distance < 11.0) {
+            // Opacity almost zero within pitch area
+            mesh.material.color.set('#ff0000');
+            mesh.material.emissive.set('#000000');
+            mesh.material.opacity = 0.02 * fade;
+          } else if (distance >= 35.0) {
+            // Glowing yellow if boundary
+            mesh.material.color.set('#fbbf24'); // Yellow/gold
+            mesh.material.emissive.set('#fbbf24');
+            mesh.material.opacity = 0.9 * fade;
+          } else {
+            // Light low opacity red trail
+            mesh.material.color.set('#ef4444'); // Red
+            mesh.material.emissive.set('#000000');
+            mesh.material.opacity = 0.35 * fade;
+          }
+        } else {
+          mesh.visible = false;
+        }
+      }
+    }
+
     // Bail physics
     if (this.bailsFlying) {
       this.bail1Vel.y -= this.gravity * dt;
@@ -2598,9 +2676,17 @@ export class CricketGame {
       });
     }
 
-    const lookTarget = new THREE.Vector3(0, 0.1, 4.0);
-    lookTarget.x += this.cameraLookOffsetX || 0;
-    this.camera.lookAt(lookTarget);
+    const defaultTarget = new THREE.Vector3(this.cameraLookOffsetX || 0, 0.1, 4.0);
+    if (this.ball && this.ballInFlight && this.collisionDetected) {
+      // Smoothly track the ball position after a hit (slower start for gentler transition)
+      const trackingSpeed = 1 - Math.exp(-2.2 * dt);
+      this.cameraLookTarget.lerp(this.ball.position, trackingSpeed);
+    } else {
+      // Smoothly pan back to default view after the ball has stopped/dead
+      const returnSpeed = 1 - Math.exp(-4 * dt);
+      this.cameraLookTarget.lerp(defaultTarget, returnSpeed);
+    }
+    this.camera.lookAt(this.cameraLookTarget);
 
     this.renderer.render(this.scene, this.camera);
   }
@@ -2617,6 +2703,10 @@ export class CricketGame {
     window.removeEventListener('resize', this.onResize);
     if (this.renderer && this.renderer.domElement) {
       this.container.removeChild(this.renderer.domElement);
+    }
+    if (this.trailMeshes) {
+      this.trailMeshes.forEach(mesh => this.scene.remove(mesh));
+      this.trailMeshes = [];
     }
   }
 
@@ -2664,10 +2754,6 @@ export class CricketGame {
       return mesh;
     };
 
-    if (this.gameMode !== 'practice' && this.showHitPath && this.hitPathPoints && this.hitPathPoints.length >= 2) {
-      const mesh = createTubeMesh(this.hitPathPoints, '#ef4444', 0.8); // Bold Red hit path
-      if (mesh) this.hawkEyeMeshes.push(mesh);
-    }
   }
 
   adjustView(direction) {
