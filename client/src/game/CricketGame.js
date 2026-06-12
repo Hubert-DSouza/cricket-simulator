@@ -51,8 +51,8 @@ export class CricketGame {
     this.showPreviewPath = true;
 
     // Batting assist properties
-    this.battingAssistEnabled = true;
-    this.battingAssistStrength = 0.50; // default to moderate
+    this.battingAssistEnabled = false;
+    this.battingAssistStrength = 0.0; // disabled
     this.currentAssistMultiplier = 1.0;
     this.assistSpeedThreshold = 80.0 / 3.6; // 80 km/h in m/s
     this.isFastDelivery = false;
@@ -685,76 +685,169 @@ export class CricketGame {
   addRunsLog(value) {
     this.runsLog.push(value);
     this.updateJumbotron();
+    if (this.onGameEvent) {
+      this.onGameEvent('runs-log', this.runsLog);
+    }
   }
 
   updateJumbotron() {
     if (!this.sCtx || !this.screenTex) return;
 
-    // Clear background
-    this.sCtx.fillStyle = '#0b0f19'; // Clean dark blue/slate theme matching Neobrutalism
-    this.sCtx.fillRect(0, 0, 512, 256);
-
-    // Draw frame/border
-    this.sCtx.strokeStyle = '#f59e0b'; // Gold border
-    this.sCtx.lineWidth = 12;
-    this.sCtx.strokeRect(0, 0, 512, 256);
-
-    // Calculate match stats
-    const scoreVal = this.score || 0;
-    const wicketsVal = this.runsLog.filter(x => x === 'W').length;
-    const ballsCount = this.runsLog.length;
-    const completedOvers = Math.floor(ballsCount / 6);
-    const remainingBalls = ballsCount % 6;
-    const oversStr = `${completedOvers}.${remainingBalls}`;
-
     // Get last ball outcome
     const lastOutcome = this.runsLog.length > 0 ? this.runsLog[this.runsLog.length - 1] : null;
 
-    // Draw Scoreboard Details
-    this.sCtx.textAlign = 'center';
-    this.sCtx.textBaseline = 'middle';
-    this.sCtx.fillStyle = '#ffffff';
-    this.sCtx.font = 'bold 72px sans-serif';
-    this.sCtx.fillText(`${scoreVal} - ${wicketsVal}`, 256, 95);
-
-    this.sCtx.font = 'bold 26px sans-serif';
-    this.sCtx.fillStyle = '#94a3b8';
-    this.sCtx.fillText(`Overs: ${oversStr}`, 256, 155);
-
-    // Dynamic Flash Banners for events (6, 4, OUT, Runs)
     if (lastOutcome === 6) {
-      this.sCtx.fillStyle = '#7c3aed'; // Deep purple banner for 6
-      this.sCtx.fillRect(16, 192, 480, 48);
+      // Full giant 6 screen with vibrant purple/indigo gradient
+      const grad = this.sCtx.createLinearGradient(0, 0, 512, 256);
+      grad.addColorStop(0, '#7c3aed'); // Electric Violet
+      grad.addColorStop(0.5, '#4f46e5'); // Indigo
+      grad.addColorStop(1, '#9333ea'); // Purple
+      this.sCtx.fillStyle = grad;
+      this.sCtx.fillRect(0, 0, 512, 256);
+
+      // Angled accent stripes
+      this.sCtx.strokeStyle = 'rgba(255, 255, 255, 0.12)';
+      this.sCtx.lineWidth = 24;
+      this.sCtx.beginPath();
+      this.sCtx.moveTo(-50, 50); this.sCtx.lineTo(300, 300);
+      this.sCtx.moveTo(200, -50); this.sCtx.lineTo(550, 300);
+      this.sCtx.stroke();
+
+      // Bold yellow border
+      this.sCtx.strokeStyle = '#f59e0b';
+      this.sCtx.lineWidth = 14;
+      this.sCtx.strokeRect(7, 7, 498, 242);
+
+      this.sCtx.textAlign = 'center';
+      this.sCtx.textBaseline = 'middle';
+      
+      // Shadow
+      this.sCtx.fillStyle = '#1e1b4b';
+      this.sCtx.font = '900 italic 150px sans-serif';
+      this.sCtx.fillText('6', 260, 114);
+      
+      // Foreground
       this.sCtx.fillStyle = '#ffffff';
-      this.sCtx.font = 'bold 32px sans-serif';
-      this.sCtx.fillText('★ SIXER! ★', 256, 226);
+      this.sCtx.fillText('6', 256, 110);
+
+      this.sCtx.font = 'bold 36px sans-serif';
+      this.sCtx.fillStyle = '#fef08a';
+      this.sCtx.fillText('SIXER!', 256, 205);
     } else if (lastOutcome === 4) {
-      this.sCtx.fillStyle = '#0891b2'; // Cyan banner for 4
-      this.sCtx.fillRect(16, 192, 480, 48);
+      // Full giant 4 screen with vibrant cyan/teal gradient
+      const grad = this.sCtx.createLinearGradient(0, 0, 512, 256);
+      grad.addColorStop(0, '#06b6d4'); // Cyan
+      grad.addColorStop(0.5, '#0891b2'); // Darker Cyan
+      grad.addColorStop(1, '#0d9488'); // Teal
+      this.sCtx.fillStyle = grad;
+      this.sCtx.fillRect(0, 0, 512, 256);
+
+      // Angled accent stripes
+      this.sCtx.strokeStyle = 'rgba(255, 255, 255, 0.12)';
+      this.sCtx.lineWidth = 24;
+      this.sCtx.beginPath();
+      this.sCtx.moveTo(-50, 50); this.sCtx.lineTo(300, 300);
+      this.sCtx.moveTo(200, -50); this.sCtx.lineTo(550, 300);
+      this.sCtx.stroke();
+
+      // Bold white border
+      this.sCtx.strokeStyle = '#ffffff';
+      this.sCtx.lineWidth = 14;
+      this.sCtx.strokeRect(7, 7, 498, 242);
+
+      this.sCtx.textAlign = 'center';
+      this.sCtx.textBaseline = 'middle';
+      
+      // Shadow
+      this.sCtx.fillStyle = '#083344';
+      this.sCtx.font = '900 italic 150px sans-serif';
+      this.sCtx.fillText('4', 260, 114);
+      
+      // Foreground
       this.sCtx.fillStyle = '#ffffff';
-      this.sCtx.font = 'bold 32px sans-serif';
-      this.sCtx.fillText('★ FOUR! ★', 256, 226);
+      this.sCtx.fillText('4', 256, 110);
+
+      this.sCtx.font = 'bold 36px sans-serif';
+      this.sCtx.fillStyle = '#a5f3fc';
+      this.sCtx.fillText('FOUR!', 256, 205);
     } else if (lastOutcome === 'W') {
-      this.sCtx.fillStyle = '#dc2626'; // Vivid red banner for OUT
-      this.sCtx.fillRect(16, 192, 480, 48);
+      // Full giant OUT screen with vibrant red/crimson gradient
+      const grad = this.sCtx.createLinearGradient(0, 0, 512, 256);
+      grad.addColorStop(0, '#dc2626');
+      grad.addColorStop(0.5, '#b91c1c');
+      grad.addColorStop(1, '#7f1d1d');
+      this.sCtx.fillStyle = grad;
+      this.sCtx.fillRect(0, 0, 512, 256);
+
+      // Angled accent stripes
+      this.sCtx.strokeStyle = 'rgba(255, 255, 255, 0.1)';
+      this.sCtx.lineWidth = 24;
+      this.sCtx.beginPath();
+      this.sCtx.moveTo(-50, 50); this.sCtx.lineTo(300, 300);
+      this.sCtx.moveTo(200, -50); this.sCtx.lineTo(550, 300);
+      this.sCtx.stroke();
+
+      // Bold white border
+      this.sCtx.strokeStyle = '#ffffff';
+      this.sCtx.lineWidth = 14;
+      this.sCtx.strokeRect(7, 7, 498, 242);
+
+      this.sCtx.textAlign = 'center';
+      this.sCtx.textBaseline = 'middle';
+      
+      // Shadow
+      this.sCtx.fillStyle = '#450a0a';
+      this.sCtx.font = '900 italic 120px sans-serif';
+      this.sCtx.fillText('OUT!', 260, 114);
+      
+      // Foreground
       this.sCtx.fillStyle = '#ffffff';
-      this.sCtx.font = 'bold 32px sans-serif';
-      this.sCtx.fillText('☠ OUT! ☠', 256, 226);
-    } else if (lastOutcome !== null) {
-      // Normal runs or dot ball
-      this.sCtx.fillStyle = '#1e293b';
-      this.sCtx.fillRect(16, 192, 480, 48);
-      this.sCtx.fillStyle = lastOutcome === 0 ? '#64748b' : '#10b981';
-      this.sCtx.font = 'bold 22px sans-serif';
-      const lastOutcomeText = lastOutcome === 0 ? 'DOT BALL' : `LAST BALL: +${lastOutcome} RUNS`;
-      this.sCtx.fillText(lastOutcomeText, 256, 224);
+      this.sCtx.fillText('OUT!', 256, 110);
+
+      this.sCtx.font = 'bold 36px sans-serif';
+      this.sCtx.fillStyle = '#fca5a5';
+      this.sCtx.fillText('WICKET', 256, 205);
     } else {
-      // Game start / ready
+      // Standard scoreboard screen
+      this.sCtx.fillStyle = '#0b0f19';
+      this.sCtx.fillRect(0, 0, 512, 256);
+
+      // Gold border
+      this.sCtx.strokeStyle = '#f59e0b';
+      this.sCtx.lineWidth = 12;
+      this.sCtx.strokeRect(6, 6, 500, 244);
+
+      const scoreVal = this.score || 0;
+      const wicketsVal = this.runsLog.filter(x => x === 'W').length;
+      const ballsCount = this.runsLog.length;
+      const completedOvers = Math.floor(ballsCount / 6);
+      const remainingBalls = ballsCount % 6;
+      const oversStr = `${completedOvers}.${remainingBalls}`;
+
+      this.sCtx.textAlign = 'center';
+      this.sCtx.textBaseline = 'middle';
+      this.sCtx.fillStyle = '#ffffff';
+      this.sCtx.font = 'bold 72px sans-serif';
+      this.sCtx.fillText(`${scoreVal} - ${wicketsVal}`, 256, 95);
+
+      this.sCtx.font = 'bold 26px sans-serif';
+      this.sCtx.fillStyle = '#94a3b8';
+      this.sCtx.fillText(`Overs: ${oversStr}`, 256, 155);
+
+      // Lower banner for latest event details
       this.sCtx.fillStyle = '#1e293b';
       this.sCtx.fillRect(16, 192, 480, 48);
-      this.sCtx.fillStyle = '#e2e8f0';
-      this.sCtx.font = 'bold 20px sans-serif';
-      this.sCtx.fillText('READY TO PLAY', 256, 224);
+
+      if (lastOutcome !== null) {
+        this.sCtx.fillStyle = lastOutcome === 0 ? '#64748b' : '#10b981';
+        this.sCtx.font = 'bold 22px sans-serif';
+        const lastOutcomeText = lastOutcome === 0 ? 'DOT BALL' : `LAST BALL: +${lastOutcome} RUNS`;
+        this.sCtx.fillText(lastOutcomeText, 256, 216);
+      } else {
+        this.sCtx.fillStyle = '#e2e8f0';
+        this.sCtx.font = 'bold 20px sans-serif';
+        this.sCtx.fillText('READY TO PLAY', 256, 216);
+      }
     }
 
     // Flag Three.js texture for update
@@ -772,8 +865,8 @@ export class CricketGame {
     const positions = [
       { name: 'Point', angle: Math.PI / 2.2, radius: 11.5 },
       { name: 'Cover', angle: Math.PI / 4, radius: 13.0 },
-      { name: 'Mid Off', angle: Math.PI / 9, radius: 16.0 },
-      { name: 'Mid On', angle: -Math.PI / 9, radius: 16.0 },
+      { name: 'Long Off', angle: Math.PI / 10, radius: 20.0 },
+      { name: 'Long On', angle: -Math.PI / 6.5, radius: 28.0 },
       { name: 'Mid Wicket', angle: -Math.PI / 4, radius: 13.0 },
       { name: 'Square Leg', angle: -Math.PI / 2.2, radius: 11.5 },
       { name: 'Fine Leg', angle: -3 * Math.PI / 4, radius: 17.0 },
@@ -1468,6 +1561,18 @@ export class CricketGame {
      this.ballState = 'delivered';
      this.retrievingFielder = null;
 
+    // Reset fielders to initial positions for the new delivery
+    if (this.fielders) {
+      this.fielders.forEach(f => {
+        f.state = 'idle';
+        f.position.copy(f.initialPosition);
+        f.leftLeg.rotation.x = 0;
+        f.rightLeg.rotation.x = 0;
+        f.leftArm.rotation.x = 0;
+        f.rightArm.rotation.x = 0;
+      });
+    }
+
     if (this.ball) {
       this.scene.remove(this.ball);
     }
@@ -2011,47 +2116,22 @@ export class CricketGame {
           else if (distance > 4) runs = 1;
 
           this.score += runs;
-          this.runsLog.push(runs);
+          this.addRunsLog(runs);
 
           let statusStr = runs === 6 ? 'SIXER!' : runs === 4 ? 'FOUR!' : runs === 0 ? 'Dot Ball' : `${runs} Run${runs > 1 ? 's' : ''}`;
           this.onGameEvent('status', statusStr);
           this.onGameEvent('score', this.score);
           this.onGameEvent('runs-log', this.runsLog);
         } else {
-          this.runsLog.push(0);
+          this.addRunsLog(0);
           this.onGameEvent('status', 'Missed (Dead Ball)');
           this.onGameEvent('runs-log', this.runsLog);
         }
       }
 
-      // Calculate batting assist multiplier (time dilation factor)
+      // Calculate batting assist multiplier (time dilation factor) - DEACTIVATED
       let ballDt = dt;
-      if (this.battingAssistEnabled && this.isFastDelivery && !this.collisionDetected && this.ballVelocity.z > 0 && this.ball.position.z < 9.4) {
-        const totalDist = 9.4 - (-11.2); // 20.6m
-        const remainingDist = 9.4 - this.ball.position.z;
-        const r = Math.max(0, Math.min(1.0, remainingDist / totalDist));
-        
-        let mult = 1.0;
-        const S = this.battingAssistStrength; // 0.0 to 1.0
-        
-        if (r > 0.30) {
-          mult = 1.0;
-        } else if (r > 0.15) {
-          // Interpolate 1.0 -> 1.0 - (0.025 * S)
-          const t = (0.30 - r) / 0.15;
-          mult = 1.0 - t * (0.025 * S);
-        } else {
-          // Interpolate 1.0 - (0.025 * S) -> 1.0 - (0.05 * S)
-          const t = (0.15 - r) / 0.15;
-          const startMult = 1.0 - (0.025 * S);
-          mult = startMult - t * (0.025 * S);
-        }
-        
-        this.currentAssistMultiplier = mult;
-        ballDt = dt * mult;
-      } else {
-        this.currentAssistMultiplier = 1.0;
-      }
+      this.currentAssistMultiplier = 1.0;
 
       // 1. Apply swing physics (continuous lateral curve) before bounce
       if (this.spinType === 'swing' && !this.ballHasBounced) {
@@ -2229,7 +2309,8 @@ export class CricketGame {
               Math.pow(this.ball.position.x - fielder.position.x, 2) +
               Math.pow(this.ball.position.z - fielder.position.z, 2)
             );
-            if (distXZ < fielder.radius && this.ball.position.y > 0.15 && this.ball.position.y < 2.6) {
+            // Increased catch radius to 1.2m and height range to 0.05m-3.2m to reliably capture caught outs
+            if (distXZ < 1.2 && this.ball.position.y > 0.05 && this.ball.position.y < 3.2) {
               this.ballInFlight = false;
               this.gameStatus = 'wicket';
               this.ledMat.color.set('#ef4444');
@@ -2238,6 +2319,12 @@ export class CricketGame {
               this.addRunsLog('W');
               this.onGameEvent('status', `CAUGHT OUT! (${fielder.name})`);
               this.onGameEvent('runs-log', this.runsLog);
+              
+              // Set the catching fielder's state to celebrating and freeze the ball in their hands
+              fielder.state = 'celebrating';
+              this.ball.position.set(fielder.position.x, 1.6, fielder.position.z);
+              this.ballVelocity.set(0, 0, 0);
+
               wasCaught = true;
               break;
             }
@@ -2368,7 +2455,9 @@ export class CricketGame {
       }
 
       this.fielders.forEach(f => {
-        if ((this.ballState === 'snapped-to-fielder' || this.ballState === 'thrown-to-bowler') && f === this.retrievingFielder) {
+        if (f.state === 'celebrating') {
+          f.mesh.lookAt(0, f.mesh.position.y, 8.84); // look at batsman
+        } else if ((this.ballState === 'snapped-to-fielder' || this.ballState === 'thrown-to-bowler') && f === this.retrievingFielder) {
           f.state = 'idle';
           f.mesh.lookAt(0, f.mesh.position.y, -11.8); // look at bowler crease when throwing
         } else if (f === nearestFielder) {
@@ -2391,8 +2480,8 @@ export class CricketGame {
             f.state = 'idle';
           }
 
-          // Shitty fielding retrieval check: snap ball if close enough in 2D (horizontal < 0.8) and height is reasonable
-          if (distXZ < 0.8 && this.ball.position.y < 1.5 && this.ballState === 'delivered') {
+          // Shitty fielding retrieval check: snap ball if close enough in 2D (horizontal < 0.8) and height is reasonable. Only allowed if ball has bounced!
+          if (distXZ < 0.8 && this.ball.position.y < 1.5 && this.ballState === 'delivered' && this.postStrikeBounced) {
             this.ballState = 'snapped-to-fielder';
             this.retrievingFielder = f;
             this.fielderRetrieveTimer = 0.0;
@@ -2407,7 +2496,7 @@ export class CricketGame {
             else if (distance > 6) runs = 1;
 
             this.score += runs;
-            this.runsLog.push(runs);
+            this.addRunsLog(runs); // Use addRunsLog instead of direct runsLog.push to update the Jumbotron
 
             const runsStr = runs === 0 ? `Fielded by ${f.name} (Dot Ball)` : `Fielded by ${f.name} (+${runs} Run${runs > 1 ? 's' : ''})`;
             this.onGameEvent('status', runsStr);
@@ -2483,6 +2572,11 @@ export class CricketGame {
           if (f !== this.retrievingFielder || (this.ballState !== 'snapped-to-fielder' && this.ballState !== 'thrown-to-bowler')) {
             f.rightArm.rotation.x = 0;
           }
+        } else if (f.state === 'celebrating') {
+          f.leftLeg.rotation.x = 0;
+          f.rightLeg.rotation.x = 0;
+          f.leftArm.rotation.x = -Math.PI * 0.85; // Raise arms up
+          f.rightArm.rotation.x = -Math.PI * 0.85; // Raise arms up
         } else {
           const swayAmt = f.state === 'chasing' ? 0.6 : 0.4;
           f.leftLeg.rotation.x = Math.sin(f.animationTime) * swayAmt;

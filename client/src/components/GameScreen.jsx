@@ -815,7 +815,7 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
   useEffect(() => {
     if (mode === 'duel') return;
 
-    if (status === 'playing' && gameContainerRef.current && !gameRef.current) {
+    if (gameContainerRef.current && !gameRef.current) {
       const game = new CricketGame(gameContainerRef.current, (event, value) => {
         if (event === 'score') setScore(value);
         if (event === 'balls') setBalls(value);
@@ -862,7 +862,15 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
         gameRef.current = null;
       }
     };
-  }, [status, mode]);
+  }, [mode]);
+
+  // Sync controlMode changes to the active game instance
+  useEffect(() => {
+    const localGame = mode === 'duel' ? (role === 'host' ? gameLeftRef.current : gameRightRef.current) : gameRef.current;
+    if (localGame) {
+      localGame.setControlMode(controlMode);
+    }
+  }, [controlMode, mode, role]);
 
   // Initialise Multiplayer Duel Games
   useEffect(() => {
@@ -973,7 +981,7 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
       if (!localGame) return;
 
       const rect = localGame.renderer.domElement.getBoundingClientRect();
-      const x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+      const x = -(((e.clientX - rect.left) / rect.width) * 2 - 1);
       const y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
 
       localGame.prevTargetEuler.copy(localGame.targetEuler);
@@ -1083,6 +1091,7 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
   };
 
   const triggerBowlSingle = () => {
+    if (status !== 'playing') return;
     if (gameRef.current) {
       const totalLimit = oversLimitRef.current === 'unlimited' ? Infinity : parseInt(oversLimitRef.current) * 6;
       const currentScore = gameRef.current.score || 0;
@@ -1463,7 +1472,7 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
       )}
 
       {/* 2. Main Arena View */}
-      {status === 'playing' && duelState === 'playing' && (
+      {(status === 'playing' || status === 'controller-disconnected') && duelState === 'playing' && (
         <div className="w-full h-full absolute inset-0 z-0 flex flex-col">
           
           {/* Top-middle Overs Display for Duel Mode */}
@@ -1640,7 +1649,7 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
           )}
 
           {/* TV Broadcaster HUD Scoreboard */}
-          {mode !== 'practice' && (
+          {mode !== 'practice' && !isGameOver && !(mode === 'duel' && duelState === 'finished') && (
             <div className="absolute inset-x-0 bottom-0 z-20 pointer-events-auto p-4 flex items-center justify-between gap-4 w-full" style={{ fontFamily: "'Nunito', sans-serif" }}>
               
               {mode === 'duel' ? (
@@ -1812,7 +1821,7 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
                       <span className="inline-block px-3 py-1 border-2 border-black text-xs font-black uppercase tracking-widest text-white" style={{ backgroundColor: didWinChase ? 'var(--green)' : 'var(--coral)', borderRadius: '999px' }}>
                         {didWinChase ? 'Target Achieved!' : 'Innings Over'}
                       </span>
-                      <h2 className="text-3xl font-black uppercase tracking-tight mt-3" style={{ color: 'var(--ink)', fontFamily: "'Baloo 2', sans-serif" }}>
+                      <h2 className="text-3xl font-black uppercase tracking-tight mt-3" style={{ color: didWinChase ? 'var(--green)' : 'var(--coral)', fontFamily: "'Baloo 2', sans-serif" }}>
                         {didWinChase ? 'You Won!' : 'You Lost'}
                       </h2>
                       <p className="text-sm font-bold mt-1" style={{ color: 'var(--ink)', opacity: 0.85 }}>Chased: {score}/{wickets} (Target: {targetScore})</p>
@@ -1832,16 +1841,16 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
                   )}
                 </div>
                 
-                <div className="bg-white p-4 text-left text-xs font-bold flex flex-col gap-3" style={{ borderRadius: '16px', border: '3px solid var(--ink)', boxShadow: '0 6px 0 var(--ink)', color: 'var(--ink)' }}>
-                  <div className="flex justify-between items-center border-b border-slate-200 pb-1.5">
+                <div className="p-4 text-left text-xs font-bold flex flex-col gap-3" style={{ backgroundColor: '#ffffff', borderRadius: '16px', border: '3px solid var(--ink)', boxShadow: '0 6px 0 var(--ink)', color: 'var(--ink)' }}>
+                  <div className="flex justify-between items-center border-b border-black/10 pb-1.5">
                     <span style={{ color: 'var(--ink)', opacity: 0.7 }}>Run Rate:</span>
                     <span className="font-black text-sm" style={{ color: 'var(--ink)' }}>{balls > 0 ? ((score / balls) * 6).toFixed(2) : '0.00'}</span>
                   </div>
-                  <div className="flex justify-between items-center border-b border-slate-200 pb-1.5">
+                  <div className="flex justify-between items-center border-b border-black/10 pb-1.5">
                     <span style={{ color: 'var(--ink)', opacity: 0.7 }}>Sixes (6s):</span>
                     <span className="font-black text-sm" style={{ color: 'var(--purple)' }}>{runsLog.filter(x => x === 6).length}</span>
                   </div>
-                  <div className="flex justify-between items-center border-b border-slate-200 pb-1.5">
+                  <div className="flex justify-between items-center border-b border-black/10 pb-1.5">
                     <span style={{ color: 'var(--ink)', opacity: 0.7 }}>Boundaries (4s):</span>
                     <span className="font-black text-sm" style={{ color: 'var(--sky)' }}>{runsLog.filter(x => x === 4).length}</span>
                   </div>
@@ -1853,43 +1862,42 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
                   )}
                 </div>
 
-                {mode === 'survival' && (
-                  <div className="flex flex-col gap-2 mt-1">
-                    {leaderboardStatus === 'idle' && (
-                      <button 
-                        onClick={submitScore} 
-                        className="w-full py-2.5 neo-btn neo-btn-purple"
-                      >
-                        Submit Score
-                      </button>
-                    )}
-                    {leaderboardStatus === 'submitting' && (
-                      <div className="text-center text-xs font-bold py-2 text-slate-500">
-                        Submitting...
-                      </div>
-                    )}
-                    {leaderboardStatus === 'submitted' && (
-                      <div className="text-center text-xs font-bold py-2 text-emerald-600 border-2 border-emerald-500 bg-emerald-50" style={{ borderRadius: '12px' }}>
-                        Score Submitted!
-                      </div>
-                    )}
-                    {leaderboardStatus === 'error' && (
-                      <div className="flex flex-col gap-2">
-                        <div className="text-[10px] font-bold text-rose-500 text-center border-2 border-rose-500 p-2 bg-rose-50" style={{ borderRadius: '12px' }}>
-                          {leaderboardError}
-                        </div>
+                <div className="flex flex-col gap-3 mt-2">
+                  {mode === 'survival' && (
+                    <>
+                      {leaderboardStatus === 'idle' && (
                         <button 
                           onClick={submitScore} 
-                          className="w-full py-2.5 neo-btn neo-btn-rose"
+                          className="w-full py-3 neo-btn neo-btn-purple"
                         >
-                          Retry Submit
+                          Submit Score
                         </button>
-                      </div>
-                    )}
-                  </div>
-                )}
-
-                <div className="flex flex-col gap-3 mt-2">
+                      )}
+                      {leaderboardStatus === 'submitting' && (
+                        <div className="text-center text-xs font-bold py-2 text-slate-500">
+                          Submitting...
+                        </div>
+                      )}
+                      {leaderboardStatus === 'submitted' && (
+                        <div className="text-center text-xs font-bold py-2 text-emerald-600 border-2 border-emerald-500 bg-emerald-50" style={{ borderRadius: '12px' }}>
+                          Score Submitted!
+                        </div>
+                      )}
+                      {leaderboardStatus === 'error' && (
+                        <div className="flex flex-col gap-2">
+                          <div className="text-[10px] font-bold text-rose-500 text-center border-2 border-rose-500 p-2 bg-rose-50" style={{ borderRadius: '12px' }}>
+                            {leaderboardError}
+                          </div>
+                          <button 
+                            onClick={submitScore} 
+                            className="w-full py-3 neo-btn neo-btn-rose"
+                          >
+                            Retry Submit
+                          </button>
+                        </div>
+                      )}
+                    </>
+                  )}
                   <button onClick={resetGame} className="w-full py-3 neo-btn neo-btn-green">Play Again</button>
                   <button onClick={onBackToMenu} className="w-full py-3 neo-btn neo-btn-white">Main Menu</button>
                 </div>
@@ -1900,7 +1908,7 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
           {/* DUEL RESULTS SCREEN OVERLAY */}
           {mode === 'duel' && duelState === 'finished' && (
             <div className="absolute inset-0 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center z-50 pointer-events-auto p-4">
-              <div className="border-4 border-black p-8 max-w-sm w-full text-center shadow-[8px_8px_0px_var(--ink)] text-[var(--ink)] flex flex-col gap-6" style={{ backgroundColor: 'var(--cream)', fontFamily: "'Space Grotesk', sans-serif" }}>
+              <div className="border-4 border-black p-8 max-w-sm w-full text-center shadow-[8px_8px_0px_var(--ink)] flex flex-col gap-6" style={{ backgroundColor: 'var(--cream)', color: 'var(--ink)', fontFamily: "'Space Grotesk', sans-serif" }}>
                 <div>
                   <span className="inline-block px-3 py-1 border-2 border-black text-xs font-black uppercase tracking-widest text-white bg-indigo-600">
                     DUEL COMPLETE
@@ -1912,18 +1920,18 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
                 </div>
                 
                 {/* Score Stats breakdown */}
-                <div className="bg-white border-3 border-black p-4 text-left text-xs font-bold flex flex-col gap-3 shadow-[4px_4px_0px_var(--ink)]">
-                  <div className="flex justify-between items-center border-b border-slate-200 pb-1.5 font-black text-slate-700">
+                <div className="border-3 border-black p-4 text-left text-xs font-bold flex flex-col gap-3 shadow-[4px_4px_0px_var(--ink)]" style={{ backgroundColor: '#ffffff', color: 'var(--ink)' }}>
+                  <div className="flex justify-between items-center border-b border-black/10 pb-1.5 font-black text-slate-700">
                     <span>STAT</span>
                     <span>HOST</span>
                     <span>GUEST</span>
                   </div>
-                  <div className="flex justify-between items-center border-b border-slate-200 pb-1">
+                  <div className="flex justify-between items-center border-b border-black/10 pb-1">
                     <span className="text-slate-500">Score:</span>
                     <span className="font-black">{duelScores.host} / {duelWickets.host}</span>
                     <span className="font-black">{duelScores.guest} / {duelWickets.guest}</span>
                   </div>
-                  <div className="flex justify-between items-center border-b border-slate-200 pb-1">
+                  <div className="flex justify-between items-center border-b border-black/10 pb-1">
                     <span className="text-slate-500">Balls:</span>
                     <span>{duelBallsProgress.host}</span>
                     <span>{duelBallsProgress.guest}</span>
