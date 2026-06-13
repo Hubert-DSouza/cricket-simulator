@@ -117,7 +117,7 @@ function MainMenu({ onStartGame, onBackToConnect, controllerConnected, playerNam
       alpha: true
     });
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-    renderer.setSize(canvasRef.current.clientWidth, canvasRef.current.clientHeight);
+    renderer.setSize(window.innerWidth, window.innerHeight, false);
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -589,7 +589,7 @@ function MainMenu({ onStartGame, onBackToConnect, controllerConnected, playerNam
     const animate = () => {
       reqId = requestAnimationFrame(animate);
       const dt = clock.getDelta();
-      time += 0.001; // slow rotate
+      time += dt * 0.035; // slow rotate (reduced speed and frame-rate independent)
       
       camera.position.x = 30 * Math.sin(time);
       camera.position.z = 4.0 + 30 * Math.cos(time);
@@ -610,9 +610,11 @@ function MainMenu({ onStartGame, onBackToConnect, controllerConnected, playerNam
 
     const handleResize = () => {
       if (!canvasRef.current) return;
-      camera.aspect = canvasRef.current.clientWidth / canvasRef.current.clientHeight;
+      const w = window.innerWidth;
+      const h = window.innerHeight;
+      camera.aspect = w / h;
       camera.updateProjectionMatrix();
-      renderer.setSize(canvasRef.current.clientWidth, canvasRef.current.clientHeight);
+      renderer.setSize(w, h, false);
     };
     window.addEventListener('resize', handleResize);
 
@@ -867,7 +869,7 @@ function MainMenu({ onStartGame, onBackToConnect, controllerConnected, playerNam
                   <span className="menu-mode-title" style={{ color: getThemeColor('practice') }}>PRACTICE NETS</span>
                 </div>
                 <p className="menu-mode-desc">
-                  Infinite balls. No stakes. Just get a feel for the timing and practice your shots.
+                  Just get a feel for the timing and practice your shots.
                 </p>
                 <span className="menu-mode-indicator" style={{ color: getThemeColor('practice') }}>
                   {selectedMode === 'practice' ? 'ACTIVE' : 'PRACTICE'}
