@@ -1,3 +1,4 @@
+require('dotenv').config();
 const express = require('express');
 const https = require('https');
 const socketIo = require('socket.io');
@@ -6,11 +7,49 @@ const os = require('os');
 const selfsigned = require('selfsigned');
 const path = require('path');
 
-const app = express();
-app.use(cors());
-
 const isProd = process.env.NODE_ENV === 'production';
 const PORT = process.env.PORT || 3001;
+
+// CORS configuration supporting dynamic client origins and development subnets
+const clientUrlEnv = process.env.CLIENT_URL;
+const clientOrigins = clientUrlEnv 
+  ? clientUrlEnv.split(',').map(url => url.trim()) 
+  : [];
+
+const defaultProdOrigins = [
+  'https://swingsports.online',
+  'https://www.swingsports.online'
+];
+
+const corsOptions = {
+  origin: (origin, callback) => {
+    // Allow requests with no origin (like mobile apps, curl, etc.)
+    if (!origin) return callback(null, true);
+    
+    // Check configured environment origins
+    if (clientOrigins.some(o => o === origin || o === origin + '/')) {
+      return callback(null, true);
+    }
+
+    if (isProd) {
+      if (defaultProdOrigins.includes(origin)) {
+        return callback(null, true);
+      }
+      return callback(null, false);
+    } else {
+      // In development, allow localhost, 127.0.0.1, and local private network IPs (e.g. 192.168.x.x, 10.x.x.x, 172.x.x.x)
+      const localRegex = /^https?:\/\/(?:localhost|127\.0\.0\.1|192\.168\.\d+\.\d+|10\.\d+\.\d+\.\d+|172\.(?:1[6-9]|2\d|3[0-1])\.\d+\.\d+)(?::\d+)?$/;
+      if (localRegex.test(origin)) {
+        return callback(null, true);
+      }
+      return callback(null, false);
+    }
+  },
+  credentials: true
+};
+
+const app = express();
+app.use(cors(corsOptions));
 
 let server;
 
@@ -65,12 +104,10 @@ function getLocalIP() {
   return fallback;
 }
 
-const LOCAL_IP = getLocalIP();
+// Bypass local IP detection in production to keep the application portable and avoid container runtime networking side-effects
+const LOCAL_IP = isProd ? null : getLocalIP();
 const io = socketIo(server, {
-  cors: {
-    origin: '*',
-    methods: ['GET', 'POST']
-  }
+  cors: corsOptions
 });
 
 // Rooms dictionary to track connections
@@ -847,7 +884,7 @@ io.on('connection', (socket) => {
 });
 
 app.get('/health', (req, res) => {
-  res.send({ status: 'OK', ip: LOCAL_IP });
+  res.send({ status: 'ok' });
 });
 
 // Serve React client app static build files in production
@@ -859,8 +896,11 @@ if (isProd) {
 }
 
 server.listen(PORT, '0.0.0.0', () => {
+  const protocol = isProd ? 'http' : 'https';
+  const displayHost = isProd ? 'localhost' : (LOCAL_IP || 'localhost');
   console.log(`-----------------------------------------------------`);
-  console.log(`HTTPS Socket.IO server running at https://${LOCAL_IP}:${PORT}`);
-  console.log(`Health check: https://${LOCAL_IP}:${PORT}/health`);
+  console.log(`Socket.IO Server running in ${isProd ? 'production' : 'development'} mode`);
+  console.log(`Server URL: ${protocol}://${displayHost}:${PORT}`);
+  console.log(`Health check: ${protocol}://${displayHost}:${PORT}/health`);
   console.log(`-----------------------------------------------------`);
 });

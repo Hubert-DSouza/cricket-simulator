@@ -51,7 +51,8 @@ function App() {
   useEffect(() => {
     if (isMobile) return;
 
-    const newSocket = io(window.location.origin, {
+    const backendUrl = import.meta.env.VITE_BACKEND_URL || window.location.origin;
+    const newSocket = io(backendUrl, {
       secure: true,
       rejectUnauthorized: false
     });

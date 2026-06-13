@@ -58,7 +58,8 @@ function ControllerScreen({ initialRoomCode }) {
       socketRef.current.disconnect();
     }
 
-    const socket = io(window.location.origin, {
+    const backendUrl = import.meta.env.VITE_BACKEND_URL || window.location.origin;
+    const socket = io(backendUrl, {
       secure: true,
       rejectUnauthorized: false // Needed for self-signed certificates
     });
