@@ -215,6 +215,7 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
   // Leaderboard States
   const [leaderboardStatus, setLeaderboardStatus] = useState('idle'); // 'idle', 'submitting', 'submitted', 'error'
   const [leaderboardError, setLeaderboardError] = useState('');
+  const [wicketDetails, setWicketDetails] = useState(null); // { type: 'caught' | 'bowled', fielder: string }
 
   const submitScore = async () => {
     if (!supabase) {
@@ -827,6 +828,7 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
         }
         if (event === 'hit-speed') setHitSpeed(value);
         if (event === 'runs-log') setRunsLog([...value]);
+        if (event === 'wicket-type') setWicketDetails(value);
         if (event === 'fps') setFps(value);
         if (event === 'haptic') {
           if (socketRef.current && socketRef.current.connected) {
@@ -1294,8 +1296,32 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
       gameRef.current.runsLog = [];
       gameRef.current.ballInFlight = false;
       gameRef.current.ballFlightTime = 0;
+      gameRef.current.gameStatus = 'ready';
+      gameRef.current.ballState = 'none';
+      gameRef.current.wicketType = null;
+      gameRef.current.catchingFielder = null;
       if (gameRef.current.pitchMarker) {
         gameRef.current.pitchMarker.visible = false;
+      }
+      // Reset fielders to initial positions immediately
+      if (gameRef.current.fielders) {
+        gameRef.current.fielders.forEach(f => {
+          f.state = 'idle';
+          f.position.copy(f.initialPosition);
+          f.leftLeg.rotation.x = 0;
+          f.rightLeg.rotation.x = 0;
+          f.leftArm.rotation.x = 0;
+          if (f.isBowler) {
+            f.rightArm.rotation.x = Math.PI * 0.8;
+            f.mesh.rotation.set(0, 0, 0);
+          } else {
+            f.rightArm.rotation.x = 0;
+          }
+        });
+      }
+      // Remove any active ball from scene
+      if (gameRef.current.ball) {
+        gameRef.current.scene.remove(gameRef.current.ball);
       }
       setScore(0);
       setBalls(0);
@@ -1303,6 +1329,7 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
       setHitSpeed('');
       setStatusMsg('Game reset. Pitch a ball!');
       setLeaderboardStatus('idle');
+      setWicketDetails(null);
       setMatchSeed(Math.random().toString(36).substr(2, 9).toUpperCase());
     }
   };
@@ -1813,7 +1840,7 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
 
           {/* Innings Completed Game Over Overlay */}
           {isGameOver && (
-            <div className="absolute inset-0 bg-slate-950/70 backdrop-blur-sm flex items-center justify-center z-50 pointer-events-auto p-4">
+            <div className={wicketDetails?.type === 'caught' ? "absolute inset-0 bg-slate-800/35 backdrop-grayscale flex items-center justify-start z-50 pointer-events-auto p-4 md:pl-24" : "absolute inset-0 bg-slate-950/70 backdrop-blur-sm flex items-center justify-center z-50 pointer-events-auto p-4"}>
               <div className="border-4 border-black p-8 max-w-sm w-full text-center flex flex-col gap-6" style={{ borderRadius: '24px', boxShadow: '0 12px 0 var(--ink)', backgroundColor: 'var(--cream)', color: 'var(--ink)', fontFamily: "'Space Grotesk', sans-serif" }}>
                 <div>
                   {mode === 'chase' ? (
@@ -1828,9 +1855,15 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
                     </>
                   ) : mode === 'survival' ? (
                     <>
-                      <span className="inline-block px-3 py-1 border-2 border-black text-xs font-black uppercase tracking-widest text-white" style={{ backgroundColor: 'var(--coral)', borderRadius: '999px' }}>Out - Game Over</span>
-                      <h2 className="text-3xl font-black uppercase tracking-tight mt-3" style={{ color: 'var(--ink)', fontFamily: "'Baloo 2', sans-serif" }}>Final Score: {score} Runs</h2>
-                      <p className="text-lg font-black mt-1" style={{ color: 'var(--ink)', opacity: 0.85 }}>Survived {balls} Balls</p>
+                      <span className="inline-block px-3 py-1 border-2 border-black text-xs font-black uppercase tracking-widest text-white" style={{ backgroundColor: 'var(--coral)', borderRadius: '999px' }}>
+                        {wicketDetails?.type === 'caught' ? 'Caught Out' : 'Bowled Out'}
+                      </span>
+                      <h2 className="text-5xl font-black uppercase tracking-tight mt-4" style={{ color: 'var(--ink)', fontFamily: "'Baloo 2', sans-serif" }}>
+                        {score} Runs
+                      </h2>
+                      <p className="text-sm font-bold text-slate-600 mt-2">
+                        Survived {balls} {balls === 1 ? 'ball' : 'balls'}
+                      </p>
                     </>
                   ) : (
                     <>
@@ -1842,15 +1875,15 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
                 </div>
                 
                 <div className="p-4 text-left text-xs font-bold flex flex-col gap-3" style={{ backgroundColor: '#ffffff', borderRadius: '16px', border: '3px solid var(--ink)', boxShadow: '0 6px 0 var(--ink)', color: 'var(--ink)' }}>
-                  <div className="flex justify-between items-center border-b border-black/10 pb-1.5">
+                  <div className="flex justify-between items-center pb-0.5">
                     <span style={{ color: 'var(--ink)', opacity: 0.7 }}>Run Rate:</span>
                     <span className="font-black text-sm" style={{ color: 'var(--ink)' }}>{balls > 0 ? ((score / balls) * 6).toFixed(2) : '0.00'}</span>
                   </div>
-                  <div className="flex justify-between items-center border-b border-black/10 pb-1.5">
+                  <div className="flex justify-between items-center pb-0.5">
                     <span style={{ color: 'var(--ink)', opacity: 0.7 }}>Sixes (6s):</span>
                     <span className="font-black text-sm" style={{ color: 'var(--purple)' }}>{runsLog.filter(x => x === 6).length}</span>
                   </div>
-                  <div className="flex justify-between items-center border-b border-black/10 pb-1.5">
+                  <div className="flex justify-between items-center pb-0.5">
                     <span style={{ color: 'var(--ink)', opacity: 0.7 }}>Boundaries (4s):</span>
                     <span className="font-black text-sm" style={{ color: 'var(--sky)' }}>{runsLog.filter(x => x === 4).length}</span>
                   </div>

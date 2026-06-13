@@ -65,6 +65,9 @@ export class CricketGame {
 
     this.audioCtx = null;
 
+    this.wicketType = null;
+    this.catchingFielder = null;
+
     // ── Replica Mode (Duel RIGHT viewport) ─────────────────────────────────
     // When true this instance NEVER runs collision/physics/scoring.
     // It only renders the opponent's bat, driven by a 100ms interpolation buffer.
@@ -488,10 +491,10 @@ export class CricketGame {
     this.bowlerRightLeg.castShadow = true;
     this.bowlerGroup.add(this.bowlerRightLeg);
 
-    const leftArm = new THREE.Mesh(armGeo, skinMat);
-    leftArm.position.set(-0.23, 1.15, 0);
-    leftArm.castShadow = true;
-    this.bowlerGroup.add(leftArm);
+    this.bowlerLeftArm = new THREE.Mesh(armGeo, skinMat);
+    this.bowlerLeftArm.position.set(-0.23, 1.15, 0);
+    this.bowlerLeftArm.castShadow = true;
+    this.bowlerGroup.add(this.bowlerLeftArm);
 
     this.bowlerShoulderPivot = new THREE.Group();
     this.bowlerShoulderPivot.position.set(0.23, 1.15, 0);
@@ -963,13 +966,33 @@ export class CricketGame {
         initialPosition: initialPos,
         position: fielderGroup.position,
         state: 'idle',
-        speed: 4.5,
+        speed: 5.5,
         radius: 0.6,
         animationTime: Math.random() * 100,
         wanderTarget: null,
         wanderTimer: 0
       });
     });
+
+    if (this.gameMode === 'survival' && this.bowlerGroup) {
+      this.fielders.push({
+        name: 'Bowler',
+        mesh: this.bowlerGroup,
+        leftLeg: this.bowlerLeftLeg,
+        rightLeg: this.bowlerRightLeg,
+        leftArm: this.bowlerLeftArm,
+        rightArm: this.bowlerShoulderPivot,
+        initialPosition: new THREE.Vector3(0, 0, -11.8),
+        position: this.bowlerGroup.position,
+        state: 'idle',
+        speed: 5.5,
+        radius: 0.6,
+        animationTime: Math.random() * 100,
+        wanderTarget: null,
+        wanderTimer: 0,
+        isBowler: true
+      });
+    }
   }
 
   createSkyElements() {
@@ -1572,6 +1595,8 @@ export class CricketGame {
 
      this.ballState = 'delivered';
      this.retrievingFielder = null;
+     this.wicketType = null;
+     this.catchingFielder = null;
 
     // Reset fielders to initial positions for the new delivery
     if (this.fielders) {
@@ -1581,7 +1606,12 @@ export class CricketGame {
         f.leftLeg.rotation.x = 0;
         f.rightLeg.rotation.x = 0;
         f.leftArm.rotation.x = 0;
-        f.rightArm.rotation.x = 0;
+        if (f.isBowler) {
+          f.rightArm.rotation.x = Math.PI * 0.8;
+          f.mesh.rotation.set(0, 0, 0); // Face the batsman
+        } else {
+          f.rightArm.rotation.x = 0;
+        }
       });
     }
 
@@ -1797,9 +1827,9 @@ export class CricketGame {
     const ballLocal = this.batGroup.worldToLocal(this.ball.position.clone());
     
     // Collision bounds representing the blade DOWNWARDS from hand pivot (generously larger than visual bat)
-    const isInsideX = Math.abs(ballLocal.x) < 0.25;
-    const isInsideY = ballLocal.y < -0.15 && ballLocal.y > -1.35;
-    const isInsideZ = Math.abs(ballLocal.z) < 0.24;
+    const isInsideX = Math.abs(ballLocal.x) < 0.32;
+    const isInsideY = ballLocal.y < -0.10 && ballLocal.y > -1.40;
+    const isInsideZ = Math.abs(ballLocal.z) < 0.28;
 
     if (isInsideX && isInsideY && isInsideZ) {
       this.collisionDetected = true;
@@ -1811,12 +1841,53 @@ export class CricketGame {
 
       const batNormal = new THREE.Vector3(0, 0, -1).applyQuaternion(this.batGroup.quaternion).normalize();
       
-      // Connection Quality calculation (distance from local x = 0, y = -0.65)
       const distX = Math.abs(ballLocal.x);
-      const distY = Math.abs(ballLocal.y - (-0.65));
-      const dxFactor = Math.max(0, 1.0 - (distX / 0.25));
-      const dyFactor = Math.max(0, 1.0 - (distY / 0.50));
-      const connectionQuality = dxFactor * dyFactor; // 0.0 to 1.0
+      const distY = ballLocal.y; // note: y ranges from -0.10 to -1.40
+      
+      // Classify the hit zone based on ballLocal position
+      let hitZone = 'decent'; // default
+      let connectionQuality = 0.8;
+      let powerScale = 1.0;
+      let lateralDeflection = 0.0;
+      let timingMsg = 'Decent Connection';
+      
+      const isEdge = distX > 0.18; // Edge zone starts slightly further out now due to wider bat
+      const isTop = distY > -0.55; // Sweet spot/decent starts slightly higher
+      const isSweetSpot = !isEdge && (distY <= -0.65 && distY >= -1.25) && distX < 0.12;
+
+      if (isEdge) {
+        hitZone = 'edge';
+        connectionQuality = 0.2 + 0.3 * (1.0 - Math.min(1.0, (distX - 0.18) / 0.14)); // poor quality
+        powerScale = 0.35; // edge reduces power significantly
+        
+        // Deflect the ball left or right based on which edge was hit
+        const edgeSide = ballLocal.x > 0 ? 1.0 : -1.0;
+        lateralDeflection = edgeSide * (6.0 + Math.random() * 8.0); // substantial sideways speed
+        
+        timingMsg = Math.random() > 0.5 ? 'Thick Edge!' : 'Thin Edge!';
+      } else if (isTop) {
+        hitZone = 'top';
+        const topFactor = Math.max(0, Math.min(1.0, (distY - (-0.55)) / ((-0.10) - (-0.55)))); // 0.0 to 1.0
+        connectionQuality = 0.4 + 0.2 * topFactor;
+        powerScale = 0.50; // top of the blade has 50% power
+        timingMsg = 'Off the Toe/Top';
+      } else if (isSweetSpot) {
+        hitZone = 'sweet';
+        const xFactor = Math.max(0, 1.0 - (distX / 0.12));
+        const yDistFromSweetCenter = Math.abs(distY - (-0.95)); // center of sweet spot is at y=-0.95
+        const yFactor = Math.max(0, 1.0 - (yDistFromSweetCenter / 0.30));
+        connectionQuality = 0.9 + 0.1 * (xFactor * yFactor);
+        powerScale = 1.25; // sweet spot gives extra power boost!
+        timingMsg = 'Sweet Spot!';
+      } else {
+        // Standard decent hit
+        const xFactor = Math.max(0, 1.0 - (distX / 0.25));
+        const distYFromCenter = Math.abs(distY - (-0.75));
+        const yFactor = Math.max(0, 1.0 - (distYFromCenter / 0.60));
+        connectionQuality = 0.6 + 0.3 * (xFactor * yFactor);
+        powerScale = 0.90;
+        timingMsg = 'Decent Connection';
+      }
 
       // Binomial distribution simulation (sum of 6 coin tosses)
       let binomialSum = 0;
@@ -1831,22 +1902,13 @@ export class CricketGame {
       // Calculate continuous timing multiplier on a quadratic curve (range: 1.1 to 1.4)
       let timingMultiplier = 1.1 + 0.3 * Math.pow(hitValue, 2.0);
       
-      // Determine timing HUD message based on resulting multiplier and swing speed
-      let timingMsg = 'Leading Edge!';
-      let speedMult = this.swingSpeedMultiplier;
+      let speedMult = this.swingSpeedMultiplier * powerScale;
       
       const normalizedSwing = Math.min(1.0, this.swingSpeed / 8.0); 
 
       if (normalizedSwing < 0.20) {
         timingMsg = 'Defensive Block';
         speedMult = 0.45; // Heavily penalize push speed for static blocking
-      } else if (timingMultiplier >= 1.37) {
-        timingMsg = 'Sweet Spot!';
-        speedMult = 1.2;
-      } else if (timingMultiplier >= 1.28) {
-        timingMsg = 'Decent Connection';
-      } else {
-        timingMsg = 'Leading Edge!';
       }
 
       // Scale base push speed directly with swing speed (0 to 22.0 m/s)
@@ -1859,14 +1921,35 @@ export class CricketGame {
       
       let finalVel = reflectedVel.add(swingPush);
       
-      // If connection is poor or swing is slow (but not a deliberate defensive block), make it lob up weakly
-      if (connectionQuality < 0.6 || (this.swingSpeed >= 1.6 && this.swingSpeed < 3.6)) {
+      // Apply zone-specific modifications & swing quality mapping
+      const isWellSwung = this.swingSpeed >= 5.5;
+      const isMediumSwing = this.swingSpeed >= 3.5 && this.swingSpeed < 5.5;
+
+      if (hitZone === 'edge') {
+        finalVel.x += lateralDeflection;
+        finalVel.y = Math.max(1.5, finalVel.y) + (2.5 + Math.random() * 4.0);
+        finalVel.z *= 0.35;
+      } else if (hitZone === 'top') {
+        finalVel.x += (Math.random() - 0.5) * 3.0;
+        finalVel.y = Math.max(2.0, finalVel.y) + (1.5 + Math.random() * 2.0);
+        finalVel.z *= 0.50;
+      } else if (isWellSwung && hitZone === 'sweet') {
+        // Guarantee SIX
+        timingMsg = 'Sweet Spot! SIX!';
+        finalVel.y = 8.5 + Math.random() * 2.5; 
+        const zSign = finalVel.z < 0 ? -1.0 : 1.0;
+        finalVel.z = zSign * Math.max(24.0, Math.abs(finalVel.z));
+        finalVel.x = finalVel.x * 0.5; // keep it relatively straight
+      } else if ((isMediumSwing && hitZone === 'sweet') || (isWellSwung && hitZone === 'decent')) {
+        // Guarantee FOUR
+        timingMsg = 'Middled for Four!';
+        finalVel.y = 2.0 + Math.random() * 1.5;
+        const zSign = finalVel.z < 0 ? -1.0 : 1.0;
+        finalVel.z = zSign * Math.max(18.0, Math.abs(finalVel.z));
+      } else if (connectionQuality < 0.6 || (this.swingSpeed >= 1.6 && this.swingSpeed < 3.6)) {
         const penalty = (1.0 - connectionQuality);
-        // Add lateral dispersion
         finalVel.x += (Math.random() - 0.5) * 7.0 * penalty;
-        // Make it pop up high/loft but with low forward speed (perfect candidate for catching)
         finalVel.y = Math.max(2.5, finalVel.y) + (4.0 + Math.random() * 3.5) * penalty;
-        // Reduce forward velocity significantly
         finalVel.z *= (0.3 + 0.7 * connectionQuality);
       }
 
@@ -2080,19 +2163,25 @@ export class CricketGame {
         if (this.bowlerShoulderPivot && this.bowlerGroup) {
           this.bowlerShoulderPivot.rotation.x = Math.PI * 0.8;
 
-          const localBowlerHand = new THREE.Vector3(0.23, 1.15, 0).add(
-            new THREE.Vector3(0, -0.5, 0).applyQuaternion(this.bowlerShoulderPivot.quaternion)
-          );
-          const worldBowlerHand = localBowlerHand.applyMatrix4(this.bowlerGroup.matrixWorld);
+          let targetHandPos;
+          if (f && f.isBowler) {
+            // Ball is thrown to the crease itself, not to the bowler's current moving position
+            targetHandPos = new THREE.Vector3(0.23, 0.65, -11.8);
+          } else {
+            const localBowlerHand = new THREE.Vector3(0.23, 1.15, 0).add(
+              new THREE.Vector3(0, -0.5, 0).applyQuaternion(this.bowlerShoulderPivot.quaternion)
+            );
+            targetHandPos = localBowlerHand.applyMatrix4(this.bowlerGroup.matrixWorld);
+          }
 
-          this.ball.position.lerpVectors(this.throwStartPos, worldBowlerHand, t);
+          this.ball.position.lerpVectors(this.throwStartPos, targetHandPos, t);
           const arcHeight = 3.0 * Math.sin(t * Math.PI);
           this.ball.position.y += arcHeight;
 
           if (t >= 1.0) {
             this.ballState = 'snapped-to-bowler';
             this.ballInFlight = false;
-            this.ball.position.copy(worldBowlerHand);
+            this.ball.position.copy(targetHandPos);
             if (this.fakeBall) this.fakeBall.visible = true;
             this.scene.remove(this.ball);
             this.ball = null;
@@ -2321,8 +2410,8 @@ export class CricketGame {
               Math.pow(this.ball.position.x - fielder.position.x, 2) +
               Math.pow(this.ball.position.z - fielder.position.z, 2)
             );
-            // Increased catch radius to 1.2m and height range to 0.05m-3.2m to reliably capture caught outs
-            if (distXZ < 1.2 && this.ball.position.y > 0.05 && this.ball.position.y < 3.2) {
+            // Reduced catch radius to 0.85m and height range to 0.15m-2.8m to make caught outs less aggressive
+            if (distXZ < 0.85 && this.ball.position.y > 0.15 && this.ball.position.y < 2.8) {
               this.ballInFlight = false;
               this.gameStatus = 'wicket';
               this.ledMat.color.set('#ef4444');
@@ -2336,6 +2425,10 @@ export class CricketGame {
               fielder.state = 'celebrating';
               this.ball.position.set(fielder.position.x, 1.6, fielder.position.z);
               this.ballVelocity.set(0, 0, 0);
+
+              this.wicketType = 'caught';
+              this.catchingFielder = fielder;
+              this.onGameEvent('wicket-type', { type: 'caught', fielder: fielder.name });
 
               wasCaught = true;
               break;
@@ -2372,6 +2465,9 @@ export class CricketGame {
           this.addRunsLog('W');
           this.onGameEvent('status', 'BOWLED! OUT!');
           this.onGameEvent('runs-log', this.runsLog);
+
+          this.wicketType = 'bowled';
+          this.onGameEvent('wicket-type', { type: 'bowled' });
 
           this.bailsFlying = true;
           this.bail1Vel.set(-1.2 - Math.random() * 2, 2.5 + Math.random() * 2, 2 + Math.random() * 2);
@@ -2477,16 +2573,7 @@ export class CricketGame {
       }
     }
 
-    // Screen shake
-    if (this.screenShake > 0.01) {
-      this.camera.position.x = this.cameraBasePos.x + (Math.random() - 0.5) * this.screenShake;
-      this.camera.position.y = this.cameraBasePos.y + (Math.random() - 0.5) * this.screenShake;
-      this.screenShake *= 0.88;
-    } else {
-      this.camera.position.x = this.cameraBasePos.x;
-      this.camera.position.y = this.cameraBasePos.y;
-      this.camera.position.z = this.cameraBasePos.z;
-    }
+    // Screen shake status is updated in the final camera positioning block at the end of animate()
 
     if (wasBallInFlight && !this.ballInFlight) {
       this.showHawkEyePaths();
@@ -2508,37 +2595,74 @@ export class CricketGame {
         if (this.bowlerAnimTime >= 0.15) {
           if (this.fakeBall) this.fakeBall.visible = false;
         }
-      } else {
-        // Reset to idle
+      } else if (this.gameStatus === 'bowling' || !this.collisionDetected) {
+        // Reset to idle bowling stance
         this.bowlerShoulderPivot.rotation.x = Math.PI * 0.8;
         if (this.fakeBall) this.fakeBall.visible = true;
         this.bowlerAnimTime = undefined;
+      } else {
+        // Hide fake ball when bowler is fielding
+        if (this.fakeBall) this.fakeBall.visible = false;
       }
     }
 
     // ── Fielder AI and Animations (Survival Mode/Stadium games) ───────────
     if (this.fielders && this.fielders.length > 0) {
       let nearestFielder = null;
-      let minDistance = Infinity;
+      let chasingFielders = [];
 
       // Only chase the ball if it is in flight AND has been hit (post-strike) and has not been snapped yet
       if (this.ball && this.ballInFlight && this.collisionDetected && this.ballState === 'delivered') {
-        this.fielders.forEach(f => {
-          const dist = f.position.distanceTo(this.ball.position);
-          if (dist < minDistance) {
-            minDistance = dist;
-            nearestFielder = f;
-          }
-        });
+        const sortedFielders = this.fielders
+          .map(f => ({ fielder: f, dist: f.position.distanceTo(this.ball.position) }))
+          .sort((a, b) => a.dist - b.dist);
+
+        if (sortedFielders.length > 0) {
+          nearestFielder = sortedFielders[0].fielder;
+          // Nearest 2 fielders chase the ball
+          chasingFielders = sortedFielders.slice(0, 2).map(item => item.fielder);
+        }
       }
 
       this.fielders.forEach(f => {
+        if (f.isBowler && (this.gameStatus === 'bowling' || !this.collisionDetected)) {
+          // Keep bowler in place and looking at batsman during delivery
+          f.state = 'idle';
+          f.position.copy(f.initialPosition);
+          f.leftLeg.rotation.x = 0;
+          f.rightLeg.rotation.x = 0;
+          f.leftArm.rotation.x = 0;
+          f.mesh.rotation.set(0, 0, 0); // Face the batsman
+          return;
+        }
+
         if (f.state === 'celebrating') {
           f.mesh.lookAt(0, f.mesh.position.y, 8.84); // look at batsman
         } else if ((this.ballState === 'snapped-to-fielder' || this.ballState === 'thrown-to-bowler') && f === this.retrievingFielder) {
-          f.state = 'idle';
-          f.mesh.lookAt(0, f.mesh.position.y, -11.8); // look at bowler crease when throwing
-        } else if (f === nearestFielder) {
+          if (f.isBowler) {
+            // Bowler runs back to the crease immediately when throwing / after fielding
+            const dir = new THREE.Vector3(f.initialPosition.x - f.position.x, 0, f.initialPosition.z - f.position.z);
+            const distXZ = dir.length();
+            if (distXZ > 0.05) {
+              f.state = 'returning';
+              dir.normalize();
+              const moveDist = f.speed * dt;
+              if (moveDist >= distXZ) {
+                f.position.copy(f.initialPosition);
+                f.state = 'idle';
+              } else {
+                f.position.addScaledVector(dir, moveDist);
+              }
+              f.mesh.lookAt(f.initialPosition.x, f.mesh.position.y, f.initialPosition.z);
+              f.animationTime += dt * 15;
+            } else {
+              f.state = 'idle';
+            }
+          } else {
+            f.state = 'idle';
+            f.mesh.lookAt(0, f.mesh.position.y, -11.8); // look at bowler crease when throwing
+          }
+        } else if (chasingFielders.includes(f)) {
           const dir = new THREE.Vector3(this.ball.position.x - f.position.x, 0, this.ball.position.z - f.position.z);
           const distXZ = dir.length();
           if (distXZ > 0.05) {
@@ -2559,7 +2683,8 @@ export class CricketGame {
           }
 
           // Shitty fielding retrieval check: snap ball if close enough in 2D (horizontal < 0.8) and height is reasonable. Only allowed if ball has bounced!
-          if (distXZ < 0.8 && this.ball.position.y < 1.5 && this.ballState === 'delivered' && this.postStrikeBounced) {
+          // Only the absolute closest fielder (nearestFielder) fields the ball to prevent double fielding
+          if (f === nearestFielder && distXZ < 0.8 && this.ball.position.y < 1.5 && this.ballState === 'delivered' && this.postStrikeBounced) {
             this.ballState = 'snapped-to-fielder';
             this.retrievingFielder = f;
             this.fielderRetrieveTimer = 0.0;
@@ -2676,15 +2801,53 @@ export class CricketGame {
       });
     }
 
+    // Screen shake update
+    if (this.screenShake > 0.01) {
+      this.screenShake *= 0.88;
+    }
+
     const defaultTarget = new THREE.Vector3(this.cameraLookOffsetX || 0, 0.1, 4.0);
-    if (this.ball && this.ballInFlight && this.collisionDetected) {
-      // Smoothly track the ball position after a hit (slower start for gentler transition)
-      const trackingSpeed = 1 - Math.exp(-2.2 * dt);
-      this.cameraLookTarget.lerp(this.ball.position, trackingSpeed);
+    let targetCamPos = this.cameraBasePos.clone();
+    let targetLookAt = defaultTarget.clone();
+
+    if (this.gameStatus === 'wicket' && this.wicketType === 'caught' && this.catchingFielder) {
+      // Caught out killcam: center camera on the fielder
+      const fPos = this.catchingFielder.position;
+      targetLookAt.copy(fPos).y += 1.35; // Look at fielder's head/chest
+      
+      // Calculate a position 3.5 meters away from the fielder towards the pitch center (0, 1.0, 4.0)
+      const pitchCenter = new THREE.Vector3(0, 1.0, 4.0);
+      const dirToCenter = new THREE.Vector3().subVectors(pitchCenter, fPos).normalize();
+      // Position the camera 3.5m towards center, slightly elevated
+      targetCamPos.copy(fPos).addScaledVector(dirToCenter, 3.5);
+      targetCamPos.y = fPos.y + 1.6; // camera height
+      
+      const zoomSpeed = 1 - Math.exp(-3.5 * dt);
+      this.camera.position.lerp(targetCamPos, zoomSpeed);
+      this.cameraLookTarget.lerp(targetLookAt, zoomSpeed);
+    } else if (this.gameStatus === 'wicket' && this.wicketType === 'bowled') {
+      // Bowled out camera: look at the striker's stumps
+      targetLookAt.set(0, 0.5, 11.01);
+      const zoomSpeed = 1 - Math.exp(-3.5 * dt);
+      this.cameraLookTarget.lerp(targetLookAt, zoomSpeed);
+      this.camera.position.copy(this.cameraBasePos);
     } else {
-      // Smoothly pan back to default view after the ball has stopped/dead
-      const returnSpeed = 1 - Math.exp(-4 * dt);
-      this.cameraLookTarget.lerp(defaultTarget, returnSpeed);
+      // Normal camera positioning with screen shake
+      if (this.screenShake > 0.01) {
+        this.camera.position.x = this.cameraBasePos.x + (Math.random() - 0.5) * this.screenShake;
+        this.camera.position.y = this.cameraBasePos.y + (Math.random() - 0.5) * this.screenShake;
+        this.camera.position.z = this.cameraBasePos.z;
+      } else {
+        this.camera.position.copy(this.cameraBasePos);
+      }
+      
+      if (this.ball && this.ballInFlight && this.collisionDetected) {
+        const trackingSpeed = 1 - Math.exp(-2.2 * dt);
+        this.cameraLookTarget.lerp(this.ball.position, trackingSpeed);
+      } else {
+        const returnSpeed = 1 - Math.exp(-4 * dt);
+        this.cameraLookTarget.lerp(defaultTarget, returnSpeed);
+      }
     }
     this.camera.lookAt(this.cameraLookTarget);
 
