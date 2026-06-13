@@ -22,6 +22,10 @@ function App() {
   }, [view]);
 
   useEffect(() => {
+    console.log('roomCode state:', roomCode);
+  }, [roomCode]);
+
+  useEffect(() => {
     // Detect mobile device
     const checkDevice = () => {
       const mobileRegex = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i;
@@ -64,6 +68,7 @@ function App() {
     });
 
     newSocket.on('room-created', ({ roomCode, localIp }) => {
+      console.log('ROOM CREATED', roomCode, localIp);
       setRoomCode(roomCode);
       setLocalIp(localIp);
     });

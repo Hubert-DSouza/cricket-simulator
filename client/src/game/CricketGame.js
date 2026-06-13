@@ -2091,10 +2091,10 @@ export class CricketGame {
 
     const ballLocal = this.batGroup.worldToLocal(this.ball.position.clone());
     
-    // Collision bounds representing the visual bat handle and blade (strictly bat only)
-    const isInsideX = Math.abs(ballLocal.x) < 0.12;
-    const isInsideY = ballLocal.y < 0.0 && ballLocal.y > -1.0;
-    const isInsideZ = Math.abs(ballLocal.z) < 0.08;
+    // Collision bounds representing the blade DOWNWARDS from hand pivot (generously larger than visual bat)
+    const isInsideX = Math.abs(ballLocal.x) < 0.25;
+    const isInsideY = ballLocal.y < -0.15 && ballLocal.y > -1.35;
+    const isInsideZ = Math.abs(ballLocal.z) < 0.24;
 
     if (isInsideX && isInsideY && isInsideZ) {
       this.collisionDetected = true;
