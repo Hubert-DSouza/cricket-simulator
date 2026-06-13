@@ -15,6 +15,9 @@ class SoundManager {
     
     // Boundary cheering state (queried by CricketGame to suspend updates)
     this.isBoundaryCheering = false;
+
+    // Master volume controls
+    this.masterVolume = typeof window !== 'undefined' ? parseFloat(localStorage.getItem('cricket_master_volume') ?? '1.0') : 1.0;
   }
 
   init() {
@@ -72,13 +75,14 @@ class SoundManager {
     const audio = this.sounds[name];
     if (audio) {
       try {
+        const finalVolume = volume * this.masterVolume;
         if (audio.paused) {
-          audio.volume = volume;
+          audio.volume = finalVolume;
           audio.play().catch(e => console.warn(`SoundManager: play failed for ${name}`, e));
         } else {
           // Clone node to allow overlapping playback
           const clone = audio.cloneNode(true);
-          clone.volume = volume;
+          clone.volume = finalVolume;
           clone.play().catch(e => console.warn(`SoundManager: play clone failed for ${name}`, e));
         }
       } catch (e) {
@@ -117,9 +121,9 @@ class SoundManager {
       // Reset to ambient baseline if not currently cheering
       if (!this.isBoundaryCheering && this.audioCtx && this.crowdGain) {
         const now = this.audioCtx.currentTime;
-        this.crowdGain.gain.setValueAtTime(0.12, now);
+        this.crowdGain.gain.setValueAtTime(0.12 * this.masterVolume, now);
       } else if (!this.isBoundaryCheering) {
-        this.crowdAudio.volume = 0.12;
+        this.crowdAudio.volume = 0.12 * this.masterVolume;
       }
 
       // Pick a random start time if the audio is currently paused (starting/resuming)
@@ -148,7 +152,7 @@ class SoundManager {
     if (this.muted || this.isBoundaryCheering || !this.crowdAudio) return;
     
     // Safety boundaries
-    const safeVol = Math.max(0.0, Math.min(1.0, vol));
+    const safeVol = Math.max(0.0, Math.min(1.0, vol * this.masterVolume));
 
     if (this.audioCtx && this.crowdGain) {
       try {
@@ -196,8 +200,8 @@ class SoundManager {
         // Cancel scheduled values to start transition smoothly
         this.crowdGain.gain.cancelScheduledValues(now);
 
-        // Fade in: rise gain to 0.70 (peak volume) over 0.2s (instant response for boundary hits)
-        this.crowdGain.gain.linearRampToValueAtTime(peakVolume, now + 0.2);
+        // Fade in: rise gain to peak volume over 0.2s (instant response for boundary hits)
+        this.crowdGain.gain.linearRampToValueAtTime(peakVolume * this.masterVolume, now + 0.2);
 
         // Schedule fade out back to ambient background after 4.5 seconds sustain
         this.cheerTimeout = setTimeout(() => {
@@ -205,8 +209,8 @@ class SoundManager {
             const then = this.audioCtx.currentTime;
             this.crowdGain.gain.cancelScheduledValues(then);
 
-            // Fade out: ramp back to volume 0.18 over 3.0s (smooth decay)
-            this.crowdGain.gain.linearRampToValueAtTime(ambientVolume, then + 3.0);
+            // Fade out: ramp back to ambient volume over 3.0s (smooth decay)
+            this.crowdGain.gain.linearRampToValueAtTime(ambientVolume * this.masterVolume, then + 3.0);
             
             // Turn off the boundary cheering flag after the fade completes
             this.cheerFadeTimeout = setTimeout(() => {
@@ -220,11 +224,11 @@ class SoundManager {
         }, 4500);
       } catch (e) {
         console.warn('SoundManager: Web Audio cheer failed, falling back to volume', e);
-        this.fallbackCheer(peakVolume, ambientVolume);
+        this.fallbackCheer(peakVolume * this.masterVolume, ambientVolume * this.masterVolume);
       }
     } else {
       // Fallback simple volume fade
-      this.fallbackCheer(peakVolume, ambientVolume);
+      this.fallbackCheer(peakVolume * this.masterVolume, ambientVolume * this.masterVolume);
     }
   }
 
@@ -278,6 +282,17 @@ class SoundManager {
       } catch (e) {
         console.warn('SoundManager: stopCrowd failed', e);
       }
+    }
+  }
+
+  setMasterVolume(val) {
+    this.masterVolume = Math.max(0.0, Math.min(1.0, val));
+    if (typeof window !== 'undefined') {
+      localStorage.setItem('cricket_master_volume', this.masterVolume.toString());
+    }
+    // Update crowd volume if playing
+    if (!this.isBoundaryCheering) {
+      this.setCrowdVolume(0.12);
     }
   }
 

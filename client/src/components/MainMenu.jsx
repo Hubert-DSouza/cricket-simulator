@@ -1,6 +1,7 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { QRCodeCanvas } from 'qrcode.react';
 import { supabase } from '../lib/supabaseClient';
+import * as THREE from 'three';
 
 function MainMenu({ onStartGame, onBackToConnect, controllerConnected, playerName, setPlayerName, pairingUrl, roomCode, socket, playerRole, setPlayerRole, setRoomCode }) {
   const [selectedMode, setSelectedMode] = useState('practice'); // 'practice', 'survival'
@@ -97,11 +98,550 @@ function MainMenu({ onStartGame, onBackToConnect, controllerConnected, playerNam
     return 'var(--ink)';
   };
 
+  const canvasRef = useRef(null);
+
+  useEffect(() => {
+    if (!canvasRef.current) return;
+
+    // 1. Scene, Camera, Renderer
+    const scene = new THREE.Scene();
+    const bgColor = '#bae6fd';
+    scene.background = new THREE.Color(bgColor);
+    scene.fog = new THREE.FogExp2(bgColor, 0.008);
+
+    const camera = new THREE.PerspectiveCamera(65, window.innerWidth / window.innerHeight, 0.1, 150);
+
+    const renderer = new THREE.WebGLRenderer({
+      canvas: canvasRef.current,
+      antialias: true,
+      alpha: true
+    });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.setSize(canvasRef.current.clientWidth, canvasRef.current.clientHeight);
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.05;
+
+    // 2. Lighting
+    const hemiLight = new THREE.HemisphereLight('#a5f3fc', '#1e3a1e', 0.65);
+    scene.add(hemiLight);
+
+    const sunLight = new THREE.DirectionalLight('#ffedd5', 2.4);
+    sunLight.position.set(26, 14, 10);
+    sunLight.castShadow = true;
+    sunLight.shadow.mapSize.width = 2048;
+    sunLight.shadow.mapSize.height = 2048;
+    sunLight.shadow.camera.near = 0.5;
+    sunLight.shadow.camera.far = 100;
+    const d = 25;
+    sunLight.shadow.camera.left = -d;
+    sunLight.shadow.camera.right = d;
+    sunLight.shadow.camera.top = d;
+    sunLight.shadow.camera.bottom = -d;
+    sunLight.shadow.bias = -0.0003;
+    scene.add(sunLight);
+
+    // 3. Ground Plane (Grass Circle)
+    const grassCanvas = document.createElement('canvas');
+    grassCanvas.width = 1024;
+    grassCanvas.height = 1024;
+    const gCtx = grassCanvas.getContext('2d');
+    
+    // Fill base green field
+    gCtx.fillStyle = '#22543d'; // Dark forest green
+    gCtx.fillRect(0, 0, 1024, 1024);
+    
+    // Draw alternating vertical lawn cuts (mower stripes)
+    gCtx.fillStyle = '#2f7a4d'; // Lighter green mower stripe
+    const stripeWidth = 64;
+    for (let i = 0; i < 1024; i += stripeWidth * 2) {
+      gCtx.fillRect(i, 0, stripeWidth, 1024);
+    }
+    
+    // Draw horizontal cross mower lines
+    gCtx.fillStyle = 'rgba(255, 255, 255, 0.04)';
+    const horizontalWidth = 128;
+    for (let j = 0; j < 1024; j += horizontalWidth) {
+      gCtx.fillRect(0, j, 1024, 6);
+    }
+
+    // Add fine blade/speckle noise for organic realism
+    for (let k = 0; k < 60000; k++) {
+      const x = Math.random() * 1024;
+      const y = Math.random() * 1024;
+      gCtx.fillStyle = Math.random() > 0.5 ? '#1c3d27' : '#316e45';
+      gCtx.fillRect(x, y, 1, 2 + Math.random() * 3);
+    }
+
+    const grassTex = new THREE.CanvasTexture(grassCanvas);
+    grassTex.wrapS = THREE.RepeatWrapping;
+    grassTex.wrapT = THREE.RepeatWrapping;
+    grassTex.repeat.set(8, 8);
+
+    const grassGeo = new THREE.CircleGeometry(60, 64);
+    const grassMat = new THREE.MeshStandardMaterial({
+      map: grassTex,
+      roughness: 0.95,
+      metalness: 0.02
+    });
+    const grass = new THREE.Mesh(grassGeo, grassMat);
+    grass.rotation.x = -Math.PI / 2;
+    grass.position.set(0, 0, 4.0);
+    grass.receiveShadow = true;
+    scene.add(grass);
+
+    // 4. Pitch
+    const pitchCanvas = document.createElement('canvas');
+    pitchCanvas.width = 256;
+    pitchCanvas.height = 1024;
+    const pCtx = pitchCanvas.getContext('2d');
+
+    // Base pitch clay color
+    pCtx.fillStyle = '#c5b083'; // Natural dry straw tan/beige
+    pCtx.fillRect(0, 0, 256, 1024);
+
+    // Wear and dust patches at crease ends
+    const grad1 = pCtx.createRadialGradient(128, 950, 10, 128, 950, 150);
+    grad1.addColorStop(0, '#9c8153'); // Darker worn clay
+    grad1.addColorStop(1, '#c5b083');
+    pCtx.fillStyle = grad1;
+    pCtx.fillRect(0, 800, 256, 224);
+
+    const grad2 = pCtx.createRadialGradient(128, 70, 10, 128, 70, 150);
+    grad2.addColorStop(0, '#9c8153');
+    grad2.addColorStop(1, '#c5b083');
+    pCtx.fillStyle = grad2;
+    pCtx.fillRect(0, 0, 256, 200);
+
+    // Draw white popping creases and bowling creases
+    pCtx.strokeStyle = '#ffffff';
+    pCtx.lineWidth = 6;
+    
+    // Striker Popping Crease
+    pCtx.beginPath();
+    pCtx.moveTo(0, 890);
+    pCtx.lineTo(256, 890);
+    pCtx.stroke();
+
+    // Bowler Popping Crease
+    pCtx.beginPath();
+    pCtx.moveTo(0, 134);
+    pCtx.lineTo(256, 134);
+    pCtx.stroke();
+
+    // Side return creases
+    pCtx.lineWidth = 4;
+    pCtx.beginPath();
+    pCtx.moveTo(48, 890);
+    pCtx.lineTo(48, 950);
+    pCtx.moveTo(208, 890);
+    pCtx.lineTo(208, 950);
+    pCtx.moveTo(48, 134);
+    pCtx.lineTo(48, 70);
+    pCtx.moveTo(208, 134);
+    pCtx.lineTo(208, 70);
+    pCtx.stroke();
+
+    const pitchTex = new THREE.CanvasTexture(pitchCanvas);
+    const pitchGeo = new THREE.PlaneGeometry(3.05, 22.56);
+    const pitchMat = new THREE.MeshStandardMaterial({
+      map: pitchTex,
+      roughness: 0.82,
+      metalness: 0.02
+    });
+    const pitch = new THREE.Mesh(pitchGeo, pitchMat);
+    pitch.rotation.x = -Math.PI / 2;
+    pitch.position.set(0, 0.003, 0);
+    pitch.receiveShadow = true;
+    scene.add(pitch);
+
+    // 5. Wickets / Stumps (Striker's end and Bowler's end)
+    const wickets = new THREE.Group();
+    const stumpHeight = 0.71;
+    const stumpRadius = 0.012;
+    const stumpGeo = new THREE.CylinderGeometry(stumpRadius, stumpRadius, stumpHeight, 8);
+    const woodenMat = new THREE.MeshStandardMaterial({ color: '#d97706', roughness: 0.6 });
+
+    // Striker's End Wickets (at Z = 11.01)
+    const positionsX = [-0.1, 0, 0.1];
+    positionsX.forEach((xPos) => {
+      const stump = new THREE.Mesh(stumpGeo, woodenMat);
+      stump.position.set(xPos, stumpHeight / 2, 11.01);
+      stump.castShadow = true;
+      stump.receiveShadow = true;
+      wickets.add(stump);
+    });
+
+    const bailLength = 0.11;
+    const bailRadius = 0.008;
+    const bailGeo = new THREE.CylinderGeometry(bailRadius, bailRadius, bailLength, 8);
+    
+    const bail1 = new THREE.Mesh(bailGeo, woodenMat);
+    bail1.rotation.z = Math.PI / 2;
+    bail1.position.set(-0.05, stumpHeight + bailRadius, 11.01);
+    bail1.castShadow = true;
+    wickets.add(bail1);
+
+    const bail2 = new THREE.Mesh(bailGeo, woodenMat);
+    bail2.rotation.z = Math.PI / 2;
+    bail2.position.set(0.05, stumpHeight + bailRadius, 11.01);
+    bail2.castShadow = true;
+    wickets.add(bail2);
+
+    // Bowler's End Wickets (at Z = -11.01)
+    positionsX.forEach((xPos) => {
+      const stump = new THREE.Mesh(stumpGeo, woodenMat);
+      stump.position.set(xPos, stumpHeight / 2, -11.01);
+      stump.castShadow = true;
+      stump.receiveShadow = true;
+      wickets.add(stump);
+    });
+
+    const bowlerBail1 = new THREE.Mesh(bailGeo, woodenMat);
+    bowlerBail1.rotation.z = Math.PI / 2;
+    bowlerBail1.position.set(-0.05, stumpHeight + bailRadius, -11.01);
+    bowlerBail1.castShadow = true;
+    wickets.add(bowlerBail1);
+
+    const bowlerBail2 = new THREE.Mesh(bailGeo, woodenMat);
+    bowlerBail2.rotation.z = Math.PI / 2;
+    bowlerBail2.position.set(0.05, stumpHeight + bailRadius, -11.01);
+    bowlerBail2.castShadow = true;
+    wickets.add(bowlerBail2);
+
+    scene.add(wickets);
+
+    // 6. Stands texture generator & concrete stands cylinder
+    const standCanvas = document.createElement('canvas');
+    standCanvas.width = 1024;
+    standCanvas.height = 256;
+    const sCtx = standCanvas.getContext('2d');
+
+    // Concrete stands background (gradient to look 3D and deep)
+    const standGrad = sCtx.createLinearGradient(0, 0, 0, standCanvas.height);
+    standGrad.addColorStop(0, '#0f172a');
+    standGrad.addColorStop(0.3, '#1e293b');
+    standGrad.addColorStop(0.7, '#334155');
+    standGrad.addColorStop(1, '#475569');
+    sCtx.fillStyle = standGrad;
+    sCtx.fillRect(0, 0, standCanvas.width, standCanvas.height);
+
+    // Draw rows of crowd seats with concrete dividers
+    const rows = 12;
+    const cols = 128;
+    const colors = ['#3b82f6', '#ef4444', '#10b981', '#f59e0b', '#ec4899', '#f8fafc', '#64748b', '#8b5cf6', '#06b6d4'];
+    for (let r = 0; r < rows; r++) {
+      const y = 30 + r * 18;
+      
+      // Horizontal concrete stand shelf
+      sCtx.fillStyle = '#0f172a';
+      sCtx.fillRect(0, y, standCanvas.width, 3);
+
+      for (let c = 0; c < cols; c++) {
+        if (Math.random() > 0.90) continue;
+
+        const x = c * (standCanvas.width / cols) + (Math.random() - 0.5) * 3;
+        
+        // Spectator Body (Shirt)
+        sCtx.fillStyle = colors[Math.floor(Math.random() * colors.length)];
+        sCtx.fillRect(x - 3, y - 6, 6, 6);
+        
+        // Head
+        sCtx.fillStyle = Math.random() > 0.5 ? '#fbcfe8' : '#fed7aa'; // Skin tones
+        sCtx.beginPath();
+        sCtx.arc(x, y - 9, 2, 0, Math.PI * 2);
+        sCtx.fill();
+        
+        // Hair or Cap
+        sCtx.fillStyle = Math.random() > 0.4 ? '#1e293b' : '#b45309';
+        sCtx.beginPath();
+        sCtx.arc(x, y - 10, 1.8, Math.PI, 0); // top half
+        sCtx.fill();
+      }
+    }
+
+    const standsTex = new THREE.CanvasTexture(standCanvas);
+    standsTex.wrapS = THREE.RepeatWrapping;
+    standsTex.repeat.set(6, 1);
+
+    // Concrete stadium cylinder
+    const standsGeo = new THREE.CylinderGeometry(45, 45, 12, 64, 1, true);
+    const standsMat = new THREE.MeshStandardMaterial({
+      map: standsTex,
+      side: THREE.DoubleSide,
+      roughness: 0.8,
+      metalness: 0.1
+    });
+    const stands = new THREE.Mesh(standsGeo, standsMat);
+    stands.position.set(0, 6.0, 4.0);
+    scene.add(stands);
+
+    // 7. Roof Torus
+    const roofGeo = new THREE.TorusGeometry(45, 1.0, 8, 64);
+    const roofMat = new THREE.MeshStandardMaterial({ color: '#1e293b', roughness: 0.6 });
+    const roof = new THREE.Mesh(roofGeo, roofMat);
+    roof.rotation.x = Math.PI / 2;
+    roof.position.set(0, 12.0, 4.0);
+    scene.add(roof);
+
+    // 8. Banners
+    const slogans = ['★ GO SIX! ★', '★ BOUNDARY! ★', '★ POWERPLAY ★', '★ CRICKET SIM ★', '★ CHASE MODE ★', '★ SURVIVAL ★'];
+    const bannersGroup = new THREE.Group();
+    for (let i = 0; i < slogans.length; i++) {
+      const bAngle = (i / slogans.length) * Math.PI * 2;
+      const br = 44.8;
+      const bx = br * Math.sin(bAngle);
+      const bz = 4.0 + br * Math.cos(bAngle);
+
+      const bannerGeo = new THREE.PlaneGeometry(6, 2.5);
+      const bCanvas = document.createElement('canvas');
+      bCanvas.width = 256;
+      bCanvas.height = 128;
+      const bCtx = bCanvas.getContext('2d');
+
+      // Colorful gradients
+      const bGrad = bCtx.createLinearGradient(0, 0, 256, 128);
+      if (i % 3 === 0) {
+        bGrad.addColorStop(0, '#f59e0b');
+        bGrad.addColorStop(1, '#ef4444');
+      } else if (i % 3 === 1) {
+        bGrad.addColorStop(0, '#3b82f6');
+        bGrad.addColorStop(1, '#8b5cf6');
+      } else {
+        bGrad.addColorStop(0, '#10b981');
+        bGrad.addColorStop(1, '#06b6d4');
+      }
+      bCtx.fillStyle = bGrad;
+      bCtx.fillRect(0, 0, 256, 128);
+
+      // Fancy white border
+      bCtx.strokeStyle = '#ffffff';
+      bCtx.lineWidth = 6;
+      bCtx.strokeRect(4, 4, 248, 120);
+
+      // Text
+      bCtx.fillStyle = '#ffffff';
+      bCtx.font = 'bold 26px sans-serif';
+      bCtx.textAlign = 'center';
+      bCtx.textBaseline = 'middle';
+      bCtx.shadowColor = 'rgba(0,0,0,0.5)';
+      bCtx.shadowBlur = 4;
+      bCtx.fillText(slogans[i], 128, 64);
+
+      const bTex = new THREE.CanvasTexture(bCanvas);
+      const bMat = new THREE.MeshStandardMaterial({
+        map: bTex,
+        side: THREE.DoubleSide,
+        roughness: 0.5
+      });
+      const banner = new THREE.Mesh(bannerGeo, bMat);
+      banner.position.set(bx, 10.5, bz);
+      banner.lookAt(0, 10.5, 4.0); // face towards center
+      bannersGroup.add(banner);
+    }
+    scene.add(bannersGroup);
+
+    // 9. Boundary Advertising Boards
+    const boardCanvas = document.createElement('canvas');
+    boardCanvas.width = 512;
+    boardCanvas.height = 64;
+    const boardCtx = boardCanvas.getContext('2d');
+    boardCtx.fillStyle = '#0f172a'; // Navy board
+    boardCtx.fillRect(0, 0, 512, 64);
+    
+    // Draw neon neobrutalist borders & branding
+    boardCtx.strokeStyle = '#f59e0b';
+    boardCtx.lineWidth = 4;
+    boardCtx.strokeRect(0, 0, 512, 64);
+    boardCtx.fillStyle = '#ffffff';
+    boardCtx.font = 'bold 22px sans-serif';
+    boardCtx.textAlign = 'center';
+    boardCtx.fillText('★ CRICKET SIMULATOR ★', 256, 38);
+    
+    const boardTex = new THREE.CanvasTexture(boardCanvas);
+    boardTex.wrapS = THREE.RepeatWrapping;
+    boardTex.repeat.set(16, 1); // Repeat around the circumference
+    
+    const boardGeo = new THREE.CylinderGeometry(34.9, 34.9, 0.4, 64, 1, true);
+    const boardMat = new THREE.MeshStandardMaterial({ map: boardTex, side: THREE.DoubleSide, roughness: 0.7 });
+    const boardMesh = new THREE.Mesh(boardGeo, boardMat);
+    boardMesh.position.set(0, 0.2, 4.0);
+    scene.add(boardMesh);
+
+    // 10. Giant Floodlight Towers
+    const towerGroup = new THREE.Group();
+    const towerAngles = [Math.PI / 4, 3 * Math.PI / 4, -Math.PI / 4, -3 * Math.PI / 4];
+    towerAngles.forEach((angle) => {
+      const r = 46.5;
+      const lx = r * Math.sin(angle);
+      const lz = 4.0 + r * Math.cos(angle);
+      
+      // Light Pole structure
+      const poleGeo = new THREE.CylinderGeometry(0.18, 0.4, 22, 8);
+      const poleMat = new THREE.MeshStandardMaterial({ color: '#475569', metalness: 0.6, roughness: 0.3 });
+      const pole = new THREE.Mesh(poleGeo, poleMat);
+      pole.position.set(lx, 11, lz);
+      towerGroup.add(pole);
+      
+      // Light Head Grid
+      const headGeo = new THREE.BoxGeometry(2.8, 1.8, 0.4);
+      const headMat = new THREE.MeshStandardMaterial({ color: '#1e293b' });
+      const head = new THREE.Mesh(headGeo, headMat);
+      head.position.set(lx, 22, lz);
+      head.lookAt(0, 1.5, 4.0);
+      
+      // Array of small glowing bulb points
+      const bulbGeo = new THREE.SphereGeometry(0.15, 8, 8);
+      const bulbMat = new THREE.MeshBasicMaterial({ color: '#fffbeb' }); // Warm white glow
+      for (let xOff = -1.0; xOff <= 1.0; xOff += 0.5) {
+        for (let yOff = -0.6; yOff <= 0.6; yOff += 0.4) {
+          const bulb = new THREE.Mesh(bulbGeo, bulbMat);
+          bulb.position.set(xOff, yOff, 0.22);
+          head.add(bulb);
+        }
+      }
+      towerGroup.add(head);
+
+      // Volumetric light beam pointing from the floodlights down to the ground
+      const beamGeo = new THREE.CylinderGeometry(0.5, 12, 28, 16, 1, true);
+      const beamMat = new THREE.MeshBasicMaterial({
+        color: '#ffedd5',
+        transparent: true,
+        opacity: 0.08,
+        blending: THREE.AdditiveBlending,
+        side: THREE.DoubleSide,
+        depthWrite: false
+      });
+      const beam = new THREE.Mesh(beamGeo, beamMat);
+      beam.position.set(lx, 21.5, lz);
+      beam.lookAt(0, 0.2, 4.0);
+      beam.rotateX(Math.PI / 2);
+      towerGroup.add(beam);
+    });
+    scene.add(towerGroup);
+
+    // 11. Voxel Sun
+    const sunGeo = new THREE.BoxGeometry(5.0, 5.0, 5.0);
+    const sunMat = new THREE.MeshBasicMaterial({ color: '#fef08a' }); // Glowing yellow/amber sun
+    const sunMesh = new THREE.Mesh(sunGeo, sunMat);
+    sunMesh.position.set(41.6, 22.4, 16.0);
+    scene.add(sunMesh);
+
+    // 12. Voxel Clouds
+    const clouds = [];
+    const cloudMat = new THREE.MeshStandardMaterial({
+      color: '#ffffff',
+      roughness: 0.95,
+      metalness: 0.05,
+      transparent: true,
+      opacity: 0.85
+    });
+
+    const cloudConfigs = [
+      { x: -35, z: -35, y: 22, scaleX: 14, scaleZ: 7 },
+      { x: 28, z: -20, y: 26, scaleX: 12, scaleZ: 9 },
+      { x: -22, z: 25, y: 20, scaleX: 9, scaleZ: 9 },
+      { x: 32, z: 30, y: 25, scaleX: 16, scaleZ: 7 }
+    ];
+
+    cloudConfigs.forEach((cfg) => {
+      const cloudGroup = new THREE.Group();
+      
+      // Base layer
+      const baseGeo = new THREE.BoxGeometry(cfg.scaleX, 1.6, cfg.scaleZ);
+      const base = new THREE.Mesh(baseGeo, cloudMat);
+      base.castShadow = true;
+      base.receiveShadow = true;
+      cloudGroup.add(base);
+
+      // Top block
+      const topGeo = new THREE.BoxGeometry(cfg.scaleX * 0.65, 1.2, cfg.scaleZ * 0.7);
+      const topMesh = new THREE.Mesh(topGeo, cloudMat);
+      topMesh.position.set(cfg.scaleX * 0.1, 1.3, -cfg.scaleZ * 0.05);
+      topMesh.castShadow = true;
+      topMesh.receiveShadow = true;
+      cloudGroup.add(topMesh);
+
+      // Bottom/side extension
+      const sideGeo = new THREE.BoxGeometry(cfg.scaleX * 0.5, 1.0, cfg.scaleZ * 0.5);
+      const sideMesh = new THREE.Mesh(sideGeo, cloudMat);
+      sideMesh.position.set(-cfg.scaleX * 0.2, -0.7, cfg.scaleZ * 0.1);
+      sideMesh.castShadow = true;
+      sideMesh.receiveShadow = true;
+      cloudGroup.add(sideMesh);
+
+      cloudGroup.position.set(cfg.x, cfg.y, cfg.z);
+      scene.add(cloudGroup);
+      
+      clouds.push({
+        mesh: cloudGroup,
+        speed: 0.2 + Math.random() * 0.3,
+        initialX: cfg.x
+      });
+    });
+
+    // 13. Animation Loop
+    let time = 0;
+    let reqId;
+    const clock = new THREE.Clock();
+
+    const animate = () => {
+      reqId = requestAnimationFrame(animate);
+      const dt = clock.getDelta();
+      time += 0.001; // slow rotate
+      
+      camera.position.x = 30 * Math.sin(time);
+      camera.position.z = 4.0 + 30 * Math.cos(time);
+      camera.position.y = 8.0 + 3.0 * Math.sin(time * 0.5);
+      camera.lookAt(0, 2.0, 4.0);
+      
+      // Cloud Drift Animation
+      clouds.forEach(c => {
+        c.mesh.position.x += c.speed * dt;
+        if (c.mesh.position.x > 65) {
+          c.mesh.position.x = -65;
+        }
+      });
+
+      renderer.render(scene, camera);
+    };
+    animate();
+
+    const handleResize = () => {
+      if (!canvasRef.current) return;
+      camera.aspect = canvasRef.current.clientWidth / canvasRef.current.clientHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(canvasRef.current.clientWidth, canvasRef.current.clientHeight);
+    };
+    window.addEventListener('resize', handleResize);
+
+    return () => {
+      cancelAnimationFrame(reqId);
+      window.removeEventListener('resize', handleResize);
+      renderer.dispose();
+    };
+  }, []);
+
   return (
-    <div className="menu-container">
+    <div className="menu-container" style={{ position: 'relative', overflow: 'hidden', background: 'transparent' }}>
+      
+      {/* 3D Canvas Background */}
+      <canvas
+        ref={canvasRef}
+        style={{
+          position: 'fixed',
+          top: 0,
+          left: 0,
+          width: '100vw',
+          height: '100vh',
+          zIndex: 1,
+          pointerEvents: 'none'
+        }}
+      />
       
       {/* HEADER / NAVIGATION BAR */}
-      <nav className="nav" id="top" aria-label="Main" style={{ position: 'fixed', top: '16px' }}>
+      <nav className="nav" id="top" aria-label="Main" style={{ position: 'fixed', top: '16px', zIndex: 10 }}>
         <a className="logo" href="/" aria-label="Swing Sports home">
           <span className="l1">S</span>
           <span className="l2">w</span>
@@ -141,7 +681,7 @@ function MainMenu({ onStartGame, onBackToConnect, controllerConnected, playerNam
       </nav>
 
       {/* MAIN CONTENT WRAPPER */}
-      <main className="menu-content-wrapper" style={{ marginTop: '100px', alignItems: 'stretch', flex: 'none' }}>
+      <main className="menu-content-wrapper" style={{ marginTop: '100px', alignItems: 'stretch', flex: 'none', position: 'relative', zIndex: 5 }}>
         
         {/* LEFT COLUMN: Profile Sidebar */}
         <div className="menu-sidebar" style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
@@ -250,7 +790,39 @@ function MainMenu({ onStartGame, onBackToConnect, controllerConnected, playerNam
                   Global Leaderboard
                 </button>
                 <button
-                  onClick={() => {}}
+                  onClick={() => {
+                    onStartGame({ mode: 'calibration' });
+                  }}
+                  style={{
+                    borderRadius: '999px',
+                    border: '2.5px solid var(--ink)',
+                    fontFamily: "'Baloo 2', sans-serif",
+                    fontWeight: '800',
+                    fontSize: '0.85rem',
+                    textTransform: 'uppercase',
+                    backgroundColor: 'var(--coral)',
+                    color: '#ffffff',
+                    padding: '8px 20px',
+                    boxShadow: '0 4px 0 var(--ink)',
+                    transition: 'transform 0.1s, box-shadow 0.1s',
+                    cursor: 'pointer',
+                    whiteSpace: 'nowrap'
+                  }}
+                  onMouseEnter={(e) => {
+                    e.currentTarget.style.transform = 'translateY(-1px)';
+                    e.currentTarget.style.boxShadow = '0 5px 0 var(--ink)';
+                  }}
+                  onMouseLeave={(e) => {
+                    e.currentTarget.style.transform = 'none';
+                    e.currentTarget.style.boxShadow = '0 4px 0 var(--ink)';
+                  }}
+                >
+                  Calibration Guide
+                </button>
+                <button
+                  onClick={() => {
+                    onStartGame({ mode: 'tutorial' });
+                  }}
                   style={{
                     borderRadius: '999px',
                     border: '2.5px solid var(--ink)',

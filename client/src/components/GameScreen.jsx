@@ -193,7 +193,7 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
 
   // Ambient crowd noise background control
   useEffect(() => {
-    if (mode !== 'practice') {
+    if (mode !== 'practice' && mode !== 'calibration') {
       soundManager.playCrowd();
     }
     return () => {
@@ -202,6 +202,7 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
   }, [mode]);
 
   const role = gameModeConfig?.role || 'host'; // 'host' or 'guest'
+  const [calibratedSuccess, setCalibratedSuccess] = useState(false);
   const initialOversLimit = mode === 'chase' ? (gameModeConfig?.overs || '1') : 'unlimited';
   const [oversLimit, setOversLimit] = useState(initialOversLimit);
   
@@ -328,6 +329,67 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
   const [showTutorial, setShowTutorial] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
   const [fov, setFov] = useState(65);
+  const [volume, setVolume] = useState(() => parseFloat(localStorage.getItem('cricket_master_volume') ?? '1.0'));
+
+  // Tutorial states
+  const [tutorialScene, setTutorialScene] = useState(1);
+  const tutorialSceneRef = useRef(1);
+  const [tutorialHits, setTutorialHits] = useState(0);
+  const [tutorialComplete, setTutorialComplete] = useState(false);
+  const [ballFrozenOnScreen, setBallFrozenOnScreen] = useState(false);
+  const [tutorialAdvanceReady, setTutorialAdvanceReady] = useState(false);
+  const tutorialAdvanceReadyRef = useRef(false);
+  useEffect(() => {
+    tutorialAdvanceReadyRef.current = tutorialAdvanceReady;
+  }, [tutorialAdvanceReady]);
+
+  useEffect(() => {
+    tutorialSceneRef.current = tutorialScene;
+    if (gameRef.current) {
+      gameRef.current.tutorialScene = tutorialScene;
+    }
+  }, [tutorialScene]);
+
+  const handleTutorialCalibrate = () => {
+    if (gameRef.current) {
+      gameRef.current.offsetAlpha = null;
+      setCalibratedSuccess(true);
+      setStatusMsg('Bat calibrated! Stance recentered.');
+      setTimeout(() => {
+        setCalibratedSuccess(false);
+        setTutorialAdvanceReady(true);
+      }, 1500);
+    }
+  };
+
+  const advanceTutorialScene = () => {
+    const nextSceneMap = {
+      1: 2,
+      2: 3,
+      3: 5,
+    };
+    const nextScene = nextSceneMap[tutorialSceneRef.current];
+    if (nextScene) {
+      setTutorialScene(nextScene);
+      setTutorialAdvanceReady(false);
+      setScore(0);
+      setBalls(0);
+      setRunsLog([]);
+      setHitSpeed('');
+      if (gameRef.current) {
+        gameRef.current.score = 0;
+        gameRef.current.balls = 0;
+        gameRef.current.runsLog = [];
+      }
+      setTimeout(() => {
+        if (prepareNextBallRef.current) {
+          prepareNextBallRef.current(0);
+        }
+      }, 100);
+    } else if (tutorialSceneRef.current === 5) {
+      setTutorialComplete(true);
+    }
+  };
   
   useEffect(() => {
     if (gameRef.current && gameRef.current.camera) {
@@ -343,6 +405,10 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
       gameRightRef.current.camera.updateProjectionMatrix();
     }
   }, [fov]);
+
+  useEffect(() => {
+    soundManager.setMasterVolume(volume);
+  }, [volume]);
 
   useEffect(() => {
     document.body.classList.remove('fine-cursor');
@@ -401,6 +467,9 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
   useEffect(() => {
     ballsRef.current = balls;
   }, [balls]);
+
+  const preparedBallRef = useRef({ rngX: 0.5, rngY: 0.5, rngSpin: 0.5, lineOffset: 0, lengthOffset: 0, speedOffset: 0 });
+  const prepareNextBallRef = useRef(null);
 
   const [sliderSpeed, setSliderSpeed] = useState(75);
   const [deliveryLength, setDeliveryLength] = useState('good');
@@ -693,6 +762,17 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
         if (gameRef.current) {
           gameRef.current.offsetAlpha = null;
           setStatusMsg('Bat calibrated! Stance recentered.');
+          if (mode === 'calibration') {
+            setCalibratedSuccess(true);
+            setTimeout(() => setCalibratedSuccess(false), 2000);
+          }
+          if (mode === 'tutorial' && tutorialSceneRef.current === 1) {
+            setCalibratedSuccess(true);
+            setTimeout(() => {
+              setCalibratedSuccess(false);
+              setTutorialAdvanceReady(true);
+            }, 1500);
+          }
         }
       }
     });
@@ -703,7 +783,11 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
         setDuelBowlReady({ host: false, guest: false });
         startCountdown();
       } else {
-        triggerBowlSingle();
+        if (mode === 'tutorial' && tutorialAdvanceReadyRef.current) {
+          advanceTutorialScene();
+        } else {
+          triggerBowlSingle();
+        }
       }
     });
 
@@ -765,43 +849,47 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
 
     const speed = sliderSpeed / 3.6;
 
+    // Use pre-generated offsets if prepared, else fallback to 0.5 center values
+    const rng = preparedBallRef.current || { rngX: 0.5, rngY: 0.5, rngSpin: 0.5, lineOffset: 0, lengthOffset: 0 };
+    const { rngX, rngY, rngSpin, lineOffset, lengthOffset } = rng;
+
     let targetX = 0;
-    if (deliveryLine === 'outside-off') targetX = 0.305;
-    else if (deliveryLine === 'off') targetX = 0.165;
-    else if (deliveryLine === 'middle') targetX = 0.0;
-    else if (deliveryLine === 'leg') targetX = -0.225;
-    else if (deliveryLine === 'outside-leg') targetX = -0.425;
+    if (deliveryLine === 'outside-off') targetX = 0.25 + rngX * 0.11;
+    else if (deliveryLine === 'off') targetX = 0.11 + rngX * 0.11;
+    else if (deliveryLine === 'middle') targetX = -0.05 + rngX * 0.1;
+    else if (deliveryLine === 'leg') targetX = -0.15 - rngX * 0.15;
+    else if (deliveryLine === 'outside-leg') targetX = -0.35 - rngX * 0.15;
+    targetX += lineOffset;
 
     let targetY = 0.65;
-    if (deliveryLength === 'yorker') targetY = 0.2;
-    else if (deliveryLength === 'full') targetY = 0.475;
-    else if (deliveryLength === 'good') targetY = 0.825;
-    else if (deliveryLength === 'short') targetY = 1.325;
-    else if (deliveryLength === 'bouncer') targetY = 1.775;
+    if (deliveryLength === 'yorker') targetY = 0.15 + rngY * 0.1;
+    else if (deliveryLength === 'full') targetY = 0.4 + rngY * 0.15;
+    else if (deliveryLength === 'good') targetY = 0.75 + rngY * 0.15;
+    else if (deliveryLength === 'short') targetY = 1.25 + rngY * 0.15;
+    else if (deliveryLength === 'bouncer') targetY = 1.65 + rngY * 0.25;
+    targetY += lengthOffset;
 
     let spinType = 'none';
     let spinVal = 0;
     if (deliveryMovement === 'inswing') {
       spinType = 'swing';
-      spinVal = -1.0;
+      spinVal = -0.7 - rngSpin * 0.6;
     } else if (deliveryMovement === 'outswing') {
       spinType = 'swing';
-      spinVal = 1.0;
+      spinVal = 0.7 + rngSpin * 0.6;
     } else if (deliveryMovement === 'seam-off') {
       spinType = 'seam-off';
-      spinVal = -0.475;
+      spinVal = -0.35 - rngSpin * 0.25;
     } else if (deliveryMovement === 'seam-leg') {
       spinType = 'seam-leg';
-      spinVal = 0.475;
+      spinVal = 0.35 + rngSpin * 0.25;
     } else if (deliveryMovement === 'off-spin') {
       spinType = 'off-spin';
-      spinVal = -0.875;
+      spinVal = -0.65 - rngSpin * 0.45;
     } else if (deliveryMovement === 'leg-spin') {
       spinType = 'leg-spin';
-      spinVal = 0.875;
+      spinVal = 0.65 + rngSpin * 0.45;
     }
-
-    localGame.predictTrajectory(speed, targetY, targetX, spinType, spinVal, deliveryLength);
   };
 
   updatePreviewRef.current = updateTrajectoryPreview;
@@ -835,14 +923,58 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
             socketRef.current.emit('haptic-trigger', { type: value });
           }
         }
+        if (event === 'tutorial-freeze') {
+          setBallFrozenOnScreen(true);
+        }
+        if (event === 'tutorial-swing') {
+          setBallFrozenOnScreen(false);
+        }
         if (event === 'ball-stopped') {
-          if (updatePreviewRef.current) {
+          if (mode === 'tutorial') {
+            const hitDetected = game.collisionDetected;
+            if (tutorialSceneRef.current === 2) {
+              setTutorialAdvanceReady(true);
+            } else if (tutorialSceneRef.current === 3) {
+              let currentHits = 0;
+              if (hitDetected) {
+                setTutorialHits(prev => {
+                  currentHits = prev + 1;
+                  if (currentHits >= 3) {
+                    setTutorialAdvanceReady(true);
+                  }
+                  return currentHits;
+                });
+              }
+              setTimeout(() => {
+                const hitsVal = hitDetected ? currentHits : tutorialHits;
+                if (hitsVal < 3) {
+                  if (prepareNextBallRef.current) {
+                    prepareNextBallRef.current(ballsRef.current);
+                  }
+                }
+              }, 1000);
+            } else if (tutorialSceneRef.current === 5) {
+              const currentBalls = game.balls || 0;
+              if (currentBalls >= 6) {
+                setTutorialComplete(true);
+              } else {
+                setTimeout(() => {
+                  if (prepareNextBallRef.current) {
+                    prepareNextBallRef.current(ballsRef.current);
+                  }
+                }, 1000);
+              }
+            }
+          } else {
             setTimeout(() => {
-              updatePreviewRef.current();
+              if (prepareNextBallRef.current) {
+                prepareNextBallRef.current(ballsRef.current);
+              }
             }, 1000);
           }
         }
       }, mode);
+      game.tutorialScene = tutorialSceneRef.current;
       game.setControlMode(controlMode);
       game.showHitPath = showHitPath;
       game.battingAssistEnabled = battingAssistEnabled;
@@ -852,6 +984,13 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
         game.camera.updateProjectionMatrix();
       }
       gameRef.current = game;
+
+      // Prepare initial ball (index 0)
+      setTimeout(() => {
+        if (prepareNextBallRef.current) {
+          prepareNextBallRef.current(0);
+        }
+      }, 100);
     }
 
     return () => {
@@ -979,6 +1118,7 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
   useEffect(() => {
     const handleMouseMove = (e) => {
       if (controlMode !== 'mouse') return;
+      if (mode === 'calibration') return;
       const localGame = mode === 'duel' ? (role === 'host' ? gameLeftRef.current : gameRightRef.current) : gameRef.current;
       if (!localGame) return;
 
@@ -1094,13 +1234,20 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
 
   const triggerBowlSingle = () => {
     if (status !== 'playing') return;
+    if (mode === 'tutorial' && tutorialAdvanceReadyRef.current) {
+      advanceTutorialScene();
+      return;
+    }
     if (gameRef.current) {
-      const totalLimit = oversLimitRef.current === 'unlimited' ? Infinity : parseInt(oversLimitRef.current) * 6;
+      const totalLimit = mode === 'tutorial'
+        ? (tutorialSceneRef.current === 5 ? 6 : Infinity)
+        : (oversLimitRef.current === 'unlimited' ? Infinity : parseInt(oversLimitRef.current) * 6);
       const currentScore = gameRef.current.score || 0;
       const currentWickets = (gameRef.current.runsLog || []).filter(x => x === 'W').length;
       
       const isOver = (mode === 'chase' && (currentScore >= targetScore || ballsRef.current >= totalLimit)) ||
-                     (mode === 'survival' && currentWickets >= 1);
+                     (mode === 'survival' && currentWickets >= 1) ||
+                     (mode === 'tutorial' && tutorialSceneRef.current === 5 && ballsRef.current >= totalLimit);
         
       if (isOver) return;
 
@@ -1111,69 +1258,25 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
       let lineParam = slidersRef.current.line;
       let movementParam = slidersRef.current.movement;
 
-      let rngX = Math.random();
-      let rngY = Math.random();
-      let rngSpin = Math.random();
-
-      let speedOffset = 0;
-      let lineOffset = 0;
-      let lengthOffset = 0;
-
-      if (mode === 'chase' || mode === 'survival') {
-        const overIndex = Math.floor(ballsRef.current / 6);
-        const ballIndex = ballsRef.current % 6;
-        const bowler = getBowlerForOver(overIndex, matchSeed);
-        const ballParams = getBallParams(overIndex, ballIndex, matchSeed, bowler.classKey);
-        
-        speedKmH = ballParams.speed;
-        speedOffset = ballParams.speedOffset;
-        lengthParam = ballParams.movement === 'none' ? (ballParams.length === 'bouncer' ? 'good' : ballParams.length) : ballParams.length;
-        lineParam = ballParams.line;
-        movementParam = ballParams.movement;
-        
-        rngX = ballParams.rngVal1;
-        rngY = ballParams.rngVal2;
-        rngSpin = ballParams.rngVal3;
-
-        lineOffset = ballParams.lineOffset;
-        lengthOffset = ballParams.lengthOffset;
-
-        setSliderSpeed(Math.round(speedKmH + speedOffset));
-        setDeliveryLength(lengthParam);
-        setDeliveryLine(lineParam);
-        setDeliveryMovement(movementParam);
-      } else if (isRandomizedRef.current) {
-        const bowler = getActiveBowler();
-        const classData = BOWLERS[bowler.classKey];
-        
-        // Pick one of the delivery types (STOCK, VARIATION, SURPRISE) randomly
-        const deliveryTypes = ['STOCK', 'VARIATION', 'SURPRISE'];
-        const deliveryType = deliveryTypes[Math.floor(Math.random() * deliveryTypes.length)];
-        const profile = classData.deliveries[deliveryType];
-        
-        speedKmH = profile.speedMin + Math.random() * (profile.speedMax - profile.speedMin);
-        let len = profile.lengths[Math.floor(Math.random() * profile.lengths.length)];
-        lineParam = profile.lines[Math.floor(Math.random() * profile.lines.length)];
-        let movement = profile.movements[Math.floor(Math.random() * profile.movements.length)];
-        
-        if (movement === 'main' && bowler.classKey === 'SPINNER') {
-          movement = bowler.mainSpinType || 'off-spin';
+      if (mode === 'tutorial') {
+        if (tutorialSceneRef.current === 2) {
+          speedKmH = 75;
+          lengthParam = 'full';
+          lineParam = 'off';
+          movementParam = 'none';
+        } else if (tutorialSceneRef.current === 3) {
+          speedKmH = 80;
+          lengthParam = 'good';
+          lineParam = 'middle';
+          movementParam = 'none';
         }
-        movementParam = movement;
-        lengthParam = movementParam === 'none' ? (len === 'bouncer' ? 'good' : len) : len;
-
-        // Apply random offsets
-        speedOffset = -2 + Math.random() * 4;
-        lineOffset = -0.15 + Math.random() * 0.3;
-        lengthOffset = -0.15 + Math.random() * 0.3;
-
-        setSliderSpeed(Math.round(speedKmH + speedOffset));
-        setDeliveryLength(lengthParam);
-        setDeliveryLine(lineParam);
-        setDeliveryMovement(movementParam);
       }
 
-      const speed = (speedKmH + speedOffset) / 3.6;
+      // Use prepared parameters and offsets
+      const rng = preparedBallRef.current || { rngX: 0.5, rngY: 0.5, rngSpin: 0.5, lineOffset: 0, lengthOffset: 0, speedOffset: 0 };
+      const { rngX, rngY, rngSpin, lineOffset, lengthOffset } = rng;
+
+      const speed = speedKmH / 3.6; // Speed state already includes speedOffset
 
       let targetX = 0;
       if (lineParam === 'outside-off') targetX = 0.25 + rngX * 0.11;
@@ -1343,6 +1446,145 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
   };
   const activeBowler = getActiveBowler();
 
+  const prepareNextBall = (nextIndex) => {
+    if (mode === 'tutorial') {
+      if (tutorialSceneRef.current === 2) {
+        setSliderSpeed(75);
+        setDeliveryLength('full');
+        setDeliveryLine('off');
+        setDeliveryMovement('none');
+        preparedBallRef.current = { rngX: 0.5, rngY: 0.5, rngSpin: 0.5, lineOffset: 0, lengthOffset: 0, speedOffset: 0 };
+      } else if (tutorialSceneRef.current === 3) {
+        setSliderSpeed(80);
+        setDeliveryLength('good');
+        setDeliveryLine('middle');
+        setDeliveryMovement('none');
+        preparedBallRef.current = { rngX: 0.5, rngY: 0.5, rngSpin: 0.5, lineOffset: 0, lengthOffset: 0, speedOffset: 0 };
+      } else if (tutorialSceneRef.current === 5) {
+        const bowler = getActiveBowler();
+        if (bowler) {
+          const classData = BOWLERS[bowler.classKey];
+          if (classData && classData.deliveries) {
+            const deliveryTypes = ['STOCK', 'VARIATION', 'SURPRISE'];
+            const deliveryType = deliveryTypes[Math.floor(Math.random() * deliveryTypes.length)];
+            const profile = classData.deliveries[deliveryType];
+
+            const speedKmH = profile.speedMin + Math.random() * (profile.speedMax - profile.speedMin);
+            const len = profile.lengths[Math.floor(Math.random() * profile.lengths.length)];
+            const lineParam = profile.lines[Math.floor(Math.random() * profile.lines.length)];
+            let movement = profile.movements[Math.floor(Math.random() * profile.movements.length)];
+
+            if (movement === 'main' && bowler.classKey === 'SPINNER') {
+              movement = bowler.mainSpinType || 'off-spin';
+            }
+            const movementParam = movement;
+            const lengthParam = movementParam === 'none' ? (len === 'bouncer' ? 'good' : len) : len;
+
+            const speedOffset = -2 + Math.random() * 4;
+
+            preparedBallRef.current = {
+              rngX: Math.random(),
+              rngY: Math.random(),
+              rngSpin: Math.random(),
+              lineOffset: -0.15 + Math.random() * 0.3,
+              lengthOffset: -0.15 + Math.random() * 0.3,
+              speedOffset: speedOffset
+            };
+
+            setSliderSpeed(Math.round(speedKmH + speedOffset));
+            setDeliveryLength(lengthParam);
+            setDeliveryLine(lineParam);
+            setDeliveryMovement(movementParam);
+          }
+        }
+      }
+      return;
+    }
+
+    if (mode === 'chase' || mode === 'survival') {
+      const overIndex = Math.floor(nextIndex / 6);
+      const ballIndex = nextIndex % 6;
+      const bowler = getBowlerForOver(overIndex, matchSeed);
+      const ballParams = getBallParams(overIndex, ballIndex, matchSeed, bowler?.classKey || 'FAST');
+
+      const speedKmH = ballParams.speed;
+      const speedOffset = ballParams.speedOffset;
+      const lengthParam = ballParams.movement === 'none' ? (ballParams.length === 'bouncer' ? 'good' : ballParams.length) : ballParams.length;
+      const lineParam = ballParams.line;
+      const movementParam = ballParams.movement;
+
+      preparedBallRef.current = {
+        rngX: ballParams.rngVal1,
+        rngY: ballParams.rngVal2,
+        rngSpin: ballParams.rngVal3,
+        lineOffset: ballParams.lineOffset,
+        lengthOffset: ballParams.lengthOffset,
+        speedOffset: ballParams.speedOffset
+      };
+
+      setSliderSpeed(Math.round(speedKmH + speedOffset));
+      setDeliveryLength(lengthParam);
+      setDeliveryLine(lineParam);
+      setDeliveryMovement(movementParam);
+    } else if (isRandomized) {
+      const bowler = getActiveBowler();
+      if (bowler) {
+        const classData = BOWLERS[bowler.classKey];
+        if (classData && classData.deliveries) {
+          const deliveryTypes = ['STOCK', 'VARIATION', 'SURPRISE'];
+          const deliveryType = deliveryTypes[Math.floor(Math.random() * deliveryTypes.length)];
+          const profile = classData.deliveries[deliveryType];
+
+          const speedKmH = profile.speedMin + Math.random() * (profile.speedMax - profile.speedMin);
+          const len = profile.lengths[Math.floor(Math.random() * profile.lengths.length)];
+          const lineParam = profile.lines[Math.floor(Math.random() * profile.lines.length)];
+          let movement = profile.movements[Math.floor(Math.random() * profile.movements.length)];
+
+          if (movement === 'main' && bowler.classKey === 'SPINNER') {
+            movement = bowler.mainSpinType || 'off-spin';
+          }
+          const movementParam = movement;
+          const lengthParam = movementParam === 'none' ? (len === 'bouncer' ? 'good' : len) : len;
+
+          const speedOffset = -2 + Math.random() * 4;
+
+          preparedBallRef.current = {
+            rngX: Math.random(),
+            rngY: Math.random(),
+            rngSpin: Math.random(),
+            lineOffset: -0.15 + Math.random() * 0.3,
+            lengthOffset: -0.15 + Math.random() * 0.3,
+            speedOffset: speedOffset
+          };
+
+          setSliderSpeed(Math.round(speedKmH + speedOffset));
+          setDeliveryLength(lengthParam);
+          setDeliveryLine(lineParam);
+          setDeliveryMovement(movementParam);
+        }
+      }
+    } else {
+      preparedBallRef.current = {
+        rngX: 0.5,
+        rngY: 0.5,
+        rngSpin: 0.5,
+        lineOffset: 0,
+        lengthOffset: 0,
+        speedOffset: 0
+      };
+    }
+  };
+
+  prepareNextBallRef.current = prepareNextBall;
+
+  useEffect(() => {
+    if (isRandomized) {
+      prepareNextBall(ballsRef.current);
+    }
+  }, [isRandomized]);
+
+
+
   const pairingUrl = roomCode ? (
     localIp && (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')
       ? `${window.location.protocol}//${localIp}:${window.location.port}/cricket.html?room=${roomCode}&role=${role}`
@@ -1354,7 +1596,7 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
   const totalLimit = oversLimit === 'unlimited' ? Infinity : parseInt(oversLimit) * 6;
   const targetScore = gameModeConfig?.target || 0;
   
-  const isGameOver = mode !== 'duel' && (
+  const isGameOver = mode !== 'duel' && mode !== 'tutorial' && (
     (mode === 'chase' && (score >= targetScore || balls >= totalLimit)) ||
     (mode === 'survival' && wickets >= 1)
   );
@@ -1608,7 +1850,250 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
             </div>
           ) : (
             /* Standard Single Player canvas */
-            <div ref={gameContainerRef} className="w-full h-full absolute inset-0 z-0" />
+             <div ref={gameContainerRef} className="w-full h-full absolute inset-0 z-0" />
+          )}
+
+          {mode === 'calibration' && (
+            <div style={{
+              position: 'absolute',
+              top: 0,
+              left: 0,
+              width: '100%',
+              height: '100%',
+              zIndex: 20,
+              pointerEvents: 'none',
+              boxSizing: 'border-box',
+              fontFamily: "'Space Grotesk', sans-serif"
+            }}>
+              {/* Header Box */}
+              <div style={{
+                position: 'absolute',
+                top: '24px',
+                left: '50%',
+                transform: 'translateX(-50%)',
+                display: 'flex',
+                flexDirection: 'column',
+                alignItems: 'center',
+                gap: '8px',
+                zIndex: 100,
+                pointerEvents: 'auto',
+                textAlign: 'center',
+                width: '550px'
+              }}>
+                <div className="menu-slanted-title-block" style={{ border: '3.5px solid var(--ink)', boxShadow: '0 6px 0 var(--ink)', backgroundColor: '#1e1b4b', borderRadius: '12px', margin: 0, padding: '8px 24px', transform: 'skewX(-4deg)', alignSelf: 'center' }}>
+                  <h1 style={{ color: '#ffffff', fontSize: '1.6rem', fontWeight: 900, margin: 0, fontFamily: "'Space Grotesk', sans-serif", letterSpacing: '0.05em' }}>CALIBRATION GUIDE</h1>
+                </div>
+                <p style={{ color: '#1e293b', fontWeight: '700', fontSize: '0.92rem', maxWidth: '480px', textAlign: 'center', marginTop: '12px', lineHeight: '1.5', textShadow: '1px 1px 0px rgba(255,255,255,0.8)' }}>
+                  Hold your phone <strong>vertically upside-down</strong> (top pointing down, screen facing you) as shown below, then click <strong>Calibrate</strong>.
+                </p>
+              </div>
+
+              {/* Left Panel: Step Cards Sidebar */}
+              <div style={{
+                position: 'absolute',
+                left: '24px',
+                top: '50%',
+                transform: 'translateY(-50%)',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: '12px',
+                pointerEvents: 'auto',
+                zIndex: 100
+              }}>
+                <img src="/calibration_step1.png" alt="Step 01" style={{ width: '200px', height: 'auto', display: 'block', borderRadius: '12px', border: '3.5px solid #000000', boxSizing: 'border-box' }} />
+                <img src="/calibration_step2.png" alt="Step 02" style={{ width: '200px', height: 'auto', display: 'block', borderRadius: '12px', border: '3.5px solid #000000', boxSizing: 'border-box' }} />
+                <img src="/calibration_step3.png" alt="Step 03" style={{ width: '200px', height: 'auto', display: 'block', borderRadius: '12px', border: '3.5px solid #000000', boxSizing: 'border-box' }} />
+              </div>
+
+              {/* Right Panel: Pairing Widget */}
+              <div style={{
+                position: 'absolute',
+                right: '24px',
+                top: '50%',
+                transform: 'translateY(-50%)',
+                display: 'flex',
+                flexDirection: 'column',
+                alignItems: 'center',
+                gap: '16px',
+                backgroundColor: '#ffffff',
+                border: '3.5px solid var(--ink)',
+                boxShadow: '6px 6px 0px var(--ink)',
+                borderRadius: '16px',
+                padding: '20px',
+                width: '210px',
+                pointerEvents: 'auto',
+                zIndex: 100,
+                boxSizing: 'border-box',
+                textAlign: 'center'
+              }}>
+                <span style={{ fontSize: '11px', fontWeight: '900', color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.1em' }}>
+                  Pair Controller
+                </span>
+
+                {!controllerConnected ? (
+                  <>
+                    <div style={{ border: '2.5px solid var(--ink)', borderRadius: '12px', backgroundColor: '#000000', padding: '10px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                      <QRCodeCanvas value={pairingUrl} size={120} bgColor="#000000" fgColor="#ffffff" />
+                    </div>
+                    <p style={{ fontSize: '0.75rem', fontWeight: '700', color: '#475569', margin: 0, lineHeight: '1.4' }}>
+                      Scan to connect your phone
+                    </p>
+                  </>
+                ) : (
+                  <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '8px', padding: '12px 0' }}>
+                    <div style={{
+                      width: '48px',
+                      height: '48px',
+                      backgroundColor: '#22c55e',
+                      borderRadius: '50%',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      border: '2.5px solid #000000',
+                      boxShadow: '2px 2px 0px #000000',
+                      color: '#ffffff',
+                      fontWeight: 'bold',
+                      fontSize: '1.5rem'
+                    }}>✓</div>
+                    <span style={{ fontSize: '0.85rem', fontWeight: '900', color: '#22c55e', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+                      Phone Paired
+                    </span>
+                  </div>
+                )}
+
+                {roomCode && (
+                  <div style={{ borderTop: '2px dashed #cbd5e1', paddingTop: '12px', width: '100%', boxSizing: 'border-box' }}>
+                    <span style={{ fontSize: '10px', fontWeight: '800', color: '#94a3b8', textTransform: 'uppercase' }}>
+                      Room Code
+                    </span>
+                    <div style={{ fontFamily: "'Space Grotesk', sans-serif", fontSize: '1.3rem', fontWeight: '900', color: 'var(--coral)', marginTop: '4px', letterSpacing: '1.5px' }}>
+                      {roomCode}
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {/* Text Annotations under the two 3D phone models */}
+              <div style={{
+                position: 'absolute',
+                left: '36.7%',
+                transform: 'translateX(-50%)',
+                bottom: '110px',
+                width: '280px',
+                textAlign: 'center',
+                display: 'flex',
+                flexDirection: 'column',
+                alignItems: 'center',
+                pointerEvents: 'none',
+                zIndex: 100
+              }}>
+                <p style={{ color: '#1e293b', fontSize: '0.88rem', fontWeight: '800', margin: 0, textShadow: '1px 1px 0px #ffffff', lineHeight: '1.4' }}>
+                  Calibrate in this position
+                </p>
+                <p style={{ color: '#475569', fontSize: '0.78rem', fontWeight: '600', margin: '4px 0 0 0', textShadow: '1px 1px 0px #ffffff', lineHeight: '1.4' }}>
+                  Feel free to calibrate at any point during the game
+                </p>
+              </div>
+
+              <div style={{
+                position: 'absolute',
+                left: '63.3%',
+                transform: 'translateX(-50%)',
+                bottom: '110px',
+                width: '280px',
+                textAlign: 'center',
+                display: 'flex',
+                flexDirection: 'column',
+                alignItems: 'center',
+                pointerEvents: 'none',
+                zIndex: 100
+              }}>
+                <p style={{ color: '#1e293b', fontSize: '0.88rem', fontWeight: '800', margin: 0, textShadow: '1px 1px 0px #ffffff', lineHeight: '1.4' }}>
+                  If your phone in real life matches the simulated phone your phone is calibrated!
+                </p>
+              </div>
+
+              {/* Bottom Actions */}
+              <div style={{
+                position: 'absolute',
+                bottom: '32px',
+                left: '50%',
+                transform: 'translateX(-50%)',
+                zIndex: 100,
+                pointerEvents: 'auto'
+              }}>
+                <button
+                  onClick={onBackToMenu}
+                  className="hover-btn-pulse"
+                  style={{
+                    padding: '14px 36px',
+                    fontWeight: 900,
+                    textTransform: 'uppercase',
+                    border: '3.5px solid #000000',
+                    boxShadow: '4px 4px 0px #000000',
+                    backgroundColor: '#fbbf24',
+                    color: '#1a2235',
+                    fontSize: '1rem',
+                    fontFamily: "'Space Grotesk', sans-serif",
+                    borderRadius: '12px',
+                    letterSpacing: '0.05em',
+                    cursor: 'pointer',
+                    outline: 'none',
+                    transition: 'all 0.15s ease'
+                  }}
+                >
+                  BACK TO MENU
+                </button>
+              </div>
+
+              {/* Calibration Success Banner overlay */}
+              {calibratedSuccess && (
+                <div style={{
+                  position: 'absolute',
+                  top: 0,
+                  left: 0,
+                  width: '100%',
+                  height: '100%',
+                  backgroundColor: 'rgba(0, 0, 0, 0.6)',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  pointerEvents: 'auto',
+                  zIndex: 200
+                }}>
+                  <div style={{
+                    backgroundColor: '#ffffff',
+                    border: '4px solid #000000',
+                    padding: '24px',
+                    textAlign: 'center',
+                    boxShadow: '6px 6px 0px #000000',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    alignItems: 'center',
+                    gap: '12px',
+                    borderRadius: '20px',
+                    color: '#1e293b',
+                    width: '300px'
+                  }}>
+                    <div style={{
+                      width: '48px',
+                      height: '48px',
+                      backgroundColor: '#22c55e',
+                      color: '#ffffff',
+                      borderRadius: '50%',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      fontWeight: 'bold',
+                      fontSize: '1.25rem',
+                      border: '3px solid #000000'
+                    }}>✓</div>
+                    <h2 style={{ fontSize: '1.5rem', fontWeight: 900, textTransform: 'uppercase', margin: 0, fontFamily: "'Space Grotesk', sans-serif" }}>Calibrated!</h2>
+                    <p style={{ fontSize: '0.8rem', fontWeight: 'bold', opacity: 0.8, margin: 0 }}>Phone aligned and synced with the digital bat stance.</p>
+                  </div>
+                </div>
+              )}
+            </div>
           )}
 
           {/* Left panel for practice Nets */}
@@ -1676,7 +2161,7 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
           )}
 
           {/* TV Broadcaster HUD Scoreboard */}
-          {mode !== 'practice' && !isGameOver && !(mode === 'duel' && duelState === 'finished') && (
+          {mode !== 'practice' && mode !== 'calibration' && (!isGameOver || mode === 'tutorial') && !(mode === 'duel' && duelState === 'finished') && (mode !== 'tutorial' || tutorialScene === 3 || tutorialScene === 5) && (
             <div className="absolute inset-x-0 bottom-0 z-20 pointer-events-auto p-4 flex items-center justify-between gap-4 w-full" style={{ fontFamily: "'Nunito', sans-serif" }}>
               
               {mode === 'duel' ? (
@@ -1839,8 +2324,8 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
           )}
 
           {/* Innings Completed Game Over Overlay */}
-          {isGameOver && (
-            <div className={wicketDetails?.type === 'caught' ? "absolute inset-0 bg-slate-800/35 backdrop-grayscale flex items-center justify-start z-50 pointer-events-auto p-4 md:pl-24" : "absolute inset-0 bg-slate-950/70 backdrop-blur-sm flex items-center justify-center z-50 pointer-events-auto p-4"}>
+          {isGameOver && mode !== 'tutorial' && (
+            <div className={wicketDetails ? "absolute inset-0 bg-slate-800/35 backdrop-grayscale flex items-center justify-start z-50 pointer-events-auto p-4 md:pl-24" : "absolute inset-0 bg-slate-950/70 backdrop-blur-sm flex items-center justify-center z-50 pointer-events-auto p-4"}>
               <div className="border-4 border-black p-8 max-w-sm w-full text-center flex flex-col gap-6" style={{ borderRadius: '24px', boxShadow: '0 12px 0 var(--ink)', backgroundColor: 'var(--cream)', color: 'var(--ink)', fontFamily: "'Space Grotesk', sans-serif" }}>
                 <div>
                   {mode === 'chase' ? (
@@ -1984,16 +2469,407 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
             </div>
           )}
 
+          {/* CUSTOM TUTORIAL HUD OVERLAYS */}
+          {mode === 'tutorial' && (
+            <div style={{
+              position: 'absolute',
+              inset: 0,
+              pointerEvents: 'none',
+              zIndex: 100,
+              fontFamily: "'Space Grotesk', sans-serif"
+            }}>
+              
+              {/* Skip Buttons (top-left, clickable) */}
+              <div style={{
+                position: 'absolute',
+                top: '24px',
+                left: '24px',
+                display: 'flex',
+                gap: '12px',
+                pointerEvents: 'auto'
+              }}>
+                <button
+                  onClick={() => {
+                    if (tutorialScene === 1) setTutorialScene(2);
+                    else if (tutorialScene === 2) setTutorialScene(3);
+                    else if (tutorialScene === 3) setTutorialScene(5);
+                    else if (tutorialScene === 5) setTutorialComplete(true);
+                  }}
+                  style={{
+                    backgroundColor: 'rgba(255, 255, 255, 0.9)',
+                    border: '2px solid var(--ink)',
+                    borderRadius: '8px',
+                    padding: '8px 16px',
+                    fontWeight: '900',
+                    fontSize: '0.8rem',
+                    textTransform: 'uppercase',
+                    color: 'var(--ink)',
+                    cursor: 'pointer',
+                    boxShadow: '0 4px 0 var(--ink)',
+                    transition: 'transform 0.1s, box-shadow 0.1s'
+                  }}
+                >
+                  Skip
+                </button>
+                <button
+                  onClick={onBackToMenu}
+                  style={{
+                    backgroundColor: 'rgba(239, 68, 68, 0.9)',
+                    border: '2px solid var(--ink)',
+                    borderRadius: '8px',
+                    padding: '8px 16px',
+                    fontWeight: '900',
+                    fontSize: '0.8rem',
+                    textTransform: 'uppercase',
+                    color: '#ffffff',
+                    cursor: 'pointer',
+                    boxShadow: '0 4px 0 var(--ink)',
+                    transition: 'transform 0.1s, box-shadow 0.1s'
+                  }}
+                >
+                  Exit Tutorial
+                </button>
+              </div>
+
+              {/* Main Tutorial HUD Card */}
+              {!tutorialComplete && (
+                <div style={{
+                  position: 'absolute',
+                  top: '50%',
+                  left: tutorialScene === 1 ? '50%' : '40px',
+                  transform: tutorialScene === 1 ? 'translate(-50%, -50%)' : 'translateY(-50%)',
+                  width: '90%',
+                  maxWidth: '450px',
+                  backgroundColor: 'rgba(30, 27, 75, 0.85)',
+                  backdropFilter: 'blur(10px)',
+                  border: '3px solid #f1f5f9',
+                  borderRadius: '20px',
+                  padding: '24px',
+                  boxShadow: '0 12px 30px rgba(0, 0, 0, 0.4)',
+                  color: '#ffffff',
+                  textAlign: 'center',
+                  pointerEvents: 'auto',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: '16px',
+                  boxSizing: 'border-box'
+                }}>
+                  {/* Scene Header */}
+                  <div style={{
+                    fontSize: '0.8rem',
+                    fontWeight: '900',
+                    color: '#fbbf24',
+                    textTransform: 'uppercase',
+                    letterSpacing: '0.15em',
+                    margin: 0
+                  }}>
+                    {tutorialScene === 1 && "HOLD YOUR BAT"}
+                    {tutorialScene === 2 && "FIRST HIT"}
+                    {tutorialScene === 3 && "MOVING BALL"}
+                    {tutorialScene === 5 && "REAL GAME CHALLENGE"}
+                  </div>
+
+                  {/* Main Instruction */}
+                  <h2 style={{
+                    fontSize: '1.4rem',
+                    fontWeight: '900',
+                    margin: 0,
+                    lineHeight: '1.3'
+                  }}>
+                    {tutorialScene === 1 && "Hold your phone like a cricket bat"}
+                    {tutorialScene === 2 && "Prepare to swing"}
+                    {tutorialScene === 3 && "Hit 3 moving deliveries"}
+                    {tutorialScene === 5 && "Score as many runs as possible!"}
+                  </h2>
+
+                  {/* Body Text */}
+                  <p style={{
+                    fontSize: '0.9rem',
+                    fontWeight: '600',
+                    color: '#cbd5e1',
+                    margin: 0,
+                    lineHeight: '1.4'
+                  }}>
+                    {tutorialScene === 1 && "Click calibrate to center your stance. (Follow calibration guide)"}
+                    {tutorialScene === 2 && (tutorialAdvanceReady ? "Press PITCH BALL to continue" : (ballFrozenOnScreen ? "💥 SWING NOW!" : "Press pitch ball to receive the delivery. Hit it hard!"))}
+                    {tutorialScene === 3 && "Practice your timing against moving deliveries."}
+                    {tutorialScene === 5 && "You have 1 over to score as many runs as possible. Good luck!"}
+                  </p>
+
+                  {/* Progress / Actions */}
+                  <div style={{
+                    display: 'flex',
+                    flexDirection: 'column',
+                    alignItems: 'center',
+                    gap: '12px',
+                    width: '100%',
+                    boxSizing: 'border-box'
+                  }}>
+                    {tutorialScene === 1 && !tutorialAdvanceReady && (
+                      <button
+                        onClick={handleTutorialCalibrate}
+                        style={{
+                          backgroundColor: '#fbbf24',
+                          color: '#0f172a',
+                          border: '2px solid #0f172a',
+                          borderRadius: '12px',
+                          padding: '12px 24px',
+                          fontWeight: '900',
+                          fontSize: '1rem',
+                          textTransform: 'uppercase',
+                          cursor: 'pointer',
+                          boxShadow: '0 4px 0 #0f172a',
+                          width: '100%'
+                        }}
+                      >
+                        Calibrate
+                      </button>
+                    )}
+
+                    {tutorialScene === 2 && ballFrozenOnScreen && (
+                      <div className="animate-pulse" style={{
+                        fontSize: '1.8rem',
+                        fontWeight: '900',
+                        color: '#ef4444',
+                        textTransform: 'uppercase',
+                        letterSpacing: '0.05em'
+                      }}>
+                        ⚡ SWING NOW! ⚡
+                      </div>
+                    )}
+
+                    {tutorialScene === 3 && (
+                      <div style={{
+                        display: 'flex',
+                        justifyContent: 'center',
+                        gap: '16px',
+                        margin: '8px 0 16px 0'
+                      }}>
+                        {[1, 2, 3].map((num) => {
+                          const isHit = tutorialHits >= num;
+                          return (
+                            <div
+                              key={num}
+                              style={{
+                                width: '32px',
+                                height: '32px',
+                                borderRadius: '50%',
+                                backgroundColor: isHit ? '#dc2626' : '#64748b',
+                                border: '2px solid #000000',
+                                boxShadow: isHit ? '0 4px 0px rgba(0, 0, 0, 0.4)' : 'none',
+                                position: 'relative',
+                                display: 'flex',
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                                transition: 'background-color 0.3s, transform 0.3s',
+                                transform: isHit ? 'scale(1.1)' : 'scale(1.0)',
+                              }}
+                            >
+                              <div style={{
+                                position: 'absolute',
+                                width: '100%',
+                                height: '2px',
+                                backgroundColor: isHit ? '#ffffff' : 'rgba(255, 255, 255, 0.4)',
+                                transform: 'rotate(45deg)'
+                              }} />
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
+
+                    {tutorialAdvanceReady ? (
+                      <button
+                        onClick={advanceTutorialScene}
+                        style={{
+                          backgroundColor: '#22c55e',
+                          color: '#ffffff',
+                          border: '2px solid #0f172a',
+                          borderRadius: '12px',
+                          padding: '12px 24px',
+                          fontWeight: '900',
+                          fontSize: '1rem',
+                          textTransform: 'uppercase',
+                          cursor: 'pointer',
+                          boxShadow: '0 4px 0 #0f172a',
+                          width: '100%'
+                        }}
+                      >
+                        Press PITCH BALL to continue
+                      </button>
+                    ) : (
+                      tutorialScene !== 1 && (!gameRef.current || !gameRef.current.ballInFlight) && (
+                        <div style={{ width: '100%' }}>
+                          <div style={{
+                            backgroundColor: 'rgba(255, 255, 255, 0.1)',
+                            borderRadius: '8px',
+                            padding: '8px 12px',
+                            fontSize: '0.8rem',
+                            fontWeight: '700',
+                            color: '#f8fafc',
+                            lineHeight: '1.3'
+                          }}>
+                            Press Pitch Ball on phone to play
+                          </div>
+                          
+                          {!controllerConnected && (
+                            <button
+                              onClick={triggerBowlSingle}
+                              style={{
+                                marginTop: '12px',
+                                backgroundColor: 'var(--green)',
+                                color: '#ffffff',
+                                border: '2px solid #0f172a',
+                                borderRadius: '8px',
+                                padding: '8px 16px',
+                                fontWeight: '900',
+                                fontSize: '0.85rem',
+                                textTransform: 'uppercase',
+                                cursor: 'pointer',
+                                boxShadow: '0 4px 0 #0f172a',
+                                width: '100%'
+                              }}
+                            >
+                              Pitch Ball
+                            </button>
+                          )}
+                        </div>
+                      )
+                    )}
+                  </div>
+                </div>
+              )}
+
+              {/* Tutorial Complete Success Modal */}
+              {tutorialComplete && (
+                <div style={{
+                  position: 'absolute',
+                  inset: 0,
+                  backgroundColor: 'rgba(15, 23, 42, 0.85)',
+                  backdropFilter: 'blur(8px)',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  pointerEvents: 'auto',
+                  zIndex: 200
+                }}>
+                  <div style={{
+                    backgroundColor: '#ffffff',
+                    border: '4px solid #000000',
+                    padding: '32px 24px',
+                    textAlign: 'center',
+                    boxShadow: '8px 8px 0px #000000',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    alignItems: 'center',
+                    gap: '16px',
+                    borderRadius: '24px',
+                    color: '#1e293b',
+                    width: '90%',
+                    maxWidth: '400px'
+                  }}>
+                    <div style={{
+                      width: '64px',
+                      height: '64px',
+                      backgroundColor: '#22c55e',
+                      color: '#ffffff',
+                      borderRadius: '50%',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      fontWeight: 'bold',
+                      fontSize: '2rem',
+                      border: '3px solid #000000',
+                      boxShadow: '3px 3px 0px #000000'
+                    }}>✓</div>
+                    
+                    <h2 style={{
+                      fontSize: '2rem',
+                      fontWeight: 900,
+                      textTransform: 'uppercase',
+                      margin: 0,
+                      fontFamily: "'Space Grotesk', sans-serif",
+                      color: 'var(--ink)'
+                    }}>
+                      Tutorial Complete!
+                    </h2>
+                    
+                    <p style={{
+                      fontSize: '0.9rem',
+                      fontWeight: '700',
+                      color: '#475569',
+                      margin: 0,
+                      lineHeight: '1.4'
+                    }}>
+                      Fantastic job! You've learned how to stand, time your swing, and score runs. Have fun in the real game!
+                    </p>
+
+                    {/* Stats Card */}
+                    <div style={{
+                      width: '100%',
+                      backgroundColor: 'var(--cream)',
+                      border: '3px solid #000000',
+                      borderRadius: '16px',
+                      padding: '16px',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: '8px',
+                      textAlign: 'left',
+                      fontSize: '0.85rem',
+                      fontWeight: '800',
+                      boxSizing: 'border-box'
+                    }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                        <span>Challenge Score:</span>
+                        <span style={{ color: 'var(--coral)', fontSize: '1.1rem' }}>{score} Runs</span>
+                      </div>
+                      <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                        <span>Balls Faced:</span>
+                        <span>{balls} / 6</span>
+                      </div>
+                      <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                        <span>Wickets:</span>
+                        <span>
+                          {(runsLog || []).filter(x => x === 'W').length}
+                        </span>
+                      </div>
+                    </div>
+
+                    <button
+                      onClick={onBackToMenu}
+                      style={{
+                        width: '100%',
+                        padding: '14px',
+                        backgroundColor: '#22c55e',
+                        color: '#ffffff',
+                        border: '3px solid #000000',
+                        borderRadius: '999px',
+                        boxShadow: '0 5px 0 #000000',
+                        fontWeight: '900',
+                        fontSize: '1rem',
+                        textTransform: 'uppercase',
+                        cursor: 'pointer',
+                        transition: 'transform 0.1s'
+                      }}
+                    >
+                      Return to Main Menu
+                    </button>
+                  </div>
+                </div>
+              )}
+
+            </div>
+          )}
         </div>
       )}
 
       {/* TOP-RIGHT CONTROLS: SETTINGS & FIELD MAP */}
       {ReactDOM.createPortal(
         <>
-          {status === 'playing' && duelState === 'playing' && (
-            <div style={{ position: 'fixed', top: '24px', right: '24px', zIndex: 9000, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '12px' }}>
+          {(status === 'playing' || status === 'controller-disconnected') && duelState === 'playing' && mode !== 'calibration' && (
+            <div style={{ position: 'fixed', top: '24px', right: '24px', zIndex: 10000, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '12px' }}>
               <button onClick={() => setShowSettings(true)} className="settings-trigger-btn">SETTINGS</button>
-              {mode !== 'duel' && (
+              {mode !== 'duel' && status === 'playing' && (
                 <div className="flex flex-col items-center">
                   <div className="field-map-container">
                     <canvas ref={radarCanvasRef} width="120" height="120" className="rounded-full" />
@@ -2006,7 +2882,7 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
 
           {/* SETTINGS MODAL */}
           {showSettings && (
-            <div style={{ position: 'fixed', inset: 0, zIndex: 9100, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '16px', background: 'rgba(2,6,23,0.80)', backdropFilter: 'blur(4px)' }}>
+            <div style={{ position: 'fixed', inset: 0, zIndex: 10100, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '16px', background: 'rgba(2,6,23,0.80)', backdropFilter: 'blur(4px)' }}>
               <div className="settings-modal-card w-full max-w-md flex flex-col max-h-[90vh] mx-auto my-auto">
                 <div className="settings-modal-header">
                   <span>Game Settings</span>
@@ -2044,6 +2920,21 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
                       step="1"
                       value={fov}
                       onChange={(e) => setFov(parseInt(e.target.value))}
+                      className="w-full cursor-pointer h-1 accent-[var(--purple)] mt-2"
+                    />
+                  </div>
+                  <div className="settings-row-card">
+                    <div className="flex justify-between items-center" style={{ marginBottom: '4px' }}>
+                      <span className="font-black text-xs uppercase tracking-wide block" style={{ color: 'var(--ink)' }}>Volume</span>
+                      <span className="font-black text-xs font-mono" style={{ color: 'var(--purple)' }}>{Math.round(volume * 100)}%</span>
+                    </div>
+                    <input
+                      type="range"
+                      min="0"
+                      max="1"
+                      step="0.01"
+                      value={volume}
+                      onChange={(e) => setVolume(parseFloat(e.target.value))}
                       className="w-full cursor-pointer h-1 accent-[var(--purple)] mt-2"
                     />
                   </div>

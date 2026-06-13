@@ -28,7 +28,7 @@ export class CricketGame {
     this.currentBallGravity = this.gravity;
     
     // Sensor offsets (Calibration)
-    this.offsetAlpha = null;
+    this.offsetAlpha = this.gameMode === 'calibration' ? 999 : null;
     this.calibrateQ = new THREE.Quaternion(); // Inverted calibration anchor
 
     // Base Batting Stance: Upright/Vertical (0,0,0) centering
@@ -87,15 +87,21 @@ export class CricketGame {
     this.trailHistory = [];
     this.trailMeshes = [];
 
+    // Tutorial properties
+    this.tutorialScene = 1;
+    this.ballFrozen = false;
+    this.ballVelocitySaved = new THREE.Vector3();
+
     this.init();
   }
 
   init() {
     this.scene = new THREE.Scene();
     const isPractice = this.gameMode === 'practice';
-    const bgColor = isPractice ? '#e2e8f0' : '#bae6fd';
+    const isCalibration = this.gameMode === 'calibration';
+    const bgColor = isCalibration ? '#f1f5f9' : (isPractice ? '#e2e8f0' : '#bae6fd');
     this.scene.background = new THREE.Color(bgColor);
-    this.scene.fog = new THREE.FogExp2(bgColor, isPractice ? 0.012 : 0.008);
+    this.scene.fog = new THREE.FogExp2(bgColor, isCalibration ? 0.015 : (isPractice ? 0.012 : 0.008));
 
     this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
     this.renderer.setSize(this.width, this.height);
@@ -106,18 +112,28 @@ export class CricketGame {
     this.container.appendChild(this.renderer.domElement);
 
     this.camera = new THREE.PerspectiveCamera(65, this.width / this.height, 0.1, 150);
-    this.cameraBasePos = new THREE.Vector3(0, 1.45, 12.2); // Matches photo angle: low camera, behind striker stumps looking down
-    this.camera.position.copy(this.cameraBasePos);
-    this.camera.lookAt(0, 0.45, 2.0);
+    if (isCalibration) {
+      this.cameraBasePos = new THREE.Vector3(0, 1.15, 1.5);
+      this.camera.position.copy(this.cameraBasePos);
+      this.camera.lookAt(0, 1.15, 0);
+    } else {
+      this.cameraBasePos = new THREE.Vector3(0, 1.45, 12.2); // Matches photo angle: low camera, behind striker stumps looking down
+      this.camera.position.copy(this.cameraBasePos);
+      this.camera.lookAt(0, 0.45, 2.0);
+    }
 
     // Lighting — Minecraft Shader Style (Golden hour warm sun / cool blue shadows)
-    const skyColor = isPractice ? '#cbd5e1' : '#a5f3fc'; // clear blue sky color
-    const groundColor = isPractice ? '#334155' : '#1e3a1e'; // grass green/dark ground bounce
-    const hemiLight = new THREE.HemisphereLight(skyColor, groundColor, isPractice ? 1.0 : 0.65);
+    const skyColor = isCalibration ? '#ffffff' : (isPractice ? '#cbd5e1' : '#a5f3fc'); // clear blue sky color
+    const groundColor = isCalibration ? '#cbd5e1' : (isPractice ? '#334155' : '#1e3a1e'); // grass green/dark ground bounce
+    const hemiLight = new THREE.HemisphereLight(skyColor, groundColor, isCalibration ? 0.85 : (isPractice ? 1.0 : 0.65));
     this.scene.add(hemiLight);
 
-    const sunLight = new THREE.DirectionalLight('#ffedd5', isPractice ? 1.6 : 2.4);
-    sunLight.position.set(26, 14, 10); // angled side light for late-afternoon long shadows
+    const sunLight = new THREE.DirectionalLight('#ffedd5', isCalibration ? 2.0 : (isPractice ? 1.6 : 2.4));
+    if (isCalibration) {
+      sunLight.position.set(5, 10, 5);
+    } else {
+      sunLight.position.set(26, 14, 10); // angled side light for late-afternoon long shadows
+    }
     sunLight.castShadow = true;
     sunLight.shadow.mapSize.width = 2048;
     sunLight.shadow.mapSize.height = 2048;
@@ -132,19 +148,25 @@ export class CricketGame {
     this.scene.add(sunLight);
 
     // Environment & Pitch
-    this.createField();
-    this.createWickets();
-    this.createBallMaterial();
-    this.createBallMachine();
-    this.createBowler();
-    this.createBat();
-    if (this.gameMode !== 'practice') {
-      this.createStadium();
+    if (isCalibration) {
+      this.createCalibrationScene();
+    } else {
+      this.createField();
+      this.createWickets();
+      this.createBallMaterial();
+      this.createBallMachine();
+      this.createBowler();
+      this.createBat();
     }
-    this.createFielders();
-    this.createSkyElements();
-    if (this.gameMode === 'practice') {
-      this.createPracticeNets();
+    if (!isCalibration) {
+      if (this.gameMode !== 'practice') {
+        this.createStadium();
+      }
+      this.createFielders();
+      this.createSkyElements();
+      if (this.gameMode === 'practice') {
+        this.createPracticeNets();
+      }
     }
 
     // Setup input listeners
@@ -545,6 +567,155 @@ export class CricketGame {
     this.bat = blade;
   }
 
+  createCalibrationScene() {
+    // Holographic Testing Environment (neon grid stage) - Light Mode
+    const size = 20;
+    const divisions = 20;
+    const gridHelper = new THREE.GridHelper(size, divisions, '#4f46e5', '#cbd5e1');
+    gridHelper.position.y = 0.01;
+    this.scene.add(gridHelper);
+
+    // Subtle stage platform - Light Mode grey
+    const stageGeo = new THREE.CylinderGeometry(1.5, 1.5, 0.1, 32);
+    const stageMat = new THREE.MeshStandardMaterial({
+      color: '#cbd5e1',
+      roughness: 0.8,
+      metalness: 0.2
+    });
+    const stage = new THREE.Mesh(stageGeo, stageMat);
+    stage.position.set(0, 0.05, 0);
+    this.scene.add(stage);
+
+    // Glowing circle on stage
+    const ringGeo = new THREE.RingGeometry(1.2, 1.3, 32);
+    const ringMat = new THREE.MeshBasicMaterial({ color: '#f59e0b', side: THREE.DoubleSide });
+    const ring = new THREE.Mesh(ringGeo, ringMat);
+    ring.rotation.x = -Math.PI / 2;
+    ring.position.set(0, 0.11, 0);
+    this.scene.add(ring);
+
+    // Stance: vertically upside-down, screen facing player (+Z facing)
+    const baseQ = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, Math.PI));
+    
+    // Renders Reference phone (Holographic target phone)
+    // We set isIdealPhone = true and full opacity = 1.0
+    this.referencePhone = this.createPhoneMesh('#f59e0b', 1.0, false, true);
+    this.referencePhone.position.set(-0.45, 1.15, 0);
+    this.referencePhone.quaternion.copy(baseQ);
+    this.scene.add(this.referencePhone);
+
+    // Renders Player phone (Solid controlled phone)
+    this.playerPhone = this.createPhoneMesh('#22c55e', 1.0, false, false);
+    this.playerPhone.position.set(0.45, 1.15, 0);
+    this.playerPhone.quaternion.copy(baseQ);
+    this.scene.add(this.playerPhone);
+  }
+  
+  createPhoneMesh(color, opacity = 1.0, isWireframe = false, isIdealPhone = false) {
+    const phoneGroup = new THREE.Group();
+    
+    // Phone body: width = 0.28, height = 0.55, depth = 0.04
+    const bodyGeo = new THREE.BoxGeometry(0.28, 0.55, 0.04);
+    const bodyMat = new THREE.MeshStandardMaterial({
+      color: isWireframe ? '#94a3b8' : '#cbd5e1', // Greyish silver for solid phone body
+      roughness: 0.5,
+      metalness: 0.8,
+      transparent: opacity < 1.0,
+      opacity: opacity,
+      wireframe: isWireframe
+    });
+    const body = new THREE.Mesh(bodyGeo, bodyMat);
+    phoneGroup.add(body);
+    
+    // Screen dimensions: width = 0.24, height = 0.41 (reduced height for classic top/bottom bezels)
+    const screenWidth = 0.24;
+    const screenHeight = 0.41;
+    
+    if (!isWireframe) {
+      // 1. Black front glass / bezel plate
+      const glassGeo = new THREE.PlaneGeometry(0.28, 0.55);
+      const glassMat = new THREE.MeshBasicMaterial({
+        color: '#000000',
+        transparent: opacity < 1.0,
+        opacity: opacity
+      });
+      const glass = new THREE.Mesh(glassGeo, glassMat);
+      glass.position.set(0, 0, 0.0201); // slightly in front of the body
+      phoneGroup.add(glass);
+
+      // 2. Active Screen area
+      const screenGeo = new THREE.PlaneGeometry(screenWidth, screenHeight);
+      let screenMat;
+      if (isIdealPhone) {
+        const texture = new THREE.TextureLoader().load('/controller_screen.png');
+        texture.colorSpace = THREE.SRGBColorSpace;
+        texture.flipY = false; // Flip texture vertically to make it right-side up
+        screenMat = new THREE.MeshBasicMaterial({
+          map: texture,
+          transparent: false,
+          opacity: 1.0
+        });
+      } else {
+        screenMat = new THREE.MeshBasicMaterial({
+          color: color,
+          transparent: opacity < 1.0,
+          opacity: opacity
+        });
+      }
+      const screen = new THREE.Mesh(screenGeo, screenMat);
+      screen.position.set(0, 0, 0.0205); // in front of glass
+      phoneGroup.add(screen);
+
+      // 3. Physical Home Button at the bottom bezel (Y = -0.24)
+      const buttonRingGeo = new THREE.RingGeometry(0.012, 0.016, 32);
+      const buttonRingMat = new THREE.MeshBasicMaterial({
+        color: '#cbd5e1', // Silver ring matching the body
+        transparent: opacity < 1.0,
+        opacity: opacity
+      });
+      const buttonRing = new THREE.Mesh(buttonRingGeo, buttonRingMat);
+      buttonRing.position.set(0, -0.24, 0.021);
+      phoneGroup.add(buttonRing);
+      
+      // 4. Back camera bump on the back (-Z)
+      const camGeo = new THREE.BoxGeometry(0.08, 0.08, 0.01);
+      const camMat = new THREE.MeshStandardMaterial({
+        color: '#0f172a',
+        transparent: opacity < 1.0,
+        opacity: opacity
+      });
+      const cam = new THREE.Mesh(camGeo, camMat);
+      cam.position.set(0.06, 0.20, -0.021);
+      phoneGroup.add(cam);
+    } else {
+      // If wireframe/holographic
+      const screenGeo = new THREE.PlaneGeometry(screenWidth, screenHeight);
+      const screenMat = new THREE.MeshBasicMaterial({
+        color: color,
+        wireframe: true,
+        transparent: true,
+        opacity: 0.4
+      });
+      const screen = new THREE.Mesh(screenGeo, screenMat);
+      screen.position.set(0, 0, 0.0205);
+      phoneGroup.add(screen);
+
+      // Wireframe Home Button ring at the bottom
+      const ringGeo = new THREE.RingGeometry(0.012, 0.016, 32);
+      const ringMat = new THREE.MeshBasicMaterial({
+        color: color,
+        wireframe: true,
+        transparent: true,
+        opacity: 0.6
+      });
+      const ring = new THREE.Mesh(ringGeo, ringMat);
+      ring.position.set(0, -0.24, 0.021);
+      phoneGroup.add(ring);
+    }
+    phoneGroup.scale.set(1.4, 1.4, 1.4);
+    return phoneGroup;
+  }
+
   createStadium() {
     // 1. Stand banner textures
     const canvas = document.createElement('canvas');
@@ -552,28 +723,46 @@ export class CricketGame {
     canvas.height = 256;
     const ctx = canvas.getContext('2d');
 
-    // Fill background stands (concrete base)
-    ctx.fillStyle = '#2d3748';
+    // Concrete stands background (gradient to look 3D and deep)
+    const standGrad = ctx.createLinearGradient(0, 0, 0, canvas.height);
+    standGrad.addColorStop(0, '#0f172a'); // dark top
+    standGrad.addColorStop(0.3, '#1e293b'); // dark steel
+    standGrad.addColorStop(0.7, '#334155'); // concrete gray
+    standGrad.addColorStop(1, '#475569'); // base
+    ctx.fillStyle = standGrad;
     ctx.fillRect(0, 0, canvas.width, canvas.height);
 
     // Draw rows of crowd seats with concrete dividers
     const rows = 12;
     const cols = 128;
-    const colors = ['#3182ce', '#e53e3e', '#38a169', '#dd6b20', '#d53f8c', '#edf2f7', '#718096'];
+    const colors = ['#3b82f6', '#ef4444', '#10b981', '#f59e0b', '#ec4899', '#f8fafc', '#64748b', '#8b5cf6', '#06b6d4'];
     for (let r = 0; r < rows; r++) {
       const y = 30 + r * 18;
-      ctx.strokeStyle = '#4a5568';
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.moveTo(0, y);
-      ctx.lineTo(canvas.width, y);
-      ctx.stroke();
+      
+      // Horizontal concrete stand shelf
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(0, y, canvas.width, 3);
 
       for (let c = 0; c < cols; c++) {
-        const x = c * (canvas.width / cols) + (Math.random() - 0.5) * 4;
+        // Leave some random empty seats for realism (90% capacity)
+        if (Math.random() > 0.90) continue;
+
+        const x = c * (canvas.width / cols) + (Math.random() - 0.5) * 3;
+        
+        // Spectator Body (Shirt)
         ctx.fillStyle = colors[Math.floor(Math.random() * colors.length)];
+        ctx.fillRect(x - 3, y - 6, 6, 6);
+        
+        // Head
+        ctx.fillStyle = Math.random() > 0.5 ? '#fbcfe8' : '#fed7aa'; // Skin tones
         ctx.beginPath();
-        ctx.arc(x, y - 5, 4, 0, Math.PI * 2);
+        ctx.arc(x, y - 9, 2, 0, Math.PI * 2);
+        ctx.fill();
+        
+        // Hair or Cap
+        ctx.fillStyle = Math.random() > 0.4 ? '#1e293b' : '#b45309';
+        ctx.beginPath();
+        ctx.arc(x, y - 10, 1.8, Math.PI, 0); // top half
         ctx.fill();
       }
     }
@@ -601,6 +790,61 @@ export class CricketGame {
     roof.rotation.x = Math.PI / 2;
     roof.position.set(0, 12.0, 4.0);
     this.scene.add(roof);
+
+    // Hanging sponsor/fan banners from the roof torus (adds vibrant professional tournament vibe)
+    const slogans = ['★ GO SIX! ★', '★ BOUNDARY! ★', '★ POWERPLAY ★', '★ CRICKET SIM ★', '★ CHASE MODE ★', '★ SURVIVAL ★'];
+    for (let i = 0; i < slogans.length; i++) {
+      const bAngle = (i / slogans.length) * Math.PI * 2;
+      const br = 44.8;
+      const bx = br * Math.sin(bAngle);
+      const bz = 4.0 + br * Math.cos(bAngle);
+
+      const bannerGeo = new THREE.PlaneGeometry(6, 2.5);
+      const bCanvas = document.createElement('canvas');
+      bCanvas.width = 256;
+      bCanvas.height = 128;
+      const bCtx = bCanvas.getContext('2d');
+
+      // Wacky colorful gradients
+      const bGrad = bCtx.createLinearGradient(0, 0, 256, 128);
+      if (i % 3 === 0) {
+        bGrad.addColorStop(0, '#f59e0b');
+        bGrad.addColorStop(1, '#ef4444');
+      } else if (i % 3 === 1) {
+        bGrad.addColorStop(0, '#3b82f6');
+        bGrad.addColorStop(1, '#8b5cf6');
+      } else {
+        bGrad.addColorStop(0, '#10b981');
+        bGrad.addColorStop(1, '#06b6d4');
+      }
+      bCtx.fillStyle = bGrad;
+      bCtx.fillRect(0, 0, 256, 128);
+
+      // Fancy neon border
+      bCtx.strokeStyle = '#ffffff';
+      bCtx.lineWidth = 6;
+      bCtx.strokeRect(4, 4, 248, 120);
+
+      // Text
+      bCtx.fillStyle = '#ffffff';
+      bCtx.font = 'bold 26px sans-serif';
+      bCtx.textAlign = 'center';
+      bCtx.textBaseline = 'middle';
+      bCtx.shadowColor = 'rgba(0,0,0,0.5)';
+      bCtx.shadowBlur = 4;
+      bCtx.fillText(slogans[i], 128, 64);
+
+      const bTex = new THREE.CanvasTexture(bCanvas);
+      const bMat = new THREE.MeshStandardMaterial({
+        map: bTex,
+        side: THREE.DoubleSide,
+        roughness: 0.5
+      });
+      const banner = new THREE.Mesh(bannerGeo, bMat);
+      banner.position.set(bx, 10.5, bz);
+      banner.lookAt(0, 10.5, 4.0); // face towards center
+      this.scene.add(banner);
+    }
 
     // 1.3 Stadium Boundary Advertising Boards (at boundary distance of 24m)
     const boardCanvas = document.createElement('canvas');
@@ -662,6 +906,22 @@ export class CricketGame {
         }
       }
       towerGroup.add(head);
+
+      // Volumetric light beam pointing from the floodlights down to the ground
+      const beamGeo = new THREE.CylinderGeometry(0.5, 12, 28, 16, 1, true);
+      const beamMat = new THREE.MeshBasicMaterial({
+        color: '#ffedd5',
+        transparent: true,
+        opacity: 0.08,
+        blending: THREE.AdditiveBlending,
+        side: THREE.DoubleSide,
+        depthWrite: false
+      });
+      const beam = new THREE.Mesh(beamGeo, beamMat);
+      beam.position.set(lx, 21.5, lz);
+      beam.lookAt(0, 0.2, 4.0);
+      beam.rotateX(Math.PI / 2);
+      towerGroup.add(beam);
     });
     this.scene.add(towerGroup);
 
@@ -1359,6 +1619,7 @@ export class CricketGame {
   setupInputs() {
     window.addEventListener('mousemove', (e) => {
       if (this.controlMode !== 'mouse') return;
+      if (this.gameMode === 'calibration') return;
 
       const rect = this.renderer.domElement.getBoundingClientRect();
       const x = -(((e.clientX - rect.left) / rect.width) * 2 - 1);
@@ -1772,6 +2033,7 @@ export class CricketGame {
     this.ballHasBounced = false;
     this.postStrikeBounced = false;
     this.collisionDetected = false;
+    this.ballFrozen = false;
     this.prevBallPos = this.ball.position.clone();
 
     this.bailsFlying = false;
@@ -1827,14 +2089,19 @@ export class CricketGame {
     const ballLocal = this.batGroup.worldToLocal(this.ball.position.clone());
     
     // Collision bounds representing the blade DOWNWARDS from hand pivot (generously larger than visual bat)
-    const isInsideX = Math.abs(ballLocal.x) < 0.32;
+    const isInsideX = Math.abs(ballLocal.x) < 0.45;
     const isInsideY = ballLocal.y < -0.10 && ballLocal.y > -1.40;
-    const isInsideZ = Math.abs(ballLocal.z) < 0.28;
+    const isInsideZ = Math.abs(ballLocal.z) < 0.40;
 
     if (isInsideX && isInsideY && isInsideZ) {
       this.collisionDetected = true;
       this.playSound('hit');
       this.onGameEvent('haptic', 'hit');
+      
+      if (this.previewPathMesh) {
+        this.scene.remove(this.previewPathMesh);
+        this.previewPathMesh = null;
+      }
       
       this.currentBallGravity = this.gravity; // Restore standard gravity after hit
       this.hitPathPoints.push(this.ball.position.clone());
@@ -1844,6 +2111,9 @@ export class CricketGame {
       const distX = Math.abs(ballLocal.x);
       const distY = ballLocal.y; // note: y ranges from -0.10 to -1.40
       
+      const incomingSpeed = this.ballVelocity.length();
+      const speedRatio = Math.max(0.3, Math.min(1.0, incomingSpeed / 32.0));
+      
       // Classify the hit zone based on ballLocal position
       let hitZone = 'decent'; // default
       let connectionQuality = 0.8;
@@ -1851,18 +2121,18 @@ export class CricketGame {
       let lateralDeflection = 0.0;
       let timingMsg = 'Decent Connection';
       
-      const isEdge = distX > 0.18; // Edge zone starts slightly further out now due to wider bat
+      const isEdge = distX > 0.24; // Edge zone starts slightly further out now due to wider bat
       const isTop = distY > -0.55; // Sweet spot/decent starts slightly higher
-      const isSweetSpot = !isEdge && (distY <= -0.65 && distY >= -1.25) && distX < 0.12;
+      const isSweetSpot = !isEdge && (distY <= -0.55 && distY >= -1.35) && distX < 0.20;
 
       if (isEdge) {
         hitZone = 'edge';
-        connectionQuality = 0.2 + 0.3 * (1.0 - Math.min(1.0, (distX - 0.18) / 0.14)); // poor quality
+        connectionQuality = 0.2 + 0.3 * (1.0 - Math.min(1.0, (distX - 0.24) / 0.14)); // poor quality
         powerScale = 0.35; // edge reduces power significantly
         
-        // Deflect the ball left or right based on which edge was hit
+        // Deflect the ball left or right based on which edge was hit, scaled by speed ratio
         const edgeSide = ballLocal.x > 0 ? 1.0 : -1.0;
-        lateralDeflection = edgeSide * (6.0 + Math.random() * 8.0); // substantial sideways speed
+        lateralDeflection = edgeSide * (4.0 + Math.random() * 8.0) * speedRatio;
         
         timingMsg = Math.random() > 0.5 ? 'Thick Edge!' : 'Thin Edge!';
       } else if (isTop) {
@@ -1873,11 +2143,15 @@ export class CricketGame {
         timingMsg = 'Off the Toe/Top';
       } else if (isSweetSpot) {
         hitZone = 'sweet';
-        const xFactor = Math.max(0, 1.0 - (distX / 0.12));
+        const xFactor = Math.max(0, 1.0 - (distX / 0.20));
         const yDistFromSweetCenter = Math.abs(distY - (-0.95)); // center of sweet spot is at y=-0.95
-        const yFactor = Math.max(0, 1.0 - (yDistFromSweetCenter / 0.30));
+        const yFactor = Math.max(0, 1.0 - (yDistFromSweetCenter / 0.40));
         connectionQuality = 0.9 + 0.1 * (xFactor * yFactor);
-        powerScale = 1.25; // sweet spot gives extra power boost!
+        
+        // Relate sweet spot powerScale to swing speed: if not swung, no sweet spot multiplier boost.
+        const sweetSpotSwingFactor = Math.max(0.0, Math.min(1.0, (this.swingSpeed - 1.0) / 3.0));
+        powerScale = 1.0 + 0.25 * sweetSpotSwingFactor;
+        
         timingMsg = 'Sweet Spot!';
       } else {
         // Standard decent hit
@@ -1899,8 +2173,9 @@ export class CricketGame {
       // Combine connectionQuality (70% weight) and binomial luck (30% weight)
       const hitValue = connectionQuality * 0.7 + (binomialNoise + 0.5) * 0.3;
       
-      // Calculate continuous timing multiplier on a quadratic curve (range: 1.1 to 1.4)
-      let timingMultiplier = 1.1 + 0.3 * Math.pow(hitValue, 2.0);
+      // Calculate continuous timing multiplier on a quadratic curve, scaled by swing speed
+      const swingSpeedFactor = Math.max(0.0, Math.min(1.0, (this.swingSpeed - 1.0) / 3.0));
+      let timingMultiplier = 1.1 + 0.3 * Math.pow(hitValue, 2.0) * swingSpeedFactor;
       
       let speedMult = this.swingSpeedMultiplier * powerScale;
       
@@ -1922,22 +2197,38 @@ export class CricketGame {
       let finalVel = reflectedVel.add(swingPush);
       
       // Apply zone-specific modifications & swing quality mapping
-      const isWellSwung = this.swingSpeed >= 5.5;
-      const isMediumSwing = this.swingSpeed >= 3.5 && this.swingSpeed < 5.5;
+      const isWellSwung = this.swingSpeed >= 4.2;
+      const isMediumSwing = this.swingSpeed >= 2.4 && this.swingSpeed < 4.2;
+      const isVeryWellSwung = this.swingSpeed >= 5.2;
+      const isSuperSweet = hitZone === 'sweet' && distX < 0.10 && distY <= -0.75 && distY >= -1.15;
+      const isPerfectMiddle = hitZone === 'sweet' && distX < 0.08 && distY <= -0.85 && distY >= -1.15;
+      
+      const zSign = finalVel.z < 0 ? -1.0 : 1.0;
 
       if (hitZone === 'edge') {
         finalVel.x += lateralDeflection;
-        finalVel.y = Math.max(1.5, finalVel.y) + (2.5 + Math.random() * 4.0);
-        finalVel.z *= 0.35;
+        finalVel.y = Math.max(1.2, finalVel.y) + (1.5 + Math.random() * 3.5) * speedRatio;
+        finalVel.z *= 0.25 + 0.10 * speedRatio;
       } else if (hitZone === 'top') {
         finalVel.x += (Math.random() - 0.5) * 3.0;
         finalVel.y = Math.max(2.0, finalVel.y) + (1.5 + Math.random() * 2.0);
         finalVel.z *= 0.50;
+      } else if (isVeryWellSwung && isSuperSweet) {
+        // MONSTER SIX! Ball flies extremely high and far
+        timingMsg = 'MONSTER SIX! Out of the park!';
+        finalVel.y = 12.5 + Math.random() * 3.5; 
+        finalVel.z = zSign * Math.max(38.0, Math.abs(finalVel.z) * 1.35);
+        finalVel.x = finalVel.x * 0.35; // keep it straight
+      } else if (isPerfectMiddle && this.swingSpeed >= 3.0) {
+        // Perfectly Middled! SIX!
+        timingMsg = 'Perfectly Middled! SIX!';
+        finalVel.y = 9.5 + Math.random() * 3.0; 
+        finalVel.z = zSign * Math.max(28.0, Math.abs(finalVel.z) * 1.5);
+        finalVel.x = finalVel.x * 0.4; // keep it relatively straight
       } else if (isWellSwung && hitZone === 'sweet') {
         // Guarantee SIX
         timingMsg = 'Sweet Spot! SIX!';
         finalVel.y = 8.5 + Math.random() * 2.5; 
-        const zSign = finalVel.z < 0 ? -1.0 : 1.0;
         finalVel.z = zSign * Math.max(24.0, Math.abs(finalVel.z));
         finalVel.x = finalVel.x * 0.5; // keep it relatively straight
       } else if ((isMediumSwing && hitZone === 'sweet') || (isWellSwung && hitZone === 'decent')) {
@@ -1946,7 +2237,7 @@ export class CricketGame {
         finalVel.y = 2.0 + Math.random() * 1.5;
         const zSign = finalVel.z < 0 ? -1.0 : 1.0;
         finalVel.z = zSign * Math.max(18.0, Math.abs(finalVel.z));
-      } else if (connectionQuality < 0.6 || (this.swingSpeed >= 1.6 && this.swingSpeed < 3.6)) {
+      } else if (connectionQuality < 0.6 || this.swingSpeed < 3.6) {
         const penalty = (1.0 - connectionQuality);
         finalVel.x += (Math.random() - 0.5) * 7.0 * penalty;
         finalVel.y = Math.max(2.5, finalVel.y) + (4.0 + Math.random() * 3.5) * penalty;
@@ -1997,7 +2288,7 @@ export class CricketGame {
       this.ledMat.color.set('#ef4444');
 
       let runs = 0;
-      if (distance > 10) runs = 2;
+      if (distance > 7) runs = 2; // Lowered from 10 to increase two-run boundary region/frequency
       else if (distance > 4) runs = 1;
 
       this.score += runs;
@@ -2026,6 +2317,27 @@ export class CricketGame {
     }
 
     const dt = Math.min(this.clock.getDelta(), 0.05);
+
+    if (this.gameMode === 'calibration') {
+      if (this.controlMode === 'keyboard') {
+        const rotSpeed = 2.0;
+        if (this.keys['ArrowLeft'] || this.keys['KeyA']) this.targetEuler.y += rotSpeed * dt;
+        if (this.keys['ArrowRight'] || this.keys['KeyD']) this.targetEuler.y -= rotSpeed * dt;
+        if (this.keys['ArrowUp'] || this.keys['KeyW']) this.targetEuler.x -= rotSpeed * dt;
+        if (this.keys['ArrowDown'] || this.keys['KeyS']) this.targetEuler.x += rotSpeed * dt;
+        this.targetQ.setFromEuler(this.targetEuler);
+      }
+      
+      const slerpFactor = 1 - Math.exp(-15 * dt);
+      if (this.playerPhone) {
+        const baseQ = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, Math.PI));
+        const finalQ = new THREE.Quaternion().multiplyQuaternions(this.targetQ, baseQ);
+        this.playerPhone.quaternion.slerp(finalQ, slerpFactor);
+      }
+      
+      this.renderer.render(this.scene, this.camera);
+      return;
+    }
 
     if (this.controlMode === 'keyboard') {
       const rotSpeed = 2.0;
@@ -2075,7 +2387,7 @@ export class CricketGame {
     // 2. Calculate swing speed based on the change in the bat's actual quaternion
     const angleDiff = this.batGroup.quaternion.angleTo(this.prevBatQ);
     if (dt > 0.001) {
-      const instantSpeed = angleDiff / dt;
+      const instantSpeed = (angleDiff / dt) * 1.4; // Boosted by 1.4x to make batting swings more forgiving
       this.swingSpeed = this.swingSpeed * 0.75 + instantSpeed * 0.25;
     }
     this.prevBatQ.copy(this.batGroup.quaternion);
@@ -2192,6 +2504,58 @@ export class CricketGame {
           this.ball = null;
         }
       } else {
+        if (this.gameMode === 'tutorial' && this.tutorialScene === 2) {
+          if (this.ball.position.z >= 7.0 && !this.ballFrozen && !this.collisionDetected) {
+            this.ballFrozen = true;
+            this.ball.position.z = 8.0; // snap to exact position just before bat
+            this.ballVelocitySaved.copy(this.ballVelocity);
+            this.ballVelocity.set(0, 0, 0);
+            this.onGameEvent('tutorial-freeze');
+          }
+
+          if (this.ballFrozen) {
+            const isSwinging = this.swingSpeed >= 1.5 || 
+                               (this.controlMode === 'mouse' && this.swingSpeed >= 0.8) || 
+                               this.keys['Space'];
+            if (isSwinging) {
+              this.ballFrozen = false;
+              this.collisionDetected = true;
+              this.playSound('hit');
+              this.onGameEvent('haptic', 'hit');
+              
+              this.currentBallGravity = this.gravity;
+              this.hitPathPoints.push(this.ball.position.clone());
+
+              // Get swing direction from bat normal
+              const batNormal = new THREE.Vector3(0, 0, -1).applyQuaternion(this.batGroup.quaternion).normalize();
+              
+              // Force forward flight (negative Z) if normal is pointing backwards/weirdly
+              if (batNormal.z > -0.2) {
+                batNormal.z = -0.5;
+                batNormal.normalize();
+              }
+              
+              const hitDir = new THREE.Vector3(batNormal.x, 0.0, batNormal.z).normalize();
+              
+              // Rigged SIX in swing direction!
+              const riggedSpeed = 26.0 + Math.random() * 4.0;
+              const riggedVel = new THREE.Vector3(
+                hitDir.x * riggedSpeed * 0.75,
+                11.0 + Math.random() * 2.0, // high launch angle
+                hitDir.z * riggedSpeed * 0.75
+              );
+              this.ballVelocity.copy(riggedVel);
+
+              this.gameStatus = 'hit';
+              this.onGameEvent('status', 'Sweet Spot! SIX!');
+              this.onGameEvent('hit-speed', '102.5 km/h');
+              this.onGameEvent('tutorial-swing');
+            }
+            this.renderer.render(this.scene, this.camera);
+            return;
+          }
+        }
+
       // Safety out-of-bounds and time limit checks to prevent soft-locks (NaN or out of range)
       // Since boundary distance is 50, safety limits should be wider (e.g. 65)
       this.ballFlightTime = (this.ballFlightTime || 0) + dt;
@@ -2213,7 +2577,7 @@ export class CricketGame {
           if (distance >= 35) {
             const isSix = !this.postStrikeBounced;
             runs = isSix ? 6 : 4;
-          } else if (distance > 10) runs = 2;
+          } else if (distance > 7) runs = 2; // Lowered from 10 to increase two-run boundary region/frequency
           else if (distance > 4) runs = 1;
 
           this.score += runs;
@@ -2410,8 +2774,8 @@ export class CricketGame {
               Math.pow(this.ball.position.x - fielder.position.x, 2) +
               Math.pow(this.ball.position.z - fielder.position.z, 2)
             );
-            // Reduced catch radius to 0.85m and height range to 0.15m-2.8m to make caught outs less aggressive
-            if (distXZ < 0.85 && this.ball.position.y > 0.15 && this.ball.position.y < 2.8) {
+            // Catching only allowed if the ball is above waist height (0.9m) to prevent catching ground/low drives (reduced radius to 0.65m)
+            if (distXZ < 0.65 && this.ball.position.y >= 0.9 && this.ball.position.y < 2.8) {
               this.ballInFlight = false;
               this.gameStatus = 'wicket';
               this.ledMat.color.set('#ef4444');
