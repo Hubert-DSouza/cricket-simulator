@@ -2110,6 +2110,10 @@ h1, h2, h3 {
   background-color: var(--coral) !important;
   color: #ffffff !important;
 }
+.neo-btn-sky {
+  background-color: var(--sky) !important;
+  color: #ffffff !important;
+}
 
 /* Slow spin animation for Lucide icons */
 .animate-spin-slow {
@@ -2123,4 +2127,63 @@ h1, h2, h3 {
   to {
     transform: rotate(360deg);
   }
+}
+
+/* Scorecard Circular exit button */
+.scorecard-exit-btn {
+  position: absolute !important;
+  top: 16px !important;
+  right: 16px !important;
+  width: 36px !important;
+  height: 36px !important;
+  border: 2.5px solid var(--ink) !important;
+  box-shadow: 2px 2px 0 var(--ink) !important;
+  background-color: #ffffff !important;
+  color: var(--ink) !important;
+  border-radius: 50% !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  cursor: pointer !important;
+  transition: transform 0.1s, box-shadow 0.1s, background-color 0.1s !important;
+  z-index: 10 !important;
+  padding: 0 !important;
+}
+.scorecard-exit-btn:hover {
+  background-color: #f1f5f9 !important;
+  transform: translate(-1px, -1px) !important;
+  box-shadow: 3px 3px 0 var(--ink) !important;
+}
+.scorecard-exit-btn:active {
+  transform: translate(1.5px, 1.5px) !important;
+  box-shadow: 0.5px 0.5px 0 var(--ink) !important;
+}
+
+/* Scorecard Circular exit button (inline) */
+.scorecard-exit-btn-inline {
+  width: 36px !important;
+  height: 36px !important;
+  border: 2.5px solid var(--ink) !important;
+  box-shadow: 2px 2px 0 var(--ink) !important;
+  background-color: #ffffff !important;
+  color: var(--ink) !important;
+  border-radius: 50% !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  cursor: pointer !important;
+  transition: transform 0.1s, box-shadow 0.1s, background-color 0.1s !important;
+  z-index: 10 !important;
+  padding: 0 !important;
+  flex-shrink: 0 !important;
+  box-sizing: border-box !important;
+}
+.scorecard-exit-btn-inline:hover {
+  background-color: #f1f5f9 !important;
+  transform: translate(-1px, -1px) !important;
+  box-shadow: 3px 3px 0 var(--ink) !important;
+}
+.scorecard-exit-btn-inline:active {
+  transform: translate(1.5px, 1.5px) !important;
+  box-shadow: 0.5px 0.5px 0 var(--ink) !important;
 }

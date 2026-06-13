@@ -1138,7 +1138,7 @@ export class CricketGame {
       { name: 'Mid Wicket', angle: -Math.PI / 4, radius: 13.0 },
       { name: 'Square Leg', angle: -Math.PI / 2.2, radius: 11.5 },
       { name: 'Fine Leg', angle: -3 * Math.PI / 4, radius: 17.0 },
-      { name: 'Third Man', angle: 3 * Math.PI / 4, radius: 17.0 }
+      { name: 'Wicketkeeper', angle: Math.PI, radius: 4.2 }
     ];
 
     const whiteMat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.6 });
@@ -1381,8 +1381,11 @@ export class CricketGame {
       metalness: 0.05
     });
 
-    const blueWallMat = new THREE.MeshBasicMaterial({
-      color: '#1e40af', // Rich royal blue end wall
+    const grayWallMat = new THREE.MeshStandardMaterial({
+      color: '#4b5563', // Premium cool gray end wall
+      roughness: 0.85,
+      metalness: 0.05,
+      side: THREE.DoubleSide
     });
 
     const roomLength = 32.0;
@@ -1412,11 +1415,11 @@ export class CricketGame {
     backWall.receiveShadow = true;
     this.practiceNetsGroup.add(backWall);
 
-    // Front wall (behind bowling machine): Z = -roomLength/2 (Dark Blue/Teal)
+    // Front wall (behind bowling machine): Z = -roomLength/2 (Gray)
     const frontWallGeo = new THREE.PlaneGeometry(roomWidth, roomHeight);
-    const frontWall = new THREE.Mesh(frontWallGeo, blueWallMat);
+    const frontWall = new THREE.Mesh(frontWallGeo, grayWallMat);
     frontWall.position.set(0, roomHeight / 2, -roomLength / 2);
-    frontWall.rotation.y = Math.PI;
+    // Removed rotation.y = Math.PI to ensure the wall faces the player camera
     frontWall.receiveShadow = true;
     this.practiceNetsGroup.add(frontWall);
 
@@ -2088,10 +2091,10 @@ export class CricketGame {
 
     const ballLocal = this.batGroup.worldToLocal(this.ball.position.clone());
     
-    // Collision bounds representing the blade DOWNWARDS from hand pivot (generously larger than visual bat)
-    const isInsideX = Math.abs(ballLocal.x) < 0.45;
-    const isInsideY = ballLocal.y < -0.10 && ballLocal.y > -1.40;
-    const isInsideZ = Math.abs(ballLocal.z) < 0.40;
+    // Collision bounds representing the visual bat handle and blade (strictly bat only)
+    const isInsideX = Math.abs(ballLocal.x) < 0.12;
+    const isInsideY = ballLocal.y < 0.0 && ballLocal.y > -1.0;
+    const isInsideZ = Math.abs(ballLocal.z) < 0.08;
 
     if (isInsideX && isInsideY && isInsideZ) {
       this.collisionDetected = true;
@@ -2109,7 +2112,7 @@ export class CricketGame {
       const batNormal = new THREE.Vector3(0, 0, -1).applyQuaternion(this.batGroup.quaternion).normalize();
       
       const distX = Math.abs(ballLocal.x);
-      const distY = ballLocal.y; // note: y ranges from -0.10 to -1.40
+      const distY = ballLocal.y; // note: y ranges from 0.0 to -1.0
       
       const incomingSpeed = this.ballVelocity.length();
       const speedRatio = Math.max(0.3, Math.min(1.0, incomingSpeed / 32.0));
@@ -2121,13 +2124,13 @@ export class CricketGame {
       let lateralDeflection = 0.0;
       let timingMsg = 'Decent Connection';
       
-      const isEdge = distX > 0.24; // Edge zone starts slightly further out now due to wider bat
-      const isTop = distY > -0.55; // Sweet spot/decent starts slightly higher
-      const isSweetSpot = !isEdge && (distY <= -0.55 && distY >= -1.35) && distX < 0.20;
+      const isEdge = distX > 0.06; // Edge zone near sides of visual blade (width 0.10)
+      const isTop = distY > -0.45; // Handle or top of the blade (above -0.45)
+      const isSweetSpot = !isEdge && (distY <= -0.45 && distY >= -0.85) && distX < 0.04;
 
       if (isEdge) {
         hitZone = 'edge';
-        connectionQuality = 0.2 + 0.3 * (1.0 - Math.min(1.0, (distX - 0.24) / 0.14)); // poor quality
+        connectionQuality = 0.2 + 0.3 * (1.0 - Math.min(1.0, (distX - 0.06) / 0.06)); // poor quality
         powerScale = 0.35; // edge reduces power significantly
         
         // Deflect the ball left or right based on which edge was hit, scaled by speed ratio
@@ -2770,12 +2773,28 @@ export class CricketGame {
         let wasCaught = false;
         if (!this.postStrikeBounced) {
           for (const fielder of this.fielders) {
-            const distXZ = Math.sqrt(
-              Math.pow(this.ball.position.x - fielder.position.x, 2) +
-              Math.pow(this.ball.position.z - fielder.position.z, 2)
-            );
-            // Catching only allowed if the ball is above waist height (0.9m) to prevent catching ground/low drives (reduced radius to 0.65m)
-            if (distXZ < 0.65 && this.ball.position.y >= 0.9 && this.ball.position.y < 2.8) {
+            let canCatch = false;
+            
+            if (fielder.name === 'Wicketkeeper') {
+              // Wicketkeeper has custom narrow side-to-side catching range (up to 0.6m in X, 0.8m in Z)
+              const diffX = Math.abs(this.ball.position.x - fielder.position.x);
+              const diffZ = Math.abs(this.ball.position.z - fielder.position.z);
+              // Also allow catching lower edge shots (knee/shin height, above 0.4m)
+              if (diffX < 0.6 && diffZ < 0.8 && this.ball.position.y >= 0.4 && this.ball.position.y < 2.8) {
+                canCatch = true;
+              }
+            } else {
+              // Standard fielders catch checking
+              const distXZ = Math.sqrt(
+                Math.pow(this.ball.position.x - fielder.position.x, 2) +
+                Math.pow(this.ball.position.z - fielder.position.z, 2)
+              );
+              if (distXZ < 0.65 && this.ball.position.y >= 0.9 && this.ball.position.y < 2.8) {
+                canCatch = true;
+              }
+            }
+
+            if (canCatch) {
               this.ballInFlight = false;
               this.gameStatus = 'wicket';
               this.ledMat.color.set('#ef4444');
@@ -2978,6 +2997,7 @@ export class CricketGame {
       // Only chase the ball if it is in flight AND has been hit (post-strike) and has not been snapped yet
       if (this.ball && this.ballInFlight && this.collisionDetected && this.ballState === 'delivered') {
         const sortedFielders = this.fielders
+          .filter(f => f.name !== 'Wicketkeeper') // Wicketkeeper stays stationary
           .map(f => ({ fielder: f, dist: f.position.distanceTo(this.ball.position) }))
           .sort((a, b) => a.dist - b.dist);
 
@@ -2989,6 +3009,22 @@ export class CricketGame {
       }
 
       this.fielders.forEach(f => {
+        if (f.name === 'Wicketkeeper') {
+          // Keep Wicketkeeper stationary at initial position
+          f.position.copy(f.initialPosition);
+          if (f.state === 'celebrating') {
+            // Waving arms, look at batsman
+            f.mesh.lookAt(0, f.mesh.position.y, 8.84);
+          } else {
+            f.state = 'idle';
+            f.leftLeg.rotation.x = 0;
+            f.rightLeg.rotation.x = 0;
+            f.leftArm.rotation.x = 0;
+            f.mesh.lookAt(0, f.mesh.position.y, -11.8); // Face bowler end
+          }
+          return;
+        }
+
         if (f.isBowler && (this.gameStatus === 'bowling' || !this.collisionDetected)) {
           // Keep bowler in place and looking at batsman during delivery
           f.state = 'idle';

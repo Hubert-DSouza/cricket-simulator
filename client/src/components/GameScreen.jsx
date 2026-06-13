@@ -218,6 +218,97 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
   const [leaderboardError, setLeaderboardError] = useState('');
   const [wicketDetails, setWicketDetails] = useState(null); // { type: 'caught' | 'bowled', fielder: string }
 
+  // Feedback System States
+  const [showFeedbackModal, setShowFeedbackModal] = useState(null); // null, 'feature', or 'bug'
+  const [feedbackMessage, setFeedbackMessage] = useState('');
+  const [feedbackStatus, setFeedbackStatus] = useState('idle'); // 'idle', 'submitting', 'submitted', 'error'
+  const [feedbackError, setFeedbackError] = useState('');
+  const [feedbackScreen, setFeedbackScreen] = useState('');
+
+  // Share Score States
+  const [shareSuccess, setShareSuccess] = useState(false);
+
+  const openFeedbackModal = (type, sourceScreen) => {
+    setShowFeedbackModal(type);
+    setFeedbackScreen(sourceScreen);
+    setFeedbackMessage('');
+    setFeedbackStatus('idle');
+    setFeedbackError('');
+  };
+
+  const handleFeedbackSubmit = async (e) => {
+    if (e) e.preventDefault();
+    if (!feedbackMessage.trim()) return;
+
+    if (!supabase) {
+      setFeedbackError('Feedback database is not configured yet. Set VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY.');
+      setFeedbackStatus('error');
+      return;
+    }
+
+    setFeedbackStatus('submitting');
+    setFeedbackError('');
+
+    let sessionId = localStorage.getItem('cricket_simulator_session_id');
+    if (!sessionId) {
+      sessionId = 'sess_' + Math.random().toString(36).substring(2, 15) + Math.random().toString(36).substring(2, 15);
+      localStorage.setItem('cricket_simulator_session_id', sessionId);
+    }
+
+    try {
+      const { error } = await supabase
+        .from('feedback')
+        .insert([
+          {
+            type: showFeedbackModal,
+            message: feedbackMessage.trim(),
+            session_id: sessionId,
+            score: typeof score === 'number' ? score : null,
+            screen: feedbackScreen || 'unknown',
+            device: navigator.userAgent || null
+          }
+        ]);
+
+      if (error) throw error;
+      setFeedbackStatus('submitted');
+    } catch (err) {
+      console.error('Error submitting feedback:', err);
+      setFeedbackError('Failed to submit feedback. Please try again.');
+      setFeedbackStatus('error');
+    }
+  };
+
+  const handleShareScore = async () => {
+    const shareText = `Can you beat my score of ${score} runs in Swing Sports Cricket? Play here: ${window.location.href}`;
+    const isMobile = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
+    
+    if (isMobile && navigator.share) {
+      try {
+        await navigator.share({
+          title: 'Swing Sports Cricket',
+          text: shareText,
+          url: window.location.href
+        });
+      } catch (err) {
+        console.log('Error sharing via Web Share API:', err);
+        copyShareToClipboard(shareText);
+      }
+    } else {
+      copyShareToClipboard(shareText);
+    }
+  };
+
+  const copyShareToClipboard = (text) => {
+    navigator.clipboard.writeText(text)
+      .then(() => {
+        setShareSuccess(true);
+        setTimeout(() => setShareSuccess(false), 2000);
+      })
+      .catch((err) => {
+        console.error('Failed to copy text: ', err);
+      });
+  };
+
   const submitScore = async () => {
     if (!supabase) {
       setLeaderboardError('Leaderboard database is not configured yet.');
@@ -2326,24 +2417,49 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
           {/* Innings Completed Game Over Overlay */}
           {isGameOver && mode !== 'tutorial' && (
             <div className={wicketDetails ? "absolute inset-0 bg-slate-800/35 backdrop-grayscale flex items-center justify-start z-50 pointer-events-auto p-4 md:pl-24" : "absolute inset-0 bg-slate-950/70 backdrop-blur-sm flex items-center justify-center z-50 pointer-events-auto p-4"}>
-              <div className="border-4 border-black p-8 max-w-sm w-full text-center flex flex-col gap-6" style={{ borderRadius: '24px', boxShadow: '0 12px 0 var(--ink)', backgroundColor: 'var(--cream)', color: 'var(--ink)', fontFamily: "'Space Grotesk', sans-serif" }}>
-                <div>
-                  {mode === 'chase' ? (
-                    <>
+              <div className="border-4 border-black p-8 max-w-sm w-full text-center flex flex-col gap-6 relative" style={{ borderRadius: '24px', boxShadow: '0 12px 0 var(--ink)', backgroundColor: 'var(--cream)', color: 'var(--ink)', fontFamily: "'Space Grotesk', sans-serif" }}>
+                {/* Header Row: Inline Pill and Exit Button */}
+                <div className="flex items-center justify-between w-full">
+                  <div className="w-9 h-9" style={{ flexShrink: 0 }} /> {/* Spacer to center the pill */}
+                  <div>
+                    {mode === 'chase' ? (
                       <span className="inline-block px-3 py-1 border-2 border-black text-xs font-black uppercase tracking-widest text-white" style={{ backgroundColor: didWinChase ? 'var(--green)' : 'var(--coral)', borderRadius: '999px' }}>
                         {didWinChase ? 'Target Achieved!' : 'Innings Over'}
                       </span>
-                      <h2 className="text-3xl font-black uppercase tracking-tight mt-3" style={{ color: didWinChase ? 'var(--green)' : 'var(--coral)', fontFamily: "'Baloo 2', sans-serif" }}>
+                    ) : mode === 'survival' ? (
+                      <span className="inline-block px-3 py-1 border-2 border-black text-xs font-black uppercase tracking-widest text-white" style={{ backgroundColor: 'var(--coral)', borderRadius: '999px' }}>
+                        {wicketDetails?.type === 'caught' ? 'Caught Out' : 'Bowled Out'}
+                      </span>
+                    ) : (
+                      <span className="inline-block px-3 py-1 border-2 border-black text-xs font-black uppercase tracking-widest text-white" style={{ backgroundColor: 'var(--purple)', borderRadius: '999px' }}>
+                        Innings Completed
+                      </span>
+                    )}
+                  </div>
+                  <button
+                    onClick={onBackToMenu}
+                    className="scorecard-exit-btn-inline"
+                    title="Main Menu"
+                  >
+                    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round">
+                      <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+                      <polyline points="16 17 21 12 16 7" />
+                      <line x1="21" y1="12" x2="9" y2="12" />
+                    </svg>
+                  </button>
+                </div>
+
+                <div>
+                  {mode === 'chase' ? (
+                    <>
+                      <h2 className="text-3xl font-black uppercase tracking-tight mt-1" style={{ color: didWinChase ? 'var(--green)' : 'var(--coral)', fontFamily: "'Baloo 2', sans-serif" }}>
                         {didWinChase ? 'You Won!' : 'You Lost'}
                       </h2>
                       <p className="text-sm font-bold mt-1" style={{ color: 'var(--ink)', opacity: 0.85 }}>Chased: {score}/{wickets} (Target: {targetScore})</p>
                     </>
                   ) : mode === 'survival' ? (
                     <>
-                      <span className="inline-block px-3 py-1 border-2 border-black text-xs font-black uppercase tracking-widest text-white" style={{ backgroundColor: 'var(--coral)', borderRadius: '999px' }}>
-                        {wicketDetails?.type === 'caught' ? 'Caught Out' : 'Bowled Out'}
-                      </span>
-                      <h2 className="text-5xl font-black uppercase tracking-tight mt-4" style={{ color: 'var(--ink)', fontFamily: "'Baloo 2', sans-serif" }}>
+                      <h2 className="text-5xl font-black uppercase tracking-tight mt-1" style={{ color: 'var(--ink)', fontFamily: "'Baloo 2', sans-serif" }}>
                         {score} Runs
                       </h2>
                       <p className="text-sm font-bold text-slate-600 mt-2">
@@ -2352,8 +2468,7 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
                     </>
                   ) : (
                     <>
-                      <span className="inline-block px-3 py-1 border-2 border-black text-xs font-black uppercase tracking-widest text-white" style={{ backgroundColor: 'var(--purple)', borderRadius: '999px' }}>Innings Completed</span>
-                      <h2 className="text-3xl font-black uppercase tracking-tight mt-3" style={{ color: 'var(--ink)', fontFamily: "'Baloo 2', sans-serif" }}>Score: {score}/{wickets}</h2>
+                      <h2 className="text-3xl font-black uppercase tracking-tight mt-1" style={{ color: 'var(--ink)', fontFamily: "'Baloo 2', sans-serif" }}>Score: {score}/{wickets}</h2>
                       <p className="text-sm font-bold mt-1" style={{ color: 'var(--ink)', opacity: 0.85 }}>Completed in {oversStr} overs</p>
                     </>
                   )}
@@ -2416,8 +2531,27 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
                       )}
                     </>
                   )}
+                  <button 
+                    onClick={handleShareScore} 
+                    className="w-full py-3 neo-btn neo-btn-sky"
+                  >
+                    {shareSuccess ? 'Copied to Clipboard!' : 'Share Score'}
+                  </button>
                   <button onClick={resetGame} className="w-full py-3 neo-btn neo-btn-green">Play Again</button>
-                  <button onClick={onBackToMenu} className="w-full py-3 neo-btn neo-btn-white">Main Menu</button>
+                  <div className="flex gap-2 mt-1">
+                    <button 
+                      onClick={() => openFeedbackModal('feature', 'scorecard')} 
+                      className="flex-1 py-2 neo-btn neo-btn-white text-xs font-bold flex items-center justify-center gap-1.5"
+                    >
+                      Suggest Feature
+                    </button>
+                    <button 
+                      onClick={() => openFeedbackModal('bug', 'scorecard')} 
+                      className="flex-1 py-2 neo-btn neo-btn-white text-xs font-bold flex items-center justify-center gap-1.5"
+                    >
+                      Report Bug
+                    </button>
+                  </div>
                 </div>
               </div>
             </div>
@@ -2590,9 +2724,9 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
                     margin: 0,
                     lineHeight: '1.4'
                   }}>
-                    {tutorialScene === 1 && "Click calibrate to center your stance. (Follow calibration guide)"}
-                    {tutorialScene === 2 && (tutorialAdvanceReady ? "Press PITCH BALL to continue" : (ballFrozenOnScreen ? "💥 SWING NOW!" : "Press pitch ball to receive the delivery. Hit it hard!"))}
-                    {tutorialScene === 3 && "Practice your timing against moving deliveries."}
+                    {tutorialScene === 1 && (tutorialAdvanceReady ? "Stance calibrated successfully!" : "Click calibrate to center your stance. (Follow calibration guide)")}
+                    {tutorialScene === 2 && (tutorialAdvanceReady ? "Great shot! You successfully hit the ball." : (ballFrozenOnScreen ? "💥 SWING NOW!" : "Press pitch ball to receive the delivery. Hit it hard!"))}
+                    {tutorialScene === 3 && (tutorialAdvanceReady ? "Nice job! You hit all 3 deliveries successfully." : "Practice your timing against moving deliveries.")}
                     {tutorialScene === 5 && "You have 1 over to score as many runs as possible. Good luck!"}
                   </p>
 
@@ -2952,6 +3086,30 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
                       </span>
                     </div>
                   )}
+                  <div className="settings-row-card flex flex-col gap-2">
+                    <span className="font-black text-xs uppercase tracking-wide block text-left" style={{ color: 'var(--ink)' }}>Send Feedback</span>
+                    <div className="flex gap-2">
+                      <button 
+                        onClick={() => {
+                          setShowSettings(false);
+                          openFeedbackModal('feature', 'pause_menu');
+                        }} 
+                        className="flex-1 py-2 neo-btn neo-btn-white text-xs font-bold flex items-center justify-center gap-1.5"
+                      >
+                        Suggest Feature
+                      </button>
+                      <button 
+                        onClick={() => {
+                          setShowSettings(false);
+                          openFeedbackModal('bug', 'pause_menu');
+                        }} 
+                        className="flex-1 py-2 neo-btn neo-btn-white text-xs font-bold flex items-center justify-center gap-1.5"
+                      >
+                        Report Bug
+                      </button>
+                    </div>
+                  </div>
+
                   <button
                     onClick={() => {
                       if (onBackToMenu) onBackToMenu();
@@ -2963,6 +3121,100 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
                     Exit to Main Lobby
                   </button>
                 </div>
+              </div>
+            </div>
+          )}
+
+          {/* FEEDBACK MODAL */}
+          {showFeedbackModal && (
+            <div className="absolute inset-0 bg-slate-950/70 backdrop-blur-sm flex items-center justify-center z-[100] pointer-events-auto p-4">
+              <div 
+                className="border-4 border-black p-6 max-w-md w-full flex flex-col gap-4 shadow-[8px_8px_0px_var(--ink)]"
+                style={{ 
+                  borderRadius: '24px', 
+                  backgroundColor: 'var(--cream)', 
+                  color: 'var(--ink)', 
+                  fontFamily: "'Space Grotesk', sans-serif" 
+                }}
+              >
+                <div className="flex justify-between items-center border-b-3 border-black pb-2">
+                  <h3 className="text-xl font-black uppercase tracking-tight flex items-center gap-2" style={{ margin: 0 }}>
+                    {showFeedbackModal === 'feature' ? 'Suggest a Feature' : 'Report a Bug'}
+                  </h3>
+                  <button 
+                    onClick={() => setShowFeedbackModal(null)}
+                    className="w-8 h-8 rounded-full border-2 border-black flex items-center justify-center font-black hover:bg-slate-100 transition active:translate-y-0.5"
+                    style={{ boxShadow: '2px 2px 0 var(--ink)' }}
+                  >
+                    ✕
+                  </button>
+                </div>
+
+                {feedbackStatus === 'submitted' ? (
+                  <div className="text-center py-6 flex flex-col items-center gap-3">
+                    <div className="w-16 h-16 rounded-full bg-emerald-100 border-3 border-black flex items-center justify-center text-3xl font-black shadow-[4px_4px_0px_var(--ink)]">
+                      ✓
+                    </div>
+                    <h4 className="text-lg font-black uppercase tracking-tight mt-2" style={{ margin: 0 }}>Feedback Received!</h4>
+                    <p className="text-sm font-bold text-slate-700" style={{ margin: 0 }}>Thanks for helping improve Swing Sports!</p>
+                    <button 
+                      onClick={() => setShowFeedbackModal(null)}
+                      className="mt-4 px-6 py-2 neo-btn neo-btn-green font-black text-sm uppercase tracking-wider"
+                    >
+                      Close
+                    </button>
+                  </div>
+                ) : (
+                  <form onSubmit={handleFeedbackSubmit} className="flex flex-col gap-4" style={{ margin: 0 }}>
+                    <p className="text-sm font-bold text-slate-700" style={{ margin: 0 }}>
+                      {showFeedbackModal === 'feature' 
+                        ? 'What would make you play again?' 
+                        : 'What went wrong?'}
+                    </p>
+
+                    <textarea
+                      value={feedbackMessage}
+                      onChange={(e) => setFeedbackMessage(e.target.value)}
+                      placeholder={showFeedbackModal === 'feature'
+                        ? 'Tell us your ideas, feature requests, or suggestions...'
+                        : 'Describe the bug, what happened, and how to reproduce it...'}
+                      className="w-full h-32 p-3 border-3 border-black font-bold text-sm focus:outline-none focus:ring-0 resize-none"
+                      style={{ 
+                        borderRadius: '12px', 
+                        boxShadow: 'inset 2px 2px 0px rgba(0,0,0,0.1)',
+                        backgroundColor: '#ffffff',
+                        color: 'var(--ink)'
+                      }}
+                      required
+                      disabled={feedbackStatus === 'submitting'}
+                    />
+
+                    {feedbackStatus === 'error' && (
+                      <div className="text-xs font-bold text-rose-500 border-2 border-rose-500 p-2 bg-rose-50" style={{ borderRadius: '8px' }}>
+                        {feedbackError}
+                      </div>
+                    )}
+
+                    <div className="flex gap-3 justify-end mt-2">
+                      <button
+                        type="button"
+                        onClick={() => setShowFeedbackModal(null)}
+                        className="px-4 py-2 border-3 border-black font-black text-sm uppercase tracking-wider bg-white hover:bg-slate-100 transition active:translate-y-0.5"
+                        style={{ borderRadius: '12px', boxShadow: '4px 4px 0 var(--ink)', color: 'var(--ink)' }}
+                        disabled={feedbackStatus === 'submitting'}
+                      >
+                        Cancel
+                      </button>
+                      <button
+                        type="submit"
+                        className="px-6 py-2 neo-btn neo-btn-purple font-black text-sm uppercase tracking-wider disabled:opacity-50"
+                        disabled={feedbackStatus === 'submitting' || !feedbackMessage.trim()}
+                      >
+                        {feedbackStatus === 'submitting' ? 'Submitting...' : 'Submit'}
+                      </button>
+                    </div>
+                  </form>
+                )}
               </div>
             </div>
           )}
