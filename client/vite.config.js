@@ -32,7 +32,8 @@ export default defineConfig({
     rollupOptions: {
       input: {
         main: './index.html',
-        cricket: './cricket.html'
+        cricket: './cricket.html',
+        sports: './sports.html'
       }
     }
   }

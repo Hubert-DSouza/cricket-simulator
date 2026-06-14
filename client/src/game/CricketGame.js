@@ -534,7 +534,7 @@ export class CricketGame {
     this.bowlerShoulderPivot.rotation.x = Math.PI * 0.8;
 
     this.scene.add(this.bowlerGroup);
-    this.bowlerGroup.visible = (this.gameMode === 'survival');
+    this.bowlerGroup.visible = true;
   }
 
   createBat() {
@@ -956,13 +956,22 @@ export class CricketGame {
     if (this.onGameEvent) {
       this.onGameEvent('runs-log', this.runsLog);
     }
+    // Revert special effects (6, 4, W) back to normal scoreboard after 2 seconds
+    if (value === 6 || value === 4 || value === 'W') {
+      if (this.jumbotronTimeout) {
+        clearTimeout(this.jumbotronTimeout);
+      }
+      this.jumbotronTimeout = setTimeout(() => {
+        this.updateJumbotron(true);
+      }, 2000);
+    }
   }
 
-  updateJumbotron() {
+  updateJumbotron(forceStandard = false) {
     if (!this.sCtx || !this.screenTex) return;
 
     // Get last ball outcome
-    const lastOutcome = this.runsLog.length > 0 ? this.runsLog[this.runsLog.length - 1] : null;
+    const lastOutcome = forceStandard ? null : (this.runsLog.length > 0 ? this.runsLog[this.runsLog.length - 1] : null);
 
     if (lastOutcome === 6) {
       // Full giant 6 screen with vibrant purple/indigo gradient
@@ -1822,7 +1831,51 @@ export class CricketGame {
     }
   }
 
+  // Pre-start the bowler run-up animation independently of the actual bowl params.
+  // Call this when the countdown begins so the animation is in sync with the 3-2-1.
+  startRunup() {
+    if (this.ballInFlight || this.bowlerRunupActive) return;
+    if (!this.bowlerGroup) return;
+
+    this.bowlerRunupActive = true;
+    this.bowlerRunupTime = 0.0;
+    this.bowlerRunupParams = null; // params will be supplied later via bowl()
+    this.bowlerRunupPreloaded = true; // flag: run-up was pre-triggered by countdown
+    this.bowlerGroup.position.set(0, 0, -15.8);
+    if (this.fakeBall) this.fakeBall.visible = true;
+    this.onGameEvent('status', 'Bowler running in...');
+  }
+
   bowl(speedParam, targetYParam, targetXParam, spinTypeParam = 'none', spinValParam = 0, lengthParam = 'random') {
+    if (this.ballInFlight) return;
+
+    // If run-up was pre-started by the countdown signal, store params and let the
+    // animation finish naturally (it will call realBowl on completion).
+    if (this.bowlerRunupActive && this.bowlerRunupPreloaded) {
+      // Overwrite params so the right delivery is bowled when animation ends
+      this.bowlerRunupParams = { speedParam, targetYParam, targetXParam, spinTypeParam, spinValParam, lengthParam };
+      this.bowlerRunupPreloaded = false;
+      return;
+    }
+
+    // Standard path: run-up hasn't started yet (manual/keyboard bowl)
+    if (this.bowlerRunupActive) return;
+
+    if (this.bowlerGroup) {
+      this.bowlerRunupActive = true;
+      this.bowlerRunupTime = 0.0;
+      this.bowlerRunupParams = { speedParam, targetYParam, targetXParam, spinTypeParam, spinValParam, lengthParam };
+      this.bowlerRunupPreloaded = false;
+      this.bowlerGroup.position.set(0, 0, -15.8);
+      if (this.fakeBall) this.fakeBall.visible = true;
+      this.onGameEvent('status', 'Bowler running in...');
+      return;
+    }
+
+    this.realBowl(speedParam, targetYParam, targetXParam, spinTypeParam, spinValParam, lengthParam);
+  }
+
+  realBowl(speedParam, targetYParam, targetXParam, spinTypeParam = 'none', spinValParam = 0, lengthParam = 'random') {
     if (this.ballInFlight) return;
 
     // Clear preview path mesh
@@ -1852,10 +1905,8 @@ export class CricketGame {
 
     this.ledMat.color.set('#22c55e');
 
-    if (this.gameMode === 'survival') {
-       this.bowlerAnimTime = 0.0;
-       if (this.fakeBall) this.fakeBall.visible = true;
-     }
+    this.bowlerAnimTime = 0.0;
+    if (this.fakeBall) this.fakeBall.visible = true;
 
      this.ballState = 'delivered';
      this.retrievingFielder = null;
@@ -2092,9 +2143,10 @@ export class CricketGame {
     const ballLocal = this.batGroup.worldToLocal(this.ball.position.clone());
     
     // Collision bounds representing the blade DOWNWARDS from hand pivot (generously larger than visual bat)
-    const isInsideX = Math.abs(ballLocal.x) < 0.25;
-    const isInsideY = ballLocal.y < -0.15 && ballLocal.y > -1.35;
-    const isInsideZ = Math.abs(ballLocal.z) < 0.24;
+    // Decreased batting difficulty by 5% by expanding the collision boundaries
+    const isInsideX = Math.abs(ballLocal.x) < 0.2625; // increased by 5% from 0.25
+    const isInsideY = ballLocal.y < -0.12 && ballLocal.y > -1.38; // interval length increased by 5% (from 1.20 to 1.26, adding 0.03 on both ends)
+    const isInsideZ = Math.abs(ballLocal.z) < 0.252; // increased by 5% from 0.24
 
     if (isInsideX && isInsideY && isInsideZ) {
       this.collisionDetected = true;
@@ -2108,6 +2160,11 @@ export class CricketGame {
       
       this.currentBallGravity = this.gravity; // Restore standard gravity after hit
       this.hitPathPoints.push(this.ball.position.clone());
+
+      let effectiveSwingSpeed = this.swingSpeed;
+      if (this.controlMode === 'mouse') {
+        effectiveSwingSpeed = this.swingSpeed * 0.78;
+      }
 
       const batNormal = new THREE.Vector3(0, 0, -1).applyQuaternion(this.batGroup.quaternion).normalize();
       
@@ -2152,7 +2209,7 @@ export class CricketGame {
         connectionQuality = 0.9 + 0.1 * (xFactor * yFactor);
         
         // Relate sweet spot powerScale to swing speed: if not swung, no sweet spot multiplier boost.
-        const sweetSpotSwingFactor = Math.max(0.0, Math.min(1.0, (this.swingSpeed - 1.0) / 3.0));
+        const sweetSpotSwingFactor = Math.max(0.0, Math.min(1.0, (effectiveSwingSpeed - 1.0) / 3.0));
         powerScale = 1.0 + 0.25 * sweetSpotSwingFactor;
         
         timingMsg = 'Sweet Spot!';
@@ -2177,12 +2234,15 @@ export class CricketGame {
       const hitValue = connectionQuality * 0.7 + (binomialNoise + 0.5) * 0.3;
       
       // Calculate continuous timing multiplier on a quadratic curve, scaled by swing speed
-      const swingSpeedFactor = Math.max(0.0, Math.min(1.0, (this.swingSpeed - 1.0) / 3.0));
+      const swingSpeedFactor = Math.max(0.0, Math.min(1.0, (effectiveSwingSpeed - 1.0) / 3.0));
       let timingMultiplier = 1.1 + 0.3 * Math.pow(hitValue, 2.0) * swingSpeedFactor;
       
       let speedMult = this.swingSpeedMultiplier * powerScale;
+      if (this.controlMode === 'mouse') {
+        speedMult *= 0.90;
+      }
       
-      const normalizedSwing = Math.min(1.0, this.swingSpeed / 8.0); 
+      const normalizedSwing = Math.min(1.0, effectiveSwingSpeed / 8.0); 
 
       if (normalizedSwing < 0.20) {
         timingMsg = 'Defensive Block';
@@ -2200,9 +2260,9 @@ export class CricketGame {
       let finalVel = reflectedVel.add(swingPush);
       
       // Apply zone-specific modifications & swing quality mapping
-      const isWellSwung = this.swingSpeed >= 4.2;
-      const isMediumSwing = this.swingSpeed >= 2.4 && this.swingSpeed < 4.2;
-      const isVeryWellSwung = this.swingSpeed >= 5.2;
+      const isWellSwung = effectiveSwingSpeed >= 4.2;
+      const isMediumSwing = effectiveSwingSpeed >= 2.4 && effectiveSwingSpeed < 4.2;
+      const isVeryWellSwung = effectiveSwingSpeed >= 5.2;
       const isSuperSweet = hitZone === 'sweet' && distX < 0.10 && distY <= -0.75 && distY >= -1.15;
       const isPerfectMiddle = hitZone === 'sweet' && distX < 0.08 && distY <= -0.85 && distY >= -1.15;
       
@@ -2222,7 +2282,7 @@ export class CricketGame {
         finalVel.y = 12.5 + Math.random() * 3.5; 
         finalVel.z = zSign * Math.max(38.0, Math.abs(finalVel.z) * 1.35);
         finalVel.x = finalVel.x * 0.35; // keep it straight
-      } else if (isPerfectMiddle && this.swingSpeed >= 3.0) {
+      } else if (isPerfectMiddle && effectiveSwingSpeed >= 3.0) {
         // Perfectly Middled! SIX!
         timingMsg = 'Perfectly Middled! SIX!';
         finalVel.y = 9.5 + Math.random() * 3.0; 
@@ -2240,7 +2300,7 @@ export class CricketGame {
         finalVel.y = 2.0 + Math.random() * 1.5;
         const zSign = finalVel.z < 0 ? -1.0 : 1.0;
         finalVel.z = zSign * Math.max(18.0, Math.abs(finalVel.z));
-      } else if (connectionQuality < 0.6 || this.swingSpeed < 3.6) {
+      } else if (connectionQuality < 0.6 || effectiveSwingSpeed < 3.6) {
         const penalty = (1.0 - connectionQuality);
         finalVel.x += (Math.random() - 0.5) * 7.0 * penalty;
         finalVel.y = Math.max(2.5, finalVel.y) + (4.0 + Math.random() * 3.5) * penalty;
@@ -2291,8 +2351,8 @@ export class CricketGame {
       this.ledMat.color.set('#ef4444');
 
       let runs = 0;
-      if (distance > 7) runs = 2; // Lowered from 10 to increase two-run boundary region/frequency
-      else if (distance > 4) runs = 1;
+      if (distance > 22) runs = 2; // Moved closer to 35m boundary
+      else if (distance > 6) runs = 1;
 
       this.score += runs;
       this.addRunsLog(runs);
@@ -2320,6 +2380,53 @@ export class CricketGame {
     }
 
     const dt = Math.min(this.clock.getDelta(), 0.05);
+
+    // Update bowler run-up if active
+    if (this.bowlerRunupActive && this.bowlerGroup) {
+      this.bowlerRunupTime += dt;
+
+      const duration = 2.5; // 2.5 second run-up (matches the 3-second countdown)
+      const progress = Math.min(1.0, this.bowlerRunupTime / duration);
+
+      // Animate Z position from -15.8 to -11.8
+      const startZ = -15.8;
+      const endZ = -11.8;
+      const currentZ = startZ + progress * (endZ - startZ);
+      this.bowlerGroup.position.set(0, 0, currentZ);
+
+      // Swing legs/arms to simulate running
+      const runFreq = 10; // steps per second
+      const swingAmplitude = 0.6;
+      const legSwing = Math.sin(this.bowlerRunupTime * runFreq) * swingAmplitude;
+
+      if (this.bowlerLeftLeg) this.bowlerLeftLeg.rotation.x = legSwing;
+      if (this.bowlerRightLeg) this.bowlerRightLeg.rotation.x = -legSwing;
+      if (this.bowlerLeftArm) this.bowlerLeftArm.rotation.x = -legSwing;
+
+      if (progress >= 1.0) {
+        // Run-up complete! If params are ready, bowl now. Otherwise wait at crease.
+        if (!this.bowlerRunupParams) {
+          // Params haven't arrived yet — hold the bowler at the crease and keep waiting
+          this.bowlerGroup.position.set(0, 0, endZ);
+          if (this.bowlerLeftLeg) this.bowlerLeftLeg.rotation.x = 0;
+          if (this.bowlerRightLeg) this.bowlerRightLeg.rotation.x = 0;
+          if (this.bowlerLeftArm) this.bowlerLeftArm.rotation.x = 0;
+          // Don't set bowlerRunupActive = false yet; bowl() will handle it when params arrive
+        } else {
+          // Reset legs/arms and trigger the actual pitch/bowl release
+          this.bowlerRunupActive = false;
+          this.bowlerRunupPreloaded = false;
+          if (this.bowlerLeftLeg) this.bowlerLeftLeg.rotation.x = 0;
+          if (this.bowlerRightLeg) this.bowlerRightLeg.rotation.x = 0;
+          if (this.bowlerLeftArm) this.bowlerLeftArm.rotation.x = 0;
+
+          // Call the inner release logic (which is the actual physics setup)
+          const p = this.bowlerRunupParams;
+          this.bowlerRunupParams = null;
+          this.realBowl(p.speedParam, p.targetYParam, p.targetXParam, p.spinTypeParam, p.spinValParam, p.lengthParam);
+        }
+      }
+    }
 
     if (this.gameMode === 'calibration') {
       if (this.controlMode === 'keyboard') {
@@ -2390,7 +2497,7 @@ export class CricketGame {
     // 2. Calculate swing speed based on the change in the bat's actual quaternion
     const angleDiff = this.batGroup.quaternion.angleTo(this.prevBatQ);
     if (dt > 0.001) {
-      const instantSpeed = (angleDiff / dt) * 1.4; // Boosted by 1.4x to make batting swings more forgiving
+      const instantSpeed = (angleDiff / dt) * 1.54; // Boosted from 1.4x to 1.54x (10% increase) to make batting swings more lenient
       this.swingSpeed = this.swingSpeed * 0.75 + instantSpeed * 0.25;
     }
     this.prevBatQ.copy(this.batGroup.quaternion);
@@ -2580,8 +2687,8 @@ export class CricketGame {
           if (distance >= 35) {
             const isSix = !this.postStrikeBounced;
             runs = isSix ? 6 : 4;
-          } else if (distance > 7) runs = 2; // Lowered from 10 to increase two-run boundary region/frequency
-          else if (distance > 4) runs = 1;
+          } else if (distance > 22) runs = 2; // Moved closer to 35m boundary
+          else if (distance > 6) runs = 1;
 
           this.score += runs;
           this.addRunsLog(runs);
@@ -2965,8 +3072,8 @@ export class CricketGame {
       }
     }
 
-    // ── Bowler Arm-Swing Animation (Survival Mode Only) ──────────────────
-    if (this.gameMode === 'survival' && this.bowlerShoulderPivot) {
+    // ── Bowler Arm-Swing Animation (All Modes) ──────────────────
+    if (this.bowlerShoulderPivot) {
       if (this.bowlerAnimTime !== undefined && this.bowlerAnimTime < 0.4) {
         this.bowlerAnimTime += dt;
         
@@ -3479,6 +3586,15 @@ export class CricketGame {
       });
       this.previewPathMesh = new THREE.Mesh(tubeGeo, tubeMat);
       this.scene.add(this.previewPathMesh);
+    }
+  }
+
+  destroy() {
+    if (this.jumbotronTimeout) {
+      clearTimeout(this.jumbotronTimeout);
+    }
+    if (this.renderer && this.renderer.domElement) {
+      this.renderer.domElement.remove();
     }
   }
 }

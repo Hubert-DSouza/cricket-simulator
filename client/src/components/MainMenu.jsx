@@ -707,9 +707,9 @@ function MainMenu({ onStartGame, onBackToConnect, controllerConnected, playerNam
             <hr className="profile-divider" style={{ borderColor: 'var(--ink)', opacity: 0.2, width: '100%', margin: 0 }} />
 
             <div className="profile-stats-container" style={{ width: '100%', display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
-              <div className="profile-stat-row" style={{ color: 'var(--ink)', margin: 0, fontFamily: "'Space Grotesk', sans-serif", fontWeight: '750' }}>
+              <div className="profile-stat-row" style={{ color: 'var(--ink)', margin: 0, fontFamily: "'Nunito', sans-serif", fontWeight: '800' }}>
                 <span>BEST SURVIVAL</span>
-                <span className="profile-stat-value" style={{ color: 'var(--sun)', fontFamily: "'Space Grotesk', sans-serif", fontWeight: '900' }}>{localStorage.getItem('cricket_best_survival_balls') || '0'} BALLS</span>
+                <span className="profile-stat-value" style={{ color: 'var(--sun)', fontFamily: "'Nunito', sans-serif", fontWeight: '900' }}>{localStorage.getItem('cricket_best_survival_balls') || '0'} BALLS</span>
               </div>
             </div>
           </div>

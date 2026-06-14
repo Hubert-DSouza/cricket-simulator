@@ -279,16 +279,28 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
     }
   };
 
+  const getScoreIdentity = (s) => {
+    if (s < 10) return 'CRASHED OUT';
+    if (s < 30) return 'NICE TRY';
+    if (s < 60) return 'SOLID INNINGS';
+    if (s < 100) return 'WORLD CLASS';
+    return 'LEGENDARY';
+  };
+
+
+
   const handleShareScore = async () => {
-    const shareText = `Can you beat my score of ${score} runs in Swing Sports Cricket? Play here: ${window.location.href}`;
+    const fours = runsLog.filter(x => x === 4).length;
+    const sixes = runsLog.filter(x => x === 6).length;
+    const shareText = `I scored ${score} in Swing Sports\n${fours} fours | ${sixes} sixes \nCan you beat me?\n🏏 https://swingsports.online`;
     const isMobile = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
     
     if (isMobile && navigator.share) {
       try {
         await navigator.share({
-          title: 'Swing Sports Cricket',
+          title: 'Cricket by Swing Sports',
           text: shareText,
-          url: window.location.href
+          url: 'https://swingsports.online'
         });
       } catch (err) {
         console.log('Error sharing via Web Share API:', err);
@@ -303,7 +315,7 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
     navigator.clipboard.writeText(text)
       .then(() => {
         setShareSuccess(true);
-        setTimeout(() => setShareSuccess(false), 2000);
+        setTimeout(() => setShareSuccess(false), 2500);
       })
       .catch((err) => {
         console.error('Failed to copy text: ', err);
@@ -430,6 +442,7 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
   const [tutorialComplete, setTutorialComplete] = useState(false);
   const [ballFrozenOnScreen, setBallFrozenOnScreen] = useState(false);
   const [tutorialAdvanceReady, setTutorialAdvanceReady] = useState(false);
+  const [hideTutorialDialog, setHideTutorialDialog] = useState(false);
   const tutorialAdvanceReadyRef = useRef(false);
   useEffect(() => {
     tutorialAdvanceReadyRef.current = tutorialAdvanceReady;
@@ -464,6 +477,7 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
     if (nextScene) {
       setTutorialScene(nextScene);
       setTutorialAdvanceReady(false);
+      setHideTutorialDialog(false);
       setScore(0);
       setBalls(0);
       setRunsLog([]);
@@ -870,6 +884,14 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
       }
     });
 
+    // Bowler run-up pre-start: triggered when mobile countdown begins (at "Pitching in 3")
+    socket.on('desktop-startrunup', () => {
+      const localGame = mode === 'duel' ? (role === 'host' ? gameLeftRef.current : gameRightRef.current) : gameRef.current;
+      if (localGame && typeof localGame.startRunup === 'function') {
+        localGame.startRunup();
+      }
+    });
+
     socket.on('desktop-bowl', () => {
       if (mode === 'duel') {
         setWaitingForBowl(false);
@@ -1192,6 +1214,9 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
   useEffect(() => {
     const handleKeyDown = (e) => {
       if (e.code === 'Space') {
+        if (document.activeElement.tagName === 'INPUT' || document.activeElement.tagName === 'TEXTAREA') {
+          return;
+        }
         e.preventDefault();
         if (mode === 'duel') {
           if (role === 'host' && duelState === 'playing') {
@@ -1258,11 +1283,11 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
       ctx.lineWidth = 1.5;
       ctx.setLineDash([4, 4]);
       ctx.beginPath();
-      ctx.arc(cx, cy, 15 * scale, 0, Math.PI * 2); // Inner ring (30-yard circle / 27m equivalent)
+      ctx.arc(cx, cy, 22 * scale, 0, Math.PI * 2); // Inner ring (2-run boundary at 22m)
       ctx.stroke();
 
       ctx.beginPath();
-      ctx.arc(cx, cy, 5 * scale, 0, Math.PI * 2); // Close-in ring
+      ctx.arc(cx, cy, 6 * scale, 0, Math.PI * 2); // Close-in ring (1-run boundary at 6m)
       ctx.stroke();
       ctx.setLineDash([]);
 
@@ -1327,9 +1352,15 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
 
   const triggerBowlSingle = () => {
     if (status !== 'playing') return;
+    if (mode === 'tutorial' && tutorialSceneRef.current === 1 && !tutorialAdvanceReadyRef.current) {
+      return;
+    }
     if (mode === 'tutorial' && tutorialAdvanceReadyRef.current) {
       advanceTutorialScene();
       return;
+    }
+    if (mode === 'tutorial' && tutorialSceneRef.current === 5) {
+      setHideTutorialDialog(true);
     }
     if (gameRef.current) {
       const totalLimit = mode === 'tutorial'
@@ -1533,6 +1564,7 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
       setStatusMsg('Game reset. Pitch a ball!');
       setLeaderboardStatus('idle');
       setWicketDetails(null);
+      setHideTutorialDialog(false);
       setMatchSeed(Math.random().toString(36).substr(2, 9).toUpperCase());
     }
   };
@@ -1672,6 +1704,20 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
         lengthOffset: 0,
         speedOffset: 0
       };
+    }
+
+    // Don't signal the controller if the game is already over
+    const totalLimitForEmit = oversLimitRef.current === 'unlimited' ? Infinity : parseInt(oversLimitRef.current) * 6;
+    const currentWicketsForEmit = gameRef.current ? (gameRef.current.runsLog || []).filter(x => x === 'W').length : 0;
+    const currentScoreForEmit = gameRef.current ? (gameRef.current.score || 0) : 0;
+    const targetScoreForEmit = gameModeConfig?.target || 0;
+    const gameIsOver = mode !== 'duel' && mode !== 'tutorial' && (
+      (mode === 'chase' && (currentScoreForEmit >= targetScoreForEmit || nextIndex >= totalLimitForEmit)) ||
+      (mode === 'survival' && currentWicketsForEmit >= 1)
+    );
+
+    if (!gameIsOver && socketRef.current && socketRef.current.connected) {
+      socketRef.current.emit('next-ball-ready', { index: nextIndex });
     }
   };
 
@@ -1985,181 +2031,214 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
               width: '100%',
               height: '100%',
               zIndex: 20,
-              pointerEvents: 'none',
+              pointerEvents: 'auto',
               boxSizing: 'border-box',
-              fontFamily: "'Space Grotesk', sans-serif"
+              fontFamily: "'Space Grotesk', sans-serif",
+              backgroundColor: '#f1f5f9',
+              display: 'flex',
+              flexDirection: 'column',
+              justifyContent: 'center',
+              alignItems: 'center',
+              padding: '2vh 2vw',
+              gap: 'clamp(16px, 4vh, 40px)',
+              overflow: 'hidden'
             }}>
               {/* Header Box */}
               <div style={{
-                position: 'absolute',
-                top: '24px',
-                left: '50%',
-                transform: 'translateX(-50%)',
                 display: 'flex',
                 flexDirection: 'column',
                 alignItems: 'center',
-                gap: '8px',
-                zIndex: 100,
-                pointerEvents: 'auto',
                 textAlign: 'center',
-                width: '550px'
+                width: '100%'
               }}>
-                <div className="menu-slanted-title-block" style={{ border: '3.5px solid var(--ink)', boxShadow: '0 6px 0 var(--ink)', backgroundColor: '#1e1b4b', borderRadius: '12px', margin: 0, padding: '8px 24px', transform: 'skewX(-4deg)', alignSelf: 'center' }}>
-                  <h1 style={{ color: '#ffffff', fontSize: '1.6rem', fontWeight: 900, margin: 0, fontFamily: "'Space Grotesk', sans-serif", letterSpacing: '0.05em' }}>CALIBRATION GUIDE</h1>
+                <div style={{ border: '3.5px solid #1e1b4b', boxShadow: '0 4px 0 #1e1b4b', backgroundColor: '#1e1b4b', borderRadius: '10px', margin: '0 auto', padding: '6px 24px', display: 'inline-block' }}>
+                  <h1 style={{ color: '#ffffff', fontSize: 'clamp(1.1rem, 3.2vh, 1.4rem)', fontWeight: 900, margin: 0, fontFamily: "'Space Grotesk', sans-serif", letterSpacing: '0.05em', textAlign: 'center' }}>CALIBRATION GUIDE</h1>
                 </div>
-                <p style={{ color: '#1e293b', fontWeight: '700', fontSize: '0.92rem', maxWidth: '480px', textAlign: 'center', marginTop: '12px', lineHeight: '1.5', textShadow: '1px 1px 0px rgba(255,255,255,0.8)' }}>
-                  Hold your phone <strong>vertically upside-down</strong> (top pointing down, screen facing you) as shown below, then click <strong>Calibrate</strong>.
-                </p>
               </div>
 
-              {/* Left Panel: Step Cards Sidebar */}
+              {/* Steps Container */}
               <div style={{
-                position: 'absolute',
-                left: '24px',
-                top: '50%',
-                transform: 'translateY(-50%)',
                 display: 'flex',
-                flexDirection: 'column',
-                gap: '12px',
-                pointerEvents: 'auto',
-                zIndex: 100
+                flexDirection: 'row',
+                justifyContent: 'center',
+                alignItems: 'stretch',
+                gap: 'clamp(16px, 3vw, 36px)',
+                width: '100%',
+                maxWidth: '1080px',
+                padding: '0'
               }}>
-                <img src="/calibration_step1.png" alt="Step 01" style={{ width: '200px', height: 'auto', display: 'block', borderRadius: '12px', border: '3.5px solid #000000', boxSizing: 'border-box' }} />
-                <img src="/calibration_step2.png" alt="Step 02" style={{ width: '200px', height: 'auto', display: 'block', borderRadius: '12px', border: '3.5px solid #000000', boxSizing: 'border-box' }} />
-                <img src="/calibration_step3.png" alt="Step 03" style={{ width: '200px', height: 'auto', display: 'block', borderRadius: '12px', border: '3.5px solid #000000', boxSizing: 'border-box' }} />
-              </div>
-
-              {/* Right Panel: Pairing Widget */}
-              <div style={{
-                position: 'absolute',
-                right: '24px',
-                top: '50%',
-                transform: 'translateY(-50%)',
-                display: 'flex',
-                flexDirection: 'column',
-                alignItems: 'center',
-                gap: '16px',
-                backgroundColor: '#ffffff',
-                border: '3.5px solid var(--ink)',
-                boxShadow: '6px 6px 0px var(--ink)',
-                borderRadius: '16px',
-                padding: '20px',
-                width: '210px',
-                pointerEvents: 'auto',
-                zIndex: 100,
-                boxSizing: 'border-box',
-                textAlign: 'center'
-              }}>
-                <span style={{ fontSize: '11px', fontWeight: '900', color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.1em' }}>
-                  Pair Controller
-                </span>
-
-                {!controllerConnected ? (
-                  <>
-                    <div style={{ border: '2.5px solid var(--ink)', borderRadius: '12px', backgroundColor: '#000000', padding: '10px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                      <QRCodeCanvas value={pairingUrl} size={120} bgColor="#000000" fgColor="#ffffff" />
-                    </div>
-                    <p style={{ fontSize: '0.75rem', fontWeight: '700', color: '#475569', margin: 0, lineHeight: '1.4' }}>
-                      Scan to connect your phone
-                    </p>
-                  </>
-                ) : (
-                  <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '8px', padding: '12px 0' }}>
-                    <div style={{
-                      width: '48px',
-                      height: '48px',
-                      backgroundColor: '#22c55e',
-                      borderRadius: '50%',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      border: '2.5px solid #000000',
-                      boxShadow: '2px 2px 0px #000000',
-                      color: '#ffffff',
-                      fontWeight: 'bold',
-                      fontSize: '1.5rem'
-                    }}>✓</div>
-                    <span style={{ fontSize: '0.85rem', fontWeight: '900', color: '#22c55e', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-                      Phone Paired
+                {/* Step 1 Card */}
+                <div style={{
+                  display: 'flex',
+                  flexDirection: 'column',
+                  alignItems: 'center',
+                  width: 'clamp(220px, 25vw, 300px)',
+                  textAlign: 'center'
+                }}>
+                  <div style={{
+                    backgroundColor: '#ffffff',
+                    border: '4px solid #1e1b4b',
+                    boxShadow: '0 8px 0px #1e1b4b',
+                    borderRadius: '24px',
+                    padding: '16px 20px',
+                    width: '100%',
+                    height: 'clamp(250px, 42vh, 350px)',
+                    boxSizing: 'border-box',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    position: 'relative'
+                  }}>
+                    <span style={{ fontSize: 'clamp(0.7rem, 1.8vh, 0.78rem)', fontWeight: '900', color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.1em', marginTop: '2px' }}>
+                      Pair Controller
                     </span>
-                  </div>
-                )}
 
-                {roomCode && (
-                  <div style={{ borderTop: '2px dashed #cbd5e1', paddingTop: '12px', width: '100%', boxSizing: 'border-box' }}>
-                    <span style={{ fontSize: '10px', fontWeight: '800', color: '#94a3b8', textTransform: 'uppercase' }}>
-                      Room Code
+                    {!controllerConnected ? (
+                      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '6px' }}>
+                        <div style={{
+                          border: '3px solid #1e1b4b',
+                          borderRadius: '12px',
+                          backgroundColor: '#ffffff',
+                          padding: '6px',
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          boxShadow: '0 3px 0px #cbd5e1'
+                        }}>
+                          <QRCodeCanvas value={pairingUrl} size={80} bgColor="#ffffff" fgColor="#000000" />
+                        </div>
+                        <p style={{ fontSize: 'clamp(0.7rem, 1.6vh, 0.8rem)', fontWeight: '700', color: '#475569', margin: 0, lineHeight: '1.2' }}>
+                          Scan to connect phone
+                        </p>
+                      </div>
+                    ) : (
+                      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '8px', padding: '8px 0' }}>
+                        <div style={{
+                          width: '44px',
+                          height: '44px',
+                          backgroundColor: '#22c55e',
+                          borderRadius: '50%',
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          border: '3px solid #1e1b4b',
+                          boxShadow: '0 3px 0px #166534',
+                          color: '#ffffff',
+                          fontWeight: 'bold',
+                          fontSize: '1.4rem'
+                        }}>✓</div>
+                        <span style={{ fontSize: '0.85rem', fontWeight: '900', color: '#22c55e', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+                          Phone Paired
+                        </span>
+                      </div>
+                    )}
+
+                    {roomCode && (
+                      <div style={{ borderTop: '2px dotted #cbd5e1', paddingTop: '8px', width: '100%', boxSizing: 'border-box', marginBottom: '2px' }}>
+                        <span style={{ fontSize: 'clamp(0.6rem, 1.4vh, 0.65rem)', fontWeight: '800', color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+                          Room Code
+                        </span>
+                        <div style={{ fontFamily: "'Space Grotesk', sans-serif", fontSize: 'clamp(1.1rem, 2.8vh, 1.4rem)', fontWeight: '900', color: '#ef4444', marginTop: '1px', letterSpacing: '1.5px' }}>
+                          {roomCode}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+
+                  <h2 style={{ fontSize: 'clamp(1.3rem, 4vh, 1.8rem)', fontWeight: 900, color: '#1e1b4b', margin: '12px 0 4px 0', fontFamily: "'Space Grotesk', sans-serif" }}>Step 1</h2>
+                  <p style={{ fontSize: 'clamp(0.85rem, 2.2vh, 0.98rem)', color: '#475569', fontWeight: '700', margin: 0, lineHeight: '1.4', maxWidth: '280px' }}>
+                    Scan the QR code (or type the room code) to link your phone.
+                  </p>
+                </div>
+
+                {/* Step 2 Card */}
+                <div style={{
+                  display: 'flex',
+                  flexDirection: 'column',
+                  alignItems: 'center',
+                  width: 'clamp(220px, 25vw, 300px)',
+                  textAlign: 'center'
+                }}>
+                  <div style={{
+                    backgroundColor: '#ffffff',
+                    border: '4px solid #1e1b4b',
+                    boxShadow: '0 8px 0px #1e1b4b',
+                    borderRadius: '24px',
+                    padding: '8px',
+                    width: '100%',
+                    height: 'clamp(250px, 42vh, 350px)',
+                    boxSizing: 'border-box',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    overflow: 'hidden'
+                  }}>
+                    <img src="/calibration_step2.png" alt="Step 2 Position" style={{ height: '95%', width: 'auto', display: 'block', objectFit: 'contain' }} />
+                  </div>
+
+                  <h2 style={{ fontSize: 'clamp(1.3rem, 4vh, 1.8rem)', fontWeight: 900, color: '#1e1b4b', margin: '12px 0 4px 0', fontFamily: "'Space Grotesk', sans-serif" }}>Step 2</h2>
+                  <p style={{ fontSize: 'clamp(0.85rem, 2.2vh, 0.98rem)', color: '#475569', fontWeight: '700', margin: 0, lineHeight: '1.4', maxWidth: '280px' }}>
+                    Hold your phone like the picture and tap calibrate. <span style={{ color: '#64748b', fontSize: 'clamp(0.72rem, 1.8vh, 0.82rem)', display: 'block', marginTop: '2px' }}>(Do this again if the tracking ever feels weird).</span>
+                  </p>
+                </div>
+
+                {/* Step 3 Card */}
+                <div style={{
+                  display: 'flex',
+                  flexDirection: 'column',
+                  alignItems: 'center',
+                  width: 'clamp(220px, 25vw, 300px)',
+                  textAlign: 'center'
+                }}>
+                  <div style={{
+                    backgroundColor: '#ffffff',
+                    border: '4px solid #1e1b4b',
+                    boxShadow: '0 8px 0px #1e1b4b',
+                    borderRadius: '24px',
+                    padding: '8px',
+                    width: '100%',
+                    height: 'clamp(250px, 42vh, 350px)',
+                    boxSizing: 'border-box',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    overflow: 'hidden'
+                  }}>
+                    <img src="/calibration_step3.png" alt="Step 3 Grip" style={{ height: '95%', width: 'auto', display: 'block', objectFit: 'contain', filter: 'brightness(1.25)' }} />
+                  </div>
+
+                  <h2 style={{ fontSize: 'clamp(1.3rem, 4vh, 1.8rem)', fontWeight: 900, color: '#1e1b4b', margin: '12px 0 4px 0', fontFamily: "'Space Grotesk', sans-serif" }}>Step 3</h2>
+                  <p style={{ fontSize: 'clamp(0.85rem, 2.2vh, 0.98rem)', color: '#475569', fontWeight: '700', margin: 0, lineHeight: '1.4', maxWidth: '280px' }}>
+                    Grip it like a cricket bat and swing away.
+                    <span style={{ display: 'block', fontSize: 'clamp(0.68rem, 1.7vh, 0.76rem)', color: '#64748b', fontWeight: '600', marginTop: '4px', lineHeight: '1.3' }}>
+                      <strong style={{ color: '#e11d48' }}>WARNING:</strong> nicking a ball straight to slips might cause unwanted frustration. please do not launch your phone through the screen. i cannot afford to buy you a new monitor ;)
                     </span>
-                    <div style={{ fontFamily: "'Space Grotesk', sans-serif", fontSize: '1.3rem', fontWeight: '900', color: 'var(--coral)', marginTop: '4px', letterSpacing: '1.5px' }}>
-                      {roomCode}
-                    </div>
-                  </div>
-                )}
-              </div>
-
-              {/* Text Annotations under the two 3D phone models */}
-              <div style={{
-                position: 'absolute',
-                left: '36.7%',
-                transform: 'translateX(-50%)',
-                bottom: '110px',
-                width: '280px',
-                textAlign: 'center',
-                display: 'flex',
-                flexDirection: 'column',
-                alignItems: 'center',
-                pointerEvents: 'none',
-                zIndex: 100
-              }}>
-                <p style={{ color: '#1e293b', fontSize: '0.88rem', fontWeight: '800', margin: 0, textShadow: '1px 1px 0px #ffffff', lineHeight: '1.4' }}>
-                  Calibrate in this position
-                </p>
-                <p style={{ color: '#475569', fontSize: '0.78rem', fontWeight: '600', margin: '4px 0 0 0', textShadow: '1px 1px 0px #ffffff', lineHeight: '1.4' }}>
-                  Feel free to calibrate at any point during the game
-                </p>
-              </div>
-
-              <div style={{
-                position: 'absolute',
-                left: '63.3%',
-                transform: 'translateX(-50%)',
-                bottom: '110px',
-                width: '280px',
-                textAlign: 'center',
-                display: 'flex',
-                flexDirection: 'column',
-                alignItems: 'center',
-                pointerEvents: 'none',
-                zIndex: 100
-              }}>
-                <p style={{ color: '#1e293b', fontSize: '0.88rem', fontWeight: '800', margin: 0, textShadow: '1px 1px 0px #ffffff', lineHeight: '1.4' }}>
-                  If your phone in real life matches the simulated phone your phone is calibrated!
-                </p>
+                  </p>
+                </div>
               </div>
 
               {/* Bottom Actions */}
               <div style={{
-                position: 'absolute',
-                bottom: '32px',
-                left: '50%',
-                transform: 'translateX(-50%)',
-                zIndex: 100,
-                pointerEvents: 'auto'
+                display: 'flex',
+                justifyContent: 'center',
+                width: '100%',
+                zIndex: 100
               }}>
                 <button
                   onClick={onBackToMenu}
                   className="hover-btn-pulse"
                   style={{
-                    padding: '14px 36px',
+                    padding: 'clamp(8px, 2vh, 14px) clamp(24px, 5vw, 44px)',
                     fontWeight: 900,
                     textTransform: 'uppercase',
-                    border: '3.5px solid #000000',
-                    boxShadow: '4px 4px 0px #000000',
+                    border: '4px solid #1e1b4b',
+                    boxShadow: '0 6px 0px #1e1b4b',
                     backgroundColor: '#fbbf24',
                     color: '#1a2235',
-                    fontSize: '1rem',
+                    fontSize: 'clamp(0.85rem, 2.2vh, 1.05rem)',
                     fontFamily: "'Space Grotesk', sans-serif",
-                    borderRadius: '12px',
+                    borderRadius: '16px',
                     letterSpacing: '0.05em',
                     cursor: 'pointer',
                     outline: 'none',
@@ -2187,10 +2266,10 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
                 }}>
                   <div style={{
                     backgroundColor: '#ffffff',
-                    border: '4px solid #000000',
+                    border: '4px solid #1e1b4b',
                     padding: '24px',
                     textAlign: 'center',
-                    boxShadow: '6px 6px 0px #000000',
+                    boxShadow: '0 8px 0px #1e1b4b',
                     display: 'flex',
                     flexDirection: 'column',
                     alignItems: 'center',
@@ -2210,10 +2289,11 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
                       justifyContent: 'center',
                       fontWeight: 'bold',
                       fontSize: '1.25rem',
-                      border: '3px solid #000000'
+                      border: '3px solid #1e1b4b',
+                      boxShadow: '0 4px 0px #166534'
                     }}>✓</div>
-                    <h2 style={{ fontSize: '1.5rem', fontWeight: 900, textTransform: 'uppercase', margin: 0, fontFamily: "'Space Grotesk', sans-serif" }}>Calibrated!</h2>
-                    <p style={{ fontSize: '0.8rem', fontWeight: 'bold', opacity: 0.8, margin: 0 }}>Phone aligned and synced with the digital bat stance.</p>
+                    <h2 style={{ fontSize: '1.5rem', fontWeight: 900, textTransform: 'uppercase', margin: 0, fontFamily: "'Space Grotesk', sans-serif", color: '#1e1b4b' }}>Calibrated!</h2>
+                    <p style={{ fontSize: '0.8rem', fontWeight: 'bold', opacity: 0.8, margin: 0, color: '#475569' }}>Phone aligned and synced with the digital bat stance.</p>
                   </div>
                 </div>
               )}
@@ -2361,13 +2441,13 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
                 </div>
               ) : (
                 /* SINGLE PLAYER HUD */
-                <div className="flex-1 flex items-stretch border-3 border-black shadow-[4px_4px_0px_var(--ink)] overflow-hidden" style={{ height: '64px' }}>
-                  <div className="flex items-center justify-center px-4 text-white" style={{ backgroundColor: 'var(--ink)', width: '130px', minWidth: '130px', flexShrink: 0 }}>
+                <div className="flex-1 flex items-stretch border-3 border-black shadow-[4px_4px_0px_var(--ink)] overflow-hidden" style={{ height: '64px', backdropFilter: 'blur(8px)', borderRadius: '8px' }}>
+                  <div className="flex items-center justify-center px-4 text-white" style={{ backgroundColor: 'rgba(29, 27, 36, 0.75)', width: '130px', minWidth: '130px', flexShrink: 0 }}>
                     <div style={{ fontFamily: "'Baloo 2', sans-serif", fontSize: '2rem', fontWeight: 900, lineHeight: 1 }}>
                       {score}<span className="opacity-60 mx-2">/</span>{wickets}
                     </div>
                   </div>
-                  <div className="flex-1 flex flex-col justify-between py-2 px-4 text-white text-left border-l-2 border-black" style={{ backgroundColor: '#334155' }}>
+                  <div className="flex-1 flex flex-col justify-between py-2 px-4 text-white text-left border-l-2 border-black" style={{ backgroundColor: 'rgba(51, 65, 85, 0.75)' }}>
                     <div className="flex items-baseline justify-between h-[28px]">
                       <div className="text-lg font-black uppercase truncate pr-2" style={{ fontFamily: "'Baloo 2', sans-serif", lineHeight: 1 }}>
                         {playerName || 'GUEST'}
@@ -2383,7 +2463,7 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
                         ) : (
                           <div style={{ display: 'flex', gap: '4px', items: 'center' }}>
                             {runsLog.slice(-6).map((run, idx) => (
-                              <span key={idx} style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', width: '20px', height: '20px', minWidth: '20px', minHeight: '20px', borderRadius: '4px', border: '2px solid var(--ink)', backgroundColor: run === 6 ? 'var(--purple)' : run === 4 ? 'var(--sky)' : run === 'W' ? 'var(--coral)' : '#ffffff', color: run === 'W' || run === 6 ? '#ffffff' : 'var(--ink)', fontFamily: "'Baloo 2', sans-serif", fontSize: '12px', fontWeight: '800', lineHeight: 1, boxSizing: 'border-box' }}>
+                              <span key={idx} style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', width: '20px', height: '20px', minWidth: '20px', minHeight: '20px', borderRadius: '4px', border: '2px solid var(--ink)', backgroundColor: run === 6 ? 'rgba(124, 58, 237, 0.85)' : run === 4 ? 'rgba(14, 165, 233, 0.85)' : run === 'W' ? 'rgba(244, 63, 94, 0.85)' : 'rgba(255, 255, 255, 0.95)', color: run === 'W' || run === 6 ? '#ffffff' : 'var(--ink)', fontFamily: "'Baloo 2', sans-serif", fontSize: '12px', fontWeight: '800', lineHeight: 1, boxSizing: 'border-box' }}>
                                 {run}
                               </span>
                             ))}
@@ -2395,7 +2475,7 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
                       </div>
                     </div>
                   </div>
-                  <div className="flex-1 flex flex-col justify-between py-2 px-4 text-left border-l-2 border-black" style={{ backgroundColor: 'var(--cream)', color: 'var(--ink)' }}>
+                  <div className="flex-1 flex flex-col justify-between py-2 px-4 text-left border-l-2 border-black" style={{ backgroundColor: 'rgba(253, 246, 226, 0.85)', color: 'var(--ink)' }}>
                     <div className="flex items-baseline justify-between h-[28px]">
                       <div className="text-lg font-black uppercase truncate pr-2" style={{ fontFamily: "'Baloo 2', sans-serif", lineHeight: 1 }}>
                         {activeBowler.name}
@@ -2413,7 +2493,7 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
                       </div>
                     </div>
                   </div>
-                  <div className="flex flex-col justify-between py-2 px-6 text-white text-center border-l-2 border-black" style={{ backgroundColor: 'var(--purple)', minWidth: '110px' }}>
+                  <div className="flex flex-col justify-between py-2 px-6 text-white text-center border-l-2 border-black" style={{ backgroundColor: 'rgba(79, 70, 229, 0.8)', minWidth: '110px' }}>
                     <div className="flex items-baseline justify-center h-[28px]">
                       <div className="text-lg font-black leading-none" style={{ fontFamily: "'Baloo 2', sans-serif" }}>
                         {balls > 0 ? ((score / balls) * 6).toFixed(2) : '0.00'}
@@ -2423,7 +2503,7 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
                       <div className="text-[8px] font-black uppercase tracking-wider" style={{ color: 'var(--sun)' }}>RUN RATE</div>
                     </div>
                   </div>
-                  <div className="flex flex-col justify-between py-2 px-6 text-white text-center border-l-2 border-black" style={{ backgroundColor: 'var(--purple)', minWidth: '100px' }}>
+                  <div className="flex flex-col justify-between py-2 px-6 text-white text-center border-l-2 border-black" style={{ backgroundColor: 'rgba(79, 70, 229, 0.8)', minWidth: '100px' }}>
                     <div className="flex items-baseline justify-center h-[28px]">
                       <div className="text-lg font-black leading-none" style={{ fontFamily: "'Baloo 2', sans-serif" }}>{oversStr}</div>
                     </div>
@@ -2451,61 +2531,29 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
           {isGameOver && mode !== 'tutorial' && (
             <div className={wicketDetails ? "absolute inset-0 bg-slate-800/35 backdrop-grayscale flex items-center justify-start z-50 pointer-events-auto p-4 md:pl-24" : "absolute inset-0 bg-slate-950/70 backdrop-blur-sm flex items-center justify-center z-50 pointer-events-auto p-4"}>
               <div className="border-4 border-black p-8 max-w-sm w-full text-center flex flex-col gap-6 relative" style={{ borderRadius: '24px', boxShadow: '0 12px 0 var(--ink)', backgroundColor: 'var(--cream)', color: 'var(--ink)', fontFamily: "'Space Grotesk', sans-serif" }}>
-                {/* Header Row: Inline Pill and Exit Button */}
-                <div className="flex items-center justify-between w-full">
-                  <div className="w-9 h-9" style={{ flexShrink: 0 }} /> {/* Spacer to center the pill */}
-                  <div>
-                    {mode === 'chase' ? (
-                      <span className="inline-block px-3 py-1 border-2 border-black text-xs font-black uppercase tracking-widest text-white" style={{ backgroundColor: didWinChase ? 'var(--green)' : 'var(--coral)', borderRadius: '999px' }}>
-                        {didWinChase ? 'Target Achieved!' : 'Innings Over'}
-                      </span>
-                    ) : mode === 'survival' ? (
-                      <span className="inline-block px-3 py-1 border-2 border-black text-xs font-black uppercase tracking-widest text-white" style={{ backgroundColor: 'var(--coral)', borderRadius: '999px' }}>
-                        {wicketDetails?.type === 'caught' ? 'Caught Out' : 'Bowled Out'}
-                      </span>
-                    ) : (
-                      <span className="inline-block px-3 py-1 border-2 border-black text-xs font-black uppercase tracking-widest text-white" style={{ backgroundColor: 'var(--purple)', borderRadius: '999px' }}>
-                        Innings Completed
-                      </span>
-                    )}
+
+                <div className="flex flex-col gap-1">
+                  <h2 className="text-4xl font-black uppercase tracking-tight text-center leading-none" style={{ color: 'var(--coral)', fontFamily: "'Baloo 2', sans-serif" }}>
+                    {getScoreIdentity(score)}
+                  </h2>
+                  <div className="text-5xl font-black mt-2 text-center leading-none" style={{ color: 'var(--ink)', fontFamily: "'Space Grotesk', sans-serif" }}>
+                    {score}
+                    <span className="text-xl font-bold text-slate-400 ml-2" style={{ fontFamily: "'Space Grotesk', sans-serif" }}>
+                      ({balls})
+                    </span>
                   </div>
-                  <button
-                    onClick={onBackToMenu}
-                    className="scorecard-exit-btn-inline"
-                    title="Main Menu"
-                  >
-                    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round">
-                      <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
-                      <polyline points="16 17 21 12 16 7" />
-                      <line x1="21" y1="12" x2="9" y2="12" />
-                    </svg>
-                  </button>
+                  <p className="text-sm font-black text-slate-700 mt-2 uppercase tracking-wide">
+                    Can your friends beat it?
+                  </p>
                 </div>
 
-                <div>
-                  {mode === 'chase' ? (
-                    <>
-                      <h2 className="text-3xl font-black uppercase tracking-tight mt-1" style={{ color: didWinChase ? 'var(--green)' : 'var(--coral)', fontFamily: "'Baloo 2', sans-serif" }}>
-                        {didWinChase ? 'You Won!' : 'You Lost'}
-                      </h2>
-                      <p className="text-sm font-bold mt-1" style={{ color: 'var(--ink)', opacity: 0.85 }}>Chased: {score}/{wickets} (Target: {targetScore})</p>
-                    </>
-                  ) : mode === 'survival' ? (
-                    <>
-                      <h2 className="text-5xl font-black uppercase tracking-tight mt-1" style={{ color: 'var(--ink)', fontFamily: "'Baloo 2', sans-serif" }}>
-                        {score} Runs
-                      </h2>
-                      <p className="text-sm font-bold text-slate-600 mt-2">
-                        Survived {balls} {balls === 1 ? 'ball' : 'balls'}
-                      </p>
-                    </>
-                  ) : (
-                    <>
-                      <h2 className="text-3xl font-black uppercase tracking-tight mt-1" style={{ color: 'var(--ink)', fontFamily: "'Baloo 2', sans-serif" }}>Score: {score}/{wickets}</h2>
-                      <p className="text-sm font-bold mt-1" style={{ color: 'var(--ink)', opacity: 0.85 }}>Completed in {oversStr} overs</p>
-                    </>
-                  )}
-                </div>
+                <button 
+                  onClick={handleShareScore} 
+                  className="w-full py-4 neo-btn neo-btn-sky text-base font-black transition-all hover:scale-105 active:scale-95 duration-100"
+                  style={{ textShadow: '1px 1px 0px var(--ink)', boxShadow: '0 8px 0 var(--ink)' }}
+                >
+                  {shareSuccess ? 'Copied to Clipboard!' : 'Send to Group Chat 🔗'}
+                </button>
                 
                 <div className="p-4 text-left text-xs font-bold flex flex-col gap-3" style={{ backgroundColor: '#ffffff', borderRadius: '16px', border: '3px solid var(--ink)', boxShadow: '0 6px 0 var(--ink)', color: 'var(--ink)' }}>
                   <div className="flex justify-between items-center pb-0.5">
@@ -2529,24 +2577,33 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
                 </div>
 
                 <div className="flex flex-col gap-3 mt-2">
-                  {mode === 'survival' && (
+                  {mode === 'survival' ? (
                     <>
                       {leaderboardStatus === 'idle' && (
-                        <button 
-                          onClick={submitScore} 
-                          className="w-full py-3 neo-btn neo-btn-purple"
-                        >
-                          Submit Score
-                        </button>
+                        <div className="flex gap-3">
+                          <button 
+                            onClick={submitScore} 
+                            className="flex-1 py-3 neo-btn neo-btn-purple text-xs font-bold"
+                          >
+                            Submit to Leaderboard
+                          </button>
+                          <button onClick={resetGame} className="flex-1 py-3 neo-btn neo-btn-green text-xs font-bold">Play Again</button>
+                        </div>
                       )}
                       {leaderboardStatus === 'submitting' && (
-                        <div className="text-center text-xs font-bold py-2 text-slate-500">
-                          Submitting...
+                        <div className="flex flex-col gap-2">
+                          <div className="text-center text-xs font-bold py-2 text-slate-500">
+                            Submitting...
+                          </div>
+                          <button onClick={resetGame} className="w-full py-3 neo-btn neo-btn-green">Play Again</button>
                         </div>
                       )}
                       {leaderboardStatus === 'submitted' && (
-                        <div className="text-center text-xs font-bold py-2 text-emerald-600 border-2 border-emerald-500 bg-emerald-50" style={{ borderRadius: '12px' }}>
-                          Score Submitted!
+                        <div className="flex flex-col gap-2">
+                          <div className="text-center text-xs font-bold py-2 text-emerald-600 border-2 border-emerald-500 bg-emerald-50" style={{ borderRadius: '12px' }}>
+                            Score Submitted!
+                          </div>
+                          <button onClick={resetGame} className="w-full py-3 neo-btn neo-btn-green">Play Again</button>
                         </div>
                       )}
                       {leaderboardStatus === 'error' && (
@@ -2554,37 +2611,35 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
                           <div className="text-[10px] font-bold text-rose-500 text-center border-2 border-rose-500 p-2 bg-rose-50" style={{ borderRadius: '12px' }}>
                             {leaderboardError}
                           </div>
-                          <button 
-                            onClick={submitScore} 
-                            className="w-full py-3 neo-btn neo-btn-rose"
-                          >
-                            Retry Submit
-                          </button>
+                          <div className="flex gap-3">
+                            <button 
+                              onClick={submitScore} 
+                              className="flex-1 py-3 neo-btn neo-btn-rose text-xs font-bold"
+                            >
+                              Retry Submit
+                            </button>
+                            <button onClick={resetGame} className="flex-1 py-3 neo-btn neo-btn-green text-xs font-bold">Play Again</button>
+                          </div>
                         </div>
                       )}
                     </>
+                  ) : (
+                    <button onClick={resetGame} className="w-full py-3 neo-btn neo-btn-green">Play Again</button>
                   )}
+                  
                   <button 
-                    onClick={handleShareScore} 
-                    className="w-full py-3 neo-btn neo-btn-sky"
+                    onClick={() => openFeedbackModal('feature', 'scorecard')} 
+                    className="w-full py-2 neo-btn neo-btn-white text-[11px] font-bold flex items-center justify-center gap-1.5"
                   >
-                    {shareSuccess ? 'Copied to Clipboard!' : 'Share Score'}
+                    Suggest a Feature
                   </button>
-                  <button onClick={resetGame} className="w-full py-3 neo-btn neo-btn-green">Play Again</button>
-                  <div className="flex gap-2 mt-1">
-                    <button 
-                      onClick={() => openFeedbackModal('feature', 'scorecard')} 
-                      className="flex-1 py-2 neo-btn neo-btn-white text-xs font-bold flex items-center justify-center gap-1.5"
-                    >
-                      Suggest Feature
-                    </button>
-                    <button 
-                      onClick={() => openFeedbackModal('bug', 'scorecard')} 
-                      className="flex-1 py-2 neo-btn neo-btn-white text-xs font-bold flex items-center justify-center gap-1.5"
-                    >
-                      Report Bug
-                    </button>
-                  </div>
+
+                  <button
+                    onClick={onBackToMenu}
+                    className="w-full py-2 neo-btn neo-btn-white text-[11px] font-bold text-slate-500 flex items-center justify-center gap-1.5"
+                  >
+                    Exit to Main Menu
+                  </button>
                 </div>
               </div>
             </div>
@@ -2662,44 +2717,20 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
                     else if (tutorialScene === 3) setTutorialScene(5);
                     else if (tutorialScene === 5) setTutorialComplete(true);
                   }}
-                  style={{
-                    backgroundColor: 'rgba(255, 255, 255, 0.9)',
-                    border: '2px solid var(--ink)',
-                    borderRadius: '8px',
-                    padding: '8px 16px',
-                    fontWeight: '900',
-                    fontSize: '0.8rem',
-                    textTransform: 'uppercase',
-                    color: 'var(--ink)',
-                    cursor: 'pointer',
-                    boxShadow: '0 4px 0 var(--ink)',
-                    transition: 'transform 0.1s, box-shadow 0.1s'
-                  }}
+                  className="neo-btn neo-btn-white px-4 py-2 text-xs"
                 >
                   Skip
                 </button>
                 <button
                   onClick={onBackToMenu}
-                  style={{
-                    backgroundColor: 'rgba(239, 68, 68, 0.9)',
-                    border: '2px solid var(--ink)',
-                    borderRadius: '8px',
-                    padding: '8px 16px',
-                    fontWeight: '900',
-                    fontSize: '0.8rem',
-                    textTransform: 'uppercase',
-                    color: '#ffffff',
-                    cursor: 'pointer',
-                    boxShadow: '0 4px 0 var(--ink)',
-                    transition: 'transform 0.1s, box-shadow 0.1s'
-                  }}
+                  className="neo-btn neo-btn-rose px-4 py-2 text-xs"
                 >
                   Exit Tutorial
                 </button>
               </div>
 
               {/* Main Tutorial HUD Card */}
-              {!tutorialComplete && (
+              {!tutorialComplete && !hideTutorialDialog && (
                 <div style={{
                   position: 'absolute',
                   top: '50%',
@@ -2760,7 +2791,7 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
                     {tutorialScene === 1 && (tutorialAdvanceReady ? "Stance calibrated successfully!" : "Click calibrate to center your stance. (Follow calibration guide)")}
                     {tutorialScene === 2 && (tutorialAdvanceReady ? "Great shot! You successfully hit the ball." : (ballFrozenOnScreen ? "💥 SWING NOW!" : "Press pitch ball to receive the delivery. Hit it hard!"))}
                     {tutorialScene === 3 && (tutorialAdvanceReady ? "Nice job! You hit all 3 deliveries successfully." : "Practice your timing against moving deliveries.")}
-                    {tutorialScene === 5 && "You have 1 over to score as many runs as possible. Good luck!"}
+                    {tutorialScene === 5 && "You have 1 over to score as many runs as possible. Good luck! (Press Pitch Ball to play)"}
                   </p>
 
                   {/* Progress / Actions */}
@@ -3051,9 +3082,27 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
           {showSettings && (
             <div style={{ position: 'fixed', inset: 0, zIndex: 10100, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '16px', background: 'rgba(2,6,23,0.80)', backdropFilter: 'blur(4px)' }}>
               <div className="settings-modal-card w-full max-w-md flex flex-col max-h-[90vh] mx-auto my-auto">
-                <div className="settings-modal-header">
+                <div className="settings-modal-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                   <span>Game Settings</span>
-                  <button onClick={() => setShowSettings(false)} className="settings-modal-close">✕</button>
+                  <button 
+                    onClick={() => setShowSettings(false)} 
+                    className="settings-modal-close"
+                    style={{ 
+                      display: 'flex', 
+                      alignItems: 'center', 
+                      justifyContent: 'center', 
+                      border: 'none', 
+                      background: 'none', 
+                      cursor: 'pointer', 
+                      color: 'inherit',
+                      padding: 0
+                    }}
+                  >
+                    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round">
+                      <line x1="18" y1="6" x2="6" y2="18"></line>
+                      <line x1="6" y1="6" x2="18" y2="18"></line>
+                    </svg>
+                  </button>
                 </div>
                 <div className="p-3 flex flex-col overflow-y-auto" style={{ gap: '8px', minHeight: 0 }}>
                   <div className="settings-row-card">
@@ -3104,6 +3153,17 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
                       onChange={(e) => setVolume(parseFloat(e.target.value))}
                       className="w-full cursor-pointer h-1 accent-[var(--purple)] mt-2"
                     />
+                  </div>
+                  <div className="settings-row-card">
+                    <label className="flex items-center justify-between cursor-pointer select-none" style={{ margin: 0, width: '100%' }}>
+                      <span className="font-black text-xs uppercase tracking-wide" style={{ color: 'var(--ink)' }}>Show Pitching Line</span>
+                      <input
+                        type="checkbox"
+                        checked={showPreviewPath}
+                        onChange={(e) => setShowPreviewPath(e.target.checked)}
+                        className="accent-[var(--purple)] h-4 w-4 cursor-pointer"
+                      />
+                    </label>
                   </div>
                   {roomCode && (
                     <div className="settings-row-card" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '8px', padding: '12px', border: '2.5px dashed var(--ink)', borderRadius: '12px', backgroundColor: 'var(--cream)', color: 'var(--ink)', boxSizing: 'border-box' }}>
@@ -3176,10 +3236,19 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
                   </h3>
                   <button 
                     onClick={() => setShowFeedbackModal(null)}
-                    className="w-8 h-8 rounded-full border-2 border-black flex items-center justify-center font-black hover:bg-slate-100 transition active:translate-y-0.5"
-                    style={{ boxShadow: '2px 2px 0 var(--ink)' }}
+                    className="w-8 h-8 rounded-full border-3 border-black flex items-center justify-center font-black hover:bg-slate-100 transition active:translate-y-0.5"
+                    style={{ 
+                      boxShadow: '0 4px 0 var(--ink)', 
+                      backgroundColor: '#ffffff',
+                      color: 'var(--ink)',
+                      cursor: 'pointer',
+                      fontFamily: "'Space Grotesk', sans-serif" 
+                    }}
                   >
-                    ✕
+                    <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round">
+                      <line x1="18" y1="6" x2="6" y2="18"></line>
+                      <line x1="6" y1="6" x2="18" y2="18"></line>
+                    </svg>
                   </button>
                 </div>
 
@@ -3232,8 +3301,7 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
                       <button
                         type="button"
                         onClick={() => setShowFeedbackModal(null)}
-                        className="px-4 py-2 border-3 border-black font-black text-sm uppercase tracking-wider bg-white hover:bg-slate-100 transition active:translate-y-0.5"
-                        style={{ borderRadius: '12px', boxShadow: '4px 4px 0 var(--ink)', color: 'var(--ink)' }}
+                        className="px-4 py-2 neo-btn neo-btn-white font-black text-sm uppercase tracking-wider disabled:opacity-50"
                         disabled={feedbackStatus === 'submitting'}
                       >
                         Cancel

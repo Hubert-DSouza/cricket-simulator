@@ -21,6 +21,28 @@ function ControllerScreen({ initialRoomCode }) {
   const sensorDataRef = useRef({ alpha: 0, beta: 0, gamma: 0, acceleration: { x: 0, y: 0, z: 0 } });
   const animFrameRef = useRef(null);
 
+  const [isAutoMode, setIsAutoMode] = useState(false);
+  const [autoCountdown, setAutoCountdown] = useState(null);
+  const isAutoModeRef = useRef(false);
+  const autoTimerRef = useRef(null);
+  // Guards against triggering a bowl while one is already in flight
+  const isBowlingActiveRef = useRef(false);
+  // Guards against starting a new countdown while one is already running
+  const autoCountdownRunningRef = useRef(false);
+
+  useEffect(() => {
+    isAutoModeRef.current = isAutoMode;
+    if (!isAutoMode) {
+      if (autoTimerRef.current) {
+        clearInterval(autoTimerRef.current);
+        autoTimerRef.current = null;
+      }
+      autoCountdownRunningRef.current = false;
+      isBowlingActiveRef.current = false;
+      setAutoCountdown(null);
+    }
+  }, [isAutoMode]);
+
   const [transportMode, setTransportMode] = useState('webrtc');
   const transportModeRef = useRef('webrtc');
   useEffect(() => {
@@ -42,6 +64,45 @@ function ControllerScreen({ initialRoomCode }) {
     roleRef.current = role;
   }, [role]);
 
+  const startAutoCountdown = () => {
+    // Don't start a new countdown if one is already running
+    if (autoCountdownRunningRef.current) return;
+    // Don't start if a bowl was just triggered and hasn't been ack'd yet
+    if (isBowlingActiveRef.current) return;
+
+    if (autoTimerRef.current) clearInterval(autoTimerRef.current);
+    autoCountdownRunningRef.current = true;
+    setAutoCountdown(3);
+
+    // Immediately signal the desktop to start the bowler run-up animation
+    // so it runs in sync with the 3-2-1 countdown on screen
+    if (isAutoModeRef.current && socketRef.current && socketRef.current.connected) {
+      socketRef.current.emit('start-runup');
+    }
+
+    let current = 3;
+    autoTimerRef.current = setInterval(() => {
+      current -= 1;
+      if (current <= 0) {
+        clearInterval(autoTimerRef.current);
+        autoTimerRef.current = null;
+        autoCountdownRunningRef.current = false;
+        setAutoCountdown(null);
+        // Final safety check — still in auto mode and socket is connected
+        if (isAutoModeRef.current && socketRef.current && socketRef.current.connected) {
+          isBowlingActiveRef.current = true;
+          socketRef.current.emit('trigger-bowl');
+          // Safety timeout: if no bowl-accepted arrives within 4s, clear the active flag
+          setTimeout(() => {
+            isBowlingActiveRef.current = false;
+          }, 4000);
+        }
+      } else {
+        setAutoCountdown(current);
+      }
+    }, 1000);
+  };
+
   const pairedDesktopIpRef = useRef(null);
 
   const peerConnectionRef = useRef(null);
@@ -57,6 +118,15 @@ function ControllerScreen({ initialRoomCode }) {
     if (socketRef.current) {
       socketRef.current.disconnect();
     }
+
+    // Clear any stale auto-bowl state from previous connection
+    if (autoTimerRef.current) {
+      clearInterval(autoTimerRef.current);
+      autoTimerRef.current = null;
+    }
+    autoCountdownRunningRef.current = false;
+    isBowlingActiveRef.current = false;
+    setAutoCountdown(null);
 
     const backendUrl = import.meta.env.VITE_BACKEND_URL || window.location.origin;
     const socket = io(backendUrl, {
@@ -267,6 +337,21 @@ function ControllerScreen({ initialRoomCode }) {
       }
     });
 
+    socket.on('next-ball-ready', (data) => {
+      console.log('Mobile controller received next-ball-ready event:', data);
+      // Clear bowling active flag — the previous ball has fully settled
+      isBowlingActiveRef.current = false;
+      if (isAutoModeRef.current) {
+        startAutoCountdown();
+      }
+    });
+
+    // Desktop acknowledged the bowl — ball is now in flight
+    socket.on('bowl-accepted', () => {
+      console.log('Bowl accepted by desktop — ball in flight');
+      // isBowlingActiveRef stays true until next-ball-ready arrives
+    });
+
     socket.on('error-msg', (msg) => {
       setStatus('error');
       setErrorMsg(msg);
@@ -469,6 +554,9 @@ function ControllerScreen({ initialRoomCode }) {
       <div className="flex-1 flex flex-col justify-center gap-8 py-4">
         {status !== 'connected' ? (
           <div className="p-6 flex flex-col gap-4 bg-white border-3 border-black shadow-[6px_6px_0px_rgba(45,36,64,1)]">
+            <p className="text-xs font-bold leading-relaxed text-slate-500 mb-2">
+              If you are seeing this, you are probably on your phone. Which means you can't play the game directly on this screen. But no worries hehe open this site on your laptop or computer right now, and use this phone to scan the QR code that pops up. Go on, flip your laptop open, it’s worth it.
+            </p>
             <h2 className="text-lg font-black text-center" style={{ fontFamily: "'Baloo 2', sans-serif", color: 'var(--ink)', margin: 0 }}>
               PAIR WITH GAME
             </h2>
@@ -540,17 +628,59 @@ function ControllerScreen({ initialRoomCode }) {
 
 
 
+            {/* Auto Mode Toggle Button */}
+            <button
+              onClick={() => setIsAutoMode(prev => !prev)}
+              className="w-full py-4 text-base font-black uppercase transition-all duration-100 flex items-center justify-center gap-2"
+              style={{
+                backgroundColor: isAutoMode ? 'var(--green)' : '#ffffff',
+                color: isAutoMode ? '#ffffff' : 'var(--ink)',
+                border: '3px solid var(--ink)',
+                borderRadius: '16px',
+                boxShadow: '0 6px 0 var(--ink)',
+                cursor: 'pointer',
+                fontFamily: "'Space Grotesk', sans-serif"
+              }}
+              onMouseEnter={(e) => {
+                e.currentTarget.style.transform = 'translateY(-2px)';
+                e.currentTarget.style.boxShadow = '0 8px 0 var(--ink)';
+              }}
+              onMouseLeave={(e) => {
+                e.currentTarget.style.transform = 'none';
+                e.currentTarget.style.boxShadow = '0 6px 0 var(--ink)';
+              }}
+            >
+              <span className="w-2.5 h-2.5 rounded-full animate-ping" style={{ backgroundColor: isAutoMode ? '#ffffff' : 'var(--green)', display: 'inline-block' }}></span>
+              {isAutoMode ? 'Auto Pitch: ON' : 'Auto Pitch: OFF'}
+            </button>
+
             {/* Big Pitch Ball Button (Squarish, occupying top half of space) */}
             <button
               onClick={() => {
+                if (isAutoMode) return;
                 if (socketRef.current && socketRef.current.connected) {
                   socketRef.current.emit('trigger-bowl');
                 }
               }}
+              disabled={isAutoMode}
               className="pitch-ball-giant-btn"
+              style={{
+                backgroundColor: isAutoMode ? '#cbd5e1' : 'var(--coral)',
+                color: isAutoMode ? '#64748b' : '#fff',
+                cursor: isAutoMode ? 'not-allowed' : 'pointer',
+                opacity: isAutoMode ? 0.85 : 1,
+                boxShadow: isAutoMode ? '0 4px 0 var(--ink)' : '0 8px 0 var(--ink)',
+                transform: isAutoMode ? 'none' : undefined,
+                textShadow: isAutoMode ? 'none' : '1.5px 1.5px 0px var(--ink)',
+                pointerEvents: isAutoMode ? 'none' : 'auto'
+              }}
             >
               <Play className="w-10 h-10 fill-current" />
-              <span className="font-black text-2xl uppercase tracking-widest" style={{ fontFamily: "'Baloo 2', sans-serif" }}>PITCH BALL</span>
+              <span className="font-black text-2xl uppercase tracking-widest" style={{ fontFamily: "'Baloo 2', sans-serif" }}>
+                {isAutoMode 
+                  ? (autoCountdown !== null ? `PITCHING IN ${autoCountdown}...` : 'AUTO PITCHING') 
+                  : 'PITCH BALL'}
+              </span>
             </button>
 
             {/* Adjust View Panel */}

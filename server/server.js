@@ -689,11 +689,34 @@ io.on('connection', (socket) => {
             room.duelBallReady = { playerA: false, playerB: false };
             console.log(`[BOWL-READY] Both ready in room ${roomCode} — bowling!`);
             io.to(roomCode).emit('desktop-bowl');
+            // Acknowledge both mobile clients that the bowl was accepted
+            if (room.players.playerA.mobileSocketId) io.to(room.players.playerA.mobileSocketId).emit('bowl-accepted');
+            if (room.players.playerB.mobileSocketId) io.to(room.players.playerB.mobileSocketId).emit('bowl-accepted');
           }
         } else {
           if (socket.id === room.players.playerA.mobileSocketId && room.players.playerA.socketId) {
             io.to(room.players.playerA.socketId).emit('desktop-bowl');
+            // Acknowledge the mobile client that the bowl was received
+            socket.emit('bowl-accepted');
           }
+        }
+      }
+    }
+  });
+
+  // Relay bowler run-up start signal from Mobile to Desktop
+  // This lets the desktop begin the bowler animation in sync with the mobile countdown
+  socket.on('start-runup', () => {
+    const roomsJoined = Array.from(socket.rooms);
+    const roomCode = roomsJoined.find(r => r !== socket.id && rooms[r]);
+    if (roomCode) {
+      const room = rooms[roomCode];
+      if (room) {
+        let desktopId = null;
+        if (socket.id === room.players.playerA.mobileSocketId) desktopId = room.players.playerA.socketId;
+        else if (socket.id === room.players.playerB.mobileSocketId) desktopId = room.players.playerB.socketId;
+        if (desktopId) {
+          io.to(desktopId).emit('desktop-startrunup');
         }
       }
     }
@@ -791,6 +814,23 @@ io.on('connection', (socket) => {
       }
     } else {
       console.warn(`  Warning: Socket ${socket.id} sent webrtc-signal but is not associated with any active room`);
+    }
+  });
+
+  // Relay next ball ready event from Desktop to Mobile
+  socket.on('next-ball-ready', (data) => {
+    const roomsJoined = Array.from(socket.rooms);
+    const roomCode = roomsJoined.find(r => r !== socket.id && rooms[r]);
+    if (roomCode) {
+      const room = rooms[roomCode];
+      if (room) {
+        let mobileId = null;
+        if (socket.id === room.players.playerA.socketId) mobileId = room.players.playerA.mobileSocketId;
+        if (socket.id === room.players.playerB.socketId) mobileId = room.players.playerB.mobileSocketId;
+        if (mobileId) {
+          io.to(mobileId).emit('next-ball-ready', data);
+        }
+      }
     }
   });
 
@@ -945,6 +985,12 @@ app.get('/health', (req, res) => {
 
 // Serve React client app static build files in production
 if (isProd) {
+  app.get('/', (req, res) => {
+    res.redirect('/cricket.html');
+  });
+  app.get('/sports', (req, res) => {
+    res.sendFile(path.join(__dirname, '../client/dist/sports.html'));
+  });
   app.use(express.static(path.join(__dirname, '../client/dist')));
   app.get('*', (req, res) => {
     res.sendFile(path.join(__dirname, '../client/dist/index.html'));

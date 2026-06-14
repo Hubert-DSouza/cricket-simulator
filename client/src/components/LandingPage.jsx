@@ -4,6 +4,7 @@ import * as THREE from 'three';
 
 function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected }) {
   const [copied, setCopied] = useState(false);
+  const [showPrivacy, setShowPrivacy] = useState(false);
   const canvasRef = useRef(null);
 
   useEffect(() => {
@@ -611,6 +612,13 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected }) {
         </a>
         <a href="/" className="nav-link nl-cricket">Home</a>
         <a href="#faq" className="nav-link nl-cricket">FAQ</a>
+        <a 
+          href="#privacy" 
+          onClick={(e) => { e.preventDefault(); setShowPrivacy(true); }} 
+          className="nav-link nl-cricket"
+        >
+          Privacy
+        </a>
         <a href="https://discord.gg/fZQCWJB" target="_blank" rel="noreferrer" className="nav-link nl-cricket">Discord</a>
       </nav>
 
@@ -619,80 +627,23 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected }) {
         
         {/* Left Column: Spacious Info Box */}
         <div className="menu-sidebar" style={{ flex: 1 }}>
-          <div className="pairing-card-left p-8 flex flex-col gap-6" style={{ height: '100%', justifyContent: 'space-evenly' }}>
-            <h2 style={{ fontSize: '2rem', color: 'var(--ink)', margin: 0 }}>
-              Your phone is the bat. Open and swing!
+          <div className="pairing-card-left p-8 flex flex-col gap-6" style={{ height: '100%', justifyContent: 'center' }}>
+            <h2 style={{ fontSize: '2rem', color: 'var(--ink)', margin: 0, lineHeight: '1.3' }}>
+              i built a cricket game where your phone is the bat
             </h2>
 
-            {/* Step 1 */}
-            <div className="flex flex-col gap-2">
-              <div className="flex items-center gap-4">
-                <div className="pairing-step-num" style={{ backgroundColor: 'var(--purple)' }}>1</div>
-                <h3 style={{ fontSize: '1.25rem', color: 'var(--ink)', margin: 0 }}>
-                  CONNECT YOUR PHONE
-                </h3>
-              </div>
-              <div style={{ paddingLeft: '3.75rem' }}>
-                <p className="text-sm font-semibold leading-relaxed m-0" style={{ color: '#475569' }}>
-                  Scan the QR code with your phone. (No app install needed, it runs completely in the browser)
-                </p>
-              </div>
+            <div className="flex flex-col gap-4">
+              <p className="text-sm font-semibold leading-relaxed m-0" style={{ color: '#475569' }}>
+                you can now play cricket in your bedroom! (i dont like touching grass). All you have to do is.... stand up (bare minimum).
+              </p>
+              <p className="text-sm font-semibold leading-relaxed m-0" style={{ color: '#475569' }}>
+                and once you scan the QR code et voila! your phone is now the bat! nothing to install or anything and runs in the browser itself. once it links up just stand like a few steps back and take a swing.
+              </p>
             </div>
 
-            {/* Step 2 */}
-            <div className="flex flex-col gap-2">
-              <div className="flex items-center gap-4">
-                <div className="pairing-step-num" style={{ backgroundColor: 'var(--coral)' }}>2</div>
-                <h3 style={{ fontSize: '1.25rem', color: 'var(--ink)', margin: 0 }}>
-                  CALIBRATE & SWING
-                </h3>
-              </div>
-              <div style={{ paddingLeft: '3.75rem' }}>
-                <p className="text-sm font-semibold leading-relaxed m-0" style={{ color: '#475569' }}>
-                  Once connected, hold your phone like a bat handle and swing at the deliveries!
-                </p>
-              </div>
-            </div>
-
-
-            <button
-              id="play-now-btn"
-              onClick={onPlayNow}
-              style={{
-                width: '100%',
-                fontFamily: "'Baloo 2', sans-serif",
-                fontWeight: '800',
-                fontSize: '1.25rem',
-                textTransform: 'uppercase',
-                letterSpacing: '0.05em',
-                backgroundColor: 'var(--coral)',
-                color: 'var(--ink)',
-                border: '3px solid var(--ink)',
-                borderRadius: '999px',
-                padding: '14px 28px',
-                boxShadow: '0 6px 0 var(--ink)',
-                cursor: 'pointer',
-                transition: 'transform 0.15s, box-shadow 0.15s',
-              }}
-              onMouseEnter={(e) => {
-                e.currentTarget.style.transform = 'translateY(-3px)';
-                e.currentTarget.style.boxShadow = '0 9px 0 var(--ink)';
-              }}
-              onMouseLeave={(e) => {
-                e.currentTarget.style.transform = 'none';
-                e.currentTarget.style.boxShadow = '0 6px 0 var(--ink)';
-              }}
-              onMouseDown={(e) => {
-                e.currentTarget.style.transform = 'translateY(3px)';
-                e.currentTarget.style.boxShadow = '0 2px 0 var(--ink)';
-              }}
-              onMouseUp={(e) => {
-                e.currentTarget.style.transform = 'translateY(-3px)';
-                e.currentTarget.style.boxShadow = '0 9px 0 var(--ink)';
-              }}
-            >
-              Play Now
-            </button>
+            <p className="text-xs font-semibold leading-relaxed m-0" style={{ color: '#64748b' }}>
+              oh and also please don't accidentally throw your phone. hold onto it tight or something. play safe ;)
+            </p>
           </div>
         </div>
 
@@ -702,7 +653,7 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected }) {
             
             <div className="text-center w-full">
               <h2 style={{ color: 'var(--ink)', fontSize: '1.5rem', margin: 0 }}>
-                SCAN TO PAIR
+                pls scan this (to pair your phone)
               </h2>
               <div className="font-mono font-bold mt-1 uppercase tracking-widest" style={{ color: 'var(--coral)', fontSize: '1.1rem' }}>
                 SESSION ID: {roomCode || '77-BETA-PRIME'}
@@ -765,7 +716,10 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected }) {
               </button>
             </div>
 
-            <div className="text-center mt-2">
+            <div className="text-center mt-2 flex flex-col gap-1 items-center">
+              <span className="text-xs font-semibold" style={{ color: '#64748b' }}>
+                still a work in progress :)
+              </span>
               <span className="text-xs italic font-semibold" style={{ color: '#64748b' }}>
                 Hit a bug? Let me know on <a href="https://discord.gg/fZQCWJB" target="_blank" rel="noreferrer" className="underline font-bold" style={{ color: 'var(--ink)' }}>Discord</a>
               </span>
@@ -789,7 +743,7 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected }) {
             <div className="bg-white border-2 border-black p-5 rounded-xl shadow-[4px_4px_0px_#2d2440] flex flex-col justify-between">
               <div>
                 <h3 style={{ fontSize: '1.15rem', color: 'var(--purple)', marginBottom: '0.5rem' }}>Do I need VR or a special controller?</h3>
-                <p className="text-xs font-bold leading-relaxed" style={{ color: '#475569' }}>
+                <p className="text-sm font-bold leading-relaxed" style={{ color: '#475569' }}>
                   No. Just the phone in your hand and the computer screen in front of you.
                 </p>
               </div>
@@ -799,7 +753,7 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected }) {
             <div className="bg-white border-2 border-black p-5 rounded-xl shadow-[4px_4px_0px_#2d2440] flex flex-col justify-between">
               <div>
                 <h3 style={{ fontSize: '1.15rem', color: 'var(--purple)', marginBottom: '0.5rem' }}>Do I need to install an app or make an account?</h3>
-                <p className="text-xs font-bold leading-relaxed" style={{ color: '#475569' }}>
+                <p className="text-sm font-bold leading-relaxed" style={{ color: '#475569' }}>
                   No. You don't have to download anything or sign up. It runs completely inside your phone and laptop web browsers.
                 </p>
               </div>
@@ -809,7 +763,7 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected }) {
             <div className="bg-white border-2 border-black p-5 rounded-xl shadow-[4px_4px_0px_#2d2440] flex flex-col justify-between">
               <div>
                 <h3 style={{ fontSize: '1.15rem', color: 'var(--purple)', marginBottom: '0.5rem' }}>How does it know I'm swinging?</h3>
-                <p className="text-xs font-bold leading-relaxed" style={{ color: '#475569' }}>
+                <p className="text-sm font-bold leading-relaxed" style={{ color: '#475569' }}>
                   Your phone has built-in motion sensors. When you scan the QR code, the laptop reads those angles in real-time.
                 </p>
               </div>
@@ -818,17 +772,193 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected }) {
             {/* FAQ 4 */}
             <div className="bg-white border-2 border-black p-5 rounded-xl shadow-[4px_4px_0px_#2d2440] flex flex-col justify-between">
               <div>
-                <h3 style={{ fontSize: '1.15rem', color: 'var(--purple)', marginBottom: '0.5rem' }}>Am I going to drop my phone?</h3>
-                <p className="text-xs font-bold leading-relaxed" style={{ color: '#475569' }}>
-                  Hopefully not! Hold onto your phone tight. Stand a few steps back from your screen so you have room to swing.
+                <h3 style={{ fontSize: '1.15rem', color: 'var(--purple)', marginBottom: '0.5rem' }}>Do I need to allow sensor access on my phone?</h3>
+                <p className="text-sm font-bold leading-relaxed" style={{ color: '#475569' }}>
+                  Yes. Your browser will ask for permission to access your phone's motion and orientation sensors. This is completely safe and is strictly required to transmit your physical movements to the game screen in real-time.
                 </p>
               </div>
             </div>
+
+            {/* FAQ 5 */}
+            <div className="bg-white border-2 border-black p-5 rounded-xl shadow-[4px_4px_0px_#2d2440] flex flex-col justify-between">
+              <div>
+                <h3 style={{ fontSize: '1.15rem', color: 'var(--purple)', marginBottom: '0.5rem' }}>What data is being collected?</h3>
+                <p className="text-sm font-bold leading-relaxed" style={{ color: '#475569' }}>
+                  We do not collect any personal information or account data. The game only processes your real-time motion data to handle the gameplay, alongside anonymous web analytics via Microsoft Clarity and PostHog to help us track performance and find bugs. For a full breakdown, please refer to our Privacy Policy.
+                </p>
+              </div>
+            </div>
+
 
           </div>
         </div>
       </section>
 
+      {showPrivacy && (
+        <div style={{
+          position: 'fixed',
+          top: 0,
+          left: 0,
+          width: '100vw',
+          height: '100vh',
+          backgroundColor: 'rgba(250, 245, 235, 0.96)',
+          zIndex: 9999,
+          display: 'flex',
+          flexDirection: 'column',
+          alignItems: 'center',
+          justifyContent: 'center',
+          padding: '24px',
+          boxSizing: 'border-box',
+          overflowY: 'auto'
+        }}>
+          <div className="pairing-card-left" style={{
+            maxWidth: '700px',
+            width: '100%',
+            backgroundColor: '#ffffff',
+            border: '4px solid var(--ink)',
+            borderRadius: '24px',
+            padding: '32px',
+            boxShadow: '8px 8px 0px var(--ink)',
+            maxHeight: '90vh',
+            overflowY: 'auto',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: '20px',
+            position: 'relative'
+          }}>
+            <button 
+              onClick={() => setShowPrivacy(false)}
+              style={{
+                alignSelf: 'flex-start',
+                backgroundColor: 'var(--coral)',
+                color: '#ffffff',
+                border: '3px solid var(--ink)',
+                borderRadius: '999px',
+                padding: '8px 20px',
+                fontFamily: "'Space Grotesk', sans-serif",
+                fontWeight: '800',
+                fontSize: '0.9rem',
+                textTransform: 'uppercase',
+                cursor: 'pointer',
+                boxShadow: '0 4px 0 var(--ink)',
+                transition: 'transform 0.1s, box-shadow 0.1s'
+              }}
+              onMouseEnter={(e) => {
+                e.currentTarget.style.transform = 'translateY(-1px)';
+                e.currentTarget.style.boxShadow = '0 5px 0 var(--ink)';
+              }}
+              onMouseLeave={(e) => {
+                e.currentTarget.style.transform = 'none';
+                e.currentTarget.style.boxShadow = '0 4px 0 var(--ink)';
+              }}
+              onMouseDown={(e) => {
+                e.currentTarget.style.transform = 'translateY(2px)';
+                e.currentTarget.style.boxShadow = '0 2px 0 var(--ink)';
+              }}
+              onMouseUp={(e) => {
+                e.currentTarget.style.transform = 'translateY(-1px)';
+                e.currentTarget.style.boxShadow = '0 5px 0 var(--ink)';
+              }}
+            >
+              ← BACK
+            </button>
+
+            <h1 style={{ fontFamily: "'Space Grotesk', sans-serif", fontWeight: '900', fontSize: '2rem', margin: '0 0 10px 0', textTransform: 'uppercase', color: 'var(--ink)' }}>
+              PRIVACY POLICY
+            </h1>
+
+            <p style={{ fontSize: '0.8rem', color: '#64748b', fontWeight: 'bold', margin: 0 }}>
+              Last updated: 15-06-2026
+            </p>
+
+            <div style={{
+              backgroundColor: 'rgba(59, 130, 246, 0.08)',
+              border: '2px solid var(--purple)',
+              borderRadius: '12px',
+              padding: '16px',
+              fontSize: '0.85rem',
+              fontWeight: '600',
+              lineHeight: '1.5',
+              color: 'var(--ink)'
+            }}>
+              <strong>PostHog Analytics Notice:</strong> This website uses PostHog to analyze user interactions, capture gameplay telemetry (like room creation and game outcomes), and help us improve the game. By using this site, you agree to the collection and processing of aggregate data as described here and in the PostHog Privacy Policy.
+            </div>
+
+            <div style={{
+              fontSize: '0.9rem',
+              fontWeight: '600',
+              lineHeight: '1.6',
+              color: '#475569',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '16px'
+            }}>
+              <p>Welcome to <strong>Swing Sports Cricket Simulator</strong>. Here is a quick and simple breakdown of how we treat your privacy.</p>
+
+              <div>
+                <h3 style={{ color: 'var(--purple)', margin: '0 0 8px 0', fontSize: '1.1rem', fontWeight: '800' }}>1) We Do Not Sell Your Info</h3>
+                <p style={{ margin: 0 }}>First things first: we absolutely do <strong>not</strong> sell your data to anyone. Any data processing is done purely by our infrastructure partners, Supabase and PostHog, solely to keep the game running smoothly.</p>
+              </div>
+
+              <div>
+                <h3 style={{ color: 'var(--purple)', margin: '0 0 8px 0', fontSize: '1.1rem', fontWeight: '800' }}>2) What We Keep Tabs On</h3>
+                <p style={{ margin: 0 }}>While you're playing cricket in your bedroom, the game processes:</p>
+                <ul style={{ margin: '8px 0 0 20px', padding: 0 }}>
+                  <li><strong>Your Player Name:</strong> Completely optional! Enter whatever nickname or pseudonym you want for the leaderboard.</li>
+                  <li><strong>Gameplay Statistics:</strong> Runs scored, wickets taken, balls faced, boundaries hit, and your selected game settings.</li>
+                  <li><strong>Under-the-Hood Telemetry:</strong> Temporary signals to link your phone controller to your computer.</li>
+                </ul>
+              </div>
+
+              <div>
+                <h3 style={{ color: 'var(--purple)', margin: '0 0 8px 0', fontSize: '1.1rem', fontWeight: '800' }}>3) Where Does Everything Go?</h3>
+                <ul style={{ margin: '8px 0 0 20px', padding: 0 }}>
+                  <li><strong>Real-time Motion Streams:</strong> Your phone's gyroscope angles and tap inputs are processed live in-memory and relayed directly between your phone and computer. This sensor stream is <strong>never</strong> saved to a database.</li>
+                  <li><strong>The Leaderboard:</strong> When you submit a high score, your player name, runs, wickets, balls faced, and the timestamp are saved to our database.</li>
+                  <li><strong>Game Analytics:</strong> Anonymous event logs are sent to PostHog to help us spot bugs and balance the physics.</li>
+                </ul>
+              </div>
+
+              <div>
+                <h3 style={{ color: 'var(--purple)', margin: '0 0 8px 0', fontSize: '1.1rem', fontWeight: '800' }}>4) Cookies & Web Tech Stuff</h3>
+                <p style={{ margin: 0 }}>We don't use tracking cookies of our own. Our analytics and database services might use standard local storage or cookies in your browser to remember pairing states and active sessions.</p>
+              </div>
+
+              <div>
+                <h3 style={{ color: 'var(--purple)', margin: '0 0 8px 0', fontSize: '1.1rem', fontWeight: '800' }}>5) How We Detect Devices</h3>
+                <p style={{ margin: 0 }}>We check your browser's user agent locally on your device to figure out if you're loading the site on a phone (so we can show the bat controller screen) or a laptop (so we can show the main stadium game). We don't store this check on our servers.</p>
+              </div>
+
+              <div>
+                <h3 style={{ color: 'var(--purple)', margin: '0 0 8px 0', fontSize: '1.1rem', fontWeight: '800' }}>6) Why We Need This Data</h3>
+                <ul style={{ margin: '8px 0 0 20px', padding: 0 }}>
+                  <li>To host and display the public high-score leaderboard.</li>
+                  <li>To calibrate and relay your physical phone swings to the virtual cricket bat in real-time.</li>
+                  <li>To analyze general game performance, track down bugs, and improve the physics.</li>
+                </ul>
+              </div>
+
+              <div>
+                <h3 style={{ color: 'var(--purple)', margin: '0 0 8px 0', fontSize: '1.1rem', fontWeight: '800' }}>7) Your Control & Rights</h3>
+                <ul style={{ margin: '8px 0 0 20px', padding: 0 }}>
+                  <li>You can use any fake name or pseudonym when entering the leaderboard.</li>
+                  <li>If you ever want your leaderboard scores deleted, just let us know and we'll wipe them.</li>
+                </ul>
+              </div>
+
+              <div>
+                <h3 style={{ color: 'var(--purple)', margin: '0 0 8px 0', fontSize: '1.1rem', fontWeight: '800' }}>8) Data Lifespan</h3>
+                <p style={{ margin: 0 }}>Leaderboard scores remain active until we run routine database cleanups or when you request deletion.</p>
+              </div>
+
+              <div>
+                <h3 style={{ color: 'var(--purple)', margin: '0 0 8px 0', fontSize: '1.1rem', fontWeight: '800' }}>9) Hit Us Up</h3>
+                <p style={{ margin: 0 }}>Have any questions or need a score deleted? Drop us a line on our <a href="https://discord.gg/fZQCWJB" target="_blank" rel="noreferrer" className="underline font-bold" style={{ color: 'var(--ink)' }}>Discord Server</a>.</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
       </div>
     </div>
   );
