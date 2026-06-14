@@ -6,6 +6,7 @@ import { CricketGame } from '../game/CricketGame';
 import * as THREE from 'three';
 import { supabase } from '../lib/supabaseClient';
 import { soundManager } from '../utils/soundEffects';
+import { trackEvent } from '../utils/analytics';
 
 // Seeded PRNG generator using a basic hashing function and LCG-like calculation
 function seededRandom(seedStr) {
@@ -680,6 +681,7 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
        setControlMode('phone');
        setStatusMsg('Controller connected! Calibrate and swing!');
        setDiagnosticsLog('Ctrl Connected');
+       trackEvent('controller_connected', { role: controllerRole });
        
        socket.emit('change-transport', transportModeRef.current);
        socket.emit('change-direct-streaming', directStreamingRef.current);
@@ -1342,6 +1344,10 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
         
       if (isOver) return;
 
+      if (balls === 0) {
+        trackEvent('game_started', { mode });
+      }
+
       setHitSpeed('');
       
       let speedKmH = slidersRef.current.speed;
@@ -1412,6 +1418,9 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
   };
 
   const triggerBowl = () => {
+    if (currentBallIndex === 0) {
+      trackEvent('game_started', { mode: 'duel' });
+    }
     setHitSpeed('');
     
     const overIndex = Math.floor(currentBallIndex / 6);
@@ -1692,6 +1701,30 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
     (mode === 'survival' && wickets >= 1)
   );
   const didWinChase = mode === 'chase' && score >= targetScore;
+
+  // Track game completion in single player
+  useEffect(() => {
+    if (isGameOver) {
+      trackEvent('game_finished', {
+        mode,
+        score,
+        balls: balls
+      });
+    }
+  }, [isGameOver]);
+
+  // Track game completion in multiplayer duel
+  useEffect(() => {
+    if (mode === 'duel' && duelState === 'finished') {
+      trackEvent('game_finished', {
+        mode: 'duel',
+        score: role === 'host' ? duelScores.host : duelScores.guest,
+        balls: role === 'host' ? duelBallsProgress.host : duelBallsProgress.guest,
+        hostScore: duelScores.host,
+        guestScore: duelScores.guest
+      });
+    }
+  }, [duelState]);
 
   // Lead calculation helper for duel HUD
   const getLeadText = () => {

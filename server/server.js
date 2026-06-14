@@ -6,6 +6,12 @@ const cors = require('cors');
 const os = require('os');
 const selfsigned = require('selfsigned');
 const path = require('path');
+const { PostHog } = require('posthog-node');
+
+const posthog = new PostHog(process.env.POSTHOG_API_KEY, {
+  host: process.env.POSTHOG_HOST,
+  enableExceptionAutocapture: true,
+});
 
 const isProd = process.env.NODE_ENV === 'production';
 const PORT = process.env.PORT || 3001;
@@ -116,6 +122,10 @@ const rooms = {};
 
 io.on('connection', (socket) => {
   console.log(`Socket connected: ${socket.id}`);
+  posthog.identify({
+    distinctId: socket.id,
+    properties: { $set: { connected_at: new Date().toISOString() } },
+  });
 
   // Create room (Desktop Host)
   socket.on('create-room', () => {
@@ -169,6 +179,11 @@ io.on('connection', (socket) => {
 
     socket.join(roomCode);
     socket.emit('room-created', { roomCode, localIp: LOCAL_IP, port: PORT });
+    posthog.capture({
+      distinctId: socket.id,
+      event: 'room_created',
+      properties: { room_code: roomCode, match_length: rooms[roomCode].matchLength },
+    });
     console.log(`Room created: ${roomCode} by desktop ${socket.id}`);
   });
 
@@ -183,7 +198,12 @@ io.on('connection', (socket) => {
       room.type = 'duel';
       socket.join(roomCode);
       socket.emit('joined-desktop-successfully', { matchLength: room.matchLength });
-      
+      posthog.capture({
+        distinctId: socket.id,
+        event: 'room_joined_desktop',
+        properties: { room_code: roomCode },
+      });
+
       const pAId = room.players.playerA.socketId;
       if (pAId) {
         io.to(pAId).emit('guest-desktop-connected', { guestSocketId: socket.id });
@@ -285,7 +305,12 @@ io.on('connection', (socket) => {
 
       socket.emit('joined-successfully', { desktopIp });
       socket.emit('role-changed', { role: finalRole, roomCode, desktopIp });
-      
+      posthog.capture({
+        distinctId: socket.id,
+        event: 'mobile_controller_connected',
+        properties: { room_code: roomCode, role: finalRole },
+      });
+
       // Notify desktops
       const desktops = [room.players.playerA.socketId, room.players.playerB.socketId].filter(Boolean);
       desktops.forEach(dId => {
@@ -333,6 +358,11 @@ io.on('connection', (socket) => {
         room.matchLength = matchLength;
         room.matchSeed = Math.random().toString(36).substr(2, 9).toUpperCase();
         io.to(roomCode).emit('duel-initialized', { matchLength, matchSeed: room.matchSeed });
+        posthog.capture({
+          distinctId: socket.id,
+          event: 'duel_initialized',
+          properties: { room_code: roomCode, match_length: matchLength },
+        });
         console.log(`Duel initialized in room ${roomCode}: ${matchLength} balls, seed: ${room.matchSeed}`);
       }
     }
@@ -380,6 +410,15 @@ io.on('connection', (socket) => {
             deliverySeed,
             startTimestamp,
             currentBall: room.currentBall
+          });
+          posthog.capture({
+            distinctId: room.players.playerA.socketId,
+            event: 'duel_started',
+            properties: {
+              room_code: roomCode,
+              match_length: room.matchLength,
+              player_b_socket_id: room.players.playerB.socketId,
+            },
           });
           console.log(`Duel starting in room ${roomCode} with deliverySeed ${deliverySeed}`);
         }
@@ -466,6 +505,18 @@ io.on('connection', (socket) => {
           balls,
           lastOutcome: { role: finalRole, runs, outcomeMsg }
         });
+        posthog.capture({
+          distinctId: room.players[finalRole].socketId || socket.id,
+          event: 'ball_outcome',
+          properties: {
+            room_code: roomCode,
+            role: finalRole,
+            runs,
+            is_wicket: (wicketsCount || 0) > 0,
+            ball_index: ballIndex,
+            outcome_message: outcomeMsg,
+          },
+        });
       }
     }
   });
@@ -544,6 +595,11 @@ io.on('connection', (socket) => {
         room.outcomes = { host: [], guest: [] };
 
         io.to(roomCode).emit('duel-reset', { matchSeed: room.matchSeed });
+        posthog.capture({
+          distinctId: socket.id,
+          event: 'rematch_requested',
+          properties: { room_code: roomCode },
+        });
         console.log(`Duel reset/rematch requested in room ${roomCode}`);
       }
     }
@@ -894,6 +950,20 @@ if (isProd) {
     res.sendFile(path.join(__dirname, '../client/dist/index.html'));
   });
 }
+
+process.on('uncaughtException', (err) => {
+  posthog.captureException(err);
+});
+
+process.on('SIGINT', async () => {
+  await posthog.shutdown();
+  process.exit(0);
+});
+
+process.on('SIGTERM', async () => {
+  await posthog.shutdown();
+  process.exit(0);
+});
 
 server.listen(PORT, '0.0.0.0', () => {
   const protocol = isProd ? 'http' : 'https';

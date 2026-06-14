@@ -4,6 +4,7 @@ import GameScreen from './components/GameScreen';
 import ControllerScreen from './components/ControllerScreen';
 import LandingPage from './components/LandingPage';
 import MainMenu from './components/MainMenu';
+import { trackScreen, identifyUser, trackEvent } from './utils/analytics';
 
 function App() {
   const [isMobile, setIsMobile] = useState(false);
@@ -24,6 +25,16 @@ function App() {
   useEffect(() => {
     console.log('roomCode state:', roomCode);
   }, [roomCode]);
+
+  useEffect(() => {
+    trackScreen(isMobile ? 'controller' : view);
+  }, [view, isMobile]);
+
+  useEffect(() => {
+    if (playerName && playerName !== 'GUEST') {
+      identifyUser(playerName, { name: playerName });
+    }
+  }, [playerName]);
 
   useEffect(() => {
     // Detect mobile device
@@ -71,6 +82,7 @@ function App() {
       console.log('ROOM CREATED', roomCode, localIp);
       setRoomCode(roomCode);
       setLocalIp(localIp);
+      trackEvent('room_created', { roomCode });
     });
 
     newSocket.on('joined-desktop-successfully', ({ matchLength }) => {
@@ -81,6 +93,7 @@ function App() {
 
     newSocket.on('controller-connected', ({ role }) => {
       setControllerConnected(true);
+      trackEvent('controller_connected', { role });
       if (viewRef.current === 'landing') {
         setView('menu'); // Auto-transition to main menu view ONLY on initial pairing!
       }
