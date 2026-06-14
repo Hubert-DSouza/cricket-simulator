@@ -611,7 +611,7 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected }) {
         </a>
         <a href="/" className="nav-link nl-cricket">Home</a>
         <a href="#faq" className="nav-link nl-cricket">FAQ</a>
-        <a href="https://discord.gg" target="_blank" rel="noreferrer" className="nav-link nl-cricket">Discord</a>
+        <a href="https://discord.gg/fZQCWJB" target="_blank" rel="noreferrer" className="nav-link nl-cricket">Discord</a>
       </nav>
 
       {/* MAIN HERO CONTENT */}
@@ -767,7 +767,7 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected }) {
 
             <div className="text-center mt-2">
               <span className="text-xs italic font-semibold" style={{ color: '#64748b' }}>
-                Hit a bug? Let me know on <a href="https://discord.gg" target="_blank" rel="noreferrer" className="underline font-bold" style={{ color: 'var(--ink)' }}>Discord</a>
+                Hit a bug? Let me know on <a href="https://discord.gg/fZQCWJB" target="_blank" rel="noreferrer" className="underline font-bold" style={{ color: 'var(--ink)' }}>Discord</a>
               </span>
             </div>
           </div>
