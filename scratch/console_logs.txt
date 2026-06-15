@@ -1,0 +1,59 @@
+﻿
+=== client/src\App.jsx ===
+  L74: console.error('Error submitting feedback:', err);
+  L164: console.log('ROOM CREATED', roomCode, localIp);
+
+=== client/src\components\ControllerScreen.jsx ===
+  L248: console.error('Mobile failed to handle data channel msg:', err);
+  L280: console.error('Failed to add queued candidate:', candErr);
+  L309: console.error('Error in WebRTC signaling on mobile:', err);
+  L471: console.error('Error requesting sensors:', err);
+  L496: console.error('Failed to send sensor packet over WebRTC DataChannel:', err);
+
+=== client/src\components\DebugOverlay.jsx ===
+  L114: console.error('Failed to copy diagnostics text:', err);
+
+=== client/src\components\GameScreen.jsx ===
+  L252: console.log('Error sharing via Web Share API:', err);
+  L267: console.error('Failed to copy text: ', err);
+  L327: console.error('Error submitting score:', err);
+  L616: console.error('Error parsing WebRTC data channel packet:', err);
+  L667: console.error('Failed to create WebRTC offer:', err);
+  L740: console.error('Failed to add queued candidate:', candErr);
+  L754: console.error('Error handling remote WebRTC signal:', err);
+
+=== client/src\components\LandingPage.jsx ===
+  L544: console.error('Failed to copy text: ', err);
+  L569: console.error('Fallback copy was unsuccessful');
+  L572: console.error('Fallback: Oops, unable to copy', err);
+
+=== client/src\components\MainMenu.jsx ===
+  L35: console.error('Error fetching leaderboard:', err);
+
+=== client/src\game\CricketGame.js ===
+  L2150: console.warn(e);
+
+=== client/src\utils\analytics.js ===
+  L11: console.error('Error tracking PostHog event:', error);
+  L14: console.debug(`[PostHog Mock] Track Event: ${eventName}`, properties);
+  L27: console.error('Error tracking PostHog pageview:', error);
+  L30: console.debug(`[PostHog Mock] Track Screen: ${screenName}`, properties);
+  L39: console.error('Error identifying PostHog user:', error);
+  L42: console.debug(`[PostHog Mock] Identify User: ${distinctId}`, userProperties);
+
+=== client/src\utils\logger.js ===
+  L80: console.log(msg, ...args);
+  L114: console.error('Error tracking critical log in PostHog:', err);
+  L132: console.log(`[CLIENT-LOG:${type}]`, data);
+
+=== client/src\utils\soundEffects.js ===
+  L67: console.warn('SoundManager: Failed to set up Web Audio graph for crowd noise, falling back to simple controls.', e);
+  L81: audio.play().catch(e => console.warn(`SoundManager: play failed for ${name}`, e));
+  L86: clone.play().catch(e => console.warn(`SoundManager: play clone failed for ${name}`, e));
+  L89: console.warn(`SoundManager: play exception for ${name}`, e);
+  L145: this.crowdAudio.play().catch(e => console.warn('SoundManager: playCrowd failed', e));
+  L147: console.warn('SoundManager: playCrowd exception', e);
+  L220: console.warn('SoundManager: cheer fade out failed', e);
+  L226: console.warn('SoundManager: Web Audio cheer failed, falling back to volume', e);
+  L257: console.warn('SoundManager: Fallback cheer failed', e);
+  L283: console.warn('SoundManager: stopCrowd failed', e);

@@ -107,6 +107,24 @@ function App() {
       log('page_loaded', { isMobile: isMob });
     };
 
+    // Run once on mount to determine device type and fire analytics
+    const mobileRegex = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i;
+    const uaMobile = mobileRegex.test(navigator.userAgent);
+    const widthMobile = window.innerWidth < 768;
+    const isMob = uaMobile || widthMobile;
+
+    if (!isMob) {
+      // Fire once-only PostHog event for desktop sessions
+      trackEvent('desktop_session_start', {
+        screen_width: window.screen.width,
+        screen_height: window.screen.height,
+        viewport_width: window.innerWidth,
+        viewport_height: window.innerHeight,
+        user_agent: navigator.userAgent,
+        url: window.location.href,
+      });
+    }
+
     checkDevice();
     window.addEventListener('resize', checkDevice);
 
@@ -143,7 +161,7 @@ function App() {
     });
 
     newSocket.on('room-created', ({ roomCode, localIp }) => {
-      console.log('ROOM CREATED', roomCode, localIp);
+      debugLog('ROOM CREATED', roomCode, localIp);
       setRoomCode(roomCode);
       setLocalIp(localIp);
       trackEvent('room_created', { roomCode });
