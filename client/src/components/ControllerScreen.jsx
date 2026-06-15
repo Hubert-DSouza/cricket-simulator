@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { io } from 'socket.io-client';
 import { Smartphone, RefreshCw, Compass, ShieldAlert, Wifi, WifiOff, Play, ChevronLeft, ChevronRight } from 'lucide-react';
+import { log, setSocketForLogging, updateDebugState } from '../utils/logger';
 
 
 
@@ -20,6 +21,7 @@ function ControllerScreen({ initialRoomCode }) {
   const socketRef = useRef(null);
   const sensorDataRef = useRef({ alpha: 0, beta: 0, gamma: 0, acceleration: { x: 0, y: 0, z: 0 } });
   const animFrameRef = useRef(null);
+  const hasLoggedDataSentRef = useRef(false);
 
   const [isAutoMode, setIsAutoMode] = useState(false);
   const [autoCountdown, setAutoCountdown] = useState(null);
@@ -34,14 +36,18 @@ function ControllerScreen({ initialRoomCode }) {
     isAutoModeRef.current = isAutoMode;
     if (!isAutoMode) {
       if (autoTimerRef.current) {
-        clearInterval(autoTimerRef.current);
+        clearTimeout(autoTimerRef.current);
         autoTimerRef.current = null;
       }
       autoCountdownRunningRef.current = false;
       isBowlingActiveRef.current = false;
       setAutoCountdown(null);
+    } else {
+      if (status === 'connected') {
+        startAutoCountdown();
+      }
     }
-  }, [isAutoMode]);
+  }, [isAutoMode, status]);
 
   const [transportMode, setTransportMode] = useState('webrtc');
   const transportModeRef = useRef('webrtc');
@@ -70,36 +76,26 @@ function ControllerScreen({ initialRoomCode }) {
     // Don't start if a bowl was just triggered and hasn't been ack'd yet
     if (isBowlingActiveRef.current) return;
 
-    if (autoTimerRef.current) clearInterval(autoTimerRef.current);
+    if (autoTimerRef.current) clearTimeout(autoTimerRef.current);
     autoCountdownRunningRef.current = true;
-    setAutoCountdown(3);
+    setAutoCountdown('RUNNING IN');
 
-    // Immediately signal the desktop to start the bowler run-up animation
-    // so it runs in sync with the 3-2-1 countdown on screen
+    // Immediately trigger the bowl on the desktop. The desktop will start the run-up animation
+    // and release the ball at the end of the run-up normally, without any pause at the crease.
     if (isAutoModeRef.current && socketRef.current && socketRef.current.connected) {
-      socketRef.current.emit('start-runup');
+      isBowlingActiveRef.current = true;
+      socketRef.current.emit('trigger-bowl');
+      // Safety timeout: if no bowl-accepted arrives within 4s, clear the active flag
+      setTimeout(() => {
+        isBowlingActiveRef.current = false;
+      }, 4000);
     }
 
-    let current = 3;
-    autoTimerRef.current = setInterval(() => {
-      current -= 1;
-      if (current <= 0) {
-        clearInterval(autoTimerRef.current);
-        autoTimerRef.current = null;
-        autoCountdownRunningRef.current = false;
-        setAutoCountdown(null);
-        // Final safety check — still in auto mode and socket is connected
-        if (isAutoModeRef.current && socketRef.current && socketRef.current.connected) {
-          isBowlingActiveRef.current = true;
-          socketRef.current.emit('trigger-bowl');
-          // Safety timeout: if no bowl-accepted arrives within 4s, clear the active flag
-          setTimeout(() => {
-            isBowlingActiveRef.current = false;
-          }, 4000);
-        }
-      } else {
-        setAutoCountdown(current);
-      }
+    // Keep the "RUNNING IN" status on the phone button for the duration of the run-up (1.0s)
+    autoTimerRef.current = setTimeout(() => {
+      autoTimerRef.current = null;
+      autoCountdownRunningRef.current = false;
+      setAutoCountdown(null);
     }, 1000);
   };
 
@@ -113,6 +109,7 @@ function ControllerScreen({ initialRoomCode }) {
   const connectToRoom = (code) => {
     if (!code) return;
     setStatus('connecting');
+    updateDebugState('socket', 'Connecting 🟡');
     setErrorMsg('');
 
     if (socketRef.current) {
@@ -121,7 +118,7 @@ function ControllerScreen({ initialRoomCode }) {
 
     // Clear any stale auto-bowl state from previous connection
     if (autoTimerRef.current) {
-      clearInterval(autoTimerRef.current);
+      clearTimeout(autoTimerRef.current);
       autoTimerRef.current = null;
     }
     autoCountdownRunningRef.current = false;
@@ -135,6 +132,7 @@ function ControllerScreen({ initialRoomCode }) {
     });
     
     socketRef.current = socket;
+    setSocketForLogging(socket);
     
     // Track ping interval local cleanup reference
     let localPingInterval = null;
@@ -145,6 +143,8 @@ function ControllerScreen({ initialRoomCode }) {
 
     socket.on('joined-successfully', (data) => {
       setStatus('connected');
+      updateDebugState('socket', 'Connected ✅');
+      log('room_joined', { roomCode: code, role: roleRef.current });
       localStorage.setItem('lastRoomCode', code);
       if (data && data.desktopIp) {
         pairedDesktopIpRef.current = data.desktopIp;
@@ -195,6 +195,16 @@ function ControllerScreen({ initialRoomCode }) {
           });
           peerConnectionRef.current = pc;
 
+          pc.onconnectionstatechange = () => {
+            if (pc.connectionState === 'connected') {
+              updateDebugState('webrtc', 'Connected ✅');
+            } else if (pc.connectionState === 'connecting') {
+              updateDebugState('webrtc', 'Connecting 🟡');
+            } else if (pc.connectionState === 'failed' || pc.connectionState === 'closed') {
+              updateDebugState('webrtc', 'Failed ❌');
+            }
+          };
+
           pc.onicecandidate = (event) => {
             if (event.candidate) {
               socket.emit('webrtc-signal', { candidate: event.candidate });
@@ -210,10 +220,13 @@ function ControllerScreen({ initialRoomCode }) {
             dc.onopen = () => {
               console.log('Mobile DataChannel is open');
               sendDiag('DC Open');
+              log('webrtc_connected', { role: 'mobile' });
+              updateDebugState('webrtc', 'Connected ✅');
             };
             dc.onclose = () => {
               console.log('Mobile DataChannel is closed');
               sendDiag('DC Close');
+              updateDebugState('webrtc', 'Disconnected ❌');
             };
             dc.onmessage = (e) => {
               try {
@@ -369,12 +382,14 @@ function ControllerScreen({ initialRoomCode }) {
     socket.on('disconnect', () => {
       setStatus('disconnected');
       if (localPingInterval) clearInterval(localPingInterval);
+      updateDebugState('socket', 'Disconnected ❌');
     });
 
     socket.on('connect_error', () => {
       setStatus('error');
       setErrorMsg('Cannot connect to server. Ensure server is running and HTTPS is accepted.');
       if (localPingInterval) clearInterval(localPingInterval);
+      updateDebugState('socket', 'Error ❌');
     });
   };
 
@@ -393,6 +408,7 @@ function ControllerScreen({ initialRoomCode }) {
       if (peerConnectionRef.current) {
         peerConnectionRef.current.close();
       }
+      setSocketForLogging(null);
     };
   }, [initialRoomCode]);
 
@@ -405,25 +421,36 @@ function ControllerScreen({ initialRoomCode }) {
 
     if (!hasOrientation) {
       setSensorState('unsupported');
+      updateDebugState('gyroscope', 'Unsupported ⚠️');
+      log('gyro_permission_denied', { reason: 'DeviceOrientationEvent unsupported' });
       return;
     }
 
     try {
+      log('gyro_permission_requested');
       // iOS 13+ requires permission request
       if (typeof DeviceOrientationEvent.requestPermission === 'function') {
         const permission = await DeviceOrientationEvent.requestPermission();
         if (permission === 'granted') {
+          log('gyro_permission_granted');
+          updateDebugState('gyroscope', 'Granted ✅');
           startSensorListeners();
         } else {
+          log('gyro_permission_denied', { reason: 'Permission denied by user' });
+          updateDebugState('gyroscope', 'Denied ❌');
           setSensorState('unsupported');
           setErrorMsg('Permission to access sensors was denied.');
         }
       } else {
         // Android and older browsers
+        log('gyro_permission_granted');
+        updateDebugState('gyroscope', 'Granted ✅');
         startSensorListeners();
       }
     } catch (err) {
       console.error('Error requesting sensors:', err);
+      log('gyro_permission_denied', { reason: 'Exception: ' + err.message });
+      updateDebugState('gyroscope', 'Denied ❌');
       setSensorState('unsupported');
       setErrorMsg('Failed to initialize sensors: ' + err.message);
     }
@@ -434,6 +461,11 @@ function ControllerScreen({ initialRoomCode }) {
       ...sensorDataRef.current,
       timestamp: Date.now()
     };
+
+    if (!hasLoggedDataSentRef.current) {
+      log('controller_data_sent');
+      hasLoggedDataSentRef.current = true;
+    }
 
     packetSendCountRef.current++;
 
@@ -651,7 +683,7 @@ function ControllerScreen({ initialRoomCode }) {
               }}
             >
               <span className="w-2.5 h-2.5 rounded-full animate-ping" style={{ backgroundColor: isAutoMode ? '#ffffff' : 'var(--green)', display: 'inline-block' }}></span>
-              {isAutoMode ? 'Auto Pitch: ON' : 'Auto Pitch: OFF'}
+              {isAutoMode ? 'Auto Bowl: ON' : 'Auto Bowl: OFF'}
             </button>
 
             {/* Big Pitch Ball Button (Squarish, occupying top half of space) */}
@@ -678,7 +710,7 @@ function ControllerScreen({ initialRoomCode }) {
               <Play className="w-10 h-10 fill-current" />
               <span className="font-black text-2xl uppercase tracking-widest" style={{ fontFamily: "'Baloo 2', sans-serif" }}>
                 {isAutoMode 
-                  ? (autoCountdown !== null ? `PITCHING IN ${autoCountdown}...` : 'AUTO PITCHING') 
+                  ? (autoCountdown !== null ? `BOWLER ${autoCountdown}...` : 'AUTO BOWLING') 
                   : 'PITCH BALL'}
               </span>
             </button>

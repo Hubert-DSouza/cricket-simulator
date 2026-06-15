@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import { supabase } from '../lib/supabaseClient';
 import { soundManager } from '../utils/soundEffects';
 import { trackEvent } from '../utils/analytics';
+import { log, setSocketForLogging, updateDebugState } from '../utils/logger';
 
 // Seeded PRNG generator using a basic hashing function and LCG-like calculation
 function seededRandom(seedStr) {
@@ -592,11 +593,15 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
   useEffect(() => {
     if (!socket) return;
     socketRef.current = socket;
+    setSocketForLogging(socket);
+    updateDebugState('socket', 'Connected ✅');
 
     const setupDataChannel = (dc) => {
       dc.onopen = () => {
         setWebrtcState('WebRTC Connected');
         setDiagnosticsLog('DC Opened');
+        log('webrtc_connected', { role: 'desktop' });
+        updateDebugState('webrtc', 'Connected ✅');
         
         if (webrtcPingIntervalRef.current) clearInterval(webrtcPingIntervalRef.current);
         webrtcPingIntervalRef.current = setInterval(() => {
@@ -607,6 +612,7 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
       };
       dc.onclose = () => {
         setDiagnosticsLog('DC Closed');
+        updateDebugState('webrtc', 'Disconnected ❌');
         if (webrtcPingIntervalRef.current) {
           clearInterval(webrtcPingIntervalRef.current);
           webrtcPingIntervalRef.current = null;
@@ -665,8 +671,11 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
         setDiagnosticsLog(`State: ${pc.connectionState}`);
         if (pc.connectionState === 'connected') {
           setWebrtcState('WebRTC Connected');
+          updateDebugState('webrtc', 'Connected ✅');
         } else if (pc.connectionState === 'failed' || pc.connectionState === 'closed') {
           setWebrtcState('WebRTC Failed');
+          log('webrtc_failed', { state: pc.connectionState });
+          updateDebugState('webrtc', 'Failed ❌');
         }
       };
 
@@ -675,6 +684,7 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
         await pc.setLocalDescription(offer);
         socket.emit('webrtc-signal', { sdp: pc.localDescription });
         setDiagnosticsLog('Offer Sent');
+        log('webrtc_offer_sent');
       } catch (err) {
         console.error('Failed to create WebRTC offer:', err);
         setWebrtcState('WebRTC Failed');
@@ -709,29 +719,30 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
      }
  
      socket.on('controller-disconnected', ({ role: controllerRole } = {}) => {
-       // In duel mode, ignore disconnect events from the opponent's controller
-       if (mode === 'duel' && controllerRole) {
-         let normalizedControllerRole = controllerRole;
-         if (controllerRole === 'playerA') normalizedControllerRole = 'host';
-         if (controllerRole === 'playerB') normalizedControllerRole = 'guest';
-         if (normalizedControllerRole !== role) return;
-       }
-       setControllerConnected(false);
-       if (controlModeRef.current === 'phone') {
-         setStatus('controller-disconnected');
-         setStatusMsg('Controller disconnected. Waiting to reconnect...');
-       }
-       setDiagnosticsLog('Ctrl Disconnected');
-       if (peerConnectionRef.current) {
-         peerConnectionRef.current.close();
-         peerConnectionRef.current = null;
-       }
-       if (webrtcPingIntervalRef.current) {
-         clearInterval(webrtcPingIntervalRef.current);
-         webrtcPingIntervalRef.current = null;
-       }
-       setWebrtcState('Signaling Connected');
-     });
+        // In duel mode, ignore disconnect events from the opponent's controller
+        if (mode === 'duel' && controllerRole) {
+          let normalizedControllerRole = controllerRole;
+          if (controllerRole === 'playerA') normalizedControllerRole = 'host';
+          if (controllerRole === 'playerB') normalizedControllerRole = 'guest';
+          if (normalizedControllerRole !== role) return;
+        }
+        setControllerConnected(false);
+        if (controlModeRef.current === 'phone') {
+          setStatus('controller-disconnected');
+          setStatusMsg('Controller disconnected. Waiting to reconnect...');
+        }
+        setDiagnosticsLog('Ctrl Disconnected');
+        updateDebugState('webrtc', 'Disconnected ❌');
+        if (peerConnectionRef.current) {
+          peerConnectionRef.current.close();
+          peerConnectionRef.current = null;
+        }
+        if (webrtcPingIntervalRef.current) {
+          clearInterval(webrtcPingIntervalRef.current);
+          webrtcPingIntervalRef.current = null;
+        }
+        setWebrtcState('Signaling Connected');
+      });
 
     // Receive WebRTC signaling updates
     socket.on('webrtc-signal', async (data) => {
@@ -953,6 +964,7 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
       clearInterval(statsInterval);
       if (peerConnectionRef.current) peerConnectionRef.current.close();
       if (webrtcPingIntervalRef.current) clearInterval(webrtcPingIntervalRef.current);
+      setSocketForLogging(null);
     };
   }, [socket, currentBallIndex, matchSeed, duelState]);
 
@@ -1340,6 +1352,14 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
     setCountdown(3);
     const interval = setInterval(() => {
       setCountdown(prev => {
+        if (prev === 2) {
+          if (gameLeftRef.current && typeof gameLeftRef.current.startRunup === 'function') {
+            gameLeftRef.current.startRunup();
+          }
+          if (gameRightRef.current && typeof gameRightRef.current.startRunup === 'function') {
+            gameRightRef.current.startRunup();
+          }
+        }
         if (prev <= 1) {
           clearInterval(interval);
           triggerBowl();

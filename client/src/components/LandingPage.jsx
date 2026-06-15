@@ -619,7 +619,7 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected }) {
         >
           Privacy
         </a>
-        <a href="https://discord.gg/fZQCWJB" target="_blank" rel="noreferrer" className="nav-link nl-cricket">Discord</a>
+        <a href="https://discord.com/invite/T7D5eVZjyM" target="_blank" rel="noreferrer" className="nav-link nl-cricket">Discord</a>
       </nav>
 
       {/* MAIN HERO CONTENT */}
@@ -721,7 +721,7 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected }) {
                 still a work in progress :)
               </span>
               <span className="text-xs italic font-semibold" style={{ color: '#64748b' }}>
-                Hit a bug? Let me know on <a href="https://discord.gg/fZQCWJB" target="_blank" rel="noreferrer" className="underline font-bold" style={{ color: 'var(--ink)' }}>Discord</a>
+                Hit a bug? Let me know on <a href="https://discord.com/invite/T7D5eVZjyM" target="_blank" rel="noreferrer" className="underline font-bold" style={{ color: 'var(--ink)' }}>Discord</a>
               </span>
             </div>
           </div>
@@ -953,7 +953,7 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected }) {
 
               <div>
                 <h3 style={{ color: 'var(--purple)', margin: '0 0 8px 0', fontSize: '1.1rem', fontWeight: '800' }}>9) Hit Us Up</h3>
-                <p style={{ margin: 0 }}>Have any questions or need a score deleted? Drop us a line on our <a href="https://discord.gg/fZQCWJB" target="_blank" rel="noreferrer" className="underline font-bold" style={{ color: 'var(--ink)' }}>Discord Server</a>.</p>
+                <p style={{ margin: 0 }}>Have any questions or need a score deleted? Drop us a line on our <a href="https://discord.com/invite/T7D5eVZjyM" target="_blank" rel="noreferrer" className="underline font-bold" style={{ color: 'var(--ink)' }}>Discord Server</a>.</p>
               </div>
             </div>
           </div>

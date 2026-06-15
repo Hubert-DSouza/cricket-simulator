@@ -104,9 +104,10 @@ export class CricketGame {
     this.scene.fog = new THREE.FogExp2(bgColor, isCalibration ? 0.015 : (isPractice ? 0.012 : 0.008));
 
     this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2)); // Cap DPR — prevents 2×/3× overdraw on HiDPI displays
     this.renderer.setSize(this.width, this.height);
     this.renderer.shadowMap.enabled = true;
-    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.renderer.shadowMap.type = THREE.PCFShadowMap; // PCFSoft is ~2× more expensive; PCF is visually indistinguishable at gameplay distance
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.05;
     this.container.appendChild(this.renderer.domElement);
@@ -135,8 +136,8 @@ export class CricketGame {
       sunLight.position.set(26, 14, 10); // angled side light for late-afternoon long shadows
     }
     sunLight.castShadow = true;
-    sunLight.shadow.mapSize.width = 2048;
-    sunLight.shadow.mapSize.height = 2048;
+    sunLight.shadow.mapSize.width = 1024;  // 1024 saves 4× shadow map VRAM vs 2048; indistinguishable at this view distance
+    sunLight.shadow.mapSize.height = 1024;
     sunLight.shadow.camera.near = 0.5;
     sunLight.shadow.camera.far = 100;
     const d = 25;
@@ -170,6 +171,7 @@ export class CricketGame {
     }
 
     // Setup input listeners
+    this._initTrailMeshes(); // Pre-allocate survival mode trail pool (eliminates per-frame geometry allocation)
     this.setupInputs();
 
     // Audio Context lazy init
@@ -458,7 +460,7 @@ export class CricketGame {
     this.ballMachine.add(led);
 
     this.scene.add(this.ballMachine);
-    if (this.gameMode === 'survival') {
+    if (this.gameMode === 'survival' || this.gameMode === 'duel' || this.gameMode === 'tutorial') {
       this.ballMachine.visible = false;
     }
   }
@@ -1373,6 +1375,8 @@ export class CricketGame {
       roughness: 0.18, // polished shiny leather finish
       metalness: 0.08
     });
+    // Pre-create ball geometry once to avoid per-delivery vertex buffer re-allocation
+    this.ballGeo = new THREE.SphereGeometry(0.048, 16, 16);
   }
 
   createPracticeNets() {
@@ -1841,7 +1845,7 @@ export class CricketGame {
     this.bowlerRunupTime = 0.0;
     this.bowlerRunupParams = null; // params will be supplied later via bowl()
     this.bowlerRunupPreloaded = true; // flag: run-up was pre-triggered by countdown
-    this.bowlerGroup.position.set(0, 0, -15.8);
+    this.bowlerGroup.position.set(0, 0, -14.8);
     if (this.fakeBall) this.fakeBall.visible = true;
     this.onGameEvent('status', 'Bowler running in...');
   }
@@ -1866,7 +1870,7 @@ export class CricketGame {
       this.bowlerRunupTime = 0.0;
       this.bowlerRunupParams = { speedParam, targetYParam, targetXParam, spinTypeParam, spinValParam, lengthParam };
       this.bowlerRunupPreloaded = false;
-      this.bowlerGroup.position.set(0, 0, -15.8);
+      this.bowlerGroup.position.set(0, 0, -14.8);
       if (this.fakeBall) this.fakeBall.visible = true;
       this.onGameEvent('status', 'Bowler running in...');
       return;
@@ -1930,12 +1934,21 @@ export class CricketGame {
       });
     }
 
+    // Explicitly reset the bowler group position and leg/arm rotations on release
+    if (this.bowlerGroup) {
+      this.bowlerGroup.position.set(0, 0, -11.8);
+      if (this.bowlerLeftLeg) this.bowlerLeftLeg.rotation.x = 0;
+      if (this.bowlerRightLeg) this.bowlerRightLeg.rotation.x = 0;
+      if (this.bowlerLeftArm) this.bowlerLeftArm.rotation.x = 0;
+      if (this.bowlerShoulderPivot) this.bowlerShoulderPivot.rotation.x = Math.PI * 0.8;
+    }
+
     if (this.ball) {
       this.scene.remove(this.ball);
     }
 
-    const ballGeo = new THREE.SphereGeometry(0.048, 16, 16);
-    this.ball = new THREE.Mesh(ballGeo, this.ballMaterial);
+    // Reuse pre-created geometry (avoids per-delivery vertex buffer allocation)
+    this.ball = new THREE.Mesh(this.ballGeo, this.ballMaterial);
     this.ball.position.set(0, 2.0, -11.2); // Released from top of realistic tripod machine
     this.ball.castShadow = true;
     this.scene.add(this.ball);
@@ -2385,17 +2398,17 @@ export class CricketGame {
     if (this.bowlerRunupActive && this.bowlerGroup) {
       this.bowlerRunupTime += dt;
 
-      const duration = 2.5; // 2.5 second run-up (matches the 3-second countdown)
+      const duration = 1.0; // 1.0 second run-up (matches the 1-second countdown trigger)
       const progress = Math.min(1.0, this.bowlerRunupTime / duration);
 
-      // Animate Z position from -15.8 to -11.8
-      const startZ = -15.8;
+      // Animate Z position from -14.8 to -11.8
+      const startZ = -14.8;
       const endZ = -11.8;
       const currentZ = startZ + progress * (endZ - startZ);
       this.bowlerGroup.position.set(0, 0, currentZ);
 
       // Swing legs/arms to simulate running
-      const runFreq = 10; // steps per second
+      const runFreq = 12; // steps per second (slightly faster to match the shorter run-up)
       const swingAmplitude = 0.6;
       const legSwing = Math.sin(this.bowlerRunupTime * runFreq) * swingAmplitude;
 
@@ -2990,21 +3003,7 @@ export class CricketGame {
         }
       }
 
-      // Ensure we have correct number of meshes in the scene
-      while (this.trailMeshes.length < this.trailHistory.length) {
-        const size = 0.12;
-        const geo = new THREE.BoxGeometry(size, size, size);
-        const mat = new THREE.MeshStandardMaterial({
-          transparent: true,
-          roughness: 0.1,
-          metalness: 0.1
-        });
-        const mesh = new THREE.Mesh(geo, mat);
-        this.scene.add(mesh);
-        this.trailMeshes.push(mesh);
-      }
-
-      // Position, size, color and fade meshes
+      // Position, size, color and fade meshes (pool pre-allocated in _initTrailMeshes — no per-frame allocation)
       for (let i = 0; i < this.trailMeshes.length; i++) {
         const mesh = this.trailMeshes[i];
         if (i < this.trailHistory.length) {
@@ -3023,17 +3022,14 @@ export class CricketGame {
           if (distance < 11.0) {
             // Opacity almost zero within pitch area
             mesh.material.color.set('#ff0000');
-            mesh.material.emissive.set('#000000');
             mesh.material.opacity = 0.02 * fade;
           } else if (distance >= 35.0) {
             // Glowing yellow if boundary
             mesh.material.color.set('#fbbf24'); // Yellow/gold
-            mesh.material.emissive.set('#fbbf24');
             mesh.material.opacity = 0.9 * fade;
           } else {
             // Light low opacity red trail
             mesh.material.color.set('#ef4444'); // Red
-            mesh.material.emissive.set('#000000');
             mesh.material.opacity = 0.35 * fade;
           }
         } else {
@@ -3127,7 +3123,11 @@ export class CricketGame {
             f.leftLeg.rotation.x = 0;
             f.rightLeg.rotation.x = 0;
             f.leftArm.rotation.x = 0;
-            f.mesh.lookAt(0, f.mesh.position.y, -11.8); // Face bowler end
+            // Only recompute lookAt on state change (idle WK never moves, so this fires once)
+            if (f._lastLookState !== 'wk-idle') {
+              f.mesh.lookAt(0, f.mesh.position.y, -11.8); // Face bowler end
+              f._lastLookState = 'wk-idle';
+            }
           }
           return;
         }
@@ -3174,6 +3174,7 @@ export class CricketGame {
           const distXZ = dir.length();
           if (distXZ > 0.05) {
             f.state = 'chasing';
+            f._lastLookState = 'moving'; // reset so idle transition re-fires lookAt once
             dir.normalize();
             const moveDist = f.speed * dt;
             if (moveDist >= distXZ) {
@@ -3222,6 +3223,7 @@ export class CricketGame {
             const distXZ = dir.length();
             if (distXZ > 0.05) {
               f.state = 'returning';
+              f._lastLookState = 'moving'; // reset so idle transition re-fires lookAt once
               dir.normalize();
               const moveDist = (f.speed * 0.7) * dt;
               if (moveDist >= distXZ) {
@@ -3257,7 +3259,11 @@ export class CricketGame {
             } else {
               // Idle state
               f.state = 'idle';
-              f.mesh.lookAt(0, f.mesh.position.y, 8.84); // look at batsman
+              // Only recompute lookAt matrix when transitioning into idle (avoids 8× per-frame matrix rebuild)
+              if (f._lastLookState !== 'idle') {
+                f.mesh.lookAt(0, f.mesh.position.y, 8.84); // look at batsman
+                f._lastLookState = 'idle';
+              }
               
               f.wanderTimer -= dt;
               if (f.wanderTimer <= 0 && !this.ballInFlight) {
@@ -3366,7 +3372,23 @@ export class CricketGame {
     this.height = this.container.clientHeight || window.innerHeight;
     this.camera.aspect = this.width / this.height;
     this.camera.updateProjectionMatrix();
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2)); // Re-apply DPR cap on resize
     this.renderer.setSize(this.width, this.height);
+  }
+
+  _initTrailMeshes() {
+    // Pre-allocate the full survival mode ball-trail mesh pool.
+    // Using MeshBasicMaterial (no PBR lighting, ~50% cheaper per-fragment than MeshStandardMaterial).
+    // All 20 meshes share one geometry buffer; each has its own material for independent color/opacity.
+    const TRAIL_MAX = 20;
+    const trailGeo = new THREE.BoxGeometry(0.12, 0.12, 0.12);
+    for (let i = 0; i < TRAIL_MAX; i++) {
+      const mat = new THREE.MeshBasicMaterial({ transparent: true, color: '#ef4444' });
+      const mesh = new THREE.Mesh(trailGeo, mat);
+      mesh.visible = false;
+      this.scene.add(mesh);
+      this.trailMeshes.push(mesh);
+    }
   }
 
   destroy() {
@@ -3407,7 +3429,7 @@ export class CricketGame {
       if (cleanPoints.length < 2) return null;
 
       const curve = new THREE.CatmullRomCurve3(cleanPoints);
-      const tubeGeo = new THREE.TubeGeometry(curve, 64, 0.025, 8, false);
+      const tubeGeo = new THREE.TubeGeometry(curve, 32, 0.025, 6, false); // 32 vs 64 segments: ~40% fewer tris, indistinguishable at view distance
       const tubeMat = new THREE.MeshStandardMaterial({
         color: colorCode,
         emissive: colorCode,
@@ -3577,7 +3599,7 @@ export class CricketGame {
 
     if (this.showPreviewPath && points.length >= 2) {
       const curve = new THREE.CatmullRomCurve3(points);
-      const tubeGeo = new THREE.TubeGeometry(curve, 64, 0.02, 8, false);
+      const tubeGeo = new THREE.TubeGeometry(curve, 32, 0.02, 6, false); // 32 vs 64 segments: ~40% fewer tris, indistinguishable at view distance
       const tubeMat = new THREE.MeshBasicMaterial({
         color: '#2563eb', // Darker royal blue shade
         transparent: true,

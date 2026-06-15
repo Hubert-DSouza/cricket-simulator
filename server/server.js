@@ -127,6 +127,11 @@ io.on('connection', (socket) => {
     properties: { $set: { connected_at: new Date().toISOString() } },
   });
 
+  // Handle client production diagnostics logging
+  socket.on('client-log', (data) => {
+    console.log('[CLIENT]', JSON.stringify(data));
+  });
+
   // Create room (Desktop Host)
   socket.on('create-room', () => {
     let roomCode;

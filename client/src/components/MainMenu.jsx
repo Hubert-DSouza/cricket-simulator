@@ -675,7 +675,7 @@ function MainMenu({ onStartGame, onBackToConnect, controllerConnected, playerNam
           Home
         </button>
         <a href="/#faq" className="nav-link nl-cricket">FAQ</a>
-        <a href="https://discord.gg/fZQCWJB" target="_blank" rel="noreferrer" className="nav-link nl-cricket">Discord</a>
+        <a href="https://discord.com/invite/T7D5eVZjyM" target="_blank" rel="noreferrer" className="nav-link nl-cricket">Discord</a>
         <span style={{ margin: '0 8px', color: 'var(--ink)', opacity: 0.2 }}>|</span>
         <span className="text-xs font-black uppercase flex items-center gap-1" style={{ color: controllerConnected ? 'var(--green)' : 'var(--coral)', marginLeft: '4px', marginRight: '8px' }}>
           {controllerConnected ? 'Pairing Connected' : 'Pairing Offline'}

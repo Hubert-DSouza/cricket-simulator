@@ -5,6 +5,8 @@ import ControllerScreen from './components/ControllerScreen';
 import LandingPage from './components/LandingPage';
 import MainMenu from './components/MainMenu';
 import { trackScreen, identifyUser, trackEvent } from './utils/analytics';
+import { log, setSocketForLogging, updateDebugState } from './utils/logger';
+import DebugOverlay from './components/DebugOverlay';
 
 function App() {
   const [isMobile, setIsMobile] = useState(false);
@@ -42,7 +44,9 @@ function App() {
       const mobileRegex = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i;
       const uaMobile = mobileRegex.test(navigator.userAgent);
       const widthMobile = window.innerWidth < 768;
-      setIsMobile(uaMobile || widthMobile);
+      const isMob = uaMobile || widthMobile;
+      setIsMobile(isMob);
+      log('page_loaded', { isMobile: isMob });
     };
 
     checkDevice();
@@ -72,10 +76,12 @@ function App() {
       rejectUnauthorized: false
     });
     setSocket(newSocket);
+    setSocketForLogging(newSocket);
 
     newSocket.on('connect', () => {
       // By default, create a room (host). If we join as guest, we will call join-room-desktop later.
       newSocket.emit('create-room');
+      log('socket_connected', { role: 'desktop' });
     });
 
     newSocket.on('room-created', ({ roomCode, localIp }) => {
@@ -83,12 +89,14 @@ function App() {
       setRoomCode(roomCode);
       setLocalIp(localIp);
       trackEvent('room_created', { roomCode });
+      log('room_joined', { roomCode, role: 'host' });
     });
 
     newSocket.on('joined-desktop-successfully', ({ matchLength }) => {
       setPlayerRole('guest');
       setGameModeConfig({ mode: 'duel', role: 'guest', overs: matchLength.toString() });
       setView('game');
+      log('room_joined', { roomCode, role: 'guest' });
     });
 
     newSocket.on('controller-connected', ({ role }) => {
@@ -105,6 +113,7 @@ function App() {
 
     return () => {
       newSocket.disconnect();
+      setSocketForLogging(null);
     };
   }, [isMobile]);
 
@@ -157,6 +166,7 @@ function App() {
           playerName={playerName}
         />
       )}
+      <DebugOverlay />
     </div>
   );
 }
