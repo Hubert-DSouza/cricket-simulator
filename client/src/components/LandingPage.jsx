@@ -645,7 +645,7 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
                 you can now play <strong style={{ color: 'var(--ink)' }}>cricket in your bedroom!</strong> (i dont like touching grass). All you have to do is.... stand up (bare minimum).
               </p>
               <p className="font-semibold leading-relaxed m-0" style={{ color: '#64748b', fontSize: '1.2rem' }}>
-                and once you <strong style={{ color: 'var(--ink)' }}>scan the QR</strong> code et voila! your phone is now the bat! <strong style={{ color: 'var(--ink)' }}>nothing to install</strong> or anything and <strong style={{ color: 'var(--ink)' }}>runs in the browser</strong> itself. once it links up just stand like a few steps back and take a swing.
+                and once you <strong style={{ color: 'var(--ink)' }}>scan the QR</strong> code et voila your phone is now the bat. <strong style={{ color: 'var(--ink)' }}>nothing to install</strong> or anything and <strong style={{ color: 'var(--ink)' }}>it runs in the browser</strong> itself. once it links up just stand like a few steps back and take a swing.
               </p>
             </div>
           </div>

@@ -2199,7 +2199,7 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
 
                   <h2 style={{ fontSize: 'clamp(1.3rem, 4vh, 1.8rem)', fontWeight: 900, color: '#1e1b4b', margin: '12px 0 4px 0', fontFamily: "'Space Grotesk', sans-serif" }}>Step 2</h2>
                   <p style={{ fontSize: 'clamp(0.85rem, 2.2vh, 0.98rem)', color: '#475569', fontWeight: '700', margin: 0, lineHeight: '1.4', maxWidth: '280px' }}>
-                    Hold your phone like the picture and tap calibrate. <span style={{ color: '#ef4444', fontSize: 'clamp(0.95rem, 2.4vh, 1.15rem)', fontWeight: '800', display: 'block', marginTop: '6px' }}>(Do this again in-game if the tracking ever feels weird).</span>
+                    Hold your phone like the picture and tap calibrate. <span style={{ color: '#94a3b8', fontSize: 'clamp(0.78rem, 1.9vh, 0.88rem)', fontWeight: '600', display: 'block', marginTop: '4px' }}>(You have to calibrate in this position only)</span><span style={{ color: '#ef4444', fontSize: 'clamp(0.95rem, 2.4vh, 1.15rem)', fontWeight: '800', display: 'block', marginTop: '6px' }}>(Do this again in-game if the tracking ever feels weird).</span>
                   </p>
                 </div>
 
