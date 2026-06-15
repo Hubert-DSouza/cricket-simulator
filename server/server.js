@@ -16,6 +16,10 @@ const posthog = new PostHog(process.env.POSTHOG_API_KEY, {
 const isProd = process.env.NODE_ENV === 'production';
 const PORT = process.env.PORT || 3001;
 
+// Toggle to enable/disable verbose client-side debug log printing in the server console.
+// Set to true to re-enable in the future.
+const ENABLE_VERBOSE_CLIENT_LOGS = false;
+
 // CORS configuration supporting dynamic client origins and development subnets
 const clientUrlEnv = process.env.CLIENT_URL;
 const clientOrigins = clientUrlEnv 
@@ -120,8 +124,33 @@ const io = socketIo(server, {
 // roomCode -> { desktopSocketId, guestDesktopSocketId, mobileSocketId, guestMobileSocketId, ... }
 const rooms = {};
 
+// Periodic cleanup task to prune rooms that are inactive (no activity for > 1 hour)
+// This task runs every 15 minutes to prevent memory leaks from abandoned sessions.
+setInterval(() => {
+  const now = Date.now();
+  const oneHour = 60 * 60 * 1000;
+  for (const [roomCode, room] of Object.entries(rooms)) {
+    const lastActivity = room.lastActivity || now;
+    if (now - lastActivity > oneHour) {
+      console.log(`[CLEANUP] Pruned stale inactive room: ${roomCode}`);
+      delete rooms[roomCode];
+    }
+  }
+}, 15 * 60 * 1000); // 15 minutes
+
 io.on('connection', (socket) => {
   console.log(`Socket connected: ${socket.id}`);
+
+  // Socket middleware to touch room's activity timestamp on any incoming event
+  socket.use((packet, next) => {
+    const roomsJoined = Array.from(socket.rooms);
+    const roomCode = roomsJoined.find(r => r !== socket.id && rooms[r]);
+    if (roomCode && rooms[roomCode]) {
+      rooms[roomCode].lastActivity = Date.now();
+    }
+    next();
+  });
+
   posthog.identify({
     distinctId: socket.id,
     properties: { $set: { connected_at: new Date().toISOString() } },
@@ -129,7 +158,10 @@ io.on('connection', (socket) => {
 
   // Handle client production diagnostics logging
   socket.on('client-log', (data) => {
-    console.log('[CLIENT]', JSON.stringify(data));
+    const isCritical = data && (data.type === 'js_error' || data.type === 'promise_rejection' || data.type === 'webrtc_failed');
+    if (ENABLE_VERBOSE_CLIENT_LOGS || isCritical) {
+      console.log('[CLIENT]', JSON.stringify(data));
+    }
   });
 
   // Create room (Desktop Host)
@@ -143,6 +175,7 @@ io.on('connection', (socket) => {
       roomId: roomCode,
       type: 'single',
       matchState: 'lobby',
+      lastActivity: Date.now(),
       matchLength: 18,
       matchSeed: Math.random().toString(36).substr(2, 9).toUpperCase(),
       currentBall: 0,
@@ -197,6 +230,7 @@ io.on('connection', (socket) => {
     console.log(`Desktop Guest join room request for: ${roomCode} from ${socket.id}`);
     const room = rooms[roomCode];
     if (room) {
+      room.lastActivity = Date.now();
       room.players.playerB.socketId = socket.id;
       room.players.playerB.id = socket.id;
       room.guestDesktopSocketId = socket.id;
@@ -272,6 +306,7 @@ io.on('connection', (socket) => {
     console.log(`Join room request for: ${roomCode} from mobile ${socket.id} with role: ${role}`);
     const room = rooms[roomCode];
     if (room) {
+      room.lastActivity = Date.now();
       let finalRole = role;
       if (role === 'host') finalRole = 'playerA';
       if (role === 'guest') finalRole = 'playerB';

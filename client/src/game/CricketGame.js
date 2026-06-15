@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { soundManager } from '../utils/soundEffects';
+import { debugLog } from '../utils/logger';
 
 export class CricketGame {
   constructor(container, onGameEvent, gameMode = 'practice') {
@@ -536,7 +537,7 @@ export class CricketGame {
     this.bowlerShoulderPivot.rotation.x = Math.PI * 0.8;
 
     this.scene.add(this.bowlerGroup);
-    this.bowlerGroup.visible = true;
+    this.bowlerGroup.visible = (this.gameMode !== 'practice');
   }
 
   createBat() {
@@ -1665,12 +1666,12 @@ export class CricketGame {
     this.targetEuler.copy(this.baseRotation);
     this.prevTargetEuler.copy(this.baseRotation);
     this.targetQ.setFromEuler(this.baseRotation);
-    console.log(`Control Mode set to: ${mode}`);
+    debugLog(`Control Mode set to: ${mode}`);
   }
 
   setSwingSpeedMultiplier(multiplier) {
     this.swingSpeedMultiplier = multiplier;
-    console.log(`Swing Speed Multiplier set to: ${multiplier}`);
+    debugLog(`Swing Speed Multiplier set to: ${multiplier}`);
   }
 
   // ── Replica API ─────────────────────────────────────────────────────────
@@ -1769,7 +1770,7 @@ export class CricketGame {
     this.calibrateQ.copy(phoneQ).invert();
     this.offsetAlpha = alpha;
 
-    console.log(`Calibrated with relative Quaternion. Anchor set.`);
+    debugLog(`Calibrated with relative Quaternion. Anchor set.`);
   }
 
   updateOrientation(alpha, beta, gamma) {
@@ -1839,7 +1840,7 @@ export class CricketGame {
   // Call this when the countdown begins so the animation is in sync with the 3-2-1.
   startRunup() {
     if (this.ballInFlight || this.bowlerRunupActive) return;
-    if (!this.bowlerGroup) return;
+    if (!this.bowlerGroup || this.gameMode === 'practice') return;
 
     this.bowlerRunupActive = true;
     this.bowlerRunupTime = 0.0;
@@ -1865,7 +1866,7 @@ export class CricketGame {
     // Standard path: run-up hasn't started yet (manual/keyboard bowl)
     if (this.bowlerRunupActive) return;
 
-    if (this.bowlerGroup) {
+    if (this.bowlerGroup && this.gameMode !== 'practice') {
       this.bowlerRunupActive = true;
       this.bowlerRunupTime = 0.0;
       this.bowlerRunupParams = { speedParam, targetYParam, targetXParam, spinTypeParam, spinValParam, lengthParam };
@@ -2983,6 +2984,13 @@ export class CricketGame {
           this.ledMat.color.set('#ef4444');
           this.addRunsLog(0);
           this.onGameEvent('status', 'Missed');
+          this.onGameEvent('runs-log', this.runsLog);
+        } else if (this.ballVelocity.length() < 0.15 && this.ball.position.y < 0.15) {
+          this.ballInFlight = false;
+          this.gameStatus = 'missed';
+          this.ledMat.color.set('#ef4444');
+          this.addRunsLog(0);
+          this.onGameEvent('status', 'Missed (Dead Ball)');
           this.onGameEvent('runs-log', this.runsLog);
         }
       }

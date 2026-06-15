@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { QRCodeCanvas } from 'qrcode.react';
 import * as THREE from 'three';
 
-function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected }) {
+function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isMobileDirect, onOpenFeedback }) {
   const [copied, setCopied] = useState(false);
   const [showPrivacy, setShowPrivacy] = useState(false);
   const canvasRef = useRef(null);
@@ -611,14 +611,7 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected }) {
           <span className="l5">s</span>
         </a>
         <a href="/" className="nav-link nl-cricket">Home</a>
-        <a href="#faq" className="nav-link nl-cricket">FAQ</a>
-        <a 
-          href="#privacy" 
-          onClick={(e) => { e.preventDefault(); setShowPrivacy(true); }} 
-          className="nav-link nl-cricket"
-        >
-          Privacy
-        </a>
+        <a href="#feedback" onClick={(e) => { e.preventDefault(); onOpenFeedback('feature', 'landing_header'); }} className="nav-link nl-cricket">Feedback</a>
         <a href="https://discord.com/invite/T7D5eVZjyM" target="_blank" rel="noreferrer" className="nav-link nl-cricket">Discord</a>
       </nav>
 
@@ -627,104 +620,150 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected }) {
         
         {/* Left Column: Spacious Info Box */}
         <div className="menu-sidebar" style={{ flex: 1 }}>
-          <div className="pairing-card-left p-8 flex flex-col gap-6" style={{ height: '100%', justifyContent: 'center' }}>
+          <div className="pairing-card-left p-8 flex flex-col gap-6" style={{ height: '100%', justifyContent: 'flex-start' }}>
             <h2 style={{ fontSize: '2rem', color: 'var(--ink)', margin: 0, lineHeight: '1.3' }}>
               i built a cricket game where your phone is the bat
             </h2>
 
-            <div className="flex flex-col gap-4">
-              <p className="text-sm font-semibold leading-relaxed m-0" style={{ color: '#475569' }}>
-                you can now play cricket in your bedroom! (i dont like touching grass). All you have to do is.... stand up (bare minimum).
-              </p>
-              <p className="text-sm font-semibold leading-relaxed m-0" style={{ color: '#475569' }}>
-                and once you scan the QR code et voila! your phone is now the bat! nothing to install or anything and runs in the browser itself. once it links up just stand like a few steps back and take a swing.
-              </p>
+            <div style={{ width: '100%', display: 'flex', justifyContent: 'center' }}>
+              <img 
+                src="/cricket_demo.gif" 
+                alt="Cricket Gameplay Demo" 
+                style={{ 
+                  width: '100%', 
+                  maxHeight: '260px', 
+                  objectFit: 'cover', 
+                  borderRadius: '12px', 
+                  border: '3px solid var(--ink)', 
+                  boxShadow: '0 4px 0 var(--ink)' 
+                }} 
+              />
             </div>
 
-            <p className="text-xs font-semibold leading-relaxed m-0" style={{ color: '#64748b' }}>
-              oh and also please don't accidentally throw your phone. hold onto it tight or something. play safe ;)
-            </p>
+            <div className="flex flex-col gap-4">
+              <p className="font-semibold leading-relaxed m-0" style={{ color: '#64748b', fontSize: '1.2rem' }}>
+                you can now play <strong style={{ color: 'var(--ink)' }}>cricket in your bedroom!</strong> (i dont like touching grass). All you have to do is.... stand up (bare minimum).
+              </p>
+              <p className="font-semibold leading-relaxed m-0" style={{ color: '#64748b', fontSize: '1.2rem' }}>
+                and once you <strong style={{ color: 'var(--ink)' }}>scan the QR</strong> code et voila! your phone is now the bat! <strong style={{ color: 'var(--ink)' }}>nothing to install</strong> or anything and <strong style={{ color: 'var(--ink)' }}>runs in the browser</strong> itself. once it links up just stand like a few steps back and take a swing.
+              </p>
+            </div>
           </div>
         </div>
 
-        {/* Right Column: QR Scanner & Status */}
+        {/* Right Column: QR Scanner & Status / Mobile Setup */}
         <div className="menu-sidebar" style={{ flex: 1 }}>
-          <div className="pairing-card-right p-8 flex flex-col items-center justify-end gap-6" style={{ height: '100%' }}>
-            
-            <div className="text-center w-full">
-              <h2 style={{ color: 'var(--ink)', fontSize: '1.5rem', margin: 0 }}>
-                pls scan this (to pair your phone)
+          {isMobileDirect ? (
+            <div className="pairing-card-right p-8 flex flex-col items-start gap-6" style={{ height: '100%', justifyContent: 'flex-start', border: '4px solid var(--ink)', boxShadow: '0 10px 0 var(--ink)', backgroundColor: '#ffffff' }}>
+              <h2 style={{ color: 'var(--ink)', fontSize: '1.8rem', margin: 0, fontFamily: "'Baloo 2', sans-serif", fontWeight: '800' }}>
+                Mobile Warning & Setup
               </h2>
-              <div className="font-mono font-bold mt-1 uppercase tracking-widest" style={{ color: 'var(--coral)', fontSize: '1.1rem' }}>
-                SESSION ID: {roomCode || '77-BETA-PRIME'}
+              <div className="flex flex-col gap-4 text-left font-semibold leading-relaxed" style={{ color: '#475569', fontSize: '1.15rem' }}>
+                <p style={{ margin: 0 }}>hey there! if you are seeing this, you're probably on your phone</p>
+                <p style={{ margin: 0 }}>well not to worry</p>
+                <p style={{ margin: 0 }}>Open <strong>swingsports.online</strong> on your laptop, PC, or iPad right now.</p>
+                <p style={{ margin: 0 }}>A QR code will pop up on that screen.</p>
+                <p style={{ margin: 0 }}>Once you see it, use this phone to scan it,</p>
+                <p style={{ margin: 0 }}>this screen will instantly turn into your bat.</p>
               </div>
             </div>
-
-            {/* Glow Frame */}
-            <div className="swing-qr-glow-frame flex items-center justify-center py-4 px-6 my-2" style={{ border: '3px solid var(--ink)', borderRadius: '16px', backgroundColor: '#ffffff' }}>
-              <div className="bg-white p-2 rounded">
-                <QRCodeCanvas 
-                  value={pairingUrl || 'https://swing.gg'} 
-                  size={160} 
-                  bgColor="#ffffff" 
-                  fgColor="#000000" 
-                />
+          ) : (
+            <div className="pairing-card-right p-8 flex flex-col items-center gap-6" style={{ height: '100%', justifyContent: 'flex-start' }}>
+              
+              <div className="text-center w-full">
+                <h2 style={{ color: 'var(--ink)', fontSize: '1.5rem', margin: 0 }}>
+                  pls scan this (to pair your phone)
+                </h2>
+                <div className="font-mono font-bold mt-1 uppercase tracking-widest" style={{ color: 'var(--coral)', fontSize: '1.1rem' }}>
+                  SESSION ID: {roomCode || '77-BETA-PRIME'}
+                </div>
               </div>
-            </div>
 
-            {/* Copy Link Widget */}
-            <div className="pairing-input-widget" style={{ gap: '12px', marginBottom: '8px' }}>
-              <span className="font-mono select-all flex-1 text-xs break-all text-left leading-normal" style={{ color: 'var(--ink)', fontWeight: 'bold' }} title={pairingUrl}>
-                {pairingUrl || 'https://swing.gg'}
-              </span>
+              {/* Glow Frame */}
+              <div className="swing-qr-glow-frame flex items-center justify-center py-4 px-6 my-2" style={{ border: '3px solid var(--ink)', borderRadius: '16px', backgroundColor: '#ffffff' }}>
+                <div className="bg-white p-2 rounded">
+                  <QRCodeCanvas 
+                    value={pairingUrl || 'https://swing.gg'} 
+                    size={160} 
+                    bgColor="#ffffff" 
+                    fgColor="#000000" 
+                  />
+                </div>
+              </div>
+
+              {/* Copy Link Widget */}
+              <div className="pairing-input-widget" style={{ gap: '12px', marginBottom: '8px' }}>
+                <span className="font-mono select-all flex-1 text-xs break-all text-left leading-normal" style={{ color: 'var(--ink)', fontWeight: 'bold' }} title={pairingUrl}>
+                  {pairingUrl || 'https://swing.gg'}
+                </span>
+                <button 
+                  onClick={handleCopy}
+                  className="pairing-copy-btn"
+                  style={{
+                    backgroundColor: 'var(--purple)',
+                    color: '#ffffff',
+                    border: '2.5px solid var(--ink)',
+                    borderRadius: '999px',
+                    padding: '6px 14px',
+                    fontFamily: "'Baloo 2', sans-serif",
+                    fontWeight: '800',
+                    fontSize: '0.75rem',
+                    textTransform: 'uppercase',
+                    cursor: 'pointer',
+                    boxShadow: '0 3px 0 var(--ink)',
+                    transition: 'transform 0.1s, box-shadow 0.1s',
+                    flexShrink: 0
+                  }}
+                  onMouseEnter={(e) => {
+                    e.currentTarget.style.transform = 'translateY(-1px)';
+                    e.currentTarget.style.boxShadow = '0 4px 0 var(--ink)';
+                  }}
+                  onMouseLeave={(e) => {
+                    e.currentTarget.style.transform = 'none';
+                    e.currentTarget.style.boxShadow = '0 3px 0 var(--ink)';
+                  }}
+                  onMouseDown={(e) => {
+                    e.currentTarget.style.transform = 'translateY(2px)';
+                    e.currentTarget.style.boxShadow = '0 1px 0 var(--ink)';
+                  }}
+                  onMouseUp={(e) => {
+                    e.currentTarget.style.transform = 'translateY(-1px)';
+                    e.currentTarget.style.boxShadow = '0 4px 0 var(--ink)';
+                  }}
+                >
+                  {copied ? 'Copied!' : 'Copy'}
+                </button>
+              </div>
+
               <button 
-                onClick={handleCopy}
-                className="pairing-copy-btn"
+                onClick={onPlayNow}
+                className="neo-btn neo-btn-green w-full py-3"
                 style={{
-                  backgroundColor: 'var(--purple)',
-                  color: '#ffffff',
-                  border: '2.5px solid var(--ink)',
-                  borderRadius: '999px',
-                  padding: '6px 14px',
-                  fontFamily: "'Baloo 2', sans-serif",
-                  fontWeight: '800',
-                  fontSize: '0.75rem',
-                  textTransform: 'uppercase',
-                  cursor: 'pointer',
-                  boxShadow: '0 3px 0 var(--ink)',
-                  transition: 'transform 0.1s, box-shadow 0.1s',
-                  flexShrink: 0
-                }}
-                onMouseEnter={(e) => {
-                  e.currentTarget.style.transform = 'translateY(-1px)';
-                  e.currentTarget.style.boxShadow = '0 4px 0 var(--ink)';
-                }}
-                onMouseLeave={(e) => {
-                  e.currentTarget.style.transform = 'none';
-                  e.currentTarget.style.boxShadow = '0 3px 0 var(--ink)';
-                }}
-                onMouseDown={(e) => {
-                  e.currentTarget.style.transform = 'translateY(2px)';
-                  e.currentTarget.style.boxShadow = '0 1px 0 var(--ink)';
-                }}
-                onMouseUp={(e) => {
-                  e.currentTarget.style.transform = 'translateY(-1px)';
-                  e.currentTarget.style.boxShadow = '0 4px 0 var(--ink)';
+                  fontFamily: "'Space Grotesk', sans-serif",
+                  fontWeight: '900',
+                  fontSize: '1.1rem',
+                  marginTop: '4px',
+                  width: '100%',
+                  boxSizing: 'border-box'
                 }}
               >
-                {copied ? 'Copied!' : 'Copy'}
+                Play Now
               </button>
-            </div>
 
-            <div className="text-center mt-2 flex flex-col gap-1 items-center">
-              <span className="text-xs font-semibold" style={{ color: '#64748b' }}>
-                still a work in progress :)
-              </span>
-              <span className="text-xs italic font-semibold" style={{ color: '#64748b' }}>
-                Hit a bug? Let me know on <a href="https://discord.com/invite/T7D5eVZjyM" target="_blank" rel="noreferrer" className="underline font-bold" style={{ color: 'var(--ink)' }}>Discord</a>
-              </span>
+              <p className="text-xs font-semibold leading-relaxed m-0 text-center" style={{ color: '#64748b', marginTop: '2px', maxWidth: '340px' }}>
+                note: please clear some space before playing and dont accidentally throw your phone. play responsibly!
+              </p>
+
+              <div className="text-center mt-2 flex flex-col gap-1 items-center">
+                <span className="text-xs font-semibold" style={{ color: '#64748b' }}>
+                  still a work in progress :)
+                </span>
+                <span className="text-xs italic font-semibold" style={{ color: '#64748b' }}>
+                  Hit a bug? Let me know on <a href="https://discord.com/invite/T7D5eVZjyM" target="_blank" rel="noreferrer" className="underline font-bold" style={{ color: 'var(--ink)' }}>Discord</a>
+                </span>
+              </div>
             </div>
-          </div>
+          )}
         </div>
 
       </main>
@@ -739,6 +778,16 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected }) {
           
           <div className="grid md:grid-cols-2 gap-6 items-stretch">
             
+            {/* FAQ: Controller connection issues */}
+            <div className="bg-white border-2 border-black p-5 rounded-xl shadow-[4px_4px_0px_#2d2440] flex flex-col justify-between">
+              <div>
+                <h3 style={{ fontSize: '1.15rem', color: 'var(--purple)', marginBottom: '0.5rem' }}>My phone controller isn't pairing or connecting. What should I do?</h3>
+                <p className="text-sm font-bold leading-relaxed" style={{ color: '#475569' }}>
+                  First, check that both your phone and computer are connected to the exact same Wi-Fi network. If they are on the same network and it still won't connect, try switching off cellular/mobile data on your phone. This forces your phone to route all traffic exclusively through Wi-Fi, bypassing mobile carrier firewalls that block the direct peer-to-peer connection.
+                </p>
+              </div>
+            </div>
+
             {/* FAQ 1 */}
             <div className="bg-white border-2 border-black p-5 rounded-xl shadow-[4px_4px_0px_#2d2440] flex flex-col justify-between">
               <div>
@@ -793,6 +842,53 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected }) {
           </div>
         </div>
       </section>
+
+      {/* FOOTER */}
+      <footer style={{
+        width: '100%',
+        alignSelf: 'stretch',
+        margin: '45px 0 0 0',
+        padding: '16px 24px',
+        backgroundColor: '#ffffff',
+        borderTop: '3px solid var(--ink)',
+        display: 'flex',
+        flexDirection: 'column',
+        alignItems: 'center',
+        gap: '10px',
+        fontFamily: "'Space Grotesk', sans-serif",
+        color: 'var(--ink)',
+        position: 'relative',
+        zIndex: 5,
+        boxSizing: 'border-box'
+      }}>
+        <div className="footer-links">
+          <a href="https://discord.com/invite/T7D5eVZjyM" target="_blank" rel="noreferrer" style={{ color: 'var(--ink)', textDecoration: 'none', borderBottom: '2px solid var(--purple)' }}>discord</a>
+          <span className="footer-separator">·</span>
+          <a 
+            href="#feedback" 
+            onClick={(e) => { e.preventDefault(); onOpenFeedback('bug', 'landing_footer'); }} 
+            style={{ color: 'var(--ink)', textDecoration: 'none', borderBottom: '2px solid var(--purple)', cursor: 'pointer' }}
+          >
+            feedback
+          </a>
+          <span className="footer-separator">·</span>
+          <a 
+            href="#privacy" 
+            onClick={(e) => { e.preventDefault(); setShowPrivacy(true); }} 
+            style={{ color: 'var(--ink)', textDecoration: 'none', borderBottom: '2px solid var(--purple)', cursor: 'pointer' }}
+          >
+            privacy policy
+          </a>
+          <span className="footer-separator">·</span>
+          <a href="mailto:swingsportsofficial@gmail.com" style={{ color: 'var(--ink)', textDecoration: 'none', borderBottom: '2px solid var(--purple)' }}>mail</a>
+        </div>
+        <div style={{ fontSize: '0.85rem', fontWeight: 'bold', color: '#64748b' }}>
+          more games coming soon
+        </div>
+        <div style={{ fontSize: '0.75rem', fontWeight: 'bold', color: '#64748b', marginTop: '8px' }}>
+          © 2026 swing sports.
+        </div>
+      </footer>
 
       {showPrivacy && (
         <div style={{

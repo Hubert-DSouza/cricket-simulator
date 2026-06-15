@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { io } from 'socket.io-client';
 import { Smartphone, RefreshCw, Compass, ShieldAlert, Wifi, WifiOff, Play, ChevronLeft, ChevronRight } from 'lucide-react';
-import { log, setSocketForLogging, updateDebugState } from '../utils/logger';
+import { log, setSocketForLogging, updateDebugState, debugLog } from '../utils/logger';
 
 
 
@@ -31,6 +31,7 @@ function ControllerScreen({ initialRoomCode }) {
   const isBowlingActiveRef = useRef(false);
   // Guards against starting a new countdown while one is already running
   const autoCountdownRunningRef = useRef(false);
+  const safetyTimeoutRef = useRef(null);
 
   useEffect(() => {
     isAutoModeRef.current = isAutoMode;
@@ -38,6 +39,10 @@ function ControllerScreen({ initialRoomCode }) {
       if (autoTimerRef.current) {
         clearTimeout(autoTimerRef.current);
         autoTimerRef.current = null;
+      }
+      if (safetyTimeoutRef.current) {
+        clearTimeout(safetyTimeoutRef.current);
+        safetyTimeoutRef.current = null;
       }
       autoCountdownRunningRef.current = false;
       isBowlingActiveRef.current = false;
@@ -85,10 +90,13 @@ function ControllerScreen({ initialRoomCode }) {
     if (isAutoModeRef.current && socketRef.current && socketRef.current.connected) {
       isBowlingActiveRef.current = true;
       socketRef.current.emit('trigger-bowl');
-      // Safety timeout: if no bowl-accepted arrives within 4s, clear the active flag
-      setTimeout(() => {
+      
+      if (safetyTimeoutRef.current) clearTimeout(safetyTimeoutRef.current);
+      // Safety timeout: if no bowl-accepted arrives within 6s, clear the active flag
+      safetyTimeoutRef.current = setTimeout(() => {
         isBowlingActiveRef.current = false;
-      }, 4000);
+        safetyTimeoutRef.current = null;
+      }, 6000);
     }
 
     // Keep the "RUNNING IN" status on the phone button for the duration of the run-up (1.0s)
@@ -148,7 +156,7 @@ function ControllerScreen({ initialRoomCode }) {
       localStorage.setItem('lastRoomCode', code);
       if (data && data.desktopIp) {
         pairedDesktopIpRef.current = data.desktopIp;
-        console.log('Paired desktop IP resolved from server:', data.desktopIp);
+        debugLog('Paired desktop IP resolved from server:', data.desktopIp);
       }
 
       // Ping server every 2 seconds to measure end-to-end round trip latency
@@ -182,7 +190,7 @@ function ControllerScreen({ initialRoomCode }) {
     socket.on('webrtc-signal', async (data) => {
       try {
         if (data.sdp && data.sdp.type === 'offer') {
-          console.log('Mobile received WebRTC offer');
+          debugLog('Mobile received WebRTC offer');
           sendDiag('Offer Recv');
           
           if (peerConnectionRef.current) {
@@ -212,19 +220,19 @@ function ControllerScreen({ initialRoomCode }) {
           };
 
           pc.ondatachannel = (event) => {
-            console.log('Mobile received DataChannel');
+            debugLog('Mobile received DataChannel');
             sendDiag('DC Recv');
             const dc = event.channel;
             dataChannelRef.current = dc;
 
             dc.onopen = () => {
-              console.log('Mobile DataChannel is open');
+              debugLog('Mobile DataChannel is open');
               sendDiag('DC Open');
               log('webrtc_connected', { role: 'mobile' });
               updateDebugState('webrtc', 'Connected ✅');
             };
             dc.onclose = () => {
-              console.log('Mobile DataChannel is closed');
+              debugLog('Mobile DataChannel is closed');
               sendDiag('DC Close');
               updateDebugState('webrtc', 'Disconnected ❌');
             };
@@ -252,7 +260,7 @@ function ControllerScreen({ initialRoomCode }) {
               ...sdpObj,
               sdp: sdpObj.sdp.replace(mdnsRegex, targetHost)
             };
-            console.log('Rewrote mDNS hostnames in SDP offer to:', targetHost);
+            debugLog('Rewrote mDNS hostnames in SDP offer to:', targetHost);
           }
 
           await pc.setRemoteDescription(new RTCSessionDescription(sdpObj));
@@ -287,7 +295,7 @@ function ControllerScreen({ initialRoomCode }) {
                 ...finalCandidate,
                 candidate: parts.join(' ')
               };
-              console.log('Rewrote desktop candidate host to:', targetHost);
+              debugLog('Rewrote desktop candidate host to:', targetHost);
             }
           }
 
@@ -305,13 +313,13 @@ function ControllerScreen({ initialRoomCode }) {
 
     // Listen for transport mode changes from desktop
     socket.on('change-transport', (mode) => {
-      console.log('Mobile switching transport to:', mode);
+      debugLog('Mobile switching transport to:', mode);
       setTransportMode(mode);
     });
 
     // Listen for direct streaming changes from desktop
     socket.on('change-direct-streaming', (enabled) => {
-      console.log('Mobile switching direct streaming to:', enabled);
+      debugLog('Mobile switching direct streaming to:', enabled);
       setDirectSensorStreaming(enabled);
     });
 
@@ -344,16 +352,20 @@ function ControllerScreen({ initialRoomCode }) {
       setRoomCode(roomCode);
       if (desktopIp) {
         pairedDesktopIpRef.current = desktopIp;
-        console.log(`Controller role updated dynamically: ${role} in room ${roomCode}, desktopIp: ${desktopIp}`);
+        debugLog(`Controller role updated dynamically: ${role} in room ${roomCode}, desktopIp: ${desktopIp}`);
       } else {
-        console.log(`Controller role updated dynamically: ${role} in room ${roomCode}`);
+        debugLog(`Controller role updated dynamically: ${role} in room ${roomCode}`);
       }
     });
 
     socket.on('next-ball-ready', (data) => {
-      console.log('Mobile controller received next-ball-ready event:', data);
+      debugLog('Mobile controller received next-ball-ready event:', data);
       // Clear bowling active flag — the previous ball has fully settled
       isBowlingActiveRef.current = false;
+      if (safetyTimeoutRef.current) {
+        clearTimeout(safetyTimeoutRef.current);
+        safetyTimeoutRef.current = null;
+      }
       if (isAutoModeRef.current) {
         startAutoCountdown();
       }
@@ -361,8 +373,12 @@ function ControllerScreen({ initialRoomCode }) {
 
     // Desktop acknowledged the bowl — ball is now in flight
     socket.on('bowl-accepted', () => {
-      console.log('Bowl accepted by desktop — ball in flight');
+      debugLog('Bowl accepted by desktop — ball in flight');
       // isBowlingActiveRef stays true until next-ball-ready arrives
+      if (safetyTimeoutRef.current) {
+        clearTimeout(safetyTimeoutRef.current);
+        safetyTimeoutRef.current = null;
+      }
     });
 
     socket.on('error-msg', (msg) => {
@@ -407,6 +423,10 @@ function ControllerScreen({ initialRoomCode }) {
       if (animFrameRef.current) cancelAnimationFrame(animFrameRef.current);
       if (peerConnectionRef.current) {
         peerConnectionRef.current.close();
+      }
+      if (safetyTimeoutRef.current) {
+        clearTimeout(safetyTimeoutRef.current);
+        safetyTimeoutRef.current = null;
       }
       setSocketForLogging(null);
     };
@@ -586,9 +606,6 @@ function ControllerScreen({ initialRoomCode }) {
       <div className="flex-1 flex flex-col justify-center gap-8 py-4">
         {status !== 'connected' ? (
           <div className="p-6 flex flex-col gap-4 bg-white border-3 border-black shadow-[6px_6px_0px_rgba(45,36,64,1)]">
-            <p className="text-xs font-bold leading-relaxed text-slate-500 mb-2">
-              If you are seeing this, you are probably on your phone. Which means you can't play the game directly on this screen. But no worries hehe open this site on your laptop or computer right now, and use this phone to scan the QR code that pops up. Go on, flip your laptop open, it’s worth it.
-            </p>
             <h2 className="text-lg font-black text-center" style={{ fontFamily: "'Baloo 2', sans-serif", color: 'var(--ink)', margin: 0 }}>
               PAIR WITH GAME
             </h2>

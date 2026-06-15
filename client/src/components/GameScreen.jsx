@@ -8,6 +8,7 @@ import { supabase } from '../lib/supabaseClient';
 import { soundManager } from '../utils/soundEffects';
 import { trackEvent } from '../utils/analytics';
 import { log, setSocketForLogging, updateDebugState } from '../utils/logger';
+import filter from 'leo-profanity';
 
 // Seeded PRNG generator using a basic hashing function and LCG-like calculation
 function seededRandom(seedStr) {
@@ -27,7 +28,7 @@ function seededRandom(seedStr) {
 const BOWLERS = {
   FAST: {
     nameType: "FAST BOWLER",
-    names: ["M. STARC", "P. CUMMINS", "J. BUMRAH", "S. BROAD", "J. ARCHER", "M. WOOD", "K. RABADA", "M. SHAMI"],
+    names: ["M. SPARK", "P. CUMMONS", "J. BOOMRAH", "S. BRODER", "J. ARCHON", "M. WOODS", "K. RABADO", "M. SHAMIR"],
     deliveries: {
       STOCK: {
         speedMin: 125,
@@ -54,7 +55,7 @@ const BOWLERS = {
   },
   MEDIUM_FAST: {
     nameType: "MEDIUM-FAST",
-    names: ["H. PANDYA", "C. WOAKES", "M. MARSH", "J. HOLDER", "T. SOUTHEE", "B. STOKES", "S. CURRAN", "K. JAMEISON"],
+    names: ["H. PANDER", "C. WOAKS", "M. MARSHALL", "J. HOLDERN", "T. SOUTHIE", "B. STOKER", "S. CURRON", "K. JAMESTON"],
     deliveries: {
       STOCK: {
         speedMin: 100,
@@ -81,7 +82,7 @@ const BOWLERS = {
   },
   SPINNER: {
     nameType: "SPINNER",
-    names: ["R. ASHWIN", "R. KHAN", "N. LYON", "A. ZAMPA", "Y. CHAHAL", "M. ALl", "J. SUBRAMANIAN", "K. YADAV"],
+    names: ["R. ASHWINN", "R. KHANN", "N. LYONS", "A. ZAMBER", "Y. CHAHAR", "M. ALIQ", "J. SUBRAMAN", "K. YADOV"],
     deliveries: {
       STOCK: {
         speedMin: 70,
@@ -183,7 +184,7 @@ const getBallParams = (overIndex, ballIndex, seed, bowlerClass) => {
   };
 };
 
-function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl, initialControllerConnected, gameModeConfig, onBackToMenu, playerName }) {
+function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl, initialControllerConnected, gameModeConfig, onBackToMenu, playerName, onOpenFeedback }) {
   const [matchSeed, setMatchSeed] = useState(() => Math.random().toString(36).substr(2, 9).toUpperCase());
   const [roomCode, setRoomCode] = useState(initialRoomCode || '');
   const [localIp, setLocalIp] = useState(initialLocalIp || '');
@@ -218,67 +219,11 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
   // Leaderboard States
   const [leaderboardStatus, setLeaderboardStatus] = useState('idle'); // 'idle', 'submitting', 'submitted', 'error'
   const [leaderboardError, setLeaderboardError] = useState('');
+  const [hasSubmittedScore, setHasSubmittedScore] = useState(false);
   const [wicketDetails, setWicketDetails] = useState(null); // { type: 'caught' | 'bowled', fielder: string }
-
-  // Feedback System States
-  const [showFeedbackModal, setShowFeedbackModal] = useState(null); // null, 'feature', or 'bug'
-  const [feedbackMessage, setFeedbackMessage] = useState('');
-  const [feedbackStatus, setFeedbackStatus] = useState('idle'); // 'idle', 'submitting', 'submitted', 'error'
-  const [feedbackError, setFeedbackError] = useState('');
-  const [feedbackScreen, setFeedbackScreen] = useState('');
 
   // Share Score States
   const [shareSuccess, setShareSuccess] = useState(false);
-
-  const openFeedbackModal = (type, sourceScreen) => {
-    setShowFeedbackModal(type);
-    setFeedbackScreen(sourceScreen);
-    setFeedbackMessage('');
-    setFeedbackStatus('idle');
-    setFeedbackError('');
-  };
-
-  const handleFeedbackSubmit = async (e) => {
-    if (e) e.preventDefault();
-    if (!feedbackMessage.trim()) return;
-
-    if (!supabase) {
-      setFeedbackError('Feedback database is not configured yet. Set VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY.');
-      setFeedbackStatus('error');
-      return;
-    }
-
-    setFeedbackStatus('submitting');
-    setFeedbackError('');
-
-    let sessionId = localStorage.getItem('cricket_simulator_session_id');
-    if (!sessionId) {
-      sessionId = 'sess_' + Math.random().toString(36).substring(2, 15) + Math.random().toString(36).substring(2, 15);
-      localStorage.setItem('cricket_simulator_session_id', sessionId);
-    }
-
-    try {
-      const { error } = await supabase
-        .from('feedback')
-        .insert([
-          {
-            type: showFeedbackModal,
-            message: feedbackMessage.trim(),
-            session_id: sessionId,
-            score: typeof score === 'number' ? score : null,
-            screen: feedbackScreen || 'unknown',
-            device: navigator.userAgent || null
-          }
-        ]);
-
-      if (error) throw error;
-      setFeedbackStatus('submitted');
-    } catch (err) {
-      console.error('Error submitting feedback:', err);
-      setFeedbackError('Failed to submit feedback. Please try again.');
-      setFeedbackStatus('error');
-    }
-  };
 
   const getScoreIdentity = (s) => {
     if (s < 10) return 'CRASHED OUT';
@@ -329,20 +274,51 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
       setLeaderboardStatus('error');
       return;
     }
+
+    // 1. Client-Side Score Validation
+    if (balls <= 0 || score < 0 || score > balls * 6) {
+      setLeaderboardError('Invalid score submission.');
+      setLeaderboardStatus('error');
+      return;
+    }
+
+    // 2. Dual-Layer Rate Limiting
+    // A. 1 Submission per match session
+    if (hasSubmittedScore) {
+      setLeaderboardError('Score already submitted for this match.');
+      setLeaderboardStatus('error');
+      return;
+    }
+
+    // B. Time-based throttle (minimum 20s cooldown)
+    const now = Date.now();
+    const minCooldownMs = 20000;
+    if (now - lastSubmittedTimeRef.current < minCooldownMs) {
+      const waitSec = Math.ceil((minCooldownMs - (now - lastSubmittedTimeRef.current)) / 1000);
+      setLeaderboardError(`Please wait ${waitSec}s before submitting again.`);
+      setLeaderboardStatus('error');
+      return;
+    }
+
     setLeaderboardStatus('submitting');
     setLeaderboardError('');
     try {
+      const cleanName = filter.clean(playerName || 'GUEST');
       const { error } = await supabase
         .from('leaderboard')
         .insert([
           {
-            player_name: playerName || 'GUEST',
+            player_name: cleanName,
             runs: score,
             balls_faced: balls
           }
         ]);
       if (error) throw error;
+      
       setLeaderboardStatus('submitted');
+      setHasSubmittedScore(true);
+      lastSubmittedTimeRef.current = Date.now();
+
       const bestSurvival = parseInt(localStorage.getItem('cricket_best_survival_balls') || '0');
       if (balls > bestSurvival) {
         localStorage.setItem('cricket_best_survival_balls', balls.toString());
@@ -487,6 +463,7 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
         gameRef.current.score = 0;
         gameRef.current.balls = 0;
         gameRef.current.runsLog = [];
+        gameRef.current.updateJumbotron();
       }
       setTimeout(() => {
         if (prepareNextBallRef.current) {
@@ -577,6 +554,7 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
 
   const preparedBallRef = useRef({ rngX: 0.5, rngY: 0.5, rngSpin: 0.5, lineOffset: 0, lengthOffset: 0, speedOffset: 0 });
   const prepareNextBallRef = useRef(null);
+  const lastSubmittedTimeRef = useRef(0);
 
   const [sliderSpeed, setSliderSpeed] = useState(75);
   const [deliveryLength, setDeliveryLength] = useState('good');
@@ -1548,12 +1526,29 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
       gameRef.current.score = 0;
       gameRef.current.balls = 0;
       gameRef.current.runsLog = [];
+      gameRef.current.updateJumbotron();
       gameRef.current.ballInFlight = false;
       gameRef.current.ballFlightTime = 0;
       gameRef.current.gameStatus = 'ready';
       gameRef.current.ballState = 'none';
       gameRef.current.wicketType = null;
       gameRef.current.catchingFielder = null;
+
+      // Reset bowler run-up states to prevent getting stuck
+      gameRef.current.bowlerRunupActive = false;
+      gameRef.current.bowlerRunupTime = 0.0;
+      gameRef.current.bowlerRunupParams = null;
+      gameRef.current.bowlerRunupPreloaded = false;
+
+      if (gameRef.current.bowlerGroup) {
+        gameRef.current.bowlerGroup.position.set(0, 0, -11.8);
+      }
+      if (gameRef.current.bowlerLeftLeg) gameRef.current.bowlerLeftLeg.rotation.x = 0;
+      if (gameRef.current.bowlerRightLeg) gameRef.current.bowlerRightLeg.rotation.x = 0;
+      if (gameRef.current.bowlerLeftArm) gameRef.current.bowlerLeftArm.rotation.x = 0;
+      if (gameRef.current.bowlerShoulderPivot) gameRef.current.bowlerShoulderPivot.rotation.x = Math.PI * 0.8;
+      if (gameRef.current.fakeBall) gameRef.current.fakeBall.visible = true;
+
       if (gameRef.current.pitchMarker) {
         gameRef.current.pitchMarker.visible = false;
       }
@@ -1576,16 +1571,21 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
       // Remove any active ball from scene
       if (gameRef.current.ball) {
         gameRef.current.scene.remove(gameRef.current.ball);
+        gameRef.current.ball = null;
       }
       setScore(0);
       setBalls(0);
       setRunsLog([]);
+      setHasSubmittedScore(false);
       setHitSpeed('');
       setStatusMsg('Game reset. Pitch a ball!');
       setLeaderboardStatus('idle');
       setWicketDetails(null);
       setHideTutorialDialog(false);
       setMatchSeed(Math.random().toString(36).substr(2, 9).toUpperCase());
+      
+      // Prepare the first ball for the new match and emit next-ball-ready
+      prepareNextBall(0);
     }
   };
 
@@ -1957,7 +1957,7 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
                   </div>
                 )}
                 <div className="absolute bottom-20 left-4 z-20 bg-emerald-900/90 border-2 border-emerald-400 px-4 py-2 rounded font-black text-xs uppercase text-emerald-300">
-                  ⚡ {playerName} (YOU) — LOCAL
+                  {playerName} (YOU) — LOCAL
                 </div>
                 {/* Debug toggle button */}
                 {mode === 'duel' && (
@@ -1980,7 +1980,7 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
                   </div>
                 )}
                 <div className="absolute bottom-20 right-4 z-20 bg-slate-900/90 border-2 border-slate-500 px-4 py-2 rounded font-black text-xs uppercase text-slate-400">
-                  👁 OPPONENT — REPLICA
+                  OPPONENT — REPLICA
                 </div>
               </div>
 
@@ -2026,7 +2026,7 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
               {/* Duel Debug Overlay */}
               {showDuelDebug && (
                 <div className="absolute top-10 left-3 z-50 bg-black/90 border border-slate-600 text-slate-200 font-mono text-[10px] p-3 rounded min-w-[180px] pointer-events-none" style={{ lineHeight: '1.7' }}>
-                  <div className="text-yellow-400 font-bold mb-1 text-[11px]">⚡ LOCAL (YOU)</div>
+                  <div className="text-yellow-400 font-bold mb-1 text-[11px]">LOCAL (YOU)</div>
                   <div>FPS: <span className="text-green-400">{fps}</span></div>
                   <div>PACKET RATE: <span className="text-green-400">{packetHz} hz</span></div>
                   <div>RTT: <span className="text-green-400">{ping} ms</span></div>
@@ -2199,7 +2199,7 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
 
                   <h2 style={{ fontSize: 'clamp(1.3rem, 4vh, 1.8rem)', fontWeight: 900, color: '#1e1b4b', margin: '12px 0 4px 0', fontFamily: "'Space Grotesk', sans-serif" }}>Step 2</h2>
                   <p style={{ fontSize: 'clamp(0.85rem, 2.2vh, 0.98rem)', color: '#475569', fontWeight: '700', margin: 0, lineHeight: '1.4', maxWidth: '280px' }}>
-                    Hold your phone like the picture and tap calibrate. <span style={{ color: '#64748b', fontSize: 'clamp(0.72rem, 1.8vh, 0.82rem)', display: 'block', marginTop: '2px' }}>(Do this again if the tracking ever feels weird).</span>
+                    Hold your phone like the picture and tap calibrate. <span style={{ color: '#ef4444', fontSize: 'clamp(0.95rem, 2.4vh, 1.15rem)', fontWeight: '800', display: 'block', marginTop: '6px' }}>(Do this again in-game if the tracking ever feels weird).</span>
                   </p>
                 </div>
 
@@ -2409,7 +2409,7 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
                       </div>
                       <div className="flex items-center justify-between h-[20px]">
                         <div className="text-[10px] font-black tracking-wider text-slate-300">
-                          {role === 'host' ? '⚡ YOU (LOCAL)' : '👁 OPPONENT'}
+                          {role === 'host' ? 'YOU (LOCAL)' : 'OPPONENT'}
                         </div>
                       </div>
                     </div>
@@ -2443,7 +2443,7 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
                       </div>
                       <div className="flex items-center justify-between h-[20px]">
                         <div className="text-[10px] font-black tracking-wider text-slate-300">
-                          {role === 'guest' ? '⚡ YOU (LOCAL)' : '👁 OPPONENT'}
+                          {role === 'guest' ? 'YOU (LOCAL)' : 'OPPONENT'}
                         </div>
                       </div>
                     </div>
@@ -2648,7 +2648,7 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
                   )}
                   
                   <button 
-                    onClick={() => openFeedbackModal('feature', 'scorecard')} 
+                    onClick={() => onOpenFeedback('feature', 'scorecard')} 
                     className="w-full py-2 neo-btn neo-btn-white text-[11px] font-bold flex items-center justify-center gap-1.5"
                   >
                     Suggest a Feature
@@ -2809,9 +2809,9 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
                     lineHeight: '1.4'
                   }}>
                     {tutorialScene === 1 && (tutorialAdvanceReady ? "Stance calibrated successfully!" : "Click calibrate to center your stance. (Follow calibration guide)")}
-                    {tutorialScene === 2 && (tutorialAdvanceReady ? "Great shot! You successfully hit the ball." : (ballFrozenOnScreen ? "💥 SWING NOW!" : "Press pitch ball to receive the delivery. Hit it hard!"))}
+                    {tutorialScene === 2 && (tutorialAdvanceReady ? "Great shot! You successfully hit the ball." : "Press pitch ball to receive the delivery. Hit it hard!")}
                     {tutorialScene === 3 && (tutorialAdvanceReady ? "Nice job! You hit all 3 deliveries successfully." : "Practice your timing against moving deliveries.")}
-                    {tutorialScene === 5 && "You have 1 over to score as many runs as possible. Good luck! (Press Pitch Ball to play)"}
+                    {tutorialScene === 5 && "You have 1 over to score as many runs as possible. Good luck!"}
                   </p>
 
                   {/* Progress / Actions */}
@@ -2852,7 +2852,7 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
                         textTransform: 'uppercase',
                         letterSpacing: '0.05em'
                       }}>
-                        ⚡ SWING NOW! ⚡
+                        SWING NOW!
                       </div>
                     )}
 
@@ -3205,7 +3205,7 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
                       <button 
                         onClick={() => {
                           setShowSettings(false);
-                          openFeedbackModal('feature', 'pause_menu');
+                          onOpenFeedback('feature', 'pause_menu');
                         }} 
                         className="flex-1 py-2 neo-btn neo-btn-white text-xs font-bold flex items-center justify-center gap-1.5"
                       >
@@ -3214,7 +3214,7 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
                       <button 
                         onClick={() => {
                           setShowSettings(false);
-                          openFeedbackModal('bug', 'pause_menu');
+                          onOpenFeedback('bug', 'pause_menu');
                         }} 
                         className="flex-1 py-2 neo-btn neo-btn-white text-xs font-bold flex items-center justify-center gap-1.5"
                       >
@@ -3238,107 +3238,6 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
             </div>
           )}
 
-          {/* FEEDBACK MODAL */}
-          {showFeedbackModal && (
-            <div className="absolute inset-0 bg-slate-950/70 backdrop-blur-sm flex items-center justify-center z-[100] pointer-events-auto p-4">
-              <div 
-                className="border-4 border-black p-6 max-w-md w-full flex flex-col gap-4 shadow-[8px_8px_0px_var(--ink)]"
-                style={{ 
-                  borderRadius: '24px', 
-                  backgroundColor: 'var(--cream)', 
-                  color: 'var(--ink)', 
-                  fontFamily: "'Space Grotesk', sans-serif" 
-                }}
-              >
-                <div className="flex justify-between items-center border-b-3 border-black pb-2">
-                  <h3 className="text-xl font-black uppercase tracking-tight flex items-center gap-2" style={{ margin: 0 }}>
-                    {showFeedbackModal === 'feature' ? 'Suggest a Feature' : 'Report a Bug'}
-                  </h3>
-                  <button 
-                    onClick={() => setShowFeedbackModal(null)}
-                    className="w-8 h-8 rounded-full border-3 border-black flex items-center justify-center font-black hover:bg-slate-100 transition active:translate-y-0.5"
-                    style={{ 
-                      boxShadow: '0 4px 0 var(--ink)', 
-                      backgroundColor: '#ffffff',
-                      color: 'var(--ink)',
-                      cursor: 'pointer',
-                      fontFamily: "'Space Grotesk', sans-serif" 
-                    }}
-                  >
-                    <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round">
-                      <line x1="18" y1="6" x2="6" y2="18"></line>
-                      <line x1="6" y1="6" x2="18" y2="18"></line>
-                    </svg>
-                  </button>
-                </div>
-
-                {feedbackStatus === 'submitted' ? (
-                  <div className="text-center py-6 flex flex-col items-center gap-3">
-                    <div className="w-16 h-16 rounded-full bg-emerald-100 border-3 border-black flex items-center justify-center text-3xl font-black shadow-[4px_4px_0px_var(--ink)]">
-                      ✓
-                    </div>
-                    <h4 className="text-lg font-black uppercase tracking-tight mt-2" style={{ margin: 0 }}>Feedback Received!</h4>
-                    <p className="text-sm font-bold text-slate-700" style={{ margin: 0 }}>Thanks for helping improve Swing Sports!</p>
-                    <button 
-                      onClick={() => setShowFeedbackModal(null)}
-                      className="mt-4 px-6 py-2 neo-btn neo-btn-green font-black text-sm uppercase tracking-wider"
-                    >
-                      Close
-                    </button>
-                  </div>
-                ) : (
-                  <form onSubmit={handleFeedbackSubmit} className="flex flex-col gap-4" style={{ margin: 0 }}>
-                    <p className="text-sm font-bold text-slate-700" style={{ margin: 0 }}>
-                      {showFeedbackModal === 'feature' 
-                        ? 'What would make you play again?' 
-                        : 'What went wrong?'}
-                    </p>
-
-                    <textarea
-                      value={feedbackMessage}
-                      onChange={(e) => setFeedbackMessage(e.target.value)}
-                      placeholder={showFeedbackModal === 'feature'
-                        ? 'Tell us your ideas, feature requests, or suggestions...'
-                        : 'Describe the bug, what happened, and how to reproduce it...'}
-                      className="w-full h-32 p-3 border-3 border-black font-bold text-sm focus:outline-none focus:ring-0 resize-none"
-                      style={{ 
-                        borderRadius: '12px', 
-                        boxShadow: 'inset 2px 2px 0px rgba(0,0,0,0.1)',
-                        backgroundColor: '#ffffff',
-                        color: 'var(--ink)'
-                      }}
-                      required
-                      disabled={feedbackStatus === 'submitting'}
-                    />
-
-                    {feedbackStatus === 'error' && (
-                      <div className="text-xs font-bold text-rose-500 border-2 border-rose-500 p-2 bg-rose-50" style={{ borderRadius: '8px' }}>
-                        {feedbackError}
-                      </div>
-                    )}
-
-                    <div className="flex gap-3 justify-end mt-2">
-                      <button
-                        type="button"
-                        onClick={() => setShowFeedbackModal(null)}
-                        className="px-4 py-2 neo-btn neo-btn-white font-black text-sm uppercase tracking-wider disabled:opacity-50"
-                        disabled={feedbackStatus === 'submitting'}
-                      >
-                        Cancel
-                      </button>
-                      <button
-                        type="submit"
-                        className="px-6 py-2 neo-btn neo-btn-purple font-black text-sm uppercase tracking-wider disabled:opacity-50"
-                        disabled={feedbackStatus === 'submitting' || !feedbackMessage.trim()}
-                      >
-                        {feedbackStatus === 'submitting' ? 'Submitting...' : 'Submit'}
-                      </button>
-                    </div>
-                  </form>
-                )}
-              </div>
-            </div>
-          )}
         </>,
         document.body
       )}

@@ -3,7 +3,7 @@ import { QRCodeCanvas } from 'qrcode.react';
 import { supabase } from '../lib/supabaseClient';
 import * as THREE from 'three';
 
-function MainMenu({ onStartGame, onBackToConnect, controllerConnected, playerName, setPlayerName, pairingUrl, roomCode, socket, playerRole, setPlayerRole, setRoomCode }) {
+function MainMenu({ onStartGame, onBackToConnect, controllerConnected, playerName, setPlayerName, pairingUrl, roomCode, socket, playerRole, setPlayerRole, setRoomCode, onOpenFeedback }) {
   const [selectedMode, setSelectedMode] = useState('practice'); // 'practice', 'survival'
   const [showQr, setShowQr] = useState(false);
   const [hoveredHome, setHoveredHome] = useState(false);
@@ -63,7 +63,8 @@ function MainMenu({ onStartGame, onBackToConnect, controllerConnected, playerNam
           borderColor: 'var(--ink)',
           boxShadow: '0 8px 0 var(--sky)',
           borderWidth: '3px',
-          borderRadius: '16px'
+          borderRadius: '16px',
+          overflow: 'visible'
         };
       } else if (mode === 'survival') {
         return {
@@ -71,7 +72,8 @@ function MainMenu({ onStartGame, onBackToConnect, controllerConnected, playerNam
           borderColor: 'var(--ink)',
           boxShadow: '0 8px 0 var(--sun)',
           borderWidth: '3px',
-          borderRadius: '16px'
+          borderRadius: '16px',
+          overflow: 'visible'
         };
       }
     }
@@ -80,7 +82,8 @@ function MainMenu({ onStartGame, onBackToConnect, controllerConnected, playerNam
       boxShadow: '0 8px 0 var(--ink)',
       borderWidth: '3px',
       borderRadius: '16px',
-      backgroundColor: '#ffffff'
+      backgroundColor: '#ffffff',
+      overflow: 'visible'
     };
   };
 
@@ -674,7 +677,7 @@ function MainMenu({ onStartGame, onBackToConnect, controllerConnected, playerNam
         >
           Home
         </button>
-        <a href="/#faq" className="nav-link nl-cricket">FAQ</a>
+        <a href="#feedback" onClick={(e) => { e.preventDefault(); onOpenFeedback('feature', 'menu_header'); }} className="nav-link nl-cricket">Feedback</a>
         <a href="https://discord.com/invite/T7D5eVZjyM" target="_blank" rel="noreferrer" className="nav-link nl-cricket">Discord</a>
         <span style={{ margin: '0 8px', color: 'var(--ink)', opacity: 0.2 }}>|</span>
         <span className="text-xs font-black uppercase flex items-center gap-1" style={{ color: controllerConnected ? 'var(--green)' : 'var(--coral)', marginLeft: '4px', marginRight: '8px' }}>
@@ -808,7 +811,8 @@ function MainMenu({ onStartGame, onBackToConnect, controllerConnected, playerNam
                     boxShadow: '0 4px 0 var(--ink)',
                     transition: 'transform 0.1s, box-shadow 0.1s',
                     cursor: 'pointer',
-                    whiteSpace: 'nowrap'
+                    whiteSpace: 'nowrap',
+                    position: 'relative'
                   }}
                   onMouseEnter={(e) => {
                     e.currentTarget.style.transform = 'translateY(-1px)';
@@ -819,6 +823,22 @@ function MainMenu({ onStartGame, onBackToConnect, controllerConnected, playerNam
                     e.currentTarget.style.boxShadow = '0 4px 0 var(--ink)';
                   }}
                 >
+                  <span style={{
+                    position: 'absolute',
+                    top: '-18px',
+                    left: '50%',
+                    transform: 'translateX(-50%)',
+                    fontSize: '0.62rem',
+                    fontWeight: '900',
+                    fontFamily: "'Space Grotesk', sans-serif",
+                    color: 'var(--coral)',
+                    textTransform: 'uppercase',
+                    whiteSpace: 'nowrap',
+                    letterSpacing: '0.05em',
+                    pointerEvents: 'none'
+                  }}>
+                    do this first
+                  </span>
                   Calibration Guide
                 </button>
                 <button
@@ -838,7 +858,8 @@ function MainMenu({ onStartGame, onBackToConnect, controllerConnected, playerNam
                     boxShadow: '0 4px 0 var(--ink)',
                     transition: 'transform 0.1s, box-shadow 0.1s',
                     cursor: 'pointer',
-                    whiteSpace: 'nowrap'
+                    whiteSpace: 'nowrap',
+                    position: 'relative'
                   }}
                   onMouseEnter={(e) => {
                     e.currentTarget.style.transform = 'translateY(-1px)';
@@ -849,6 +870,22 @@ function MainMenu({ onStartGame, onBackToConnect, controllerConnected, playerNam
                     e.currentTarget.style.boxShadow = '0 4px 0 var(--ink)';
                   }}
                 >
+                  <span style={{
+                    position: 'absolute',
+                    top: '-18px',
+                    left: '50%',
+                    transform: 'translateX(-50%)',
+                    fontSize: '0.62rem',
+                    fontWeight: '900',
+                    fontFamily: "'Space Grotesk', sans-serif",
+                    color: 'var(--purple)',
+                    textTransform: 'uppercase',
+                    whiteSpace: 'nowrap',
+                    letterSpacing: '0.05em',
+                    pointerEvents: 'none'
+                  }}>
+                    then this
+                  </span>
                   Tutorial
                 </button>
               </div>
@@ -884,6 +921,22 @@ function MainMenu({ onStartGame, onBackToConnect, controllerConnected, playerNam
                 role="button"
                 tabIndex={0}
               >
+                <span style={{
+                  position: 'absolute',
+                  top: '-18px',
+                  left: '50%',
+                  transform: 'translateX(-50%)',
+                  fontSize: '0.62rem',
+                  fontWeight: '900',
+                  fontFamily: "'Space Grotesk', sans-serif",
+                  color: '#ca8a04',
+                  textTransform: 'uppercase',
+                  whiteSpace: 'nowrap',
+                  letterSpacing: '0.05em',
+                  pointerEvents: 'none'
+                }}>
+                  and then play this
+                </span>
                 <div className="menu-mode-title-row">
                   <span className="menu-mode-title" style={{ color: getThemeColor('survival') }}>SURVIVAL</span>
                 </div>

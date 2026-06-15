@@ -1,3 +1,5 @@
+import { trackEvent } from './analytics';
+
 let activeSocket = null;
 const logQueue = [];
 
@@ -51,18 +53,31 @@ export const setSocketForLogging = (socket) => {
     // Set up listeners for connection transitions to keep debug HUD in sync
     socket.on('connect', () => {
       updateDebugState('socket', 'Connected ✅');
+      log('socket_connect');
       flushQueue();
     });
 
-    socket.on('disconnect', () => {
+    socket.on('disconnect', (reason) => {
       updateDebugState('socket', 'Disconnected ❌');
+      log('socket_disconnect', { reason });
     });
 
-    socket.on('connect_error', () => {
+    socket.on('connect_error', (err) => {
       updateDebugState('socket', 'Error ❌');
+      log('socket_connect_error', { message: err?.message || String(err) });
     });
   } else {
     updateDebugState('socket', 'Disconnected ❌');
+  }
+};
+
+// Toggle to enable/disable developer debugging logs in the console and socket transmittal.
+// Set to true to re-enable them in the future.
+export const ENABLE_DEBUG_LOGS = false;
+
+export const debugLog = (msg, ...args) => {
+  if (ENABLE_DEBUG_LOGS) {
+    console.log(msg, ...args);
   }
 };
 
@@ -83,6 +98,23 @@ export const log = (type, data = {}) => {
     timestamp: new Date().toISOString()
   };
 
+  // Forward launch-critical milestones/metrics to PostHog
+  const criticalPostHogEvents = [
+    'webrtc_failed',
+    'gyro_permission_denied',
+    'socket_disconnect',
+    'socket_connect_error',
+    'room_joined',
+    'webrtc_connected'
+  ];
+  if (criticalPostHogEvents.includes(type)) {
+    try {
+      trackEvent(type, data);
+    } catch (err) {
+      console.error('Error tracking critical log in PostHog:', err);
+    }
+  }
+
   // Append to debug overlay's in-memory feed
   if (typeof window !== 'undefined' && window.__debugLogs) {
     window.__debugLogs.push(logItem);
@@ -93,14 +125,20 @@ export const log = (type, data = {}) => {
     window.dispatchEvent(new CustomEvent('debug-logs-update'));
   }
 
+  const isCritical = type === 'js_error' || type === 'promise_rejection' || type === 'webrtc_failed';
+
   // Print to browser developer console for local debugging
-  console.log(`[CLIENT-LOG:${type}]`, data);
+  if (ENABLE_DEBUG_LOGS || isCritical) {
+    console.log(`[CLIENT-LOG:${type}]`, data);
+  }
 
   // Emit or queue log payload
-  if (activeSocket && activeSocket.connected) {
-    activeSocket.emit('client-log', logItem);
-  } else {
-    logQueue.push(logItem);
+  if (ENABLE_DEBUG_LOGS || isCritical) {
+    if (activeSocket && activeSocket.connected) {
+      activeSocket.emit('client-log', logItem);
+    } else {
+      logQueue.push(logItem);
+    }
   }
 };
 
