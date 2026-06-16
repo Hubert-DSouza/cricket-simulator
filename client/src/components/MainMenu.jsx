@@ -25,8 +25,8 @@ function MainMenu({ onStartGame, onBackToConnect, controllerConnected, playerNam
       const { data, error } = await supabase
         .from('leaderboard')
         .select('*')
-        .order('balls_faced', { ascending: false }) // Since it is survival mode, we order by balls survived!
-        .order('runs', { ascending: false })
+        .order('runs', { ascending: false }) // Rank first by score (runs) descending
+        .order('balls_faced', { ascending: true }) // Then rank by run rate (fewer balls faced for same runs = higher run rate)
         .limit(10);
         
       if (error) throw error;

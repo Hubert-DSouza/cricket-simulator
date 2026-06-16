@@ -27,7 +27,7 @@ export class CricketGame {
     this.collisionDetected = false;
     this.gravity = 14.0;
     this.currentBallGravity = this.gravity;
-    this.groundFriction = 0.988;
+    this.groundFriction = 0.993; // Decreased friction to allow further rolling
     this.pitchBounceRestitution = 0.75;
     this.grassBounceRestitution = 0.45;
     
@@ -1965,8 +1965,7 @@ export class CricketGame {
 
     // Clear previous meteor trail
     if (this.trailMeshes) {
-      this.trailMeshes.forEach(mesh => this.scene.remove(mesh));
-      this.trailMeshes = [];
+      this.trailMeshes.forEach(mesh => { mesh.visible = false; });
     }
     this.trailHistory = [];
 
@@ -2382,19 +2381,27 @@ export class CricketGame {
             .addScaledVector(batSide, edgeSide * sideBlend)
             .normalize();
           
-          // Physical reflection off the edge normal (dampened for edge friction)
+          // Deflection logic for Caught Behind edges
+          // If the bat is stationary/slow, edges should "snick" past the bat to the keeper instead of reflecting.
+          // Weight towards deflection goes from 0.0 (active swing) to 1.0 (pure snick off a stationary bat).
+          const stationaryFactor = Math.max(0.0, 1.0 - (effectiveSwingSpeed / 3.0));
+          const deflectionWeight = stationaryFactor * (1.0 - edgeThickness * 0.5); 
+          
+          // 1. Standard Reflection (pushing the ball away, used heavily if swinging actively)
           const reflected = incomingVel.clone().reflect(edgeNormal).multiplyScalar(0.30);
+          const pushEfficiency = 0.15 + edgeThickness * 0.45; 
+          const edgeSwingPush = edgeNormal.clone().multiplyScalar(swingPushSpeed * pushEfficiency * (1.0 - deflectionWeight));
+          const standardVel = reflected.add(edgeSwingPush);
+          standardVel.y += (0.4 + edgeThickness * 1.2) * swingImpact * Math.max(0.1, 1.0 + loftFactor);
           
-          // Swing push contribution
-          const pushEfficiency = 0.15 + edgeThickness * 0.45; // thick edges get more push
-          const edgeSwingPush = edgeNormal.clone().multiplyScalar(swingPushSpeed * pushEfficiency);
+          // 2. Deflection (glancing off the edge, maintaining forward momentum to the keeper)
+          const deflectionVel = incomingVel.clone();
+          deflectionVel.x += edgeSide * 3.0 * (1.0 - edgeThickness); // Mild lateral deflection
+          deflectionVel.y += 1.5 + (1.0 - edgeThickness) * 2.0; // Slight upward bounce so the keeper can catch it
+          deflectionVel.z *= 0.85; // Continues backwards towards the keeper
           
-          // Combine reflection and swing push
-          finalVel.copy(reflected).add(edgeSwingPush);
-          
-          // Add organic upward loft based on swing speed, bat angle (loftFactor), and edge thickness
-          // Thick edges float more; thin edges are flatter
-          finalVel.y += (0.4 + edgeThickness * 1.2) * swingImpact * Math.max(0.1, 1.0 + loftFactor);
+          // Blend standard reflection and deflection
+          finalVel.copy(standardVel).lerp(deflectionVel, deflectionWeight);
           
           // Deduct some energy due to off-center contact
           finalVel.multiplyScalar(0.85);
@@ -2404,7 +2411,11 @@ export class CricketGame {
             finalVel.setLength(Math.max(4.0, Math.min(28.0, finalVel.length())));
           }
           
-          timingMsg = edgeThickness > 0.6 ? 'Thick Edge!' : 'Thin Edge!';
+          if (deflectionWeight > 0.6) {
+            timingMsg = 'Snick! Edged behind!';
+          } else {
+            timingMsg = edgeThickness > 0.6 ? 'Thick Edge!' : 'Thin Edge!';
+          }
         } else if (hitZone === 'top') {
           finalVel.x += (Math.random() - 0.5) * 3.0;
           finalVel.y = finalVel.y * Math.max(0.2, loftFactor);
@@ -3118,15 +3129,16 @@ export class CricketGame {
 
     // Update ball meteor trail (survival mode only, after ball is hit)
     if (this.gameMode === 'survival') {
-      if (this.ball && this.ballInFlight && this.collisionDetected && this.ballState === 'delivered') {
+      if (this.ball && this.ballInFlight && this.collisionDetected && this.ballState === 'delivered' && !this.postStrikeBounced) {
         this.trailHistory.push(this.ball.position.clone());
-        if (this.trailHistory.length > 20) {
+        if (this.trailHistory.length > 60) {
           this.trailHistory.shift();
         }
       } else {
-        // Slowly shrink/fade trail when ball is dead, caught or fielded
+        // Slowly shrink/fade trail when ball is dead, caught or fielded, or has bounced
         if (this.trailHistory && this.trailHistory.length > 0) {
           this.trailHistory.shift();
+          if (this.trailHistory.length > 0) this.trailHistory.shift(); // fade twice as fast when dead/bounced
         }
       }
 
@@ -3137,28 +3149,23 @@ export class CricketGame {
           mesh.position.copy(this.trailHistory[i]);
           mesh.visible = true;
 
-          // Distance relative to field center (0, 0, 4.0)
+          // Distance from the center of the pitch (0, 0, 4.0), 1-run boundary is at 6.0m
           const dX = mesh.position.x;
           const dZ = mesh.position.z - 4.0;
-          const distance = Math.sqrt(dX * dX + dZ * dZ);
+          const distanceFromCenter = Math.sqrt(dX * dX + dZ * dZ);
+          
+          let visibilityFactor = 0.0;
+          if (distanceFromCenter > 6.0) {
+            visibilityFactor = Math.min(1.0, (distanceFromCenter - 6.0) / 8.0); // Reach full opacity 8m past the boundary
+          }
 
           const fade = i / this.trailHistory.length; // 0 (tail) to 1 (head)
-          const scaleVal = 0.3 + 1.2 * fade;
+          const scaleVal = 0.4 + 0.8 * fade; // Toned down tubular scaling
           mesh.scale.set(scaleVal, scaleVal, scaleVal);
 
-          if (distance < 11.0) {
-            // Opacity almost zero within pitch area
-            mesh.material.color.set('#ff0000');
-            mesh.material.opacity = 0.02 * fade;
-          } else if (distance >= 35.0) {
-            // Glowing yellow if boundary
-            mesh.material.color.set('#fbbf24'); // Yellow/gold
-            mesh.material.opacity = 0.9 * fade;
-          } else {
-            // Light low opacity red trail
-            mesh.material.color.set('#ef4444'); // Red
-            mesh.material.opacity = 0.35 * fade;
-          }
+          // Faint dark red meteor trail (max 0.2 opacity)
+          mesh.material.color.set('#7f1d1d'); // Faint dark red (Tailwind red-900)
+          mesh.material.opacity = 0.2 * fade * visibilityFactor;
         } else {
           mesh.visible = false;
         }
@@ -3505,12 +3512,11 @@ export class CricketGame {
 
   _initTrailMeshes() {
     // Pre-allocate the full survival mode ball-trail mesh pool.
-    // Using MeshBasicMaterial (no PBR lighting, ~50% cheaper per-fragment than MeshStandardMaterial).
-    // All 20 meshes share one geometry buffer; each has its own material for independent color/opacity.
-    const TRAIL_MAX = 20;
-    const trailGeo = new THREE.BoxGeometry(0.12, 0.12, 0.12);
+    // Tubular shape using overlapping spheres
+    const TRAIL_MAX = 60;
+    const trailGeo = new THREE.SphereGeometry(0.06, 12, 12); // Smooth sphere geometry for tubular overlap
     for (let i = 0; i < TRAIL_MAX; i++) {
-      const mat = new THREE.MeshBasicMaterial({ transparent: true, color: '#ef4444' });
+      const mat = new THREE.MeshBasicMaterial({ transparent: true, color: '#7f1d1d' });
       const mesh = new THREE.Mesh(trailGeo, mat);
       mesh.visible = false;
       this.scene.add(mesh);
