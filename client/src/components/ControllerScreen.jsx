@@ -374,11 +374,21 @@ function ControllerScreen({ initialRoomCode }) {
     // Desktop acknowledged the bowl — ball is now in flight
     socket.on('bowl-accepted', () => {
       debugLog('Bowl accepted by desktop — ball in flight');
-      // isBowlingActiveRef stays true until next-ball-ready arrives
+      // Clear the short trigger safety timeout
       if (safetyTimeoutRef.current) {
         clearTimeout(safetyTimeoutRef.current);
-        safetyTimeoutRef.current = null;
       }
+      // Set a longer flight safety timeout (10 seconds) for next-ball-ready.
+      // This prevents the controller from getting permanently stuck in the active state
+      // if next-ball-ready is lost due to transient network drops or socket reconnections.
+      safetyTimeoutRef.current = setTimeout(() => {
+        isBowlingActiveRef.current = false;
+        safetyTimeoutRef.current = null;
+        debugLog('Safety timeout: next-ball-ready not received within 10s, resetting active flag.');
+        if (isAutoModeRef.current) {
+          startAutoCountdown();
+        }
+      }, 10000);
     });
 
     socket.on('error-msg', (msg) => {

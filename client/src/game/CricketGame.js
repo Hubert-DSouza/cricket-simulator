@@ -27,6 +27,9 @@ export class CricketGame {
     this.collisionDetected = false;
     this.gravity = 14.0;
     this.currentBallGravity = this.gravity;
+    this.groundFriction = 0.988;
+    this.pitchBounceRestitution = 0.75;
+    this.grassBounceRestitution = 0.45;
     
     // Sensor offsets (Calibration)
     this.offsetAlpha = this.gameMode === 'calibration' ? 999 : null;
@@ -545,29 +548,93 @@ export class CricketGame {
     // Position the bat group pivot higher (Y=1.15) to clear the ground
     this.batGroup.position.set(0.0, 1.15, 8.84);
 
-    // Handle extends DOWNWARDS from hand pivot (0 to -0.3)
-    const handleGeo = new THREE.CylinderGeometry(0.015, 0.015, 0.3, 12);
-    const handleMat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.8 });
+    // 1. Grip Texture for Handle (Vibrant black rubber grip texture)
+    const gripCanvas = document.createElement('canvas');
+    gripCanvas.width = 64;
+    gripCanvas.height = 128;
+    const gCtx = gripCanvas.getContext('2d');
+    gCtx.fillStyle = '#1e1b18'; // Dark charcoal black
+    gCtx.fillRect(0, 0, 64, 128);
+    // Draw spiral rubber ridge pattern
+    gCtx.strokeStyle = '#2d2d2a'; // Slightly lighter gray spiral lines
+    gCtx.lineWidth = 4;
+    gCtx.beginPath();
+    for (let i = -64; i < 128; i += 16) {
+      gCtx.moveTo(0, i);
+      gCtx.lineTo(64, i + 24);
+    }
+    gCtx.stroke();
+    
+    const gripTex = new THREE.CanvasTexture(gripCanvas);
+    gripTex.wrapS = THREE.RepeatWrapping;
+    gripTex.wrapT = THREE.RepeatWrapping;
+    gripTex.repeat.set(1, 4);
+
+    const handleMat = new THREE.MeshStandardMaterial({
+      map: gripTex,
+      roughness: 0.75,
+      metalness: 0.1
+    });
+
+    // 2. Wood Grain Texture for English Willow Blade (Warm Orangish Wood)
+    const woodCanvas = document.createElement('canvas');
+    woodCanvas.width = 128;
+    woodCanvas.height = 512;
+    const wCtx = woodCanvas.getContext('2d');
+    wCtx.fillStyle = '#d97d24'; // Warm varnished orangish-wood base color
+    wCtx.fillRect(0, 0, 128, 512);
+    
+    // Draw realistic vertical wood grains
+    wCtx.strokeStyle = '#8f4f10'; // Darker warm wood grain
+    wCtx.lineWidth = 1.0;
+    for (let x = 8; x < 128; x += 12) {
+      wCtx.beginPath();
+      wCtx.moveTo(x + (Math.random() - 0.5) * 2, 0);
+      wCtx.bezierCurveTo(
+        x + (Math.random() - 0.5) * 4, 170,
+        x + (Math.random() - 0.5) * 4, 340,
+        x + (Math.random() - 0.5) * 2, 512
+      );
+      wCtx.stroke();
+    }
+    const woodTex = new THREE.CanvasTexture(woodCanvas);
+    const woodMat = new THREE.MeshStandardMaterial({
+      map: woodTex,
+      roughness: 0.5,
+      metalness: 0.02
+    });
+
+    // 3. Handle Mesh
+    const handleGeo = new THREE.CylinderGeometry(0.015, 0.015, 0.28, 16);
     const handle = new THREE.Mesh(handleGeo, handleMat);
-    handle.position.y = -0.15;
+    handle.position.y = -0.14;
     handle.castShadow = true;
     this.batGroup.add(handle);
 
-    // Blade extends DOWNWARDS from handle joint (-0.3 to -0.95)
-    const bladeGeo = new THREE.BoxGeometry(0.1, 0.65, 0.05);
-    const bladeMat = new THREE.MeshStandardMaterial({
-      color: '#f59e0b',
-      roughness: 0.5,
-      metalness: 0.05
-    });
-    const blade = new THREE.Mesh(bladeGeo, bladeMat);
-    blade.position.y = -0.625;
-    blade.castShadow = true;
-    blade.receiveShadow = true;
-    this.batGroup.add(blade);
+    // 4. Handle Grip Top Cap
+    const capGeo = new THREE.CylinderGeometry(0.018, 0.015, 0.02, 16);
+    const cap = new THREE.Mesh(capGeo, handleMat);
+    cap.position.y = 0.0;
+    this.batGroup.add(cap);
+
+    // 5. Black Rubber Collar at handle base (joint to blade top)
+    const collarGeo = new THREE.CylinderGeometry(0.017, 0.017, 0.04, 16);
+    const collarMat = new THREE.MeshStandardMaterial({ color: '#090909', roughness: 0.9 });
+    const collar = new THREE.Mesh(collarGeo, collarMat);
+    collar.position.y = -0.30;
+    collar.castShadow = true;
+    this.batGroup.add(collar);
+
+    // 6. Main Blade (Clean Cuboid) - Flat faces, straight connection at the top
+    const faceGeo = new THREE.BoxGeometry(0.108, 0.64, 0.04);
+    const face = new THREE.Mesh(faceGeo, woodMat);
+    face.position.set(0, -0.60, 0.0);
+    face.castShadow = true;
+    face.receiveShadow = true;
+    this.batGroup.add(face);
 
     this.scene.add(this.batGroup);
-    this.bat = blade;
+    this.bat = face;
   }
 
   createCalibrationScene() {
@@ -1150,7 +1217,8 @@ export class CricketGame {
       { name: 'Mid Wicket', angle: -Math.PI / 4, radius: 13.0 },
       { name: 'Square Leg', angle: -Math.PI / 2.2, radius: 11.5 },
       { name: 'Fine Leg', angle: -3 * Math.PI / 4, radius: 17.0 },
-      { name: 'Wicketkeeper', angle: Math.PI, radius: 4.2 }
+      { name: 'Wicketkeeper', angle: Math.PI, radius: 4.2 },
+      { name: 'First Slip', angle: Math.PI - 0.22, radius: 5.0 }
     ];
 
     const whiteMat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.6 });
@@ -2029,8 +2097,8 @@ export class CricketGame {
           }
 
           simPos.y = ballRadius;
-          simVel.y = -simVel.y * 0.75;
-          simVel.z *= 0.91; // Higher pitch friction
+          simVel.y = -simVel.y * this.pitchBounceRestitution;
+          simVel.z *= 0.95; // Higher pitch friction
           simHasBounced = true;
 
           if (spinType === 'leg-spin' || spinType === 'off-spin' || spinType === 'seam-off' || spinType === 'seam-leg') {
@@ -2135,20 +2203,9 @@ export class CricketGame {
       const gain = this.audioCtx.createGain();
       osc.connect(gain);
       gain.connect(this.audioCtx.destination);
-      const now = this.audioCtx.currentTime;
-
-      if (type === 'wickets') {
-        osc.type = 'sawtooth';
-        osc.frequency.setValueAtTime(250, now);
-        osc.frequency.linearRampToValueAtTime(100, now + 0.35);
-        gain.gain.setValueAtTime(0.6, now);
-        gain.gain.exponentialRampToValueAtTime(0.01, now + 0.4);
-        osc.start(now);
-        osc.stop(now + 0.45);
-      }
-    } catch (e) {
-      console.warn(e);
-    }
+      osc.start();
+      osc.stop(this.audioCtx.currentTime + 0.05);
+    } catch (e) {}
   }
 
   checkCollisions() {
@@ -2156,11 +2213,9 @@ export class CricketGame {
 
     const ballLocal = this.batGroup.worldToLocal(this.ball.position.clone());
     
-    // Collision bounds representing the blade DOWNWARDS from hand pivot (generously larger than visual bat)
-    // Decreased batting difficulty by 5% by expanding the collision boundaries
-    const isInsideX = Math.abs(ballLocal.x) < 0.2625; // increased by 5% from 0.25
-    const isInsideY = ballLocal.y < -0.12 && ballLocal.y > -1.38; // interval length increased by 5% (from 1.20 to 1.26, adding 0.03 on both ends)
-    const isInsideZ = Math.abs(ballLocal.z) < 0.252; // increased by 5% from 0.24
+    const isInsideX = Math.abs(ballLocal.x) < 0.12; // Adjusted to be just outside the edges of the bat
+    const isInsideY = ballLocal.y < 0.05 && ballLocal.y > -1.02; // Tip is at -0.92, ball radius 0.048 + margin
+    const isInsideZ = Math.abs(ballLocal.z) < 0.35;
 
     if (isInsideX && isInsideY && isInsideZ) {
       this.collisionDetected = true;
@@ -2181,7 +2236,8 @@ export class CricketGame {
       }
 
       const batNormal = new THREE.Vector3(0, 0, -1).applyQuaternion(this.batGroup.quaternion).normalize();
-      
+      const loftFactor = Math.max(-0.2, Math.min(1.2, batNormal.y * 2.5));
+
       const distX = Math.abs(ballLocal.x);
       const distY = ballLocal.y; // note: y ranges from 0.0 to -1.0
       
@@ -2195,13 +2251,13 @@ export class CricketGame {
       let lateralDeflection = 0.0;
       let timingMsg = 'Decent Connection';
       
-      const isEdge = distX > 0.06; // Edge zone near sides of visual blade (width 0.10)
-      const isTop = distY > -0.45; // Handle or top of the blade (above -0.45)
-      const isSweetSpot = !isEdge && (distY <= -0.45 && distY >= -0.85) && distX < 0.04;
+      const isEdge = distX > 0.054; // Edge zone near sides of visual blade (width 0.108, half-width 0.054)
+      const isTop = distY > -0.35; // Handle or top/shoulder of the blade (above -0.35)
+      const isSweetSpot = !isEdge && (distY <= -0.54 && distY >= -0.76) && distX < 0.0355;
 
       if (isEdge) {
         hitZone = 'edge';
-        connectionQuality = 0.2 + 0.3 * (1.0 - Math.min(1.0, (distX - 0.06) / 0.06)); // poor quality
+        connectionQuality = 0.2 + 0.3 * (1.0 - Math.min(1.0, (distX - 0.054) / 0.066)); // poor quality
         powerScale = 0.35; // edge reduces power significantly
         
         // Deflect the ball left or right based on which edge was hit, scaled by speed ratio
@@ -2218,7 +2274,7 @@ export class CricketGame {
       } else if (isSweetSpot) {
         hitZone = 'sweet';
         const xFactor = Math.max(0, 1.0 - (distX / 0.20));
-        const yDistFromSweetCenter = Math.abs(distY - (-0.95)); // center of sweet spot is at y=-0.95
+        const yDistFromSweetCenter = Math.abs(distY - (-0.65)); // center of sweet spot is at y=-0.65
         const yFactor = Math.max(0, 1.0 - (yDistFromSweetCenter / 0.40));
         connectionQuality = 0.9 + 0.1 * (xFactor * yFactor);
         
@@ -2247,78 +2303,142 @@ export class CricketGame {
       // Combine connectionQuality (70% weight) and binomial luck (30% weight)
       const hitValue = connectionQuality * 0.7 + (binomialNoise + 0.5) * 0.3;
       
-      // Calculate continuous timing multiplier on a quadratic curve, scaled by swing speed
-      const swingSpeedFactor = Math.max(0.0, Math.min(1.0, (effectiveSwingSpeed - 1.0) / 3.0));
-      let timingMultiplier = 1.1 + 0.3 * Math.pow(hitValue, 2.0) * swingSpeedFactor;
+      // Calculate continuous timing multiplier on a quadratic curve
+      let timingMultiplier = 1.1 + 0.3 * Math.pow(hitValue, 2.0);
       
-      let speedMult = this.swingSpeedMultiplier * powerScale;
-      if (this.controlMode === 'mouse') {
-        speedMult *= 0.90;
-      }
-      
-      const normalizedSwing = Math.min(1.0, effectiveSwingSpeed / 8.0); 
-
-      if (normalizedSwing < 0.20) {
-        timingMsg = 'Defensive Block';
-        speedMult = 0.45; // Heavily penalize push speed for static blocking
+      // Determine timing HUD message based on resulting multiplier (made harder/rarer)
+      if (timingMultiplier >= 1.37) {
+        timingMsg = 'Sweet Spot!';
+      } else if (timingMultiplier >= 1.28) {
+        timingMsg = 'Decent Connection';
+      } else {
+        timingMsg = 'Leading Edge!';
       }
 
-      // Scale base push speed directly with swing speed (0 to 22.0 m/s)
-      const basePushSpeed = normalizedSwing * 22.0; 
+      // Clamp swing power to realistic levels (8 m/s to 22 m/s)
+      const normalizedSwing = Math.min(1.0, this.swingSpeed / 8.0); 
+      const basePushSpeed = 8.0 + normalizedSwing * 14.0; 
+      
+      // Scaling swing push speed by timing-based multiplier and overall swing speed multiplier
+      // If timing is exceptional ("Sweet Spot!"), use a 1.2 multiplier; otherwise use the standard 1.05 multiplier.
+      const speedMult = (timingMultiplier >= 1.37) ? 1.2 : this.swingSpeedMultiplier;
       const swingPushSpeed = basePushSpeed * timingMultiplier * speedMult;
       const swingPush = batNormal.clone().multiplyScalar(swingPushSpeed);
 
       const incomingVel = this.ballVelocity.clone();
       const reflectedVel = incomingVel.clone().reflect(batNormal).multiplyScalar(0.25);
       
-      let finalVel = reflectedVel.add(swingPush);
+      let finalVel = reflectedVel.add(swingPush).multiplyScalar(0.90); // Decreased power imparted by 10%
       
-      // Apply zone-specific modifications & swing quality mapping
-      const isWellSwung = effectiveSwingSpeed >= 4.2;
-      const isMediumSwing = effectiveSwingSpeed >= 2.4 && effectiveSwingSpeed < 4.2;
-      const isVeryWellSwung = effectiveSwingSpeed >= 5.2;
-      const isSuperSweet = hitZone === 'sweet' && distX < 0.10 && distY <= -0.75 && distY >= -1.15;
-      const isPerfectMiddle = hitZone === 'sweet' && distX < 0.08 && distY <= -0.85 && distY >= -1.15;
+      // Classifications (Balanced thresholds for Sixes)
+      const isWellSwung = effectiveSwingSpeed >= 4.75;
+      const isMediumSwing = effectiveSwingSpeed >= 2.4 && effectiveSwingSpeed < 4.75;
+      const isVeryWellSwung = effectiveSwingSpeed >= 5.9;
+      const isSuperSweet = hitZone === 'sweet' && distX < 0.032 && distY <= -0.56 && distY >= -0.74;
+      const isPerfectMiddle = hitZone === 'sweet' && distX < 0.022 && distY <= -0.59 && distY >= -0.71;
       
-      const zSign = finalVel.z < 0 ? -1.0 : 1.0;
+      const isSix = (isVeryWellSwung && isSuperSweet) || (isPerfectMiddle && effectiveSwingSpeed >= 3.5) || (isWellSwung && hitZone === 'sweet');
 
-      if (hitZone === 'edge') {
-        finalVel.x += lateralDeflection;
-        finalVel.y = Math.max(1.2, finalVel.y) + (1.5 + Math.random() * 3.5) * speedRatio;
-        finalVel.z *= 0.25 + 0.10 * speedRatio;
-      } else if (hitZone === 'top') {
-        finalVel.x += (Math.random() - 0.5) * 3.0;
-        finalVel.y = Math.max(2.0, finalVel.y) + (1.5 + Math.random() * 2.0);
-        finalVel.z *= 0.50;
-      } else if (isVeryWellSwung && isSuperSweet) {
-        // MONSTER SIX! Ball flies extremely high and far
-        timingMsg = 'MONSTER SIX! Out of the park!';
-        finalVel.y = 12.5 + Math.random() * 3.5; 
-        finalVel.z = zSign * Math.max(38.0, Math.abs(finalVel.z) * 1.35);
-        finalVel.x = finalVel.x * 0.35; // keep it straight
-      } else if (isPerfectMiddle && effectiveSwingSpeed >= 3.0) {
-        // Perfectly Middled! SIX!
-        timingMsg = 'Perfectly Middled! SIX!';
-        finalVel.y = 9.5 + Math.random() * 3.0; 
-        finalVel.z = zSign * Math.max(28.0, Math.abs(finalVel.z) * 1.5);
-        finalVel.x = finalVel.x * 0.4; // keep it relatively straight
-      } else if (isWellSwung && hitZone === 'sweet') {
-        // Guarantee SIX
-        timingMsg = 'Sweet Spot! SIX!';
-        finalVel.y = 8.5 + Math.random() * 2.5; 
-        finalVel.z = zSign * Math.max(24.0, Math.abs(finalVel.z));
-        finalVel.x = finalVel.x * 0.5; // keep it relatively straight
-      } else if ((isMediumSwing && hitZone === 'sweet') || (isWellSwung && hitZone === 'decent')) {
-        // Guarantee FOUR
-        timingMsg = 'Middled for Four!';
-        finalVel.y = 2.0 + Math.random() * 1.5;
-        const zSign = finalVel.z < 0 ? -1.0 : 1.0;
-        finalVel.z = zSign * Math.max(18.0, Math.abs(finalVel.z));
-      } else if (connectionQuality < 0.6 || effectiveSwingSpeed < 3.6) {
-        const penalty = (1.0 - connectionQuality);
-        finalVel.x += (Math.random() - 0.5) * 7.0 * penalty;
-        finalVel.y = Math.max(2.5, finalVel.y) + (4.0 + Math.random() * 3.5) * penalty;
-        finalVel.z *= (0.3 + 0.7 * connectionQuality);
+      if (isSix) {
+        // For the Sixes, we let the ball fly organically (no hardcoded velocity/height overrides!)
+        if (isVeryWellSwung && isSuperSweet) {
+          timingMsg = 'MONSTER SIX! Out of the park!';
+        } else if (isPerfectMiddle && effectiveSwingSpeed >= 2.7) {
+          timingMsg = 'Perfectly Middled! SIX!';
+        } else {
+          timingMsg = 'Sweet Spot! SIX!';
+        }
+        
+        // Prevent the ball from going straight up (cap launch angle at max 45 degrees)
+        const horizontalDist = Math.sqrt(finalVel.x * finalVel.x + finalVel.z * finalVel.z);
+        if (horizontalDist > 0.0001) {
+          const maxAngle = Math.PI / 4; // 45 degrees
+          const currentAngle = Math.atan2(finalVel.y, horizontalDist);
+          if (currentAngle > maxAngle) {
+            const speed = finalVel.length();
+            finalVel.y = speed * Math.sin(maxAngle);
+            const horizontalSpeed = speed * Math.cos(maxAngle);
+            finalVel.x = (finalVel.x / horizontalDist) * horizontalSpeed;
+            finalVel.z = (finalVel.z / horizontalDist) * horizontalSpeed;
+          }
+        }
+      } else {
+        // Apply zone-specific modifications & swing quality mapping from movement_backup_v12
+        if (hitZone === 'edge') {
+          const edgeSide = ballLocal.x > 0 ? 1.0 : -1.0;
+          const batSide = new THREE.Vector3(1, 0, 0).applyQuaternion(this.batGroup.quaternion).normalize();
+          
+          // Determine edge thickness (distX ranges from 0.054 to 0.12)
+          // Near 0.054 is thick, near 0.12 is thin
+          const edgeThickness = Math.max(0.0, Math.min(1.0, (0.12 - distX) / 0.066)); 
+          
+          // Soft or hard swing impact
+          const swingImpact = Math.max(0.1, Math.min(1.5, effectiveSwingSpeed / 4.0));
+          
+          // Local contact normal of the edge (blend of batNormal and batSide)
+          const sideBlend = 0.15 + (1.0 - edgeThickness) * 0.45; // 0.15 (thick) to 0.60 (thin)
+          const edgeNormal = new THREE.Vector3()
+            .addScaledVector(batNormal, 1.0 - sideBlend)
+            .addScaledVector(batSide, edgeSide * sideBlend)
+            .normalize();
+          
+          // Physical reflection off the edge normal (dampened for edge friction)
+          const reflected = incomingVel.clone().reflect(edgeNormal).multiplyScalar(0.30);
+          
+          // Swing push contribution
+          const pushEfficiency = 0.15 + edgeThickness * 0.45; // thick edges get more push
+          const edgeSwingPush = edgeNormal.clone().multiplyScalar(swingPushSpeed * pushEfficiency);
+          
+          // Combine reflection and swing push
+          finalVel.copy(reflected).add(edgeSwingPush);
+          
+          // Add organic upward loft based on swing speed, bat angle (loftFactor), and edge thickness
+          // Thick edges float more; thin edges are flatter
+          finalVel.y += (0.4 + edgeThickness * 1.2) * swingImpact * Math.max(0.1, 1.0 + loftFactor);
+          
+          // Deduct some energy due to off-center contact
+          finalVel.multiplyScalar(0.85);
+          
+          // Safety limits to prevent anomalous behavior
+          if (finalVel.length() > 0.0001) {
+            finalVel.setLength(Math.max(4.0, Math.min(28.0, finalVel.length())));
+          }
+          
+          timingMsg = edgeThickness > 0.6 ? 'Thick Edge!' : 'Thin Edge!';
+        } else if (hitZone === 'top') {
+          finalVel.x += (Math.random() - 0.5) * 3.0;
+          finalVel.y = finalVel.y * Math.max(0.2, loftFactor);
+          finalVel.z *= 0.70;
+        } else if ((isMediumSwing && hitZone === 'sweet') || (isWellSwung && hitZone === 'decent')) {
+          // Guarantee FOUR
+          if (this.controlMode === 'phone') {
+            if (loftFactor < 0.15) {
+              timingMsg = 'Middled Ground Drive! FOUR!';
+              const speed = Math.max(9.5, finalVel.length());
+              finalVel.normalize().multiplyScalar(speed);
+              finalVel.y = -1.0;
+            } else if (loftFactor >= 0.35) {
+              timingMsg = 'Middled for Four! High Chip!';
+              const speed = Math.max(9.5, finalVel.length());
+              finalVel.normalize().multiplyScalar(speed);
+              finalVel.y = Math.max(3.0, finalVel.y);
+            } else {
+              timingMsg = 'Infield Chip / Line Drive!';
+              const speed = Math.max(9.5, finalVel.length());
+              finalVel.normalize().multiplyScalar(speed);
+            }
+          } else {
+            timingMsg = 'Middled for Four!';
+            const speed = Math.max(9.5, finalVel.length());
+            finalVel.normalize().multiplyScalar(speed);
+            finalVel.y = Math.max(1.5, Math.min(4.5, finalVel.y)); // modest loft
+          }
+        } else if (connectionQuality < 0.6 || effectiveSwingSpeed < 3.24) {
+          const penalty = (1.0 - connectionQuality);
+          finalVel.x += (Math.random() - 0.5) * 7.0 * penalty;
+          finalVel.y = finalVel.y * Math.max(0.2, loftFactor);
+          finalVel.z *= (0.45 + 0.55 * connectionQuality); // Less sticky/reduced decay for slow/poor connections
+        }
       }
 
       this.ballVelocity.copy(finalVel);
@@ -2820,20 +2940,20 @@ export class CricketGame {
       const ballRadius = 0.048;
       if (this.ball.position.y <= ballRadius && this.ballVelocity.y < 0) {
         if (this.collisionDetected) {
-          // Post-strike hit physics: let the ball bounce and roll naturally on the grass
+          // Post-strike hit physics: let the ball bounce and roll naturally
           this.ball.position.y = ballRadius;
           this.postStrikeBounced = true;
+          // Ground rolling friction
+          this.ballVelocity.x *= this.groundFriction;
+          this.ballVelocity.z *= this.groundFriction;
           if (Math.abs(this.ballVelocity.y) > 0.5) {
-            this.ballVelocity.y = -this.ballVelocity.y * 0.45; // Dampened grass bounce
+            this.ballVelocity.y = -this.ballVelocity.y * this.grassBounceRestitution; // Dampened grass bounce
             const bounceDist = this.ball.position.distanceTo(new THREE.Vector3(0, 0.048, 8.84));
             const bounceVol = Math.max(0.05, Math.min(1.0, 1.0 - bounceDist / 35.0));
             this.playSound('bounce', bounceVol);
           } else {
             this.ballVelocity.y = 0; // Roll on ground
           }
-          // Ground rolling friction (lower friction: 0.993 instead of 0.985)
-          this.ballVelocity.x *= 0.993;
-          this.ballVelocity.z *= 0.993;
         } else {
           // Pre-strike delivery bounce logic
           const onPitch = Math.abs(this.ball.position.x) < 1.5 && Math.abs(this.ball.position.z) < 11;
@@ -2856,9 +2976,9 @@ export class CricketGame {
               const targetVy = (this.targetY - ballRadius + 0.5 * this.gravity * t2 * t2) / t2;
               this.ballVelocity.y = Math.min(5.5, targetVy);
             } else {
-              this.ballVelocity.y = -this.ballVelocity.y * 0.75;
+              this.ballVelocity.y = -this.ballVelocity.y * this.pitchBounceRestitution;
             }
-            this.ballVelocity.z *= 0.91; // Higher pitch bounce friction
+            this.ballVelocity.z *= 0.95; 
             this.ballHasBounced = true;
             const bounceDist = this.ball.position.distanceTo(new THREE.Vector3(0, 0.048, 8.84));
             const bounceVol = Math.max(0.05, Math.min(1.0, 1.0 - bounceDist / 35.0));
@@ -2896,12 +3016,11 @@ export class CricketGame {
           for (const fielder of this.fielders) {
             let canCatch = false;
             
-            if (fielder.name === 'Wicketkeeper') {
-              // Wicketkeeper has custom narrow side-to-side catching range (up to 0.6m in X, 0.8m in Z)
+            if (fielder.name === 'Wicketkeeper' || fielder.name === 'First Slip') {
+              // Keeper and Slip have a lower catching range (knee height, above 0.4m) and narrow side-to-side range
               const diffX = Math.abs(this.ball.position.x - fielder.position.x);
               const diffZ = Math.abs(this.ball.position.z - fielder.position.z);
-              // Also allow catching lower edge shots (knee/shin height, above 0.4m)
-              if (diffX < 0.6 && diffZ < 0.8 && this.ball.position.y >= 0.4 && this.ball.position.y < 2.8) {
+              if (diffX < 0.75 && diffZ < 0.9 && this.ball.position.y >= 0.4 && this.ball.position.y < 2.8) {
                 canCatch = true;
               }
             } else {
@@ -3539,8 +3658,8 @@ export class CricketGame {
             }
           }
           simPos.y = ballRadius;
-          simVel.y = -simVel.y * 0.75;
-          simVel.z *= 0.91; // Higher pitch friction
+          simVel.y = -simVel.y * this.pitchBounceRestitution;
+          simVel.z *= 0.95; // Higher pitch friction
           simHasBounced = true;
           if (spinType === 'leg-spin' || spinType === 'off-spin') {
             simVel.x += currentSpinVal;
@@ -3589,9 +3708,9 @@ export class CricketGame {
           const targetVy = (targetY - ballRadius + 0.5 * this.gravity * t2 * t2) / t2;
           vel.y = Math.min(5.5, targetVy);
         } else {
-          vel.y = -vel.y * 0.75;
+          vel.y = -vel.y * this.pitchBounceRestitution;
         }
-        vel.z *= 0.91; // Higher pitch friction
+        vel.z *= 0.95; 
         hasBounced = true;
 
         if (spinType === 'leg-spin' || spinType === 'off-spin') {
