@@ -1599,6 +1599,13 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
   const activeBowler = getActiveBowler();
 
   const prepareNextBall = (nextIndex) => {
+    // Clear previous ball mesh from scene to prevent it from getting stuck on the pitch visually
+    const localGame = mode === 'duel' ? (role === 'host' ? gameLeftRef.current : gameRightRef.current) : gameRef.current;
+    if (localGame && localGame.ball) {
+      localGame.scene.remove(localGame.ball);
+      localGame.ball = null;
+    }
+
     if (mode === 'tutorial') {
       if (tutorialSceneRef.current === 2) {
         setSliderSpeed(75);

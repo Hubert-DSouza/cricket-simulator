@@ -104,6 +104,39 @@ class SoundManager {
   }
 
   playWicket(volume = 1.0) {
+    try {
+      const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+      if (AudioContextClass) {
+        const ctx = new AudioContextClass();
+        
+        // Two slightly detuned sawtooth oscillators to create a thick arcade buzz effect
+        const osc1 = ctx.createOscillator();
+        osc1.type = 'sawtooth';
+        osc1.frequency.setValueAtTime(120, ctx.currentTime);
+        osc1.frequency.linearRampToValueAtTime(80, ctx.currentTime + 0.35);
+
+        const osc2 = ctx.createOscillator();
+        osc2.type = 'sawtooth';
+        osc2.frequency.setValueAtTime(123, ctx.currentTime);
+        osc2.frequency.linearRampToValueAtTime(83, ctx.currentTime + 0.35);
+
+        const gain = ctx.createGain();
+        gain.gain.setValueAtTime(volume * this.masterVolume * 0.35, ctx.currentTime);
+        gain.gain.linearRampToValueAtTime(0.01, ctx.currentTime + 0.40); // Decay over 0.40s
+
+        osc1.connect(gain);
+        osc2.connect(gain);
+        gain.connect(ctx.destination);
+
+        osc1.start();
+        osc2.start();
+        osc1.stop(ctx.currentTime + 0.40);
+        osc2.stop(ctx.currentTime + 0.40);
+        return;
+      }
+    } catch (e) {
+      console.warn('SoundManager: Buzz synthesis failed, falling back to mp3', e);
+    }
     this.play('wicket', volume);
   }
 

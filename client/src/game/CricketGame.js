@@ -24,6 +24,8 @@ export class CricketGame {
     this.ballInFlight = false;
     this.ballState = 'none';
     this.ballHasBounced = false;
+    this.postStrikeBounced = false;
+    this.postStrikeBouncedThisFrame = false;
     this.collisionDetected = false;
     this.gravity = 14.0;
     this.currentBallGravity = this.gravity;
@@ -1201,6 +1203,56 @@ export class CricketGame {
     this.screenTex.needsUpdate = true;
   }
 
+  getAnticipatedTarget(fielderPos, fielderSpeed) {
+    if (!this.ball) return new THREE.Vector3();
+
+    const ballPos = this.ball.position;
+    const y0 = ballPos.y;
+    const vy = this.ballVelocity.y;
+    const vx = this.ballVelocity.x;
+    const vz = this.ballVelocity.z;
+
+    let tLand = 0;
+    const ballRadius = 0.048;
+
+    if (!this.postStrikeBounced && y0 > ballRadius + 0.05) {
+      // Ball is in the air before bouncing
+      const g = this.currentBallGravity;
+      const discriminant = vy * vy + 2 * g * (y0 - ballRadius);
+      if (discriminant >= 0) {
+        tLand = (vy + Math.sqrt(discriminant)) / g;
+      }
+    }
+
+    // If tLand is very small or the ball already bounced, use fielder's distance-based anticipation
+    if (tLand <= 0.05 || this.postStrikeBounced) {
+      const dist = fielderPos.distanceTo(ballPos);
+      tLand = Math.min(1.2, dist / fielderSpeed);
+    }
+
+    // Apply drag: velocity decays by factor of e^(-0.12 * t)
+    const dragFactor = Math.exp(-0.12 * tLand);
+    let predX = ballPos.x;
+    let predZ = ballPos.z;
+
+    if (Math.abs(vx) > 0.01) {
+      predX += vx * (1 - dragFactor) / 0.12;
+    }
+    if (Math.abs(vz) > 0.01) {
+      predZ += vz * (1 - dragFactor) / 0.12;
+    }
+
+    // Bound within boundary (34.5 meters)
+    const distFromCenter = Math.hypot(predX, predZ - 4.0);
+    if (distFromCenter > 34.5) {
+      const angle = Math.atan2(predZ - 4.0, predX);
+      predX = 34.5 * Math.cos(angle);
+      predZ = 4.0 + 34.5 * Math.sin(angle);
+    }
+
+    return new THREE.Vector3(predX, 0, predZ);
+  }
+
   createFielders() {
     this.fielders = [];
     if (this.gameMode === 'practice') {
@@ -1210,15 +1262,16 @@ export class CricketGame {
     // Positions relative to batsman at (0, 0, 9.4)
     // Angles: 0 is straight down the pitch (towards negative Z), positive is off-side (positive X)
     const positions = [
-      { name: 'Point', angle: Math.PI / 2.2, radius: 11.5 },
-      { name: 'Cover', angle: Math.PI / 4, radius: 13.0 },
-      { name: 'Long Off', angle: Math.PI / 10, radius: 20.0 },
-      { name: 'Long On', angle: -Math.PI / 6.5, radius: 28.0 },
-      { name: 'Mid Wicket', angle: -Math.PI / 4, radius: 13.0 },
-      { name: 'Square Leg', angle: -Math.PI / 2.2, radius: 11.5 },
-      { name: 'Fine Leg', angle: -3 * Math.PI / 4, radius: 17.0 },
       { name: 'Wicketkeeper', angle: Math.PI, radius: 4.2 },
-      { name: 'First Slip', angle: Math.PI - 0.22, radius: 5.0 }
+      { name: 'Short Fine Leg', angle: -3 * Math.PI / 4, radius: 9.0 },
+      { name: 'Cover Point', angle: Math.PI / 2.3, radius: 12.0 },
+      { name: 'Deep Cover', angle: Math.PI / 2.8, radius: 32.0 },
+      { name: 'Extra Cover', angle: Math.PI / 4.5, radius: 14.0 },
+      { name: 'Long Off', angle: Math.PI / 10, radius: 32.0 },
+      { name: 'Mid Wicket', angle: -Math.PI / 2.2, radius: 14.0 },
+      { name: 'Mid On', angle: -Math.PI / 4, radius: 17.0 },
+      { name: 'Long On', angle: -Math.PI / 6.5, radius: 32.0 },
+      { name: 'Deep Square Leg', angle: -Math.PI / 1.9, radius: 32.0 }
     ];
 
     const whiteMat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.6 });
@@ -1306,7 +1359,7 @@ export class CricketGame {
         initialPosition: initialPos,
         position: fielderGroup.position,
         state: 'idle',
-        speed: 5.5,
+        speed: 4.2,
         radius: 0.6,
         animationTime: Math.random() * 100,
         wanderTarget: null,
@@ -1325,7 +1378,7 @@ export class CricketGame {
         initialPosition: new THREE.Vector3(0, 0, -11.8),
         position: this.bowlerGroup.position,
         state: 'idle',
-        speed: 5.5,
+        speed: 4.2,
         radius: 0.6,
         animationTime: Math.random() * 100,
         wanderTarget: null,
@@ -2167,6 +2220,7 @@ export class CricketGame {
     this.ballFlightTime = 0;
     this.ballHasBounced = false;
     this.postStrikeBounced = false;
+    this.postStrikeBouncedThisFrame = false;
     this.collisionDetected = false;
     this.ballFrozen = false;
     this.prevBallPos = this.ball.position.clone();
@@ -2191,7 +2245,7 @@ export class CricketGame {
       soundManager.playBall(volume);
       return;
     }
-    if (type === 'wicket') {
+    if (type === 'wicket' || type === 'wickets') {
       soundManager.playWicket(volume);
       return;
     }
@@ -2212,9 +2266,9 @@ export class CricketGame {
 
     const ballLocal = this.batGroup.worldToLocal(this.ball.position.clone());
     
-    const isInsideX = Math.abs(ballLocal.x) < 0.12; // Adjusted to be just outside the edges of the bat
-    const isInsideY = ballLocal.y < 0.05 && ballLocal.y > -1.02; // Tip is at -0.92, ball radius 0.048 + margin
-    const isInsideZ = Math.abs(ballLocal.z) < 0.35;
+    const isInsideX = Math.abs(ballLocal.x) < 0.16; // Expanded width from 0.12 to 0.16 for wider coverage
+    const isInsideY = ballLocal.y < 0.10 && ballLocal.y > -1.10; // Expanded handle reach to 0.10 and tip reach to -1.10
+    const isInsideZ = Math.abs(ballLocal.z) < 0.45; // Expanded thickness/timing window from 0.35 to 0.45
 
     if (isInsideX && isInsideY && isInsideZ) {
       this.collisionDetected = true;
@@ -2953,7 +3007,7 @@ export class CricketGame {
         if (this.collisionDetected) {
           // Post-strike hit physics: let the ball bounce and roll naturally
           this.ball.position.y = ballRadius;
-          this.postStrikeBounced = true;
+          this.postStrikeBouncedThisFrame = true; // Set bounce flag to be applied after catch checks this frame
           // Ground rolling friction
           this.ballVelocity.x *= this.groundFriction;
           this.ballVelocity.z *= this.groundFriction;
@@ -3028,19 +3082,19 @@ export class CricketGame {
             let canCatch = false;
             
             if (fielder.name === 'Wicketkeeper' || fielder.name === 'First Slip') {
-              // Keeper and Slip have a lower catching range (knee height, above 0.4m) and narrow side-to-side range
+              // Keeper and Slip catching check (minimum height 0.9m for waist-height catches)
               const diffX = Math.abs(this.ball.position.x - fielder.position.x);
               const diffZ = Math.abs(this.ball.position.z - fielder.position.z);
-              if (diffX < 0.75 && diffZ < 0.9 && this.ball.position.y >= 0.4 && this.ball.position.y < 2.8) {
+              if (diffX < 0.85 && diffZ < 1.1 && this.ball.position.y >= 0.9 && this.ball.position.y < 3.5) {
                 canCatch = true;
               }
             } else {
-              // Standard fielders catch checking
+              // Standard fielders catch checking (wider catch radius 1.3m and vertical range for waist-height catches, min height 0.9m)
               const distXZ = Math.sqrt(
                 Math.pow(this.ball.position.x - fielder.position.x, 2) +
                 Math.pow(this.ball.position.z - fielder.position.z, 2)
               );
-              if (distXZ < 0.65 && this.ball.position.y >= 0.9 && this.ball.position.y < 2.8) {
+              if (distXZ < 1.3 && this.ball.position.y >= 0.9 && this.ball.position.y < 3.5) {
                 canCatch = true;
               }
             }
@@ -3069,6 +3123,13 @@ export class CricketGame {
             }
           }
         }
+        
+        // Apply ground bounce state after the catch checks for this frame are completed
+        if (this.postStrikeBouncedThisFrame) {
+          this.postStrikeBounced = true;
+          this.postStrikeBouncedThisFrame = false;
+        }
+
         if (!wasCaught) {
           this.calculateRuns();
         }
@@ -3235,13 +3296,16 @@ export class CricketGame {
       if (this.ball && this.ballInFlight && this.collisionDetected && this.ballState === 'delivered') {
         const sortedFielders = this.fielders
           .filter(f => f.name !== 'Wicketkeeper') // Wicketkeeper stays stationary
-          .map(f => ({ fielder: f, dist: f.position.distanceTo(this.ball.position) }))
+          .map(f => {
+            const anticipatedTarget = this.getAnticipatedTarget(f.position, f.speed);
+            return { fielder: f, dist: f.position.distanceTo(anticipatedTarget) };
+          })
           .sort((a, b) => a.dist - b.dist);
 
         if (sortedFielders.length > 0) {
           nearestFielder = sortedFielders[0].fielder;
-          // Nearest 2 fielders chase the ball
-          chasingFielders = sortedFielders.slice(0, 2).map(item => item.fielder);
+          // Only the single closest fielder chases the ball to prevent them from moving together
+          chasingFielders = sortedFielders.slice(0, 1).map(item => item.fielder);
         }
       }
 
@@ -3304,7 +3368,8 @@ export class CricketGame {
             f.mesh.lookAt(0, f.mesh.position.y, -11.8); // look at bowler crease when throwing
           }
         } else if (chasingFielders.includes(f)) {
-          const dir = new THREE.Vector3(this.ball.position.x - f.position.x, 0, this.ball.position.z - f.position.z);
+          const anticipatedTarget = this.getAnticipatedTarget(f.position, f.speed);
+          const dir = new THREE.Vector3(anticipatedTarget.x - f.position.x, 0, anticipatedTarget.z - f.position.z);
           const distXZ = dir.length();
           if (distXZ > 0.05) {
             f.state = 'chasing';
@@ -3312,13 +3377,13 @@ export class CricketGame {
             dir.normalize();
             const moveDist = f.speed * dt;
             if (moveDist >= distXZ) {
-              f.position.x = this.ball.position.x;
-              f.position.z = this.ball.position.z;
+              f.position.x = anticipatedTarget.x;
+              f.position.z = anticipatedTarget.z;
               f.state = 'idle';
             } else {
               f.position.addScaledVector(dir, moveDist);
             }
-            f.mesh.lookAt(this.ball.position.x, f.mesh.position.y, this.ball.position.z);
+            f.mesh.lookAt(anticipatedTarget.x, f.mesh.position.y, anticipatedTarget.z);
             f.animationTime += dt * 15;
           } else {
             f.state = 'idle';
@@ -3326,7 +3391,8 @@ export class CricketGame {
 
           // Shitty fielding retrieval check: snap ball if close enough in 2D (horizontal < 0.8) and height is reasonable. Only allowed if ball has bounced!
           // Only the absolute closest fielder (nearestFielder) fields the ball to prevent double fielding
-          if (f === nearestFielder && distXZ < 0.8 && this.ball.position.y < 1.5 && this.ballState === 'delivered' && this.postStrikeBounced) {
+          const distXZToBall = f.position.distanceTo(new THREE.Vector3(this.ball.position.x, f.position.y, this.ball.position.z));
+          if (f === nearestFielder && distXZToBall < 0.8 && this.ball.position.y < 1.5 && this.ballState === 'delivered' && this.postStrikeBounced) {
             this.ballState = 'snapped-to-fielder';
             this.retrievingFielder = f;
             this.fielderRetrieveTimer = 0.0;
