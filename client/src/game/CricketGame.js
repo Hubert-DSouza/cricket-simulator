@@ -67,7 +67,7 @@ export class CricketGame {
     // Keyboard state
     this.keys = {};
 
-    this.swingSpeedMultiplier = 1.05;
+    this.swingSpeedMultiplier = 1.155;
 
     this.audioCtx = null;
 
@@ -2373,15 +2373,15 @@ export class CricketGame {
       const basePushSpeed = 8.0 + normalizedSwing * 14.0; 
       
       // Scaling swing push speed by timing-based multiplier and overall swing speed multiplier
-      // If timing is exceptional ("Sweet Spot!"), use a 1.2 multiplier; otherwise use the standard 1.05 multiplier.
-      const speedMult = (timingMultiplier >= 1.37) ? 1.2 : this.swingSpeedMultiplier;
+      // If timing is exceptional ("Sweet Spot!"), use a 1.32 multiplier; otherwise use the standard 1.05 multiplier.
+      const speedMult = (timingMultiplier >= 1.37) ? 1.32 : this.swingSpeedMultiplier;
       const swingPushSpeed = basePushSpeed * timingMultiplier * speedMult;
       const swingPush = batNormal.clone().multiplyScalar(swingPushSpeed);
 
       const incomingVel = this.ballVelocity.clone();
       const reflectedVel = incomingVel.clone().reflect(batNormal).multiplyScalar(0.25);
       
-      let finalVel = reflectedVel.add(swingPush).multiplyScalar(0.90); // Decreased power imparted by 10%
+      let finalVel = reflectedVel.add(swingPush).multiplyScalar(0.99); // Increased power imparted by 10% (0.90 * 1.1 = 0.99)
       
       // Classifications (Balanced thresholds for Sixes)
       const isWellSwung = effectiveSwingSpeed >= 4.75;

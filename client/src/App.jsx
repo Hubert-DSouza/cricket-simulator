@@ -244,7 +244,12 @@ function App() {
           initialPairingUrl={pairingUrl}
           initialControllerConnected={controllerConnected}
           gameModeConfig={gameModeConfig}
-          onBackToMenu={() => setView('menu')}
+          onBackToMenu={() => {
+            if (socket) {
+              socket.emit('exit-to-menu');
+            }
+            setView('menu');
+          }}
           playerName={playerName}
           onOpenFeedback={openFeedbackModal}
         />

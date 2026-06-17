@@ -419,6 +419,18 @@ io.on('connection', (socket) => {
     }
   });
 
+  // Relay exit-to-menu event from Desktop to Mobile (to auto disable autobowling)
+  socket.on('exit-to-menu', () => {
+    const roomsJoined = Array.from(socket.rooms);
+    const roomCode = roomsJoined.find(r => r !== socket.id && rooms[r]);
+    if (roomCode) {
+      const room = rooms[roomCode];
+      if (room && room.players.playerA.mobileSocketId) {
+        io.to(room.players.playerA.mobileSocketId).emit('exit-to-menu');
+      }
+    }
+  });
+
   // Relay rates report from Mobile to Desktop
   socket.on('rates-report', (rates) => {
     const roomsJoined = Array.from(socket.rooms);

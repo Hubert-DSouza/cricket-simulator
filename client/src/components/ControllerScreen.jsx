@@ -371,6 +371,11 @@ function ControllerScreen({ initialRoomCode }) {
       }
     });
 
+    socket.on('exit-to-menu', () => {
+      debugLog('Received exit-to-menu from desktop, disabling auto-bowling');
+      setIsAutoMode(false);
+    });
+
     // Desktop acknowledged the bowl — ball is now in flight
     socket.on('bowl-accepted', () => {
       debugLog('Bowl accepted by desktop — ball in flight');
