@@ -10,8 +10,6 @@ export const trackEvent = (eventName, properties = {}) => {
     } catch (error) {
       console.error('Error tracking PostHog event:', error);
     }
-  } else {
-    console.debug(`[PostHog Mock] Track Event: ${eventName}`, properties);
   }
 };
 
@@ -26,8 +24,6 @@ export const trackScreen = (screenName, properties = {}) => {
     } catch (error) {
       console.error('Error tracking PostHog pageview:', error);
     }
-  } else {
-    console.debug(`[PostHog Mock] Track Screen: ${screenName}`, properties);
   }
 };
 
@@ -38,7 +34,5 @@ export const identifyUser = (distinctId, userProperties = {}) => {
     } catch (error) {
       console.error('Error identifying PostHog user:', error);
     }
-  } else {
-    console.debug(`[PostHog Mock] Identify User: ${distinctId}`, userProperties);
   }
 };

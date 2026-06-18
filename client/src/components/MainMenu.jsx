@@ -13,6 +13,7 @@ function MainMenu({ onStartGame, onBackToConnect, controllerConnected, playerNam
   const [leaderboardData, setLeaderboardData] = useState([]);
   const [isLoadingLeaderboard, setIsLoadingLeaderboard] = useState(false);
   const [leaderboardLoadError, setLeaderboardLoadError] = useState('');
+  const [userRank, setUserRank] = useState(null);
 
   const fetchLeaderboard = async () => {
     if (!supabase) {
@@ -21,16 +22,37 @@ function MainMenu({ onStartGame, onBackToConnect, controllerConnected, playerNam
     }
     setIsLoadingLeaderboard(true);
     setLeaderboardLoadError('');
+    setUserRank(null);
     try {
-      const { data, error } = await supabase
-        .from('leaderboard')
-        .select('*')
-        .order('runs', { ascending: false }) // Rank first by score (runs) descending
-        .order('balls_faced', { ascending: true }) // Then rank by run rate (fewer balls faced for same runs = higher run rate)
+      const { data: topTen, error } = await supabase
+        .rpc('get_player_rankings')
         .limit(10);
         
       if (error) throw error;
-      setLeaderboardData(data || []);
+      setLeaderboardData(topTen || []);
+
+      let localPlayerId = localStorage.getItem('cricket_leaderboard_player_id');
+      if (!localPlayerId) {
+        localPlayerId = 'pl_' + Math.random().toString(36).substring(2, 15) + Math.random().toString(36).substring(2, 15);
+        localStorage.setItem('cricket_leaderboard_player_id', localPlayerId);
+      }
+
+      const { data: playerRankRow, error: localErr } = await supabase
+        .rpc('get_player_rankings', { target_player_id: localPlayerId });
+
+      if (localErr) throw localErr;
+
+      if (playerRankRow && playerRankRow.length > 0) {
+        const localData = playerRankRow[0];
+        setUserRank({
+          rank: parseInt(localData.rank),
+          runs: localData.runs,
+          balls_faced: localData.balls_faced,
+          name: localData.player_name
+        });
+      } else {
+        setUserRank({ unranked: true });
+      }
     } catch (err) {
       console.error('Error fetching leaderboard:', err);
       setLeaderboardLoadError('Failed to load leaderboard scores.');
@@ -689,8 +711,8 @@ function MainMenu({ onStartGame, onBackToConnect, controllerConnected, playerNam
       <main className="menu-content-wrapper" style={{ marginTop: '100px', alignItems: 'stretch', flex: 'none', position: 'relative', zIndex: 5 }}>
         
         {/* LEFT COLUMN: Profile Sidebar */}
-        <div className="menu-sidebar" style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
-          <div className="profile-card" style={{ border: '3px solid var(--ink)', boxShadow: '0 8px 0 var(--ink)', borderRadius: '16px', backgroundColor: '#ffffff', boxSizing: 'border-box', padding: '2rem', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '1.5rem' }}>
+        <div className="menu-sidebar" style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+          <div className="profile-card" style={{ border: '3px solid var(--ink)', boxShadow: '0 8px 0 var(--ink)', borderRadius: '16px', backgroundColor: '#ffffff', boxSizing: 'border-box', padding: '1.15rem', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '1rem' }}>
             <div className="profile-avatar" style={{ border: '3px solid var(--ink)', boxShadow: '0 4px 0 var(--ink)', backgroundColor: 'var(--sky)', margin: 0 }}>
               {playerName ? playerName.charAt(0).toUpperCase() : 'G'}
             </div>
@@ -709,10 +731,17 @@ function MainMenu({ onStartGame, onBackToConnect, controllerConnected, playerNam
 
             <hr className="profile-divider" style={{ borderColor: 'var(--ink)', opacity: 0.2, width: '100%', margin: 0 }} />
 
-            <div className="profile-stats-container" style={{ width: '100%', display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
-              <div className="profile-stat-row" style={{ color: 'var(--ink)', margin: 0, fontFamily: "'Nunito', sans-serif", fontWeight: '800' }}>
-                <span>BEST SURVIVAL</span>
-                <span className="profile-stat-value" style={{ color: 'var(--sun)', fontFamily: "'Nunito', sans-serif", fontWeight: '900' }}>{localStorage.getItem('cricket_best_survival_balls') || '0'} BALLS</span>
+            <div style={{ width: '100%', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '0.5rem' }}>
+              <span className="text-[10px] font-mono font-bold text-slate-400 uppercase tracking-wider block">SURVIVAL HIGHSCORE</span>
+              <div style={{ width: '100%', display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem', border: '3px solid var(--ink)', borderRadius: '12px', padding: '0.75rem', boxSizing: 'border-box', backgroundColor: '#ffffff', boxShadow: '0 4px 0 var(--ink)' }}>
+                <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
+                  <span style={{ fontFamily: "'Nunito', sans-serif", fontWeight: '800', fontSize: '0.75rem', color: 'var(--ink)', textTransform: 'uppercase' }}>RUNS</span>
+                  <span style={{ fontFamily: "'Nunito', sans-serif", fontWeight: '900', fontSize: '1.25rem', color: 'var(--coral)' }}>{localStorage.getItem('cricket_best_survival_runs') || '0'}</span>
+                </div>
+                <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', borderLeft: '2px solid rgba(45,36,64,0.1)' }}>
+                  <span style={{ fontFamily: "'Nunito', sans-serif", fontWeight: '800', fontSize: '0.75rem', color: 'var(--ink)', textTransform: 'uppercase' }}>BALLS</span>
+                  <span style={{ fontFamily: "'Nunito', sans-serif", fontWeight: '900', fontSize: '1.25rem', color: 'var(--sun)' }}>{localStorage.getItem('cricket_best_survival_balls') || '0'}</span>
+                </div>
               </div>
             </div>
           </div>
@@ -1225,40 +1254,89 @@ function MainMenu({ onStartGame, onBackToConnect, controllerConnected, playerNam
                   No scores submitted yet. Be the first!
                 </div>
               ) : (
-                <div style={{ border: '2.5px solid var(--ink)', borderRadius: '12px', overflow: 'hidden', boxShadow: '0 4px 0 var(--ink)' }}>
-                  <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.85rem', fontFamily: "'Space Grotesk', sans-serif" }}>
-                    <thead>
-                      <tr style={{ backgroundColor: 'var(--ink)', color: '#ffffff', textAlign: 'left', fontWeight: '900', borderBottom: '2.5px solid var(--ink)' }}>
-                        <th style={{ padding: '8px 12px', width: '40px' }}>#</th>
-                        <th style={{ padding: '8px 12px' }}>PLAYER</th>
-                        <th style={{ padding: '8px 12px', textAlign: 'right' }}>RUNS</th>
-                        <th style={{ padding: '8px 12px', textAlign: 'right' }}>BALLS</th>
-                        <th style={{ padding: '8px 12px', textAlign: 'right' }}>R/R</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {leaderboardData.map((row, index) => (
-                        <tr key={row.id} style={{ borderBottom: index < leaderboardData.length - 1 ? '1.5px solid rgba(45,36,64,0.1)' : 'none', backgroundColor: index === 0 ? '#fffbeb' : '#ffffff', fontWeight: 'bold', color: 'var(--ink)' }}>
-                          <td style={{ padding: '8px 12px', color: 'var(--ink)' }}>
-                            {index + 1}
-                          </td>
-                          <td style={{ padding: '8px 12px', textTransform: 'uppercase', color: 'var(--ink)' }}>
-                            {row.player_name}
-                          </td>
-                          <td style={{ padding: '8px 12px', textAlign: 'right', fontWeight: '900', color: 'var(--coral)' }}>
-                            {row.runs}
-                          </td>
-                          <td style={{ padding: '8px 12px', textAlign: 'right', color: '#64748b' }}>
-                            {row.balls_faced}
-                          </td>
-                          <td style={{ padding: '8px 12px', textAlign: 'right', fontWeight: '900', color: 'var(--purple)' }}>
-                            {row.balls_faced > 0 ? ((row.runs / row.balls_faced) * 6).toFixed(2) : '0.00'}
-                          </td>
+                <>
+                  <div style={{ border: '2.5px solid var(--ink)', borderRadius: '12px', overflow: 'hidden', boxShadow: '0 4px 0 var(--ink)', width: '100%' }}>
+                    <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.85rem', fontFamily: "'Space Grotesk', sans-serif" }}>
+                      <thead>
+                        <tr style={{ backgroundColor: 'var(--ink)', color: '#ffffff', textAlign: 'left', fontWeight: '900', borderBottom: '2.5px solid var(--ink)' }}>
+                          <th style={{ padding: '8px 12px', width: '40px' }}>#</th>
+                          <th style={{ padding: '8px 12px' }}>PLAYER</th>
+                          <th style={{ padding: '8px 12px', textAlign: 'right' }}>RUNS</th>
+                          <th style={{ padding: '8px 12px', textAlign: 'right' }}>BALLS</th>
+                          <th style={{ padding: '8px 12px', textAlign: 'right' }}>S/R</th>
                         </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
+                      </thead>
+                      <tbody>
+                        {leaderboardData.map((row, index) => {
+                          const localPlayerId = localStorage.getItem('cricket_leaderboard_player_id');
+                          const isLocalPlayer = localPlayerId && row.player_id === localPlayerId;
+                          return (
+                            <tr key={row.player_id} style={{ borderBottom: index < leaderboardData.length - 1 ? '1.5px solid rgba(45,36,64,0.1)' : 'none', backgroundColor: isLocalPlayer ? '#e0f2fe' : (index === 0 ? '#fffbeb' : '#ffffff'), fontWeight: 'bold', color: 'var(--ink)' }}>
+                              <td style={{ padding: '8px 12px', color: 'var(--ink)' }}>
+                                {row.rank}
+                              </td>
+                              <td style={{ padding: '8px 12px', textTransform: 'uppercase', color: 'var(--ink)' }}>
+                                {row.player_name} {isLocalPlayer && <span style={{ color: 'var(--sky)', fontSize: '0.75rem', fontWeight: '900', marginLeft: '4px' }}>(YOU)</span>}
+                              </td>
+                              <td style={{ padding: '8px 12px', textAlign: 'right', fontWeight: '900', color: 'var(--coral)' }}>
+                                {row.runs}
+                              </td>
+                              <td style={{ padding: '8px 12px', textAlign: 'right', color: '#64748b' }}>
+                                {row.balls_faced}
+                              </td>
+                              <td style={{ padding: '8px 12px', textAlign: 'right', fontWeight: '900', color: 'var(--purple)' }}>
+                                {row.balls_faced > 0 ? ((row.runs / row.balls_faced) * 100).toFixed(1) : '0.0'}
+                              </td>
+                            </tr>
+                          );
+                        })}
+                        {/* If user is ranked and not in the top 10, render separator and their row inside the table */}
+                        {userRank && !userRank.unranked && userRank.rank > 10 && (
+                          <>
+                            <tr style={{ borderBottom: '1.5px solid rgba(45,36,64,0.1)' }}>
+                              <td colSpan="5" style={{ padding: '4px 12px', textAlign: 'center', color: '#64748b', fontWeight: 'bold' }}>
+                                •••
+                              </td>
+                            </tr>
+                            <tr style={{ backgroundColor: '#e0f2fe', fontWeight: 'bold', color: 'var(--ink)' }}>
+                              <td style={{ padding: '8px 12px', color: 'var(--ink)' }}>
+                                {userRank.rank}
+                              </td>
+                              <td style={{ padding: '8px 12px', textTransform: 'uppercase', color: 'var(--ink)' }}>
+                                {userRank.name} <span style={{ color: 'var(--sky)', fontSize: '0.75rem', fontWeight: '900', marginLeft: '4px' }}>(YOU)</span>
+                              </td>
+                              <td style={{ padding: '8px 12px', textAlign: 'right', fontWeight: '900', color: 'var(--coral)' }}>
+                                {userRank.runs}
+                              </td>
+                              <td style={{ padding: '8px 12px', textAlign: 'right', color: '#64748b' }}>
+                                {userRank.balls_faced}
+                              </td>
+                              <td style={{ padding: '8px 12px', textAlign: 'right', fontWeight: '900', color: 'var(--purple)' }}>
+                                {userRank.balls_faced > 0 ? ((userRank.runs / userRank.balls_faced) * 100).toFixed(1) : '0.0'}
+                              </td>
+                            </tr>
+                          </>
+                        )}
+                        
+                        {/* If user is unranked, show unranked status row */}
+                        {userRank && userRank.unranked && (
+                          <>
+                            <tr style={{ borderBottom: '1.5px solid rgba(45,36,64,0.1)' }}>
+                              <td colSpan="5" style={{ padding: '4px 12px', textAlign: 'center', color: '#64748b', fontWeight: 'bold' }}>
+                                •••
+                              </td>
+                            </tr>
+                            <tr style={{ backgroundColor: '#f1f5f9', fontWeight: 'bold', color: '#64748b' }}>
+                              <td colSpan="5" style={{ padding: '8px 12px', textAlign: 'center' }}>
+                                YOUR RANK: NOT RANKED
+                              </td>
+                            </tr>
+                          </>
+                        )}
+                      </tbody>
+                    </table>
+                  </div>
+                </>
               )}
             </div>
 

@@ -221,6 +221,8 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
   const [leaderboardError, setLeaderboardError] = useState('');
   const [hasSubmittedScore, setHasSubmittedScore] = useState(false);
   const [wicketDetails, setWicketDetails] = useState(null); // { type: 'caught' | 'bowled', fielder: string }
+  const [currentScoreRank, setCurrentScoreRank] = useState(null);
+  const [isNewHighScore, setIsNewHighScore] = useState(false);
 
   // Share Score States
   const [shareSuccess, setShareSuccess] = useState(false);
@@ -290,9 +292,9 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
       return;
     }
 
-    // B. Time-based throttle (minimum 20s cooldown)
+    // B. Time-based throttle (minimum 5s cooldown for survival, 20s for others)
     const now = Date.now();
-    const minCooldownMs = 20000;
+    const minCooldownMs = mode === 'survival' ? 5000 : 20000;
     if (now - lastSubmittedTimeRef.current < minCooldownMs) {
       const waitSec = Math.ceil((minCooldownMs - (now - lastSubmittedTimeRef.current)) / 1000);
       setLeaderboardError(`Please wait ${waitSec}s before submitting again.`);
@@ -304,25 +306,40 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
     setLeaderboardError('');
     try {
       const cleanName = filter.clean(playerName || 'GUEST');
-      const { error } = await supabase
-        .from('leaderboard')
-        .insert([
-          {
-            player_name: cleanName,
-            runs: score,
-            balls_faced: balls
-          }
-        ]);
+      
+      let playerId = localStorage.getItem('cricket_leaderboard_player_id');
+      if (!playerId) {
+        playerId = 'pl_' + Math.random().toString(36).substring(2, 15) + Math.random().toString(36).substring(2, 15);
+        localStorage.setItem('cricket_leaderboard_player_id', playerId);
+      }
+
+      // Call the secure Edge Function (submit-score)
+      const { data, error } = await supabase.functions.invoke('submit-score', {
+        body: {
+          player_id: playerId,
+          player_name: cleanName,
+          runs: score,
+          balls_faced: balls
+        }
+      });
+
       if (error) throw error;
+      if (data && data.error) throw new Error(data.error);
+
+      // Keep local storage perfectly updated based on status response
+      if (data && data.status === 'updated_score') {
+        localStorage.setItem('cricket_best_survival_runs', score.toString());
+        localStorage.setItem('cricket_best_survival_balls', balls.toString());
+        localStorage.setItem('cricket_leaderboard_player_name', cleanName);
+      } else if (data && data.status === 'updated_name') {
+        localStorage.setItem('cricket_leaderboard_player_name', cleanName);
+      } else {
+        console.log("No changes detected by server or skipped write.");
+      }
       
       setLeaderboardStatus('submitted');
       setHasSubmittedScore(true);
       lastSubmittedTimeRef.current = Date.now();
-
-      const bestSurvival = parseInt(localStorage.getItem('cricket_best_survival_balls') || '0');
-      if (balls > bestSurvival) {
-        localStorage.setItem('cricket_best_survival_balls', balls.toString());
-      }
     } catch (err) {
       console.error('Error submitting score:', err);
       setLeaderboardError('Failed to submit score.');
@@ -1581,6 +1598,8 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
       setStatusMsg('Game reset. Pitch a ball!');
       setLeaderboardStatus('idle');
       setWicketDetails(null);
+      setCurrentScoreRank(null);
+      setIsNewHighScore(false);
       setHideTutorialDialog(false);
       setMatchSeed(Math.random().toString(36).substr(2, 9).toUpperCase());
       
@@ -1775,7 +1794,7 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
   );
   const didWinChase = mode === 'chase' && score >= targetScore;
 
-  // Track game completion in single player
+  // Track game completion in single player, fetch rank, and autosubmit
   useEffect(() => {
     if (isGameOver) {
       trackEvent('game_finished', {
@@ -1783,6 +1802,40 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
         score,
         balls: balls
       });
+
+      if (mode === 'survival') {
+        const checkHighScoreAndSubmit = async () => {
+          const localBestRuns = parseInt(localStorage.getItem('cricket_best_survival_runs') || '0');
+          const localBestBalls = parseInt(localStorage.getItem('cricket_best_survival_balls') || '999999');
+          
+          let playerId = localStorage.getItem('cricket_leaderboard_player_id');
+          if (!playerId) {
+            playerId = 'pl_' + Math.random().toString(36).substring(2, 15) + Math.random().toString(36).substring(2, 15);
+            localStorage.setItem('cricket_leaderboard_player_id', playerId);
+          }
+
+          // 1. Check if new score is higher than local best
+          const isNewHigh = localBestRuns === 0 || score > localBestRuns || (score === localBestRuns && balls < localBestBalls);
+          if (isNewHigh) {
+            setIsNewHighScore(true);
+            await submitScore();
+          }
+
+          // 2. Fetch user's rank using RPC
+          if (supabase) {
+            try {
+              const { data: rankData } = await supabase
+                .rpc('get_player_rankings', { target_player_id: playerId });
+              if (rankData && rankData.length > 0) {
+                setCurrentScoreRank(parseInt(rankData[0].rank));
+              }
+            } catch (e) {
+              console.error("Error fetching score rank via RPC:", e);
+            }
+          }
+        };
+        checkHighScoreAndSubmit();
+      }
     }
   }, [isGameOver]);
 
@@ -2557,116 +2610,125 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
           {/* Innings Completed Game Over Overlay */}
           {isGameOver && mode !== 'tutorial' && (
             <div className={wicketDetails ? "absolute inset-0 bg-slate-800/35 backdrop-grayscale flex items-center justify-start z-50 pointer-events-auto p-4 md:pl-24" : "absolute inset-0 bg-slate-950/70 backdrop-blur-sm flex items-center justify-center z-50 pointer-events-auto p-4"}>
-              <div className="border-4 border-black p-8 max-w-sm w-full text-center flex flex-col gap-6 relative" style={{ borderRadius: '24px', boxShadow: '0 12px 0 var(--ink)', backgroundColor: 'var(--cream)', color: 'var(--ink)', fontFamily: "'Space Grotesk', sans-serif" }}>
+              <div className="border-4 border-black max-w-sm w-full text-center relative" style={{ borderRadius: '24px', boxShadow: '0 8px 0 var(--ink)', backgroundColor: 'var(--cream)', color: 'var(--ink)', fontFamily: "'Space Grotesk', sans-serif", padding: '24px 24px 28px 24px', display: 'flex', flexDirection: 'column', gap: '16px', maxHeight: '95vh' }}>
 
-                <div className="flex flex-col gap-1">
-                  <h2 className="text-4xl font-black uppercase tracking-tight text-center leading-none" style={{ color: 'var(--coral)', fontFamily: "'Baloo 2', sans-serif" }}>
+                <div className="flex flex-col" style={{ display: 'flex', flexDirection: 'column', gap: '4px', flexShrink: 0 }}>
+                  <h2 className="text-3xl font-black uppercase tracking-tight text-center leading-none" style={{ color: 'var(--coral)', fontFamily: "'Baloo 2', sans-serif" }}>
                     {getScoreIdentity(score)}
                   </h2>
-                  <div className="text-5xl font-black mt-2 text-center leading-none" style={{ color: 'var(--ink)', fontFamily: "'Space Grotesk', sans-serif" }}>
+                  <div className="text-4xl font-black mt-1 text-center leading-none" style={{ color: 'var(--ink)', fontFamily: "'Space Grotesk', sans-serif" }}>
                     {score}
-                    <span className="text-xl font-bold text-slate-400 ml-2" style={{ fontFamily: "'Space Grotesk', sans-serif" }}>
+                    <span className="text-lg font-bold text-slate-400 ml-1.5" style={{ fontFamily: "'Space Grotesk', sans-serif" }}>
                       ({balls})
                     </span>
                   </div>
-                  <p className="text-sm font-black text-slate-700 mt-2 uppercase tracking-wide">
+                  <p className="text-xs font-black text-slate-700 mt-1 uppercase tracking-wide">
                     Can your friends beat it?
                   </p>
                 </div>
 
                 <button 
                   onClick={handleShareScore} 
-                  className="w-full py-4 neo-btn neo-btn-sky text-base font-black transition-all hover:scale-105 active:scale-95 duration-100"
-                  style={{ textShadow: '1px 1px 0px var(--ink)', boxShadow: '0 8px 0 var(--ink)' }}
+                  className="w-full neo-btn neo-btn-sky text-sm font-black transition-all hover:scale-105 active:scale-95 duration-100"
+                  style={{ textShadow: '1px 1px 0px var(--ink)', boxShadow: '0 6px 0 var(--ink)', padding: '12px 16px', flexShrink: 0 }}
                 >
                   {shareSuccess ? 'Copied to Clipboard!' : 'Send to Group Chat 🔗'}
                 </button>
                 
-                <div className="p-4 text-left text-xs font-bold flex flex-col gap-3" style={{ backgroundColor: '#ffffff', borderRadius: '16px', border: '3px solid var(--ink)', boxShadow: '0 6px 0 var(--ink)', color: 'var(--ink)' }}>
-                  <div className="flex justify-between items-center pb-0.5">
+                <div className="text-left text-xs font-bold flex flex-col" style={{ backgroundColor: '#ffffff', borderRadius: '16px', border: '3px solid var(--ink)', boxShadow: '0 4px 0 var(--ink)', color: 'var(--ink)', flexShrink: 0, display: 'flex', flexDirection: 'column', padding: '12px 16px', gap: '8px' }}>
+                  <div className="flex justify-between items-center pb-0.5" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexShrink: 0 }}>
                     <span style={{ color: 'var(--ink)', opacity: 0.7 }}>Run Rate:</span>
                     <span className="font-black text-sm" style={{ color: 'var(--ink)' }}>{balls > 0 ? ((score / balls) * 6).toFixed(2) : '0.00'}</span>
                   </div>
-                  <div className="flex justify-between items-center pb-0.5">
+                  <div className="flex justify-between items-center pb-0.5" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexShrink: 0 }}>
                     <span style={{ color: 'var(--ink)', opacity: 0.7 }}>Sixes (6s):</span>
                     <span className="font-black text-sm" style={{ color: 'var(--purple)' }}>{runsLog.filter(x => x === 6).length}</span>
                   </div>
-                  <div className="flex justify-between items-center pb-0.5">
+                  <div className="flex justify-between items-center pb-0.5" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexShrink: 0 }}>
                     <span style={{ color: 'var(--ink)', opacity: 0.7 }}>Boundaries (4s):</span>
                     <span className="font-black text-sm" style={{ color: 'var(--sky)' }}>{runsLog.filter(x => x === 4).length}</span>
                   </div>
                   {mode !== 'survival' && (
-                    <div className="flex justify-between items-center">
+                    <div className="flex justify-between items-center" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexShrink: 0 }}>
                       <span style={{ color: 'var(--ink)', opacity: 0.7 }}>Wickets Lost:</span>
                       <span className="font-black text-sm" style={{ color: 'var(--coral)' }}>{wickets}</span>
                     </div>
                   )}
                 </div>
 
-                <div className="flex flex-col gap-3 mt-2">
-                  {mode === 'survival' ? (
+                <div className="flex flex-col" style={{ display: 'flex', flexDirection: 'column', gap: '12px', marginTop: '4px', flexShrink: 0 }}>
+                  {mode === 'survival' && (
                     <>
-                      {leaderboardStatus === 'idle' && (
-                        <div className="flex gap-3">
-                          <button 
-                            onClick={submitScore} 
-                            className="flex-1 py-3 neo-btn neo-btn-purple text-xs font-bold"
-                          >
-                            Submit to Leaderboard
-                          </button>
-                          <button onClick={resetGame} className="flex-1 py-3 neo-btn neo-btn-green text-xs font-bold">Play Again</button>
+                      {currentScoreRank !== null && (
+                        <div 
+                          className="w-full neo-btn neo-btn-white text-[11px] font-bold flex flex-col items-center justify-center relative"
+                          style={{ 
+                            backgroundColor: isNewHighScore ? '#fffbeb' : '#ffffff',
+                            cursor: 'default',
+                            padding: '8px 12px',
+                            flexShrink: 0
+                          }}
+                        >
+                          {isNewHighScore && (
+                            <div style={{
+                              position: 'absolute',
+                              top: '-9px',
+                              backgroundColor: 'var(--sun)',
+                              color: 'var(--ink)',
+                              fontSize: '8px',
+                              fontWeight: '900',
+                              padding: '2px 8px',
+                              borderRadius: '999px',
+                              border: '2px solid var(--ink)',
+                              textTransform: 'uppercase'
+                            }}>
+                              New High Score! 🔥
+                            </div>
+                          )}
+                          <div>
+                            Leaderboard Rank: <span style={{ color: 'var(--purple)', fontSize: '0.95rem', fontWeight: '950' }}>#{currentScoreRank}</span>
+                          </div>
                         </div>
                       )}
+
                       {leaderboardStatus === 'submitting' && (
-                        <div className="flex flex-col gap-2">
-                          <div className="text-center text-xs font-bold py-2 text-slate-500">
-                            Submitting...
-                          </div>
-                          <button onClick={resetGame} className="w-full py-3 neo-btn neo-btn-green">Play Again</button>
+                        <div className="text-center text-[10px] font-bold text-slate-500 py-1" style={{ flexShrink: 0 }}>
+                          Saving highscore...
                         </div>
                       )}
                       {leaderboardStatus === 'submitted' && (
-                        <div className="flex flex-col gap-2">
-                          <div className="text-center text-xs font-bold py-2 text-emerald-600 border-2 border-emerald-500 bg-emerald-50" style={{ borderRadius: '12px' }}>
-                            Score Submitted!
-                          </div>
-                          <button onClick={resetGame} className="w-full py-3 neo-btn neo-btn-green">Play Again</button>
+                        <div className="text-center text-[10px] font-bold text-emerald-600 py-1" style={{ flexShrink: 0 }}>
+                          Highscore saved to leaderboard!
                         </div>
                       )}
                       {leaderboardStatus === 'error' && (
-                        <div className="flex flex-col gap-2">
-                          <div className="text-[10px] font-bold text-rose-500 text-center border-2 border-rose-500 p-2 bg-rose-50" style={{ borderRadius: '12px' }}>
-                            {leaderboardError}
-                          </div>
-                          <div className="flex gap-3">
-                            <button 
-                              onClick={submitScore} 
-                              className="flex-1 py-3 neo-btn neo-btn-rose text-xs font-bold"
-                            >
-                              Retry Submit
-                            </button>
-                            <button onClick={resetGame} className="flex-1 py-3 neo-btn neo-btn-green text-xs font-bold">Play Again</button>
-                          </div>
+                        <div className="text-[10px] font-bold text-rose-500 text-center border-2 border-rose-500 p-2 bg-rose-50" style={{ borderRadius: '12px', flexShrink: 0 }}>
+                          {leaderboardError}
                         </div>
                       )}
                     </>
-                  ) : (
-                    <button onClick={resetGame} className="w-full py-3 neo-btn neo-btn-green">Play Again</button>
                   )}
-                  
-                  <button 
-                    onClick={() => onOpenFeedback('feature', 'scorecard')} 
-                    className="w-full py-2 neo-btn neo-btn-white text-[11px] font-bold flex items-center justify-center gap-1.5"
-                  >
-                    Suggest a Feature
-                  </button>
 
-                  <button
-                    onClick={onBackToMenu}
-                    className="w-full py-2 neo-btn neo-btn-white text-[11px] font-bold text-slate-500 flex items-center justify-center gap-1.5"
-                  >
-                    Exit to Main Menu
+                  <button onClick={resetGame} className="w-full neo-btn neo-btn-green text-xs font-bold" style={{ padding: '10px 16px', flexShrink: 0 }}>
+                    Play Again
                   </button>
+                  
+                  <div className="flex gap-2.5" style={{ display: 'flex', gap: '10px', flexShrink: 0 }}>
+                    <button 
+                      onClick={() => onOpenFeedback('feature', 'scorecard')} 
+                      className="flex-1 neo-btn neo-btn-white text-[10px] font-bold flex items-center justify-center"
+                      style={{ padding: '8px 12px', flexShrink: 0 }}
+                    >
+                      Suggest Feature
+                    </button>
+                    <button
+                      onClick={onBackToMenu}
+                      className="flex-1 neo-btn neo-btn-white text-[10px] font-bold text-slate-500 flex items-center justify-center"
+                      style={{ padding: '8px 12px', flexShrink: 0 }}
+                    >
+                      Exit to Menu
+                    </button>
+                  </div>
                 </div>
               </div>
             </div>
