@@ -1821,14 +1821,15 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
             await submitScore();
           }
 
-          // 2. Fetch user's rank using RPC
+          // 2. Fetch current score's rank relative to leaderboard
           if (supabase) {
             try {
-              const { data: rankData } = await supabase
-                .rpc('get_player_rankings', { target_player_id: playerId });
-              if (rankData && rankData.length > 0) {
-                setCurrentScoreRank(parseInt(rankData[0].rank));
-              }
+              const { count, error: countErr } = await supabase
+                .rpc('get_player_rankings', {}, { count: 'exact', head: true })
+                .or(`runs.gt.${score},and(runs.eq.${score},balls_faced.lt.${balls})`);
+              
+              if (countErr) throw countErr;
+              setCurrentScoreRank(count !== null ? count + 1 : null);
             } catch (e) {
               console.error("Error fetching score rank via RPC:", e);
             }
