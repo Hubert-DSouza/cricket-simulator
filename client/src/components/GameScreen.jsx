@@ -2126,12 +2126,60 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
             }}>
               {/* Header Box */}
               <div style={{
+                position: 'relative',
                 display: 'flex',
-                flexDirection: 'column',
                 alignItems: 'center',
-                textAlign: 'center',
-                width: '100%'
+                justifyContent: 'center',
+                width: '100%',
+                maxWidth: '1080px'
               }}>
+                {/* Video Tutorial Button */}
+                <a
+                  href="https://youtube.com/shorts/utl7XBQZCWg?feature=share"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  style={{
+                    position: 'absolute',
+                    left: 0,
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '8px',
+                    padding: '6px 16px',
+                    backgroundColor: '#ef4444',
+                    color: '#ffffff',
+                    border: '3px solid #1e1b4b',
+                    boxShadow: '0 4px 0 #1e1b4b',
+                    borderRadius: '12px',
+                    fontWeight: 900,
+                    fontSize: 'clamp(0.75rem, 1.8vh, 0.9rem)',
+                    textDecoration: 'none',
+                    fontFamily: "'Space Grotesk', sans-serif",
+                    textTransform: 'uppercase',
+                    letterSpacing: '0.05em',
+                    cursor: 'pointer',
+                    zIndex: 100,
+                    transition: 'all 0.15s ease'
+                  }}
+                  onMouseEnter={(e) => {
+                    e.currentTarget.style.transform = 'translateY(-2px)';
+                    e.currentTarget.style.boxShadow = '0 6px 0 #1e1b4b';
+                  }}
+                  onMouseLeave={(e) => {
+                    e.currentTarget.style.transform = 'none';
+                    e.currentTarget.style.boxShadow = '0 4px 0 #1e1b4b';
+                  }}
+                  onMouseDown={(e) => {
+                    e.currentTarget.style.transform = 'translateY(2px)';
+                    e.currentTarget.style.boxShadow = '0 2px 0 #1e1b4b';
+                  }}
+                  onMouseUp={(e) => {
+                    e.currentTarget.style.transform = 'translateY(-2px)';
+                    e.currentTarget.style.boxShadow = '0 6px 0 #1e1b4b';
+                  }}
+                >
+                  <span style={{ fontSize: '1.1em' }}>▶</span> Video Tutorial
+                </a>
+
                 <div style={{ border: '3.5px solid #1e1b4b', boxShadow: '0 4px 0 #1e1b4b', backgroundColor: '#1e1b4b', borderRadius: '10px', margin: '0 auto', padding: '6px 24px', display: 'inline-block' }}>
                   <h1 style={{ color: '#ffffff', fontSize: 'clamp(1.1rem, 3.2vh, 1.4rem)', fontWeight: 900, margin: 0, fontFamily: "'Space Grotesk', sans-serif", letterSpacing: '0.05em', textAlign: 'center' }}>CALIBRATION GUIDE</h1>
                 </div>
