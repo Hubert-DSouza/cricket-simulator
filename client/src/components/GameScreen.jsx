@@ -241,6 +241,15 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
     const fours = runsLog.filter(x => x === 4).length;
     const sixes = runsLog.filter(x => x === 6).length;
     const shareText = `I scored ${score} in Swing Sports\n${fours} fours | ${sixes} sixes \nCan you beat me?\n🏏 https://swingsports.online`;
+    
+    // Track clicked share button event with score data
+    trackEvent('share_to_group_chat_clicked', {
+      score,
+      fours,
+      sixes,
+      mode
+    });
+
     const isMobile = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
     
     if (isMobile && navigator.share) {
