@@ -1,11 +1,40 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { QRCodeCanvas } from 'qrcode.react';
 import * as THREE from 'three';
+import { supabase } from '../lib/supabaseClient';
 
 function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isMobileDirect, onOpenFeedback }) {
   const [copied, setCopied] = useState(false);
   const [showPrivacy, setShowPrivacy] = useState(false);
+  const [topThree, setTopThree] = useState([]);
+  const [globalInningsPlayed, setGlobalInningsPlayed] = useState(0);
+  const [globalGamesFinished, setGlobalGamesFinished] = useState(0);
   const canvasRef = useRef(null);
+
+  useEffect(() => {
+    // Fetch leaderboard and global statistics
+    const fetchStatsAndLeaderboard = async () => {
+      if (!supabase) return;
+      try {
+        const { data, error } = await supabase
+          .rpc('get_player_rankings')
+          .limit(3);
+        if (!error && data) {
+          setTopThree(data);
+        }
+
+        const { count, error: countErr } = await supabase
+          .rpc('get_player_rankings', {}, { count: 'exact', head: true });
+        if (!countErr && count !== null) {
+          setGlobalGamesFinished(count);
+          setGlobalInningsPlayed(count);
+        }
+      } catch (err) {
+        console.error('Error fetching global stats:', err);
+      }
+    };
+    fetchStatsAndLeaderboard();
+  }, []);
 
   useEffect(() => {
     if (!canvasRef.current) return;
@@ -616,42 +645,9 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
       </nav>
 
       {/* MAIN HERO CONTENT */}
-      <main className="menu-content-wrapper" style={{ maxWidth: '1140px', marginTop: '100px', alignItems: 'stretch' }}>
+      <main className="menu-content-wrapper" style={{ maxWidth: '1200px', marginTop: '100px', alignItems: 'stretch' }}>
         
-        {/* Left Column: Spacious Info Box */}
-        <div className="menu-sidebar" style={{ flex: 1 }}>
-          <div className="pairing-card-left p-8 flex flex-col gap-6" style={{ height: '100%', justifyContent: 'flex-start' }}>
-            <h2 style={{ fontSize: '2rem', color: 'var(--ink)', margin: 0, lineHeight: '1.3' }}>
-              i built a cricket game where your phone is the bat
-            </h2>
-
-            <div style={{ width: '100%', display: 'flex', justifyContent: 'center' }}>
-              <img 
-                src="/cricket_demo.gif" 
-                alt="Cricket Gameplay Demo" 
-                style={{ 
-                  width: '100%', 
-                  maxHeight: '260px', 
-                  objectFit: 'cover', 
-                  borderRadius: '12px', 
-                  border: '3px solid var(--ink)', 
-                  boxShadow: '0 4px 0 var(--ink)' 
-                }} 
-              />
-            </div>
-
-            <div className="flex flex-col gap-4">
-              <p className="font-semibold leading-relaxed m-0" style={{ color: '#64748b', fontSize: '1.2rem' }}>
-                you can now play <strong style={{ color: 'var(--ink)' }}>cricket in your bedroom!</strong> (i dont like touching grass). All you have to do is.... stand up (bare minimum).
-              </p>
-              <p className="font-semibold leading-relaxed m-0" style={{ color: '#64748b', fontSize: '1.2rem' }}>
-                and once you <strong style={{ color: 'var(--ink)' }}>scan the QR</strong> code et voila your phone is now the bat. <strong style={{ color: 'var(--ink)' }}>nothing to install</strong> or anything and <strong style={{ color: 'var(--ink)' }}>it runs in the browser</strong> itself. once it links up just stand like a few steps back and take a swing.
-              </p>
-            </div>
-          </div>
-        </div>
-
-        {/* Right Column: QR Scanner & Status / Mobile Setup */}
+        {/* Left Column: QR Scanner & Status / Mobile Setup */}
         <div className="menu-sidebar" style={{ flex: 1 }}>
           {isMobileDirect ? (
             <div className="pairing-card-right p-8 flex flex-col items-start gap-6" style={{ height: '100%', justifyContent: 'flex-start', border: '4px solid var(--ink)', boxShadow: '0 10px 0 var(--ink)', backgroundColor: '#ffffff' }}>
@@ -764,6 +760,121 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
               </div>
             </div>
           )}
+        </div>
+
+        {/* Middle Column: Spacious Info Box */}
+        <div className="menu-sidebar" style={{ flex: 1 }}>
+          <div className="pairing-card-left p-8 flex flex-col gap-6" style={{ height: '100%', justifyContent: 'flex-start' }}>
+            <h2 style={{ fontSize: '2rem', color: 'var(--ink)', margin: 0, lineHeight: '1.3' }}>
+              i built a cricket game where your phone is the bat
+            </h2>
+
+            <div style={{ width: '100%', display: 'flex', justifyContent: 'center' }}>
+              <img 
+                src="/cricket_demo.gif" 
+                alt="Cricket Gameplay Demo" 
+                style={{ 
+                  width: '100%', 
+                  maxHeight: '260px', 
+                  objectFit: 'cover', 
+                  borderRadius: '12px', 
+                  border: '3px solid var(--ink)', 
+                  boxShadow: '0 4px 0 var(--ink)' 
+                }} 
+              />
+            </div>
+
+            <div className="flex flex-col gap-4">
+              <p className="font-semibold leading-relaxed m-0" style={{ color: '#64748b', fontSize: '1.2rem' }}>
+                you can now play <strong style={{ color: 'var(--ink)' }}>cricket in your bedroom!</strong> (i dont like touching grass). All you have to do is.... stand up (bare minimum).
+              </p>
+              <p className="font-semibold leading-relaxed m-0" style={{ color: '#64748b', fontSize: '1.2rem' }}>
+                and once you <strong style={{ color: 'var(--ink)' }}>scan the QR</strong> code et voila your phone is now the bat. <strong style={{ color: 'var(--ink)' }}>nothing to install</strong> or anything and <strong style={{ color: 'var(--ink)' }}>it runs in the browser</strong> itself. once it links up just stand like a few steps back and take a swing.
+              </p>
+            </div>
+          </div>
+        </div>
+
+        {/* Right Column: Stats & Leaderboard Box */}
+        <div className="menu-sidebar" style={{ flex: 1 }}>
+          <div className="pairing-card-left p-8 flex flex-col gap-6" style={{ height: '100%', justifyContent: 'flex-start' }}>
+            <h2 style={{ fontSize: '1.8rem', color: 'var(--ink)', margin: 0, fontFamily: "'Baloo 2', sans-serif", fontWeight: '800' }}>
+              Global Stats & Leaderboard
+            </h2>
+            
+            {/* Stats section */}
+            <div className="flex flex-col gap-3" style={{ borderBottom: '3.5px solid var(--ink)', paddingBottom: '20px' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', backgroundColor: 'var(--cream)', padding: '12px 16px', border: '3px solid var(--ink)', borderRadius: '12px', boxShadow: '0 4px 0 var(--ink)' }}>
+                <span style={{ fontWeight: '800', color: 'var(--ink)' }}>Global Innings Played:</span>
+                <span style={{ fontWeight: '900', color: 'var(--purple)', fontSize: '1.25rem' }}>{globalInningsPlayed}</span>
+              </div>
+            </div>
+
+            {/* Leaderboard Section */}
+            <div className="flex flex-col gap-3">
+              <h3 style={{ fontSize: '1.2rem', color: 'var(--ink)', margin: '0 0 4px 0', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+                🏆 Top 3 Players
+              </h3>
+              {topThree.length === 0 ? (
+                <p style={{ color: '#64748b', fontWeight: 'bold', fontSize: '0.9rem', margin: 0 }}>
+                  No scores submitted yet. Start playing to climb the ranks!
+                </p>
+              ) : (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                  {topThree.map((row, index) => {
+                    const localPlayerId = localStorage.getItem('cricket_leaderboard_player_id');
+                    const isLocalPlayer = localPlayerId && row.player_id === localPlayerId;
+                    
+                    const rankBadgeColor = index === 0 ? 'var(--sun)' : (index === 1 ? '#cbd5e1' : '#b45309');
+                    const rankBadgeTextColor = index === 2 ? '#ffffff' : 'var(--ink)';
+
+                    return (
+                      <div 
+                        key={row.player_id} 
+                        style={{ 
+                          display: 'flex', 
+                          alignItems: 'center', 
+                          justifyContent: 'space-between', 
+                          padding: '10px 14px', 
+                          backgroundColor: isLocalPlayer ? '#e0f2fe' : '#ffffff', 
+                          border: '2.5px solid var(--ink)', 
+                          borderRadius: '12px',
+                          boxShadow: '0 3px 0 var(--ink)',
+                          fontWeight: 'bold',
+                          color: 'var(--ink)'
+                        }}
+                      >
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                          <span style={{ 
+                            display: 'inline-flex', 
+                            alignItems: 'center', 
+                            justifyContent: 'center', 
+                            width: '28px', 
+                            height: '28px', 
+                            borderRadius: '50%', 
+                            border: '2px solid var(--ink)',
+                            backgroundColor: rankBadgeColor, 
+                            color: rankBadgeTextColor,
+                            fontSize: '0.9rem',
+                            fontWeight: '900'
+                          }}>
+                            {row.rank}
+                          </span>
+                          <span style={{ textTransform: 'uppercase', fontSize: '0.95rem' }}>
+                            {row.player_name} {isLocalPlayer && <span style={{ color: 'var(--sky)', fontSize: '0.7rem', fontWeight: '900' }}>(YOU)</span>}
+                          </span>
+                        </div>
+                        <div style={{ textAlign: 'right' }}>
+                          <span style={{ color: 'var(--coral)', fontWeight: '900', fontSize: '1.05rem' }}>{row.runs}</span>
+                          <span style={{ color: '#64748b', fontSize: '0.75rem', marginLeft: '4px' }}>({row.balls_faced}b)</span>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          </div>
         </div>
 
       </main>

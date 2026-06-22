@@ -280,6 +280,26 @@ io.on('connection', (socket) => {
     }
   });
 
+  // Relay calibration request to show QR code on desktop
+  socket.on('request-calibration', () => {
+    console.log(`[SERVER] received request-calibration from socket ${socket.id}`);
+    const roomsJoined = Array.from(socket.rooms);
+    console.log(`[SERVER] socket rooms:`, roomsJoined);
+    const roomCode = roomsJoined.find(r => r !== socket.id && rooms[r]);
+    console.log(`[SERVER] identified room code:`, roomCode);
+    if (roomCode) {
+      const room = rooms[roomCode];
+      if (room && room.players.playerA.socketId) {
+        console.log(`[SERVER] relaying show-calibration-qr to desktop socket: ${room.players.playerA.socketId}`);
+        io.to(room.players.playerA.socketId).emit('show-calibration-qr');
+      } else {
+        console.warn(`[SERVER] room or playerA socketId not found. Room exists: ${!!room}, playerA: ${room ? !!room.players.playerA : false}`);
+      }
+    } else {
+      console.warn(`[SERVER] no active game room found for socket ${socket.id} to request calibration`);
+    }
+  });
+
   // Relay bowl trigger from Mobile to Desktop
   socket.on('trigger-bowl', () => {
     const roomsJoined = Array.from(socket.rooms);

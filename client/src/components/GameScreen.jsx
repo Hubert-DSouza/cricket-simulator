@@ -206,6 +206,12 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
 
   const role = gameModeConfig?.role || 'host'; // 'host' or 'guest'
   const [calibratedSuccess, setCalibratedSuccess] = useState(false);
+  const [showCalibrateQr, setShowCalibrateQr] = useState(false);
+  const showCalibrateQrRef = useRef(false);
+  const hasAutoCalibratedRef = useRef(false);
+  useEffect(() => {
+    showCalibrateQrRef.current = showCalibrateQr;
+  }, [showCalibrateQr]);
   const initialOversLimit = mode === 'chase' ? (gameModeConfig?.overs || '1') : 'unlimited';
   const [oversLimit, setOversLimit] = useState(initialOversLimit);
   
@@ -628,12 +634,34 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
           if (data.type === 'webrtc-pong') {
             const rtt = Date.now() - data.timestamp;
             setWebrtcPing(rtt);
+          } else if (data.type === 'request-calibration') {
+            console.log("Desktop: Received request-calibration via WebRTC DataChannel. Showing QR overlay.");
+            setShowCalibrateQr(true);
+          } else if (data.qx !== undefined) {
+            packetCountRef.current++;
+            if (packetCountRef.current % 100 === 0) {
+              console.log("Desktop received WebRTC Quat:", data.qx.toFixed(3), data.qy.toFixed(3), data.qz.toFixed(3), data.qw.toFixed(3));
+            }
+            if (transportModeRef.current === 'webrtc') {
+              const localGame = mode === 'duel' ? gameLeftRef.current : gameRef.current;
+              if (localGame) {
+                const phoneQ = new THREE.Quaternion(data.qx, data.qy, data.qz, data.qw);
+                if (data.calibrate) {
+                  localGame.calibrateWithQ(phoneQ);
+                  setShowCalibrateQr(false);
+                }
+                localGame.updateOrientationQ(phoneQ);
+              }
+            }
           } else if (data.alpha !== undefined) {
             packetCountRef.current++;
             if (transportModeRef.current === 'webrtc') {
               // In duel mode the WebRTC channel is always paired to the LOCAL (left) game
               const localGame = mode === 'duel' ? gameLeftRef.current : gameRef.current;
               if (localGame) {
+                if (data.calibrate) {
+                  localGame.calibrate(data.alpha, data.beta, data.gamma);
+                }
                 localGame.updateOrientation(data.alpha, data.beta, data.gamma);
               }
             }
@@ -713,13 +741,21 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
        
        socket.emit('change-transport', transportModeRef.current);
        socket.emit('change-direct-streaming', directStreamingRef.current);
-       initiateWebRTC();
-     });
+        initiateWebRTC();
+        if (!hasAutoCalibratedRef.current) {
+          setShowCalibrateQr(true);
+          hasAutoCalibratedRef.current = true;
+        }
+      });
  
      if (initialControllerConnected) {
        socket.emit('change-transport', transportModeRef.current);
        socket.emit('change-direct-streaming', directStreamingRef.current);
        initiateWebRTC();
+       if (!hasAutoCalibratedRef.current) {
+         setShowCalibrateQr(true);
+         hasAutoCalibratedRef.current = true;
+       }
      }
  
      socket.on('controller-disconnected', ({ role: controllerRole } = {}) => {
@@ -859,14 +895,69 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
     // Receive motion updates
     socket.on('bat-motion', (data) => {
       packetCountRef.current++;
+      
+      // Process calibration immediately via socket.io even if transport mode is webrtc
+      if (data.calibrate) {
+        console.log("Desktop: Received calibrate signal via SocketIO. Executing calibration.");
+        if (data.qx !== undefined) {
+          const phoneQ = new THREE.Quaternion(data.qx, data.qy, data.qz, data.qw);
+          const localGame = mode === 'duel' ? gameLeftRef.current : gameRef.current;
+          if (localGame) {
+            localGame.calibrateWithQ(phoneQ);
+          }
+        } else if (data.alpha !== undefined) {
+          const localGame = mode === 'duel' ? gameLeftRef.current : gameRef.current;
+          if (localGame) {
+            localGame.calibrate(data.alpha, data.beta, data.gamma);
+          }
+        }
+        setShowCalibrateQr(false);
+      }
+
       if (transportModeRef.current === 'socketio') {
-        if (mode === 'duel') {
-          // Route to local (left) game only when the packet is from our own controller
-          const localPlayerId = role === 'host' ? 'playerA' : 'playerB';
-          const targetGame = data.playerId === localPlayerId ? gameLeftRef.current : null;
-          if (targetGame) targetGame.updateOrientation(data.alpha, data.beta, data.gamma);
+        if (data.qx !== undefined) {
+          if (packetCountRef.current % 100 === 0) {
+            console.log("Desktop received socketio bat-motion Quat:", data.qx.toFixed(3), data.qy.toFixed(3), data.qz.toFixed(3), data.qw.toFixed(3));
+          }
+          const phoneQ = new THREE.Quaternion(data.qx, data.qy, data.qz, data.qw);
+          if (mode === 'duel') {
+            const localPlayerId = role === 'host' ? 'playerA' : 'playerB';
+            const targetGame = data.playerId === localPlayerId ? gameLeftRef.current : null;
+            if (targetGame) {
+              if (data.calibrate) {
+                targetGame.calibrateWithQ(phoneQ);
+                setShowCalibrateQr(false);
+              }
+              targetGame.updateOrientationQ(phoneQ);
+            }
+          } else {
+            if (gameRef.current) {
+              if (data.calibrate) {
+                gameRef.current.calibrateWithQ(phoneQ);
+                setShowCalibrateQr(false);
+              }
+              gameRef.current.updateOrientationQ(phoneQ);
+            }
+          }
         } else {
-          if (gameRef.current) gameRef.current.updateOrientation(data.alpha, data.beta, data.gamma);
+          if (mode === 'duel') {
+            // Route to local (left) game only when the packet is from our own controller
+            const localPlayerId = role === 'host' ? 'playerA' : 'playerB';
+            const targetGame = data.playerId === localPlayerId ? gameLeftRef.current : null;
+            if (targetGame) {
+              if (data.calibrate) {
+                targetGame.calibrate(data.alpha, data.beta, data.gamma);
+              }
+              targetGame.updateOrientation(data.alpha, data.beta, data.gamma);
+            }
+          } else {
+            if (gameRef.current) {
+              if (data.calibrate) {
+                gameRef.current.calibrate(data.alpha, data.beta, data.gamma);
+              }
+              gameRef.current.updateOrientation(data.alpha, data.beta, data.gamma);
+            }
+          }
         }
       }
     });
@@ -879,11 +970,13 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
         if (gameLeftRef.current) {
           gameLeftRef.current.offsetAlpha = null;
           setStatusMsg('Bat calibrated! Stance recentered.');
+          setShowCalibrateQr(true);
         }
       } else {
         if (gameRef.current) {
           gameRef.current.offsetAlpha = null;
           setStatusMsg('Bat calibrated! Stance recentered.');
+          setShowCalibrateQr(true);
           if (mode === 'calibration') {
             setCalibratedSuccess(true);
             setTimeout(() => setCalibratedSuccess(false), 2000);
@@ -901,6 +994,10 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
 
     // Bowler run-up pre-start: triggered when mobile countdown begins (at "Pitching in 3")
     socket.on('desktop-startrunup', () => {
+      if (showCalibrateQrRef.current) {
+        console.log("Blocking startrunup: calibration QR is open");
+        return;
+      }
       const localGame = mode === 'duel' ? (role === 'host' ? gameLeftRef.current : gameRightRef.current) : gameRef.current;
       if (localGame && typeof localGame.startRunup === 'function') {
         localGame.startRunup();
@@ -908,6 +1005,10 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
     });
 
     socket.on('desktop-bowl', () => {
+      if (showCalibrateQrRef.current) {
+        console.log("Blocking bowl: calibration QR is open");
+        return;
+      }
       if (mode === 'duel') {
         setWaitingForBowl(false);
         setDuelBowlReady({ host: false, guest: false });
@@ -919,6 +1020,12 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
           triggerBowlSingle();
         }
       }
+    });
+
+    socket.on('show-calibration-qr', () => {
+      console.log("Desktop: Received show-calibration-qr event from server. Setting showCalibrateQr to true.");
+      setShowCalibrateQr(true);
+      setStatusMsg('Calibration required. Scan the screen QR code.');
     });
 
     // Receive view adjustment command from phone controller
@@ -964,10 +1071,34 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
       }
     }, 1000);
 
+    const handleGlobalKeyDown = (e) => {
+      if (e.key === 'c' || e.key === 'C') {
+        console.log("Desktop: 'C' key pressed. Toggling calibration QR.");
+        setShowCalibrateQr(prev => !prev);
+      }
+    };
+    window.addEventListener('keydown', handleGlobalKeyDown);
+
     return () => {
       clearInterval(statsInterval);
       if (peerConnectionRef.current) peerConnectionRef.current.close();
       if (webrtcPingIntervalRef.current) clearInterval(webrtcPingIntervalRef.current);
+      window.removeEventListener('keydown', handleGlobalKeyDown);
+      
+      // Clean up socket event listeners to prevent memory leaks and duplicate handler bindings
+      socket.off('controller-connected');
+      socket.off('controller-disconnected');
+      socket.off('bat-motion');
+      socket.off('bat-calibrate');
+      socket.off('desktop-startrunup');
+      socket.off('desktop-bowl');
+      socket.off('show-calibration-qr');
+      socket.off('desktop-adjust-view');
+      socket.off('sensor-ping');
+      socket.off('latency-report');
+      socket.off('bat-state-update');
+      socket.off('duel-reset');
+      
       setSocketForLogging(null);
     };
   }, [socket, currentBallIndex, matchSeed, duelState]);
@@ -1806,6 +1937,9 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
   // Track game completion in single player, fetch rank, and autosubmit
   useEffect(() => {
     if (isGameOver) {
+      const finishedCount = parseInt(localStorage.getItem('cricket_games_finished') || '0', 10);
+      localStorage.setItem('cricket_games_finished', (finishedCount + 1).toString());
+
       trackEvent('game_finished', {
         mode,
         score,
@@ -1852,6 +1986,9 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
   // Track game completion in multiplayer duel
   useEffect(() => {
     if (mode === 'duel' && duelState === 'finished') {
+      const finishedCount = parseInt(localStorage.getItem('cricket_games_finished') || '0', 10);
+      localStorage.setItem('cricket_games_finished', (finishedCount + 1).toString());
+
       trackEvent('game_finished', {
         mode: 'duel',
         score: role === 'host' ? duelScores.host : duelScores.guest,
@@ -1970,9 +2107,53 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
         </div>
       )}
 
+      {/* Calibration QR Code Overlay */}
+      {showCalibrateQr && (
+        <div style={{
+          position: 'absolute',
+          top: 0,
+          left: 0,
+          right: 0,
+          bottom: 0,
+          backgroundColor: 'rgba(25, 18, 36, 0.85)',
+          backdropFilter: 'blur(12px)',
+          zIndex: 9999,
+          display: 'flex',
+          justifyContent: 'center',
+          alignItems: 'center',
+          padding: '24px',
+          boxSizing: 'border-box'
+        }}>
+          <div className="flex flex-col items-center text-center gap-5 p-8 border-4 border-black" style={{ borderRadius: '24px', boxShadow: '0 12px 0 var(--ink)', maxWidth: '400px', width: '90%', backgroundColor: 'var(--cream)', color: 'var(--ink)' }}>
+            <h2 className="text-2xl font-black uppercase tracking-wider" style={{ fontFamily: "'Baloo 2', sans-serif", color: 'var(--purple)' }}>Calibrate Bat</h2>
+            <p className="text-xs font-bold leading-relaxed">Scan this QR code with your phone camera scanner to calibrate and center the cricket bat stance.</p>
+            <div className="swing-qr-glow-frame flex items-center justify-center p-3.5" style={{ border: '3.5px solid var(--ink)', borderRadius: '16px', backgroundColor: '#ffffff' }}>
+              <QRCodeCanvas value="calibrate" size={180} bgColor="#ffffff" fgColor="#000000" />
+            </div>
+            <p className="text-xs font-semibold mt-2" style={{ color: '#64748b' }}>
+              Aim your phone camera at the screen and hold it upright.
+            </p>
+          </div>
+        </div>
+      )}
+
       {/* Disconnection Warning Overlay */}
       {status === 'controller-disconnected' && mode !== 'duel' && (
-        <div className="absolute inset-0 bg-[rgba(25,18,36,0.85)] backdrop-blur-md z-[9999] flex justify-center items-center p-6">
+        <div style={{
+          position: 'absolute',
+          top: 0,
+          left: 0,
+          right: 0,
+          bottom: 0,
+          backgroundColor: 'rgba(25, 18, 36, 0.85)',
+          backdropFilter: 'blur(12px)',
+          zIndex: 9999,
+          display: 'flex',
+          justifyContent: 'center',
+          alignItems: 'center',
+          padding: '24px',
+          boxSizing: 'border-box'
+        }}>
           <div className="flex flex-col items-center text-center gap-5 p-8 border-4 border-black" style={{ borderRadius: '24px', boxShadow: '0 12px 0 var(--ink)', maxWidth: '400px', width: '90%', backgroundColor: 'var(--cream)', color: 'var(--ink)' }}>
             <h2 className="text-2xl font-black uppercase tracking-wider text-rose-500" style={{ fontFamily: "'Baloo 2', sans-serif" }}>Connection Lost</h2>
             <p className="text-xs font-bold leading-relaxed">The phone controller was disconnected. Please check that the app is still open on your phone or scan the QR code to pair again.</p>
@@ -2659,6 +2840,15 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
                   style={{ backgroundColor: 'var(--green)', color: '#fff', textShadow: '1px 1px 0px var(--ink)', fontSize: '0.85rem', width: '150px', borderRadius: '8px', flexShrink: 0 }}
                 >
                   PITCH BALL (SPACE)
+                </button>
+              )}
+              {mode !== 'duel' && (
+                <button
+                  onClick={() => setShowCalibrateQr(true)}
+                  className="pairing-btn-action px-2 py-3 flex items-center justify-center gap-1 font-black uppercase border-3 border-black shadow-[4px_4px_0px_var(--ink)] active:translate-y-0.5 active:shadow-[1px_1px_0px_var(--ink)] transition"
+                  style={{ backgroundColor: 'var(--purple)', color: '#fff', textShadow: '1px 1px 0px var(--ink)', fontSize: '0.85rem', width: '120px', borderRadius: '8px', flexShrink: 0, marginLeft: '8px' }}
+                >
+                  CALIBRATE (C)
                 </button>
               )}
 

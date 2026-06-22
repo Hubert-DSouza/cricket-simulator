@@ -33,9 +33,11 @@ export class CricketGame {
     this.pitchBounceRestitution = 0.75;
     this.grassBounceRestitution = 0.45;
     
-    // Sensor offsets (Calibration)
+    // Quaternion-based calibration anchor
+    this.phoneQCalib = new THREE.Quaternion();
+    this.calibrateQ = new THREE.Quaternion();
+    // null = not yet calibrated; auto-calibrates on first sensor frame
     this.offsetAlpha = this.gameMode === 'calibration' ? 999 : null;
-    this.calibrateQ = new THREE.Quaternion(); // Inverted calibration anchor
 
     // Base Batting Stance: Upright/Vertical (0,0,0) centering
     this.baseRotation = new THREE.Vector3(0, 0, 0);
@@ -1784,9 +1786,18 @@ export class CricketGame {
 
   setControlMode(mode) {
     this.controlMode = mode;
-    this.targetEuler.copy(this.baseRotation);
-    this.prevTargetEuler.copy(this.baseRotation);
-    this.targetQ.setFromEuler(this.baseRotation);
+    if (mode === 'phone') {
+      // Don't reset to baseRotation — the first sensor frame will auto-calibrate
+      // from the phone's actual position and fall through to apply it immediately.
+      // Just reset the calibration anchor so that happens cleanly.
+      this.offsetAlpha = this.gameMode === 'calibration' ? 999 : null;
+      this.calibrateQ = new THREE.Quaternion();
+    } else {
+      // Mouse / keyboard — reset bat to neutral stance
+      this.targetEuler.copy(this.baseRotation);
+      this.prevTargetEuler.copy(this.baseRotation);
+      this.targetQ.setFromEuler(this.baseRotation);
+    }
     debugLog(`Control Mode set to: ${mode}`);
   }
 
@@ -1881,17 +1892,14 @@ export class CricketGame {
 
   calibrate(alpha, beta, gamma) {
     if (alpha === null || beta === null || gamma === null ||
-        isNaN(alpha) || isNaN(beta) || isNaN(gamma)) {
-      return;
-    }
+        isNaN(alpha) || isNaN(beta) || isNaN(gamma)) return;
+
     const rad = Math.PI / 180;
     const euler = new THREE.Euler(beta * rad, alpha * rad, -gamma * rad, 'YXZ');
     const phoneQ = new THREE.Quaternion().setFromEuler(euler);
-    
-    this.calibrateQ.copy(phoneQ).invert();
-    this.offsetAlpha = alpha;
 
-    debugLog(`Calibrated with relative Quaternion. Anchor set.`);
+    this.calibrateWithQ(phoneQ);
+    this.offsetAlpha = alpha;
   }
 
   updateOrientation(alpha, beta, gamma) {
@@ -1902,58 +1910,59 @@ export class CricketGame {
       return;
     }
 
-    if (this.offsetAlpha === null) {
-      this.calibrate(alpha, beta, gamma);
-      return;
-    }
-
     const rad = Math.PI / 180;
     const euler = new THREE.Euler(beta * rad, alpha * rad, -gamma * rad, 'YXZ');
     const phoneQ = new THREE.Quaternion().setFromEuler(euler);
 
-    const relativeQ = new THREE.Quaternion().multiplyQuaternions(this.calibrateQ, phoneQ);
+    this.updateOrientationQ(phoneQ);
+  }
 
-    if (!isNaN(relativeQ.x) && !isNaN(relativeQ.y) && !isNaN(relativeQ.z) && !isNaN(relativeQ.w)) {
-      this.prevTargetEuler.copy(this.targetEuler);
+  calibrateWithQ(phoneQ) {
+    if (!phoneQ) return;
+    
+    // Apply 180 degree flip around local X axis (pitch) to map upright scanning phone pose to neutral playing pose
+    const flipQ = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), Math.PI);
+    this.phoneQCalib.copy(phoneQ).multiply(flipQ);
+    
+    this.offsetAlpha = 9999; // mark as calibrated with a dummy value
+    debugLog(`Calibrated with relative Quaternion (vertically inverted). Anchor set.`);
+  }
 
-      const euler = new THREE.Euler().setFromQuaternion(relativeQ, 'YXZ');
+  updateOrientationQ(phoneQ) {
+    if (this.controlMode !== 'phone') return;
 
-      let targetX = euler.x;
-      let targetY = euler.y;
-      let targetZ = euler.z;
+    if (!phoneQ || isNaN(phoneQ.x) || isNaN(phoneQ.y) || isNaN(phoneQ.z) || isNaN(phoneQ.w)) {
+      return;
+    }
 
-      // Prevent singularity snaps near 90-degree pitch
-      if (Math.abs(euler.x) > 1.1) { // ~63 degrees
-        const maxDelta = 0.15; // Max radians change per frame (approx 8.5 degrees) to block instant snaps
-        const diffY = euler.y - this.prevTargetEuler.y;
-        if (Math.abs(diffY) > maxDelta) {
-          targetY = this.prevTargetEuler.y + Math.sign(diffY) * maxDelta;
-        }
-        const diffZ = euler.z - this.prevTargetEuler.z;
-        if (Math.abs(diffZ) > maxDelta) {
-          targetZ = this.prevTargetEuler.z + Math.sign(diffZ) * maxDelta;
-        }
-      }
+    // First frame: silently calibrate and return.
+    if (this.offsetAlpha === null) {
+      this.calibrateWithQ(phoneQ);
+      return;
+    }
 
-      const pitchAngle = -targetX * 1.2;
-      const swingAngle = targetY * 0.8; 
-      const twistAngle = targetZ * 0.8;
+    if (!this.phoneQCalib) {
+      this.phoneQCalib = phoneQ.clone();
+    }
 
-      // Construct swing rotation (X and Z axes) using pure quaternions to avoid gimbal lock
-      const q_pitch = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), pitchAngle);
-      const q_swing_z = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), swingAngle);
-      const q_swing = new THREE.Quaternion().multiplyQuaternions(q_swing_z, q_pitch);
-      
-      // Construct local twist rotation around Y-axis
-      const q_twist = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), twistAngle);
+    // 1. Calculate relative rotation in the phone's local frame since calibration:
+    // L_local = phoneQCalib^-1 * phoneQ
+    const L_local = this.phoneQCalib.clone().invert().multiply(phoneQ);
 
-      // Combine: Twist is applied in the local coordinate space of the swing (blue axis)
-      const targetQCombined = new THREE.Quaternion().multiplyQuaternions(q_swing, q_twist);
+    if (!isNaN(L_local.x) && !isNaN(L_local.y) && !isNaN(L_local.z) && !isNaN(L_local.w)) {
+      // 2. Align to bat's coordinate system:
+      // Phone local X (pitch) -> Bat local X (pitch)
+      // Phone local Z (twist/roll) -> Bat local Y (twist)
+      // Phone local Y (yaw/swing) -> Bat local Z (yaw/swing, negated to preserve direction)
+      const x_aligned = L_local.x;
+      const y_aligned = L_local.z;
+      const z_aligned = -L_local.y;
 
-      this.targetEuler.set(pitchAngle, twistAngle, swingAngle, 'YXZ');
-      // Direct copy: animate()'s own slerp provides smooth visual tracking.
-      // Partial slerp here caused the bat to perpetually lag behind, creating jitter.
-      this.targetQ.copy(targetQCombined);
+      // 3. Apply pure 1:1 aligned relative rotation to targetQ
+      this.targetQ.set(x_aligned, y_aligned, z_aligned, L_local.w).normalize();
+
+      // 4. Update targetEuler for positional stance shifting
+      this.targetEuler.setFromQuaternion(this.targetQ, 'YXZ');
     }
   }
 
@@ -2264,13 +2273,36 @@ export class CricketGame {
   checkCollisions() {
     if (!this.ball || !this.ballInFlight || this.collisionDetected) return;
 
-    const ballLocal = this.batGroup.worldToLocal(this.ball.position.clone());
+    const pPrev = this.batGroup.worldToLocal(this.prevBallPos.clone());
+    const pCurr = this.batGroup.worldToLocal(this.ball.position.clone());
     
-    const isInsideX = Math.abs(ballLocal.x) < 0.16; // Expanded width from 0.12 to 0.16 for wider coverage
-    const isInsideY = ballLocal.y < 0.10 && ballLocal.y > -1.10; // Expanded handle reach to 0.10 and tip reach to -1.10
-    const isInsideZ = Math.abs(ballLocal.z) < 0.45; // Expanded thickness/timing window from 0.35 to 0.45
+    const xHalf = 0.09; // Tightened from 0.16 to 0.09 to match the visual bat blade (0.054 half-width) with reasonable leniency
+    const yMin = -1.10; 
+    const yMax = 0.10;
+    const zHalf = 0.15; // Tightened from 0.45 to 0.15 for visual accuracy at the moment of contact
 
-    if (isInsideX && isInsideY && isInsideZ) {
+    const isPrevInside = Math.abs(pPrev.x) < xHalf && pPrev.y > yMin && pPrev.y < yMax && Math.abs(pPrev.z) < zHalf;
+    const isCurrInside = Math.abs(pCurr.x) < xHalf && pCurr.y > yMin && pCurr.y < yMax && Math.abs(pCurr.z) < zHalf;
+
+    let isPlaneCrossing = false;
+    let pInt = null;
+
+    if ((pPrev.z >= 0 && pCurr.z <= 0) || (pPrev.z <= 0 && pCurr.z >= 0)) {
+      const denom = pPrev.z - pCurr.z;
+      if (Math.abs(denom) > 0.0001) {
+        const t = pPrev.z / denom;
+        if (t >= 0 && t <= 1) {
+          pInt = pPrev.clone().lerp(pCurr, t);
+          if (Math.abs(pInt.x) < xHalf && pInt.y > yMin && pInt.y < yMax) {
+            isPlaneCrossing = true;
+          }
+        }
+      }
+    }
+
+    if (isPrevInside || isCurrInside || isPlaneCrossing) {
+      const ballLocal = isPlaneCrossing ? pInt : pCurr;
+      
       this.collisionDetected = true;
       this.playSound('hit');
       this.onGameEvent('haptic', 'hit');
@@ -2289,6 +2321,13 @@ export class CricketGame {
       }
 
       const batNormal = new THREE.Vector3(0, 0, -1).applyQuaternion(this.batGroup.quaternion).normalize();
+      const incomingVel = this.ballVelocity.clone();
+      
+      // Ensure the bat normal points against the incoming ball velocity for symmetrical front/back faces
+      if (incomingVel.dot(batNormal) > 0) {
+        batNormal.negate();
+      }
+      
       const loftFactor = Math.max(-0.2, Math.min(1.2, batNormal.y * 2.5));
 
       const distX = Math.abs(ballLocal.x);
@@ -2378,7 +2417,6 @@ export class CricketGame {
       const swingPushSpeed = basePushSpeed * timingMultiplier * speedMult;
       const swingPush = batNormal.clone().multiplyScalar(swingPushSpeed);
 
-      const incomingVel = this.ballVelocity.clone();
       const reflectedVel = incomingVel.clone().reflect(batNormal).multiplyScalar(0.25);
       
       let finalVel = reflectedVel.add(swingPush).multiplyScalar(0.99); // Increased power imparted by 10% (0.90 * 1.1 = 0.99)
@@ -2689,7 +2727,7 @@ export class CricketGame {
       this._applyReplicaInterpolation();
     } else {
       // 1. Smoothly interpolate orientation to target (frame-rate independent slerp)
-      const slerpFactor = 1 - Math.exp(-15 * dt);
+      const slerpFactor = 1 - Math.exp(-28 * dt); // Increased from 15 to 28 to reduce input latency and tighten response
       this.batGroup.quaternion.slerp(this.targetQ, slerpFactor);
     }
 
@@ -2702,7 +2740,9 @@ export class CricketGame {
     this.prevBatQ.copy(this.batGroup.quaternion);
 
     // 3. Position displacement
-    const deltaX = this.targetEuler.x - this.baseRotation.x;
+    // Invert the pitch angle for displacement to match the physical swing direction:
+    // When the bat tilts forward (negative Euler X), it should step forward (-Z) and lift up (+Y).
+    const deltaX = -this.targetEuler.x;
     const deltaZ = this.targetEuler.z - this.baseRotation.z;
 
     // Dynamic stance shifting: velocity-based reach for off-side cover drives (max 12cm reach on fast swings)
@@ -2721,9 +2761,11 @@ export class CricketGame {
       targetPosY += swingPower * 0.10; // Lift up slightly on high speed swings to clear grass
     }
 
-    this.batGroup.position.x += (targetPosX - this.batGroup.position.x) * 0.35;
-    this.batGroup.position.y += (targetPosY - this.batGroup.position.y) * 0.35;
-    this.batGroup.position.z += (targetPosZ - this.batGroup.position.z) * 0.35;
+    // Smoothly interpolate position using the same frame-rate independent tight rate (28/s)
+    const posLerpFactor = 1 - Math.exp(-28 * dt);
+    this.batGroup.position.x += (targetPosX - this.batGroup.position.x) * posLerpFactor;
+    this.batGroup.position.y += (targetPosY - this.batGroup.position.y) * posLerpFactor;
+    this.batGroup.position.z += (targetPosZ - this.batGroup.position.z) * posLerpFactor;
 
     // Prevent clipping into the ground dynamically
     const batTipY = new THREE.Vector3(0, -0.95, 0).applyQuaternion(this.batGroup.quaternion).add(this.batGroup.position).y;
