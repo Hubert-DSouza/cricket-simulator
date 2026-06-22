@@ -3,13 +3,66 @@ import { QRCodeCanvas } from 'qrcode.react';
 import * as THREE from 'three';
 import { supabase } from '../lib/supabaseClient';
 
-function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isMobileDirect, onOpenFeedback }) {
+function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isMobileDirect, onOpenFeedback, isDarkMode, setIsDarkMode }) {
   const [copied, setCopied] = useState(false);
   const [showPrivacy, setShowPrivacy] = useState(false);
+  const [showFaq, setShowFaq] = useState(false);
   const [topThree, setTopThree] = useState([]);
   const [globalInningsPlayed, setGlobalInningsPlayed] = useState(0);
   const [globalGamesFinished, setGlobalGamesFinished] = useState(0);
+  const [showPairModal, setShowPairModal] = useState(false);
+  const [activeControlMode, setActiveControlMode] = useState('phone'); // 'phone', 'mouse'
+  const [activeModeIndex, setActiveModeIndex] = useState(1); // Default to Survival Mode (index 1)
   const canvasRef = useRef(null);
+
+
+
+  const theme = {
+    cardBg: isDarkMode ? 'rgba(15, 23, 42, 0.8)' : '#F7F5F0',
+    cardColor: isDarkMode ? '#ffffff' : '#0f172a',
+    subBg: isDarkMode ? 'rgba(30, 41, 59, 0.6)' : '#EAE6DC',
+    subBgMuted: isDarkMode ? 'rgba(30, 41, 59, 0.4)' : '#EAE6DC',
+    textPrimary: isDarkMode ? '#ffffff' : '#0f172a',
+    textSecondary: isDarkMode ? '#e2e8f0' : '#334155',
+    textMuted: isDarkMode ? '#94a3b8' : '#64748b',
+    textF8: isDarkMode ? '#f8fafc' : '#1e293b',
+    headerBg: isDarkMode
+      ? 'linear-gradient(to bottom, rgba(15, 23, 42, 0.95) 0%, rgba(15, 23, 42, 0.55) 60%, rgba(0, 0, 0, 0) 100%)'
+      : 'linear-gradient(to bottom, rgba(234, 230, 220, 0.95) 0%, rgba(234, 230, 220, 0.55) 60%, rgba(234, 230, 220, 0) 100%)',
+    lockedBg: isDarkMode ? '#1e293b' : '#EAE6DC',
+    navBtnBg: isDarkMode ? 'rgba(30, 41, 59, 0.8)' : '#EAE6DC',
+    statusConnectedBg: 'var(--green)',
+    statusConnectedText: isDarkMode ? '#ffffff' : '#000000',
+    statusLookingBg: isDarkMode ? '#991b1b' : '#fee2e2',
+    statusLookingText: isDarkMode ? '#ffffff' : '#991b1b',
+    modalOverlay: isDarkMode ? 'rgba(2, 6, 23, 0.98)' : 'rgba(247, 245, 240, 0.98)',
+    modalBg: isDarkMode ? '#020617' : '#F7F5F0',
+    modalSubBg: isDarkMode ? '#1e293b' : '#EAE6DC',
+    textShadow: isDarkMode ? '0 2px 4px rgba(0, 0, 0, 0.5)' : 'none',
+    cardShadow: isDarkMode 
+      ? '0 10px 25px -5px rgba(0, 0, 0, 0.5), 0 8px 10px -6px rgba(0, 0, 0, 0.5)' 
+      : '0 10px 25px -5px rgba(15, 23, 42, 0.12), 0 8px 10px -6px rgba(15, 23, 42, 0.12)'
+  };
+
+  const [localBestRuns, setLocalBestRuns] = useState('0');
+  const [localBestBalls, setLocalBestBalls] = useState('0');
+  const [localPlayerName, setLocalPlayerName] = useState('');
+
+  const handleNameChange = (e) => {
+    const val = e.target.value;
+    setLocalPlayerName(val);
+    if (typeof window !== 'undefined') {
+      localStorage.setItem('cricket_leaderboard_player_name', val);
+    }
+  };
+
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      setLocalBestRuns(localStorage.getItem('cricket_best_survival_runs') || '0');
+      setLocalBestBalls(localStorage.getItem('cricket_best_survival_balls') || '0');
+      setLocalPlayerName(localStorage.getItem('cricket_leaderboard_player_name') || '');
+    }
+  }, []);
 
   useEffect(() => {
     // Fetch leaderboard and global statistics
@@ -603,9 +656,210 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
     document.body.removeChild(textArea);
   };
 
+  const toggleFullscreen = () => {
+    if (!document.fullscreenElement) {
+      document.documentElement.requestFullscreen().catch((err) => {
+        console.error(`Error attempting to enable fullscreen: ${err.message}`);
+      });
+    } else {
+      document.exitFullscreen();
+    }
+  };
+
+  const modesList = [
+    {
+      id: 'practice',
+      badge: '01',
+      title: 'PRACTICE NETS',
+      description: 'Hone your timing with unlimited batting practice.',
+      config: { mode: 'practice', overs: 'unlimited', target: 0, submode: 'unlimited' },
+      isComingSoon: false,
+      svg: (
+        <div style={{ width: '100%', height: '100%', position: 'relative', borderRadius: '0px', overflow: 'hidden', border: 'none', boxSizing: 'border-box' }}>
+          <img 
+            src="/practice_nets.png" 
+            alt="Practice Nets Gameplay Demo" 
+            style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} 
+          />
+        </div>
+      )
+    },
+    {
+      id: 'survival',
+      badge: '02',
+      title: 'SURVIVAL',
+      description: "1 WICKET. HOW MANY RUNS CAN YOU SCORE?",
+      config: { mode: 'survival', overs: 'unlimited', target: 0, submode: 'standard' },
+      isComingSoon: false,
+      svg: (
+        <div style={{ width: '100%', height: '100%', position: 'relative', borderRadius: '0px', overflow: 'hidden', border: 'none', boxSizing: 'border-box' }}>
+          <img 
+            src="/cricket_demo.gif" 
+            alt="Survival Mode Gameplay Demo" 
+            style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} 
+          />
+        </div>
+      )
+    },
+    {
+      id: 'chase',
+      badge: '03',
+      title: 'CHASE MODE',
+      description: 'Chase down a targeted run rate. Coming soon!',
+      config: null,
+      isComingSoon: true,
+      svg: (
+        <svg viewBox="0 0 400 240" style={{ width: '100%', height: '100%', backgroundColor: theme.lockedBg, display: 'block', borderRadius: '0px' }}>
+          <rect width="400" height="240" fill={theme.lockedBg} rx="0" />
+          <g transform="translate(180, 80) scale(1.3)">
+            <rect x="5" y="12" width="22" height="16" rx="0" fill="none" stroke={theme.textMuted} strokeWidth="3" />
+            <path d="M9,12 V8 a7,7 0 0,1 14,0 v4" fill="none" stroke={theme.textMuted} strokeWidth="3" />
+          </g>
+          <text x="200" y="170" fill={theme.textMuted} fontFamily="'Space Grotesk', sans-serif" fontWeight="800" fontSize="16" textAnchor="middle">
+            LOCKED
+          </text>
+        </svg>
+      )
+    },
+    {
+      id: 'duel',
+      badge: '04',
+      title: 'MULTIPLAYER DUEL',
+      description: 'Face off against friends online. Coming soon!',
+      config: null,
+      isComingSoon: true,
+      svg: (
+        <svg viewBox="0 0 400 240" style={{ width: '100%', height: '100%', backgroundColor: theme.lockedBg, display: 'block', borderRadius: '0px' }}>
+          <rect width="400" height="240" fill={theme.lockedBg} rx="0" />
+          <g transform="translate(180, 80) scale(1.3)">
+            <rect x="5" y="12" width="22" height="16" rx="0" fill="none" stroke={theme.textMuted} strokeWidth="3" />
+            <path d="M9,12 V8 a7,7 0 0,1 14,0 v4" fill="none" stroke={theme.textMuted} strokeWidth="3" />
+          </g>
+          <text x="200" y="170" fill={theme.textMuted} fontFamily="'Space Grotesk', sans-serif" fontWeight="800" fontSize="16" textAnchor="middle">
+            LOCKED
+          </text>
+        </svg>
+      )
+    }
+  ];
+
+  const handlePrev = () => {
+    setActiveModeIndex((prev) => (prev === 0 ? modesList.length - 1 : prev - 1));
+  };
+  const handleNext = () => {
+    setActiveModeIndex((prev) => (prev === modesList.length - 1 ? 0 : prev + 1));
+  };
+
   return (
-    <div className="pairing-container" style={{ position: 'relative', overflowX: 'hidden', background: 'transparent' }}>
+    <div className="pairing-container" style={{ position: 'relative', overflow: 'hidden', background: 'transparent', minHeight: '100vh', width: '100vw', display: 'flex', flexDirection: 'column' }}>
       
+      {/* CSS Animation Keyframes and global styles */}
+      <style>{`
+        @keyframes pulse {
+          0% { opacity: 0.4; transform: scale(1); }
+          50% { opacity: 1; transform: scale(1.1); }
+          100% { opacity: 0.4; transform: scale(1); }
+        }
+        
+        .main-layout-container {
+          display: flex;
+          justify-content: center;
+          align-items: center;
+          width: 100%;
+          padding: 10px 4% 30px 4%;
+          box-sizing: border-box;
+          gap: 32px;
+          flex: 1;
+          z-index: 10;
+          position: relative;
+          max-width: 1400px;
+          margin: 0 auto;
+        }
+
+        .side-panel-card {
+          width: 320px;
+          height: 440px;
+          max-height: calc(100vh - 150px);
+          background-color: ${theme.cardBg};
+          backdrop-filter: blur(12px);
+          color: ${theme.cardColor};
+          border: none;
+          padding: 16px;
+          box-shadow: ${theme.cardShadow};
+          display: flex;
+          flex-direction: column;
+          gap: 12px;
+          box-sizing: border-box;
+          z-index: 10;
+          position: relative;
+          overflow-y: auto;
+        }
+
+        .side-panel-card.left {
+          border-radius: 0px;
+        }
+
+        .side-panel-card.right {
+          border-radius: 0px;
+          overflow-y: hidden;
+        }
+
+        .middle-column-container {
+          flex: 1;
+          max-width: 580px;
+          display: flex;
+          flex-direction: column;
+          gap: 20px;
+          align-items: center;
+          box-sizing: border-box;
+          z-index: 10;
+          position: relative;
+        }
+
+        @media (min-width: 1280px) {
+          .side-panel-card.left {
+            position: fixed;
+            left: 0;
+            top: 50%;
+            transform: translateY(-50%);
+            border: none;
+            border-radius: 0px !important;
+          }
+          .side-panel-card.right {
+            position: fixed;
+            right: 0;
+            top: 50%;
+            transform: translateY(-50%);
+            border: none;
+            border-radius: 0px !important;
+          }
+        }
+
+        @media (max-width: 1279px) {
+          .main-layout-container {
+            flex-direction: column;
+            align-items: center;
+            gap: 32px;
+            padding: 20px 20px 80px 20px;
+          }
+          .side-panel-card {
+            width: 100%;
+            max-width: 580px;
+            height: auto;
+          }
+          .middle-column-container {
+            order: 1;
+            width: 100%;
+          }
+          .side-panel-card.left {
+            order: 2;
+          }
+          .side-panel-card.right {
+            order: 3;
+          }
+        }
+      `}</style>
+
       {/* 3D Canvas Background */}
       <canvas
         ref={canvasRef}
@@ -621,383 +875,743 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
       />
 
       {/* Content wrapper to sit on top of 3D canvas */}
-      <div style={{ position: 'relative', zIndex: 5, width: '100%', display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
+      <div style={{ position: 'relative', zIndex: 5, width: '100%', flex: 1, display: 'flex', flexDirection: 'column' }}>
 
         {/* HEADER / NAVIGATION BAR */}
-        <nav className="nav" id="top" aria-label="Main" style={{ position: 'fixed', top: '16px', zIndex: 10 }}>
-        <a className="logo" href="/" aria-label="Swing Sports home">
-          <span className="l1">S</span>
-          <span className="l2">w</span>
-          <span className="l3">i</span>
-          <span className="l4">n</span>
-          <span className="l5">g</span>
-          <span className="l6">&nbsp;</span>
-          <span className="l7">S</span>
-          <span className="l1">p</span>
-          <span className="l2">o</span>
-          <span className="l3">r</span>
-          <span className="l4">t</span>
-          <span className="l5">s</span>
-        </a>
-        <a href="/" className="nav-link nl-cricket">Home</a>
-        <a href="#feedback" onClick={(e) => { e.preventDefault(); onOpenFeedback('feature', 'landing_header'); }} className="nav-link nl-cricket">Feedback</a>
-        <a href="https://discord.com/invite/T7D5eVZjyM" target="_blank" rel="noreferrer" className="nav-link nl-cricket">Discord</a>
-      </nav>
+        <header style={{ 
+          width: '100%', 
+          padding: '12px 4%', 
+          boxSizing: 'border-box', 
+          display: 'flex', 
+          flexDirection: 'row', 
+          justifyContent: 'space-between', 
+          alignItems: 'center', 
+          zIndex: 20,
+          position: 'relative',
+          backgroundColor: theme.cardBg,
+          borderBottom: 'none',
+          boxShadow: 'none'
+        }}>
+          {/* Logo Title: swing cricket */}
+          <div style={{ display: 'flex', alignItems: 'center' }}>
+            <h1 style={{
+              fontSize: '2.4rem',
+              color: '#ffffff',
+              margin: 0,
+              fontWeight: '800',
+              lineHeight: '1',
+              textTransform: 'uppercase',
+              textShadow: theme.textShadow,
+              transform: 'skewX(-6deg)',
+              letterSpacing: '0.02em',
+              display: 'flex',
+              alignItems: 'baseline',
+              gap: '8px'
+            }}>
+              <span style={{ fontFamily: "'Baloo 2', cursive, sans-serif", fontWeight: '800', color: theme.textPrimary }}>swing</span>
+              <span style={{ fontFamily: "'Bungee', sans-serif", fontWeight: '900', color: '#ff4d5a' }}>cricket</span>
+            </h1>
+          </div>
 
-      {/* MAIN HERO CONTENT */}
-      <main className="menu-content-wrapper" style={{ maxWidth: '1200px', marginTop: '100px', alignItems: 'stretch' }}>
-        
-        {/* Left Column: QR Scanner & Status / Mobile Setup */}
-        <div className="menu-sidebar" style={{ flex: 1 }}>
-          {isMobileDirect ? (
-            <div className="pairing-card-right p-8 flex flex-col items-start gap-6" style={{ height: '100%', justifyContent: 'flex-start', border: '4px solid var(--ink)', boxShadow: '0 10px 0 var(--ink)', backgroundColor: '#ffffff' }}>
-              <h2 style={{ color: 'var(--ink)', fontSize: '1.8rem', margin: 0, fontFamily: "'Baloo 2', sans-serif", fontWeight: '800' }}>
-                Mobile Warning & Setup
-              </h2>
-              <div className="flex flex-col gap-4 text-left font-semibold leading-relaxed" style={{ color: '#475569', fontSize: '1.15rem' }}>
-                <p style={{ margin: 0 }}>hey there! if you are seeing this, you're probably on your phone</p>
-                <p style={{ margin: 0 }}>well not to worry</p>
-                <p style={{ margin: 0 }}>Open <strong>swingsports.online</strong> on your laptop, PC, or iPad right now.</p>
-                <p style={{ margin: 0 }}>A QR code will pop up on that screen.</p>
-                <p style={{ margin: 0 }}>Once you see it, use this phone to scan it,</p>
-                <p style={{ margin: 0 }}>this screen will instantly turn into your bat.</p>
-              </div>
+          {/* Navigation menu row */}
+          <div style={{ display: 'flex', alignItems: 'center', gap: '24px' }}>
+            <a href="#leaderboard-section" style={{
+              color: theme.textPrimary,
+              fontFamily: "'Space Grotesk', sans-serif",
+              fontWeight: '955',
+              fontSize: '1.25rem',
+              textDecoration: 'none',
+              textTransform: 'uppercase',
+              letterSpacing: '0.05em',
+              borderBottom: '2.5px solid transparent',
+              transition: 'border-color 0.2s',
+              textShadow: theme.textShadow
+            }} onMouseEnter={(e) => e.currentTarget.style.borderColor = '#ff4d5a'} onMouseLeave={(e) => e.currentTarget.style.borderColor = 'transparent'}>
+              Leaderboard
+            </a>
+            <a href="#feedback" onClick={(e) => { e.preventDefault(); onOpenFeedback('feature', 'landing_header'); }} style={{
+              color: theme.textPrimary,
+              fontFamily: "'Space Grotesk', sans-serif",
+              fontWeight: '955',
+              fontSize: '1.25rem',
+              textDecoration: 'none',
+              textTransform: 'uppercase',
+              letterSpacing: '0.05em',
+              borderBottom: '2.5px solid transparent',
+              transition: 'border-color 0.2s',
+              cursor: 'pointer',
+              textShadow: theme.textShadow
+            }} onMouseEnter={(e) => e.currentTarget.style.borderColor = '#ff4d5a'} onMouseLeave={(e) => e.currentTarget.style.borderColor = 'transparent'}>
+              Feedback
+            </a>
+            <a href="#faq" onClick={(e) => { e.preventDefault(); setShowFaq(true); }} style={{
+              color: theme.textPrimary,
+              fontFamily: "'Space Grotesk', sans-serif",
+              fontWeight: '955',
+              fontSize: '1.25rem',
+              textDecoration: 'none',
+              textTransform: 'uppercase',
+              letterSpacing: '0.05em',
+              borderBottom: '2.5px solid transparent',
+              transition: 'border-color 0.2s',
+              cursor: 'pointer',
+              textShadow: theme.textShadow
+            }} onMouseEnter={(e) => e.currentTarget.style.borderColor = '#ff4d5a'} onMouseLeave={(e) => e.currentTarget.style.borderColor = 'transparent'}>
+              FAQ
+            </a>
+            <button 
+              onClick={() => setIsDarkMode(!isDarkMode)}
+              style={{
+                background: 'transparent',
+                border: 'none',
+                borderBottom: 'none',
+                textDecoration: 'none',
+                color: theme.textPrimary,
+                cursor: 'pointer',
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                padding: '4px',
+                transition: 'transform 0.2s, color 0.2s',
+                outline: 'none',
+                boxShadow: 'none'
+              }}
+              onMouseEnter={(e) => { e.currentTarget.style.color = '#ff4d5a'; e.currentTarget.style.transform = 'scale(1.15)'; }}
+              onMouseLeave={(e) => { e.currentTarget.style.color = theme.textPrimary; e.currentTarget.style.transform = 'scale(1)'; }}
+              title={isDarkMode ? "Switch to Light Mode" : "Switch to Dark Mode"}
+            >
+              {isDarkMode ? (
+                /* Moon Icon */
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
+                </svg>
+              ) : (
+                /* Sun Icon */
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                  <circle cx="12" cy="12" r="5" fill="currentColor" />
+                  <line x1="12" y1="1" x2="12" y2="3" />
+                  <line x1="12" y1="21" x2="12" y2="23" />
+                  <line x1="4.22" y1="4.22" x2="5.64" y2="5.64" />
+                  <line x1="18.36" y1="18.36" x2="19.78" y2="19.78" />
+                  <line x1="1" y1="12" x2="3" y2="12" />
+                  <line x1="21" y1="12" x2="23" y2="12" />
+                  <line x1="4.22" y1="19.78" x2="5.64" y2="18.36" />
+                  <line x1="18.36" y1="5.64" x2="19.78" y2="4.22" />
+                </svg>
+              )}
+            </button>
+          </div>
+        </header>
+
+        {/* MAIN LAYOUT WRAPPER */}
+        <div className="main-layout-container">
+
+          {/* LEFT COLUMN: Pairing & Controls Box */}
+          <div className="side-panel-card left">
+            {/* Mouse/Phone tab selector (Flattered background color, no borders) */}
+            <div style={{ display: 'flex', backgroundColor: theme.subBg, borderRadius: '0px', padding: '4px', overflow: 'hidden' }}>
+              <button 
+                onClick={() => setActiveControlMode('phone')}
+                style={{
+                  flex: 1,
+                  padding: '8px',
+                  backgroundColor: activeControlMode === 'phone' ? '#ff4d5a' : 'transparent',
+                  color: activeControlMode === 'phone' ? '#ffffff' : theme.textMuted,
+                  fontWeight: '955',
+                  fontFamily: "'Bungee', sans-serif",
+                  fontSize: '1.1rem',
+                  border: 'none',
+                  borderRadius: '0px',
+                  cursor: 'pointer',
+                  outline: 'none'
+                }}
+              >
+                PHONE
+              </button>
+              <button 
+                onClick={() => setActiveControlMode('mouse')}
+                style={{
+                  flex: 1,
+                  padding: '8px',
+                  backgroundColor: activeControlMode === 'mouse' ? '#ff4d5a' : 'transparent',
+                  color: activeControlMode === 'mouse' ? '#ffffff' : theme.textMuted,
+                  fontWeight: '955',
+                  fontFamily: "'Bungee', sans-serif",
+                  fontSize: '1.1rem',
+                  border: 'none',
+                  borderRadius: '0px',
+                  cursor: 'pointer',
+                  outline: 'none'
+                }}
+              >
+                MOUSE
+              </button>
             </div>
-          ) : (
-            <div className="pairing-card-right p-8 flex flex-col items-center gap-6" style={{ height: '100%', justifyContent: 'flex-start' }}>
-              
-              <div className="text-center w-full">
-                <h2 style={{ color: 'var(--ink)', fontSize: '1.5rem', margin: 0 }}>
-                  pls scan this (to pair your phone)
-                </h2>
-                <div className="font-mono font-bold mt-1 uppercase tracking-widest" style={{ color: 'var(--coral)', fontSize: '1.1rem' }}>
-                  SESSION ID: {roomCode || '77-BETA-PRIME'}
-                </div>
-              </div>
 
-              {/* Glow Frame */}
-              <div className="swing-qr-glow-frame flex items-center justify-center py-4 px-6 my-2" style={{ border: '3px solid var(--ink)', borderRadius: '16px', backgroundColor: '#ffffff' }}>
-                <div className="bg-white p-2 rounded">
+            {/* Selector Contents */}
+            {activeControlMode === 'phone' ? (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', flex: 1 }}>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', alignItems: 'center' }}>
+                  <div style={{ fontSize: '0.9rem', color: theme.textSecondary, fontWeight: '900', textAlign: 'center', lineHeight: '1.3' }}>
+                    Scan the QR code to pair your phone.
+                  </div>
+                  {roomCode && (
+                    <div style={{ 
+                      fontSize: '0.95rem', 
+                      fontFamily: "'Space Grotesk', sans-serif", 
+                      fontWeight: '955', 
+                      color: theme.textPrimary,
+                      textTransform: 'uppercase',
+                      letterSpacing: '0.05em',
+                      backgroundColor: theme.subBg,
+                      padding: '3px 8px',
+                      borderRadius: '0px',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '4px'
+                    }}>
+                      ROOM: <span style={{ color: '#ff4d5a' }}>{roomCode}</span>
+                    </div>
+                  )}
+                </div>
+                
+                {/* QR Code Frame (Flat solid background, no border) */}
+                <div style={{ display: 'flex', justifyContent: 'center', padding: '12px', borderRadius: '0px', backgroundColor: theme.subBgMuted, border: 'none' }}>
                   <QRCodeCanvas 
                     value={pairingUrl || 'https://swing.gg'} 
-                    size={160} 
+                    size={110} 
                     bgColor="#ffffff" 
                     fgColor="#000000" 
                   />
                 </div>
+
+                {/* Copy link widget (Flat solid background, no border) */}
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '8px 12px', backgroundColor: theme.subBgMuted, borderRadius: '0px', width: '100%', boxSizing: 'border-box' }}>
+                  <span className="font-mono text-sm break-all flex-1 text-left leading-normal" style={{ color: theme.textPrimary, fontWeight: '900' }} title={pairingUrl}>
+                    {pairingUrl ? pairingUrl.substring(pairingUrl.indexOf('//') + 2) : 'swing.gg'}
+                  </span>
+                  <button 
+                    onClick={handleCopy}
+                    className="pairing-copy-btn"
+                    style={{
+                      backgroundColor: '#ff4d5a',
+                      color: '#ffffff',
+                      border: 'none',
+                      borderRadius: '0px',
+                      padding: '4px 12px',
+                      fontFamily: "'Space Grotesk', sans-serif",
+                      fontWeight: '955',
+                      fontSize: '0.95rem',
+                      textTransform: 'uppercase',
+                      cursor: 'pointer',
+                      boxShadow: 'none',
+                      flexShrink: 0
+                    }}
+                  >
+                    {copied ? 'Copied!' : 'Copy'}
+                  </button>
+                </div>
+
+                {/* Status Indicator (Flat color background, no border) */}
+                <div style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: '10px',
+                  padding: '12px',
+                  borderRadius: '0px',
+                  border: 'none',
+                  backgroundColor: theme.subBg,
+                  color: theme.textPrimary,
+                  fontWeight: '955',
+                  fontSize: '1.1rem',
+                  textTransform: 'uppercase',
+                  marginTop: 'auto',
+                  fontFamily: "'Space Grotesk', sans-serif"
+                }}>
+                  <span className={controllerConnected ? "led-glow-green" : "led-glow-yellow"} />
+                  <span>
+                    {controllerConnected ? 'Phone Connected' : 'Waiting for phone'}
+                  </span>
+                </div>
+              </div>
+            ) : (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', flex: 1 }}>
+                {/* Flat background, no border */}
+                <div style={{ 
+                  display: 'flex', 
+                  flexDirection: 'column', 
+                  alignItems: 'center', 
+                  gap: '10px', 
+                  padding: '20px 12px', 
+                  borderRadius: '0px', 
+                  backgroundColor: theme.subBgMuted, 
+                  textAlign: 'center',
+                  flex: 1,
+                  justifyContent: 'center',
+                  border: 'none'
+                }}>
+                  <span style={{ fontSize: '2.2rem' }}>🖱️</span>
+                  <strong style={{ color: theme.textPrimary, fontSize: '1.25rem', fontFamily: "'Space Grotesk', sans-serif", textTransform: 'uppercase', fontWeight: '955' }}>
+                    Desktop Mouse Mode
+                  </strong>
+                  <p style={{ fontSize: '1rem', color: theme.textSecondary, margin: 0, fontWeight: '900', lineHeight: '1.4' }}>
+                    Play using your mouse. Move your cursor side to side to swing the virtual bat on screen.
+                  </p>
+                </div>
+                <div style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: '10px',
+                  padding: '12px',
+                  borderRadius: '0px',
+                  border: 'none',
+                  backgroundColor: theme.subBg,
+                  color: theme.textPrimary,
+                  fontWeight: '955',
+                  fontSize: '1.1rem',
+                  textTransform: 'uppercase',
+                  marginTop: 'auto',
+                  fontFamily: "'Space Grotesk', sans-serif"
+                }}>
+                  <span className="led-glow-green" />
+                  <span>
+                    Mouse Controls Ready
+                  </span>
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* MIDDLE COLUMN: Level Selector Carousel */}
+          <div className="middle-column-container">
+            
+            {/* Level Selector Box */}
+            <div style={{
+              width: '100%',
+              backgroundColor: theme.cardBg,
+              backdropFilter: 'blur(12px)',
+              border: 'none',
+              borderRadius: '0px',
+              boxShadow: theme.cardShadow,
+              overflow: 'hidden',
+              display: 'flex',
+              flexDirection: 'column',
+              position: 'relative'
+            }}>
+              
+              {/* Level selector Header */}
+              <div style={{ 
+                display: 'flex', 
+                justifyContent: 'space-between', 
+                alignItems: 'center', 
+                padding: '14px 20px', 
+                borderBottom: 'none',
+                backgroundColor: 'transparent'
+              }}>
+                {/* Index badge */}
+                <div style={{
+                  backgroundColor: '#ff4d5a',
+                  color: '#ffffff',
+                  padding: '6px 16px',
+                  borderRadius: '0px',
+                  fontFamily: "'Bungee', sans-serif",
+                  fontWeight: '955',
+                  fontSize: '1.15rem'
+                }}>
+                  {modesList[activeModeIndex].badge}
+                </div>
+
+                {/* Level Title */}
+                <h2 style={{
+                  fontFamily: "'Bungee', sans-serif",
+                  fontWeight: '955',
+                  fontSize: '2rem',
+                  color: theme.textPrimary,
+                  margin: 0,
+                  textTransform: 'uppercase',
+                  letterSpacing: '0.02em',
+                  textAlign: 'right'
+                }}>
+                  {modesList[activeModeIndex].title}
+                </h2>
               </div>
 
-              {/* Copy Link Widget */}
-              <div className="pairing-input-widget" style={{ gap: '12px', marginBottom: '8px' }}>
-                <span className="font-mono select-all flex-1 text-xs break-all text-left leading-normal" style={{ color: 'var(--ink)', fontWeight: 'bold' }} title={pairingUrl}>
-                  {pairingUrl || 'https://swing.gg'}
-                </span>
+              {/* Main carousel viewport */}
+              <div style={{ 
+                position: 'relative', 
+                width: '100%', 
+                height: '260px', 
+                backgroundColor: theme.subBgMuted,
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center'
+              }}>
+                {/* Level Preview */}
+                <div style={{ width: '100%', height: '100%' }}>
+                  {modesList[activeModeIndex].svg}
+                </div>
+
+                {/* Left navigation arrow button */}
                 <button 
-                  onClick={handleCopy}
-                  className="pairing-copy-btn"
+                  onClick={handlePrev}
                   style={{
-                    backgroundColor: 'var(--purple)',
-                    color: '#ffffff',
-                    border: '2.5px solid var(--ink)',
-                    borderRadius: '999px',
-                    padding: '6px 14px',
-                    fontFamily: "'Baloo 2', sans-serif",
-                    fontWeight: '800',
-                    fontSize: '0.75rem',
-                    textTransform: 'uppercase',
+                    position: 'absolute',
+                    left: '14px',
+                    top: '50%',
+                    transform: 'translateY(-50%)',
+                    backgroundColor: theme.navBtnBg,
+                    color: theme.textPrimary,
+                    border: 'none',
+                    borderRadius: '0px',
+                    width: '40px',
+                    height: '40px',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    fontWeight: '955',
+                    fontSize: '1.5rem',
                     cursor: 'pointer',
-                    boxShadow: '0 3px 0 var(--ink)',
-                    transition: 'transform 0.1s, box-shadow 0.1s',
-                    flexShrink: 0
-                  }}
-                  onMouseEnter={(e) => {
-                    e.currentTarget.style.transform = 'translateY(-1px)';
-                    e.currentTarget.style.boxShadow = '0 4px 0 var(--ink)';
-                  }}
-                  onMouseLeave={(e) => {
-                    e.currentTarget.style.transform = 'none';
-                    e.currentTarget.style.boxShadow = '0 3px 0 var(--ink)';
-                  }}
-                  onMouseDown={(e) => {
-                    e.currentTarget.style.transform = 'translateY(2px)';
-                    e.currentTarget.style.boxShadow = '0 1px 0 var(--ink)';
-                  }}
-                  onMouseUp={(e) => {
-                    e.currentTarget.style.transform = 'translateY(-1px)';
-                    e.currentTarget.style.boxShadow = '0 4px 0 var(--ink)';
+                    boxShadow: 'none',
+                    zIndex: 6,
+                    outline: 'none'
                   }}
                 >
-                  {copied ? 'Copied!' : 'Copy'}
+                  ◀
+                </button>
+
+                {/* Right navigation arrow button */}
+                <button 
+                  onClick={handleNext}
+                  style={{
+                    position: 'absolute',
+                    right: '14px',
+                    top: '50%',
+                    transform: 'translateY(-50%)',
+                    backgroundColor: theme.navBtnBg,
+                    color: theme.textPrimary,
+                    border: 'none',
+                    borderRadius: '0px',
+                    width: '40px',
+                    height: '40px',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    fontWeight: '955',
+                    fontSize: '1.5rem',
+                    cursor: 'pointer',
+                    boxShadow: 'none',
+                    zIndex: 6,
+                    outline: 'none'
+                  }}
+                >
+                  ▶
                 </button>
               </div>
 
+              {/* Description box */}
+              <div style={{ 
+                padding: '16px 20px', 
+                borderTop: 'none', 
+                backgroundColor: 'transparent',
+                textAlign: 'center',
+                fontSize: '1.2rem',
+                fontWeight: '955',
+                fontFamily: "'Space Grotesk', sans-serif",
+                color: theme.textF8,
+                lineHeight: '1.4'
+              }}>
+                {modesList[activeModeIndex].description}
+              </div>
+
+              {/* Active Gamemodes Highlighting selector Indicator row (Flat background, no borders) */}
+              <div style={{ 
+                display: 'flex', 
+                backgroundColor: theme.subBg, 
+                width: '100%',
+                boxSizing: 'border-box',
+                padding: '4px'
+              }}>
+                {modesList.map((m, index) => {
+                  const isSelected = activeModeIndex === index;
+                  return (
+                    <button
+                      key={index}
+                      onClick={() => setActiveModeIndex(index)}
+                      style={{
+                        flex: 1,
+                        padding: '10px 4px',
+                        border: 'none',
+                        borderRadius: '0px',
+                        backgroundColor: isSelected ? '#ff4d5a' : 'transparent',
+                        color: isSelected ? '#ffffff' : theme.textMuted,
+                        fontFamily: "'Bungee', sans-serif",
+                        fontWeight: '955',
+                        fontSize: '1.05rem',
+                        cursor: 'pointer',
+                        textAlign: 'center',
+                        textTransform: 'uppercase',
+                        letterSpacing: '0.05em',
+                        transition: 'background-color 0.15s, color 0.15s',
+                        outline: 'none'
+                      }}
+                    >
+                      {m.id === 'practice' ? 'PRACTICE' : m.id === 'survival' ? 'SURVIVAL' : m.id === 'chase' ? 'CHASE' : 'MULTIPLAYER'}
+                    </button>
+                  );
+                })}
+              </div>
+
+              {/* Big Green Play Now Button */}
               <button 
-                onClick={onPlayNow}
-                className="neo-btn neo-btn-green w-full py-3"
+                onClick={() => {
+                  if (!modesList[activeModeIndex].isComingSoon) {
+                    const finalControlMode = activeModeIndex === 0 ? 'phone' : activeControlMode;
+                    onPlayNow({
+                      ...modesList[activeModeIndex].config,
+                      controlMode: finalControlMode
+                    });
+                  }
+                }}
+                disabled={modesList[activeModeIndex].isComingSoon}
+                className={`play-btn-3d w-full ${modesList[activeModeIndex].isComingSoon ? 'neo-btn-white' : 'neo-btn-green'}`}
                 style={{
-                  fontFamily: "'Space Grotesk', sans-serif",
-                  fontWeight: '900',
-                  fontSize: '1.1rem',
-                  marginTop: '4px',
+                  padding: '16px 24px',
+                  fontSize: '2.1rem',
+                  fontFamily: "'Bungee', sans-serif",
+                  fontWeight: '955',
                   width: '100%',
-                  boxSizing: 'border-box'
+                  boxSizing: 'border-box',
+                  color: modesList[activeModeIndex].isComingSoon ? '#64748b' : (isDarkMode ? '#ffffff' : '#000000'),
+                  cursor: modesList[activeModeIndex].isComingSoon ? 'not-allowed' : 'pointer',
+                  opacity: modesList[activeModeIndex].isComingSoon ? 0.6 : 1
                 }}
               >
-                Play Now
+                {modesList[activeModeIndex].isComingSoon ? 'COMING SOON' : 'PLAY'}
               </button>
-
-              <p className="text-xs font-semibold leading-relaxed m-0 text-center" style={{ color: '#64748b', marginTop: '2px', maxWidth: '340px' }}>
-                note: please clear some space before playing and dont accidentally throw your phone. play responsibly!
-              </p>
-
-              <div className="text-center mt-2 flex flex-col gap-1 items-center">
-                <span className="text-xs font-semibold" style={{ color: '#64748b' }}>
-                  still a work in progress :)
-                </span>
-                <span className="text-xs italic font-semibold" style={{ color: '#64748b' }}>
-                  Hit a bug? Let me know on <a href="https://discord.com/invite/T7D5eVZjyM" target="_blank" rel="noreferrer" className="underline font-bold" style={{ color: 'var(--ink)' }}>Discord</a>
-                </span>
-              </div>
-            </div>
-          )}
-        </div>
-
-        {/* Middle Column: Spacious Info Box */}
-        <div className="menu-sidebar" style={{ flex: 1 }}>
-          <div className="pairing-card-left p-8 flex flex-col gap-6" style={{ height: '100%', justifyContent: 'flex-start' }}>
-            <h2 style={{ fontSize: '2rem', color: 'var(--ink)', margin: 0, lineHeight: '1.3' }}>
-              i built a cricket game where your phone is the bat
-            </h2>
-
-            <div style={{ width: '100%', display: 'flex', justifyContent: 'center' }}>
-              <img 
-                src="/cricket_demo.gif" 
-                alt="Cricket Gameplay Demo" 
-                style={{ 
-                  width: '100%', 
-                  maxHeight: '260px', 
-                  objectFit: 'cover', 
-                  borderRadius: '12px', 
-                  border: '3px solid var(--ink)', 
-                  boxShadow: '0 4px 0 var(--ink)' 
-                }} 
-              />
-            </div>
-
-            <div className="flex flex-col gap-4">
-              <p className="font-semibold leading-relaxed m-0" style={{ color: '#64748b', fontSize: '1.2rem' }}>
-                you can now play <strong style={{ color: 'var(--ink)' }}>cricket in your bedroom!</strong> (i dont like touching grass). All you have to do is.... stand up (bare minimum).
-              </p>
-              <p className="font-semibold leading-relaxed m-0" style={{ color: '#64748b', fontSize: '1.2rem' }}>
-                and once you <strong style={{ color: 'var(--ink)' }}>scan the QR</strong> code et voila your phone is now the bat. <strong style={{ color: 'var(--ink)' }}>nothing to install</strong> or anything and <strong style={{ color: 'var(--ink)' }}>it runs in the browser</strong> itself. once it links up just stand like a few steps back and take a swing.
-              </p>
             </div>
           </div>
-        </div>
 
-        {/* Right Column: Stats & Leaderboard Box */}
-        <div className="menu-sidebar" style={{ flex: 1 }}>
-          <div className="pairing-card-left p-8 flex flex-col gap-6" style={{ height: '100%', justifyContent: 'flex-start' }}>
-            <h2 style={{ fontSize: '1.8rem', color: 'var(--ink)', margin: 0, fontFamily: "'Baloo 2', sans-serif", fontWeight: '800' }}>
-              Global Stats & Leaderboard
-            </h2>
-            
-            {/* Stats section */}
-            <div className="flex flex-col gap-3" style={{ borderBottom: '3.5px solid var(--ink)', paddingBottom: '20px' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', backgroundColor: 'var(--cream)', padding: '12px 16px', border: '3px solid var(--ink)', borderRadius: '12px', boxShadow: '0 4px 0 var(--ink)' }}>
-                <span style={{ fontWeight: '800', color: 'var(--ink)' }}>Global Innings Played:</span>
-                <span style={{ fontWeight: '900', color: 'var(--purple)', fontSize: '1.25rem' }}>{globalInningsPlayed}</span>
-              </div>
-            </div>
+          {/* RIGHT COLUMN: Top 3 Leaderboard Box */}
+          <div className="side-panel-card right" id="leaderboard-section">
+            <h3 style={{
+              fontFamily: "'Bungee', sans-serif",
+              fontWeight: '955',
+              fontSize: '1.65rem',
+              color: theme.textPrimary,
+              margin: 0,
+              textTransform: 'uppercase',
+              letterSpacing: '0.05em',
+              textAlign: 'center'
+            }}>
+              TOP PLAYERS
+            </h3>
 
-            {/* Leaderboard Section */}
-            <div className="flex flex-col gap-3">
-              <h3 style={{ fontSize: '1.2rem', color: 'var(--ink)', margin: '0 0 4px 0', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-                🏆 Top 3 Players
-              </h3>
-              {topThree.length === 0 ? (
-                <p style={{ color: '#64748b', fontWeight: 'bold', fontSize: '0.9rem', margin: 0 }}>
-                  No scores submitted yet. Start playing to climb the ranks!
-                </p>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+              {topThree && topThree.length > 0 ? (
+                topThree.map((player, index) => (
+                  <div key={index} style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    padding: '8px 12px',
+                    border: 'none',
+                    borderRadius: '0px',
+                    backgroundColor: index === 0 ? '#ffc93c' : index === 1 ? '#e2e8f0' : '#ff9f43',
+                    color: '#000000',
+                    boxShadow: 'none',
+                    boxSizing: 'border-box'
+                  }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                      <span style={{ fontWeight: '950', fontSize: '1.25rem', color: '#000000', fontFamily: "'Space Grotesk', sans-serif" }}>
+                        #{index + 1}
+                      </span>
+                      <span style={{ fontWeight: '950', fontSize: '1.1rem', color: '#000000', textTransform: 'uppercase', fontFamily: "'Space Grotesk', sans-serif" }}>
+                        {player.player_name || 'Anonymous'}
+                      </span>
+                    </div>
+                    <span style={{ fontWeight: '955', fontSize: '1.15rem', color: '#000000', fontFamily: "'Space Grotesk', sans-serif" }}>
+                      {player.runs} RUNS
+                    </span>
+                  </div>
+                ))
               ) : (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-                  {topThree.map((row, index) => {
-                    const localPlayerId = localStorage.getItem('cricket_leaderboard_player_id');
-                    const isLocalPlayer = localPlayerId && row.player_id === localPlayerId;
-                    
-                    const rankBadgeColor = index === 0 ? 'var(--sun)' : (index === 1 ? '#cbd5e1' : '#b45309');
-                    const rankBadgeTextColor = index === 2 ? '#ffffff' : 'var(--ink)';
-
-                    return (
-                      <div 
-                        key={row.player_id} 
-                        style={{ 
-                          display: 'flex', 
-                          alignItems: 'center', 
-                          justifyContent: 'space-between', 
-                          padding: '10px 14px', 
-                          backgroundColor: isLocalPlayer ? '#e0f2fe' : '#ffffff', 
-                          border: '2.5px solid var(--ink)', 
-                          borderRadius: '12px',
-                          boxShadow: '0 3px 0 var(--ink)',
-                          fontWeight: 'bold',
-                          color: 'var(--ink)'
-                        }}
-                      >
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                          <span style={{ 
-                            display: 'inline-flex', 
-                            alignItems: 'center', 
-                            justifyContent: 'center', 
-                            width: '28px', 
-                            height: '28px', 
-                            borderRadius: '50%', 
-                            border: '2px solid var(--ink)',
-                            backgroundColor: rankBadgeColor, 
-                            color: rankBadgeTextColor,
-                            fontSize: '0.9rem',
-                            fontWeight: '900'
-                          }}>
-                            {row.rank}
-                          </span>
-                          <span style={{ textTransform: 'uppercase', fontSize: '0.95rem' }}>
-                            {row.player_name} {isLocalPlayer && <span style={{ color: 'var(--sky)', fontSize: '0.7rem', fontWeight: '900' }}>(YOU)</span>}
-                          </span>
-                        </div>
-                        <div style={{ textAlign: 'right' }}>
-                          <span style={{ color: 'var(--coral)', fontWeight: '900', fontSize: '1.05rem' }}>{row.runs}</span>
-                          <span style={{ color: '#64748b', fontSize: '0.75rem', marginLeft: '4px' }}>({row.balls_faced}b)</span>
-                        </div>
-                      </div>
-                    );
-                  })}
+                <div style={{ textAlign: 'center', padding: '24px 10px', color: theme.textMuted, fontSize: '1rem', fontWeight: '900' }}>
+                  Connecting to global leaderboard...
                 </div>
               )}
             </div>
+
+            {/* EDIT NAME & SURVIVAL HIGHSCORE Widgets */}
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', width: '100%', boxSizing: 'border-box', marginTop: 'auto' }}>
+              
+              {/* EDIT NAME PANEL */}
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', width: '100%', boxSizing: 'border-box' }}>
+                <div style={{ fontSize: '0.9rem', fontWeight: '955', color: theme.textMuted, textTransform: 'uppercase', textAlign: 'center', letterSpacing: '0.05em' }}>
+                  EDIT NAME
+                </div>
+                <input 
+                  type="text" 
+                  value={localPlayerName} 
+                  placeholder="GUEST"
+                  onChange={handleNameChange}
+                  style={{
+                    width: '100%',
+                    textAlign: 'center',
+                    backgroundColor: theme.subBgMuted,
+                    color: theme.textPrimary,
+                    border: 'none',
+                    borderRadius: '0px',
+                    padding: '10px',
+                    fontSize: '1.25rem',
+                    fontWeight: '955',
+                    fontFamily: "'Space Grotesk', sans-serif",
+                    textTransform: 'uppercase',
+                    boxSizing: 'border-box',
+                    outline: 'none',
+                    boxShadow: 'none'
+                  }}
+                />
+              </div>
+
+              {/* DIVIDER */}
+              <div style={{ width: '100%', height: '1px', backgroundColor: theme.textMuted, opacity: 0.15, margin: '6px 0' }} />
+
+              {/* SURVIVAL HIGHSCORE PANEL */}
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', width: '100%', boxSizing: 'border-box' }}>
+                <div style={{ fontSize: '0.9rem', fontWeight: '955', color: theme.textMuted, textTransform: 'uppercase', textAlign: 'center', letterSpacing: '0.05em' }}>
+                  SURVIVAL HIGHSCORE
+                </div>
+                <div style={{
+                  display: 'flex',
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  backgroundColor: theme.subBgMuted,
+                  padding: '12px 8px',
+                  borderRadius: '0px',
+                  boxSizing: 'border-box',
+                  width: '100%'
+                }}>
+                  {/* Runs Column */}
+                  <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}>
+                    <div style={{ fontSize: '0.85rem', fontWeight: '950', color: theme.textSecondary, textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '2px' }}>
+                      RUNS
+                    </div>
+                    <div style={{ fontSize: '1.8rem', fontWeight: '955', color: '#ff4d5a', fontFamily: "'Space Grotesk', sans-serif", lineHeight: '1.1' }}>
+                      {localBestRuns}
+                    </div>
+                  </div>
+
+                  {/* Divider Line */}
+                  <div style={{ width: '1px', alignSelf: 'stretch', backgroundColor: theme.textMuted, opacity: 0.15 }} />
+
+                  {/* Balls Column */}
+                  <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}>
+                    <div style={{ fontSize: '0.85rem', fontWeight: '950', color: theme.textSecondary, textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '2px' }}>
+                      BALLS
+                    </div>
+                    <div style={{ fontSize: '1.8rem', fontWeight: '955', color: '#ffc93c', fontFamily: "'Space Grotesk', sans-serif", lineHeight: '1.1' }}>
+                      {localBestBalls}
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+            </div>
           </div>
+
         </div>
-
-      </main>
-
-      {/* FAQ SECTION */}
-      <section id="faq" className="w-full max-w-6xl mx-auto px-6 py-12 mb-16">
-        <div className="pairing-card-left p-8 md:p-12">
-          
-          <h2 style={{ fontSize: '2.5rem', textAlign: 'center', marginBottom: '2.5rem', color: 'var(--ink)', textShadow: '0 3px 0 rgba(45,36,64,0.15)' }}>
-            FAQ's
-          </h2>
-          
-          <div className="grid md:grid-cols-2 gap-6 items-stretch">
-            
-            {/* FAQ: Controller connection issues */}
-            <div className="bg-white border-2 border-black p-5 rounded-xl shadow-[4px_4px_0px_#2d2440] flex flex-col justify-between">
-              <div>
-                <h3 style={{ fontSize: '1.15rem', color: 'var(--purple)', marginBottom: '0.5rem' }}>My phone controller isn't pairing or connecting. What should I do?</h3>
-                <p className="text-sm font-bold leading-relaxed" style={{ color: '#475569' }}>
-                  First, check that both your phone and computer are connected to the exact same Wi-Fi network. If they are on the same network and it still won't connect, try switching off cellular/mobile data on your phone. This forces your phone to route all traffic exclusively through Wi-Fi, bypassing mobile carrier firewalls that block the direct peer-to-peer connection.
-                </p>
-              </div>
-            </div>
-
-            {/* FAQ 1 */}
-            <div className="bg-white border-2 border-black p-5 rounded-xl shadow-[4px_4px_0px_#2d2440] flex flex-col justify-between">
-              <div>
-                <h3 style={{ fontSize: '1.15rem', color: 'var(--purple)', marginBottom: '0.5rem' }}>Do I need VR or a special controller?</h3>
-                <p className="text-sm font-bold leading-relaxed" style={{ color: '#475569' }}>
-                  No. Just the phone in your hand and the computer screen in front of you.
-                </p>
-              </div>
-            </div>
-
-            {/* FAQ 2 */}
-            <div className="bg-white border-2 border-black p-5 rounded-xl shadow-[4px_4px_0px_#2d2440] flex flex-col justify-between">
-              <div>
-                <h3 style={{ fontSize: '1.15rem', color: 'var(--purple)', marginBottom: '0.5rem' }}>Do I need to install an app or make an account?</h3>
-                <p className="text-sm font-bold leading-relaxed" style={{ color: '#475569' }}>
-                  No. You don't have to download anything or sign up. It runs completely inside your phone and laptop web browsers.
-                </p>
-              </div>
-            </div>
-
-            {/* FAQ 3 */}
-            <div className="bg-white border-2 border-black p-5 rounded-xl shadow-[4px_4px_0px_#2d2440] flex flex-col justify-between">
-              <div>
-                <h3 style={{ fontSize: '1.15rem', color: 'var(--purple)', marginBottom: '0.5rem' }}>How does it know I'm swinging?</h3>
-                <p className="text-sm font-bold leading-relaxed" style={{ color: '#475569' }}>
-                  Your phone has built-in motion sensors. When you scan the QR code, the laptop reads those angles in real-time.
-                </p>
-              </div>
-            </div>
-
-            {/* FAQ 4 */}
-            <div className="bg-white border-2 border-black p-5 rounded-xl shadow-[4px_4px_0px_#2d2440] flex flex-col justify-between">
-              <div>
-                <h3 style={{ fontSize: '1.15rem', color: 'var(--purple)', marginBottom: '0.5rem' }}>Do I need to allow sensor access on my phone?</h3>
-                <p className="text-sm font-bold leading-relaxed" style={{ color: '#475569' }}>
-                  Yes. Your browser will ask for permission to access your phone's motion and orientation sensors. This is completely safe and is strictly required to transmit your physical movements to the game screen in real-time.
-                </p>
-              </div>
-            </div>
-
-            {/* FAQ 5 */}
-            <div className="bg-white border-2 border-black p-5 rounded-xl shadow-[4px_4px_0px_#2d2440] flex flex-col justify-between">
-              <div>
-                <h3 style={{ fontSize: '1.15rem', color: 'var(--purple)', marginBottom: '0.5rem' }}>What data is being collected?</h3>
-                <p className="text-sm font-bold leading-relaxed" style={{ color: '#475569' }}>
-                  We do not collect any personal information or account data. The game only processes your real-time motion data to handle the gameplay, alongside anonymous web analytics via Microsoft Clarity and PostHog to help us track performance and find bugs. For a full breakdown, please refer to our Privacy Policy.
-                </p>
-              </div>
-            </div>
-
-
-          </div>
-        </div>
-      </section>
+      </div>
 
       {/* FOOTER */}
       <footer style={{
         width: '100%',
-        alignSelf: 'stretch',
-        margin: '45px 0 0 0',
-        padding: '16px 24px',
-        backgroundColor: '#ffffff',
-        borderTop: '3px solid var(--ink)',
+        padding: '10px 4%',
+        backgroundColor: theme.cardBg,
+        borderTop: 'none',
         display: 'flex',
-        flexDirection: 'column',
+        justifyContent: 'space-between',
         alignItems: 'center',
-        gap: '10px',
         fontFamily: "'Space Grotesk', sans-serif",
-        color: 'var(--ink)',
+        color: theme.textPrimary,
         position: 'relative',
         zIndex: 5,
-        boxSizing: 'border-box'
+        boxSizing: 'border-box',
+        flexWrap: 'wrap',
+        gap: '12px'
       }}>
-        <div className="footer-links">
-          <a href="https://discord.com/invite/T7D5eVZjyM" target="_blank" rel="noreferrer" style={{ color: 'var(--ink)', textDecoration: 'none', borderBottom: '2px solid var(--purple)' }}>discord</a>
-          <span className="footer-separator">·</span>
-          <a 
-            href="#feedback" 
-            onClick={(e) => { e.preventDefault(); onOpenFeedback('bug', 'landing_footer'); }} 
-            style={{ color: 'var(--ink)', textDecoration: 'none', borderBottom: '2px solid var(--purple)', cursor: 'pointer' }}
-          >
-            feedback
-          </a>
-          <span className="footer-separator">·</span>
+        {/* Left: Discord & YouTube Links */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: '16px', flex: 1, justifyContent: 'flex-start' }}>
+          {/* Discord */}
+          <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+            <svg width="18" height="18" viewBox="0 0 127.14 96.36" fill="currentColor" style={{ color: '#5865F2' }}>
+              <path d="M107.7,8.07A105.15,105.15,0,0,0,77.26,0a77.19,77.19,0,0,0-3.3,6.83A96.67,96.67,0,0,0,53.22,6.83,77.19,77.19,0,0,0,49.88,0,105.15,105.15,0,0,0,19.44,8.07C3.66,31.58-1.86,54.65,1,77.53A105.73,105.73,0,0,0,32,96.36a77.7,77.7,0,0,0,6.63-10.85,68.43,68.43,0,0,1-10.4-5c.87-.64,1.71-1.32,2.51-2a75.46,75.46,0,0,0,72.71,0c.8.7,1.64,1.38,2.51,2a68.43,68.43,0,0,1-10.4,5,77.7,77.7,0,0,0,6.63,10.85,105.73,105.73,0,0,0,31.6-18.83C129.24,49.25,123.07,26.47,107.7,8.07ZM42.45,65.69C36.18,65.69,31,60,31,53S36.18,40.36,42.45,40.36,53.83,46,53.83,53,48.72,65.69,42.45,65.69Zm42.24,0C78.41,65.69,73.24,60,73.24,53S78.41,40.36,84.69,40.36,96.07,46,96.07,53,91,65.69,84.69,65.69Z"/>
+            </svg>
+            <a href="https://discord.com/invite/T7D5eVZjyM" target="_blank" rel="noreferrer" style={{ 
+              color: '#5865F2', 
+              textDecoration: 'none', 
+              fontWeight: '955',
+              fontSize: '1rem',
+              textTransform: 'uppercase',
+              borderBottom: '2px solid #5865F2' 
+            }}>
+              discord
+            </a>
+          </div>
+
+          {/* YouTube */}
+          <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" style={{ color: '#ef4444' }}>
+              <path d="M23.498 6.163c-.05-1.963-.586-3.417-1.425-4.526C20.84.383 19.38 0 17.5 0 12 0 6 0 6 0S.77 0 .502 6.163C0 8.083 0 12 0 12s0 3.917.502 5.837C1.002 19.797 1.6 20.89 3.028 21.026c2.482.238 6.234.238 8.973.238s6.491 0 8.973-.238c1.428-.136 2.026-1.23 2.506-2.82.478-1.92.478-5.837.478-5.837s0-3.917-.478-5.837zM9.545 15.568V8.432L15.818 12l-6.273 3.568z"/>
+            </svg>
+            <a href="https://youtube.com/shorts/utl7XBQZCWg?feature=share" target="_blank" rel="noreferrer" style={{ 
+              color: '#ef4444', 
+              textDecoration: 'none', 
+              fontWeight: '955',
+              fontSize: '1rem',
+              textTransform: 'uppercase',
+              borderBottom: '2px solid #ef4444' 
+            }}>
+              youtube
+            </a>
+          </div>
+        </div>
+
+        {/* Center: by swing sports */}
+        <div style={{
+          fontFamily: "'Baloo 2', cursive, sans-serif",
+          fontWeight: '955',
+          fontSize: '1.25rem',
+          color: theme.textPrimary,
+          textTransform: 'uppercase',
+          letterSpacing: '0.05em',
+          textAlign: 'center',
+          flex: 1
+        }}>
+          by swing sports
+        </div>
+
+        {/* Right: privacy, support, contact */}
+        <div style={{ display: 'flex', gap: '16px', flexWrap: 'wrap', flex: 1, justifyContent: 'flex-end' }}>
           <a 
             href="#privacy" 
             onClick={(e) => { e.preventDefault(); setShowPrivacy(true); }} 
-            style={{ color: 'var(--ink)', textDecoration: 'none', borderBottom: '2px solid var(--purple)', cursor: 'pointer' }}
+            style={{ color: theme.textPrimary, textDecoration: 'none', fontWeight: '955', fontSize: '1rem', textTransform: 'uppercase', cursor: 'pointer', borderBottom: '2px solid #ff4d5a' }}
           >
-            privacy policy
+            privacy
           </a>
-          <span className="footer-separator">·</span>
-          <a href="mailto:swingsportsofficial@gmail.com" style={{ color: 'var(--ink)', textDecoration: 'none', borderBottom: '2px solid var(--purple)' }}>mail</a>
-        </div>
-        <div style={{ fontSize: '0.85rem', fontWeight: 'bold', color: '#64748b' }}>
-          more games coming soon
-        </div>
-        <div style={{ fontSize: '0.75rem', fontWeight: 'bold', color: '#64748b', marginTop: '8px' }}>
-          © 2026 swing sports.
+          <a 
+            href="#feedback" 
+            onClick={(e) => { e.preventDefault(); onOpenFeedback('bug', 'landing_footer'); }} 
+            style={{ color: theme.textPrimary, textDecoration: 'none', fontWeight: '955', fontSize: '1rem', textTransform: 'uppercase', cursor: 'pointer', borderBottom: '2px solid #ff4d5a' }}
+          >
+            support
+          </a>
+          <a href="mailto:swingsportsofficial@gmail.com" style={{ color: theme.textPrimary, textDecoration: 'none', fontWeight: '955', fontSize: '1rem', textTransform: 'uppercase', borderBottom: '2px solid #ff4d5a' }}>
+            contact
+          </a>
         </div>
       </footer>
 
@@ -1008,7 +1622,7 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
           left: 0,
           width: '100vw',
           height: '100vh',
-          backgroundColor: 'rgba(250, 245, 235, 0.96)',
+          backgroundColor: theme.modalOverlay,
           zIndex: 9999,
           display: 'flex',
           flexDirection: 'column',
@@ -1021,11 +1635,11 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
           <div className="pairing-card-left" style={{
             maxWidth: '700px',
             width: '100%',
-            backgroundColor: '#ffffff',
-            border: '4px solid var(--ink)',
-            borderRadius: '24px',
+            backgroundColor: theme.modalBg,
+            border: 'none',
+            borderRadius: '0px',
             padding: '32px',
-            boxShadow: '8px 8px 0px var(--ink)',
+            boxShadow: 'none',
             maxHeight: '90vh',
             overflowY: 'auto',
             display: 'flex',
@@ -1037,65 +1651,49 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
               onClick={() => setShowPrivacy(false)}
               style={{
                 alignSelf: 'flex-start',
-                backgroundColor: 'var(--coral)',
+                backgroundColor: '#ff4d5a',
                 color: '#ffffff',
-                border: '3px solid var(--ink)',
-                borderRadius: '999px',
+                border: 'none',
+                borderRadius: '0px',
                 padding: '8px 20px',
                 fontFamily: "'Space Grotesk', sans-serif",
-                fontWeight: '800',
-                fontSize: '0.9rem',
+                fontWeight: '950',
+                fontSize: '1rem',
                 textTransform: 'uppercase',
                 cursor: 'pointer',
-                boxShadow: '0 4px 0 var(--ink)',
-                transition: 'transform 0.1s, box-shadow 0.1s'
-              }}
-              onMouseEnter={(e) => {
-                e.currentTarget.style.transform = 'translateY(-1px)';
-                e.currentTarget.style.boxShadow = '0 5px 0 var(--ink)';
-              }}
-              onMouseLeave={(e) => {
-                e.currentTarget.style.transform = 'none';
-                e.currentTarget.style.boxShadow = '0 4px 0 var(--ink)';
-              }}
-              onMouseDown={(e) => {
-                e.currentTarget.style.transform = 'translateY(2px)';
-                e.currentTarget.style.boxShadow = '0 2px 0 var(--ink)';
-              }}
-              onMouseUp={(e) => {
-                e.currentTarget.style.transform = 'translateY(-1px)';
-                e.currentTarget.style.boxShadow = '0 5px 0 var(--ink)';
+                boxShadow: 'none',
+                transition: 'transform 0.1s'
               }}
             >
               ← BACK
             </button>
 
-            <h1 style={{ fontFamily: "'Space Grotesk', sans-serif", fontWeight: '900', fontSize: '2rem', margin: '0 0 10px 0', textTransform: 'uppercase', color: 'var(--ink)' }}>
+            <h1 style={{ fontFamily: "'Space Grotesk', sans-serif", fontWeight: '955', fontSize: '2.5rem', margin: '0 0 10px 0', textTransform: 'uppercase', color: theme.textPrimary }}>
               PRIVACY POLICY
             </h1>
 
-            <p style={{ fontSize: '0.8rem', color: '#64748b', fontWeight: 'bold', margin: 0 }}>
+            <p style={{ fontSize: '1rem', color: theme.textMuted, fontWeight: '900', margin: 0 }}>
               Last updated: 15-06-2026
             </p>
 
             <div style={{
-              backgroundColor: 'rgba(59, 130, 246, 0.08)',
-              border: '2px solid var(--purple)',
-              borderRadius: '12px',
+              backgroundColor: theme.modalSubBg,
+              border: 'none',
+              borderRadius: '0px',
               padding: '16px',
-              fontSize: '0.85rem',
-              fontWeight: '600',
+              fontSize: '1.05rem',
+              fontWeight: '900',
               lineHeight: '1.5',
-              color: 'var(--ink)'
+              color: theme.textPrimary
             }}>
               <strong>PostHog Analytics Notice:</strong> This website uses PostHog to analyze user interactions, capture gameplay telemetry (like room creation and game outcomes), and help us improve the game. By using this site, you agree to the collection and processing of aggregate data as described here and in the PostHog Privacy Policy.
             </div>
 
             <div style={{
-              fontSize: '0.9rem',
-              fontWeight: '600',
+              fontSize: '1.05rem',
+              fontWeight: '900',
               lineHeight: '1.6',
-              color: '#475569',
+              color: theme.textSecondary,
               display: 'flex',
               flexDirection: 'column',
               gap: '16px'
@@ -1103,12 +1701,12 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
               <p>Welcome to <strong>Swing Sports Cricket Simulator</strong>. Here is a quick and simple breakdown of how we treat your privacy.</p>
 
               <div>
-                <h3 style={{ color: 'var(--purple)', margin: '0 0 8px 0', fontSize: '1.1rem', fontWeight: '800' }}>1) We Do Not Sell Your Info</h3>
+                <h3 style={{ color: '#ff4d5a', margin: '0 0 8px 0', fontSize: '1.3rem', fontWeight: '950' }}>1) We Do Not Sell Your Info</h3>
                 <p style={{ margin: 0 }}>First things first: we absolutely do <strong>not</strong> sell your data to anyone. Any data processing is done purely by our infrastructure partners, Supabase and PostHog, solely to keep the game running smoothly.</p>
               </div>
 
               <div>
-                <h3 style={{ color: 'var(--purple)', margin: '0 0 8px 0', fontSize: '1.1rem', fontWeight: '800' }}>2) What We Keep Tabs On</h3>
+                <h3 style={{ color: '#ff4d5a', margin: '0 0 8px 0', fontSize: '1.3rem', fontWeight: '950' }}>2) What We Keep Tabs On</h3>
                 <p style={{ margin: 0 }}>While you're playing cricket in your bedroom, the game processes:</p>
                 <ul style={{ margin: '8px 0 0 20px', padding: 0 }}>
                   <li><strong>Your Player Name:</strong> Completely optional! Enter whatever nickname or pseudonym you want for the leaderboard.</li>
@@ -1118,7 +1716,7 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
               </div>
 
               <div>
-                <h3 style={{ color: 'var(--purple)', margin: '0 0 8px 0', fontSize: '1.1rem', fontWeight: '800' }}>3) Where Does Everything Go?</h3>
+                <h3 style={{ color: '#ff4d5a', margin: '0 0 8px 0', fontSize: '1.3rem', fontWeight: '950' }}>3) Where Does Everything Go?</h3>
                 <ul style={{ margin: '8px 0 0 20px', padding: 0 }}>
                   <li><strong>Real-time Motion Streams:</strong> Your phone's gyroscope angles and tap inputs are processed live in-memory and relayed directly between your phone and computer. This sensor stream is <strong>never</strong> saved to a database.</li>
                   <li><strong>The Leaderboard:</strong> When you submit a high score, your player name, runs, wickets, balls faced, and the timestamp are saved to our database.</li>
@@ -1127,17 +1725,17 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
               </div>
 
               <div>
-                <h3 style={{ color: 'var(--purple)', margin: '0 0 8px 0', fontSize: '1.1rem', fontWeight: '800' }}>4) Cookies & Web Tech Stuff</h3>
+                <h3 style={{ color: '#ff4d5a', margin: '0 0 8px 0', fontSize: '1.3rem', fontWeight: '950' }}>4) Cookies & Web Tech Stuff</h3>
                 <p style={{ margin: 0 }}>We don't use tracking cookies of our own. Our analytics and database services might use standard local storage or cookies in your browser to remember pairing states and active sessions.</p>
               </div>
 
               <div>
-                <h3 style={{ color: 'var(--purple)', margin: '0 0 8px 0', fontSize: '1.1rem', fontWeight: '800' }}>5) How We Detect Devices</h3>
+                <h3 style={{ color: '#ff4d5a', margin: '0 0 8px 0', fontSize: '1.3rem', fontWeight: '950' }}>5) How We Detect Devices</h3>
                 <p style={{ margin: 0 }}>We check your browser's user agent locally on your device to figure out if you're loading the site on a phone (so we can show the bat controller screen) or a laptop (so we can show the main stadium game). We don't store this check on our servers.</p>
               </div>
 
               <div>
-                <h3 style={{ color: 'var(--purple)', margin: '0 0 8px 0', fontSize: '1.1rem', fontWeight: '800' }}>6) Why We Need This Data</h3>
+                <h3 style={{ color: '#ff4d5a', margin: '0 0 8px 0', fontSize: '1.3rem', fontWeight: '950' }}>6) Why We Need This Data</h3>
                 <ul style={{ margin: '8px 0 0 20px', padding: 0 }}>
                   <li>To host and display the public high-score leaderboard.</li>
                   <li>To calibrate and relay your physical phone swings to the virtual cricket bat in real-time.</li>
@@ -1146,7 +1744,7 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
               </div>
 
               <div>
-                <h3 style={{ color: 'var(--purple)', margin: '0 0 8px 0', fontSize: '1.1rem', fontWeight: '800' }}>7) Your Control & Rights</h3>
+                <h3 style={{ color: '#ff4d5a', margin: '0 0 8px 0', fontSize: '1.3rem', fontWeight: '950' }}>7) Your Control & Rights</h3>
                 <ul style={{ margin: '8px 0 0 20px', padding: 0 }}>
                   <li>You can use any fake name or pseudonym when entering the leaderboard.</li>
                   <li>If you ever want your leaderboard scores deleted, just let us know and we'll wipe them.</li>
@@ -1154,19 +1752,142 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
               </div>
 
               <div>
-                <h3 style={{ color: 'var(--purple)', margin: '0 0 8px 0', fontSize: '1.1rem', fontWeight: '800' }}>8) Data Lifespan</h3>
+                <h3 style={{ color: '#ff4d5a', margin: '0 0 8px 0', fontSize: '1.3rem', fontWeight: '950' }}>8) Data Lifespan</h3>
                 <p style={{ margin: 0 }}>Leaderboard scores remain active until we run routine database cleanups or when you request deletion.</p>
               </div>
 
               <div>
-                <h3 style={{ color: 'var(--purple)', margin: '0 0 8px 0', fontSize: '1.1rem', fontWeight: '800' }}>9) Hit Us Up</h3>
-                <p style={{ margin: 0 }}>Have any questions or need a score deleted? Drop us a line on our <a href="https://discord.com/invite/T7D5eVZjyM" target="_blank" rel="noreferrer" className="underline font-bold" style={{ color: 'var(--ink)' }}>Discord Server</a>.</p>
+                <h3 style={{ color: '#ff4d5a', margin: '0 0 8px 0', fontSize: '1.3rem', fontWeight: '955' }}>9) Hit Us Up</h3>
+                <p style={{ margin: 0 }}>Have any questions or need a score deleted? Drop us a line on our <a href="https://discord.com/invite/T7D5eVZjyM" target="_blank" rel="noreferrer" className="underline font-bold" style={{ color: '#ff4d5a' }}>Discord Server</a>.</p>
               </div>
             </div>
           </div>
         </div>
       )}
-      </div>
+
+      {showFaq && (
+        <div style={{
+          position: 'fixed',
+          top: 0,
+          left: 0,
+          width: '100vw',
+          height: '100vh',
+          backgroundColor: theme.modalOverlay,
+          zIndex: 9999,
+          display: 'flex',
+          flexDirection: 'column',
+          alignItems: 'center',
+          justifyContent: 'center',
+          padding: '24px',
+          boxSizing: 'border-box',
+          overflowY: 'auto'
+        }}>
+          <div className="pairing-card-left" style={{
+            maxWidth: '700px',
+            width: '100%',
+            backgroundColor: theme.modalBg,
+            border: 'none',
+            borderRadius: '0px',
+            padding: '32px',
+            boxShadow: 'none',
+            maxHeight: '90vh',
+            overflowY: 'auto',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: '20px',
+            position: 'relative'
+          }}>
+            <button 
+              onClick={() => setShowFaq(false)}
+              style={{
+                alignSelf: 'flex-start',
+                backgroundColor: '#ff4d5a',
+                color: '#ffffff',
+                border: 'none',
+                borderRadius: '0px',
+                padding: '8px 20px',
+                fontFamily: "'Space Grotesk', sans-serif",
+                fontWeight: '955',
+                fontSize: '1rem',
+                textTransform: 'uppercase',
+                cursor: 'pointer',
+                boxShadow: 'none',
+                transition: 'transform 0.1s'
+              }}
+            >
+              ← BACK
+            </button>
+
+            <h1 style={{ fontFamily: "'Space Grotesk', sans-serif", fontWeight: '955', fontSize: '2.5rem', margin: '0 0 10px 0', textTransform: 'uppercase', color: theme.textPrimary }}>
+              Frequently Asked Questions
+            </h1>
+
+            <div style={{
+              fontSize: '1.05rem',
+              fontWeight: '900',
+              lineHeight: '1.6',
+              color: theme.textSecondary,
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '20px'
+            }}>
+              <div>
+                <h3 style={{ color: '#ff4d5a', margin: '0 0 8px 0', fontSize: '1.3rem', fontWeight: '955', fontFamily: "'Space Grotesk', sans-serif" }}>
+                  My phone controller isn't pairing or connecting. What should I do?
+                </h3>
+                <p style={{ margin: 0, color: theme.textMuted }}>
+                  First, check that both your phone and computer are connected to the exact same Wi-Fi network. If they are on the same network and it still won't connect, try switching off cellular/mobile data on your phone. This forces your phone to route all traffic exclusively through Wi-Fi, bypassing mobile carrier firewalls that block the direct peer-to-peer connection.
+                </p>
+              </div>
+
+              <div>
+                <h3 style={{ color: '#ff4d5a', margin: '0 0 8px 0', fontSize: '1.3rem', fontWeight: '955', fontFamily: "'Space Grotesk', sans-serif" }}>
+                  Do I need VR or a special controller?
+                </h3>
+                <p style={{ margin: 0, color: theme.textMuted }}>
+                  No. Just the phone in your hand and the computer screen in front of you.
+                </p>
+              </div>
+
+              <div>
+                <h3 style={{ color: '#ff4d5a', margin: '0 0 8px 0', fontSize: '1.3rem', fontWeight: '955', fontFamily: "'Space Grotesk', sans-serif" }}>
+                  Do I need to install an app or make an account?
+                </h3>
+                <p style={{ margin: 0, color: theme.textMuted }}>
+                  No. You don't have to download anything or sign up. It runs completely inside your phone and laptop web browsers.
+                </p>
+              </div>
+
+              <div>
+                <h3 style={{ color: '#ff4d5a', margin: '0 0 8px 0', fontSize: '1.3rem', fontWeight: '955', fontFamily: "'Space Grotesk', sans-serif" }}>
+                  How does it know I'm swinging?
+                </h3>
+                <p style={{ margin: 0, color: theme.textMuted }}>
+                  Your phone has built-in motion sensors (gyroscope and accelerometer). When you scan the QR code, the laptop reads those orientation angles in real-time.
+                </p>
+              </div>
+
+              <div>
+                <h3 style={{ color: '#ff4d5a', margin: '0 0 8px 0', fontSize: '1.3rem', fontWeight: '955', fontFamily: "'Space Grotesk', sans-serif" }}>
+                  Do I need to allow sensor access on my phone?
+                </h3>
+                <p style={{ margin: 0, color: theme.textMuted }}>
+                  Yes. Your mobile browser will ask for permission to access your phone's motion and orientation sensors. This is completely safe and is strictly required to transmit your physical swings to the game screen in real-time.
+                </p>
+              </div>
+
+              <div>
+                <h3 style={{ color: '#ff4d5a', margin: '0 0 8px 0', fontSize: '1.3rem', fontWeight: '955', fontFamily: "'Space Grotesk', sans-serif" }}>
+                  What data is being collected?
+                </h3>
+                <p style={{ margin: 0, color: theme.textMuted }}>
+                  We do not collect any personal information or account data. The game only processes your real-time motion data to handle the gameplay, alongside anonymous web analytics via Microsoft Clarity and PostHog to help us track performance and find bugs. For a full breakdown, please refer to our Privacy Policy.
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

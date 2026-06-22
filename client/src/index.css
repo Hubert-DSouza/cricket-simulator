@@ -1,5 +1,6 @@
 @import url('https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;750;900&family=Space+Grotesk:wght@400;500;700;900&display=swap');
-@import url('https://fonts.googleapis.com/css2?family=Baloo+2:wght@700;800&family=Nunito:wght@500;600;700;800&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Baloo+2:wght@400;500;600;700;800&family=Nunito:wght@500;600;700;800&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Bungee&display=swap');
 
 :root {
   font-family: 'Outfit', sans-serif;
@@ -2074,22 +2075,20 @@ h1, h2, h3 {
   font-weight: 900;
   text-transform: uppercase;
   letter-spacing: 0.05em;
-  border: 3px solid var(--ink) !important;
-  box-shadow: 0 6px 0 var(--ink) !important;
-  transition: transform 0.1s, box-shadow 0.1s;
+  border: none !important;
+  box-shadow: none !important;
+  transition: transform 0.1s;
   cursor: pointer;
-  border-radius: 16px !important;
+  border-radius: 0px !important;
   display: flex;
   align-items: center;
   justify-content: center;
 }
 .neo-btn:hover {
   transform: translateY(-2px);
-  box-shadow: 0 8px 0 var(--ink) !important;
 }
 .neo-btn:active {
   transform: translateY(2px);
-  box-shadow: 0 4px 0 var(--ink) !important;
 }
 .neo-btn-purple {
   background-color: var(--purple) !important;
@@ -2098,6 +2097,13 @@ h1, h2, h3 {
 .neo-btn-green {
   background-color: var(--green) !important;
   color: #ffffff !important;
+}
+.neo-btn-black {
+  background-color: #000000 !important;
+  color: #ffffff !important;
+}
+.neo-btn-black:hover {
+  background-color: #1c1917 !important;
 }
 .neo-btn-white {
   background-color: #ffffff !important;
@@ -2216,3 +2222,79 @@ h1, h2, h3 {
     display: none;
   }
 }
+
+/* 3D PLAY Button for Landing Page */
+.play-btn-3d {
+  position: relative;
+  border: none !important;
+  border-radius: 0px !important;
+  border-bottom: 6px solid rgba(0, 0, 0, 0.4) !important;
+  box-shadow: 0 5px 0 rgba(0, 0, 0, 0.15), 0 8px 16px rgba(0, 0, 0, 0.25) !important;
+  transition: transform 0.1s ease, box-shadow 0.1s ease, border-bottom-width 0.1s ease, background-color 0.15s ease !important;
+}
+
+.play-btn-3d:hover:not(:disabled) {
+  transform: translateY(-4px) !important;
+  border-bottom-width: 10px !important;
+  box-shadow: 0 9px 0 rgba(0, 0, 0, 0.15), 0 12px 24px rgba(0, 0, 0, 0.35) !important;
+}
+
+.play-btn-3d:active:not(:disabled) {
+  transform: translateY(4px) !important;
+  border-bottom-width: 2px !important;
+  box-shadow: 0 1px 0 rgba(0, 0, 0, 0.2), 0 2px 4px rgba(0, 0, 0, 0.2) !important;
+}
+
+.play-btn-3d:disabled {
+  transform: none !important;
+  border-bottom-width: 0px !important;
+  box-shadow: none !important;
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+/* Glowing LED status dots */
+.led-glow-green {
+  background-color: #22c55e;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  display: inline-block;
+  box-shadow: 0 0 6px #22c55e, 0 0 12px #22c55e;
+  animation: led-pulse-green 2s infinite ease-in-out;
+  flex-shrink: 0;
+}
+
+.led-glow-yellow {
+  background-color: #eab308;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  display: inline-block;
+  box-shadow: 0 0 6px #eab308, 0 0 12px #eab308;
+  animation: led-pulse-yellow 1.5s infinite ease-in-out;
+  flex-shrink: 0;
+}
+
+@keyframes led-pulse-green {
+  0%, 100% {
+    box-shadow: 0 0 4px #22c55e, 0 0 8px #22c55e;
+    opacity: 0.8;
+  }
+  50% {
+    box-shadow: 0 0 10px #22c55e, 0 0 16px #22c55e;
+    opacity: 1;
+  }
+}
+
+@keyframes led-pulse-yellow {
+  0%, 100% {
+    box-shadow: 0 0 4px #eab308, 0 0 8px #eab308;
+    opacity: 0.8;
+  }
+  50% {
+    box-shadow: 0 0 10px #eab308, 0 0 16px #eab308;
+    opacity: 1;
+  }
+}
+

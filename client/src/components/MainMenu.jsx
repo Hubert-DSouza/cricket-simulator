@@ -1271,7 +1271,7 @@ function MainMenu({ onStartGame, onBackToConnect, controllerConnected, playerNam
                           const localPlayerId = localStorage.getItem('cricket_leaderboard_player_id');
                           const isLocalPlayer = localPlayerId && row.player_id === localPlayerId;
                           return (
-                            <tr key={row.player_id} style={{ borderBottom: index < leaderboardData.length - 1 ? '1.5px solid rgba(45,36,64,0.1)' : 'none', backgroundColor: isLocalPlayer ? '#e0f2fe' : (index === 0 ? '#fffbeb' : '#ffffff'), fontWeight: 'bold', color: 'var(--ink)' }}>
+                            <tr key={row.player_id} style={{ borderBottom: 'none', backgroundColor: isLocalPlayer ? '#e0f2fe' : (index === 0 ? '#fffbeb' : (index % 2 === 1 ? 'rgba(45, 36, 64, 0.04)' : '#ffffff')), fontWeight: 'bold', color: 'var(--ink)' }}>
                               <td style={{ padding: '8px 12px', color: 'var(--ink)' }}>
                                 {row.rank}
                               </td>
@@ -1293,7 +1293,7 @@ function MainMenu({ onStartGame, onBackToConnect, controllerConnected, playerNam
                         {/* If user is ranked and not in the top 10, render separator and their row inside the table */}
                         {userRank && !userRank.unranked && userRank.rank > 10 && (
                           <>
-                            <tr style={{ borderBottom: '1.5px solid rgba(45,36,64,0.1)' }}>
+                            <tr style={{ borderBottom: 'none' }}>
                               <td colSpan="5" style={{ padding: '4px 12px', textAlign: 'center', color: '#64748b', fontWeight: 'bold' }}>
                                 •••
                               </td>
@@ -1321,7 +1321,7 @@ function MainMenu({ onStartGame, onBackToConnect, controllerConnected, playerNam
                         {/* If user is unranked, show unranked status row */}
                         {userRank && userRank.unranked && (
                           <>
-                            <tr style={{ borderBottom: '1.5px solid rgba(45,36,64,0.1)' }}>
+                            <tr style={{ borderBottom: 'none' }}>
                               <td colSpan="5" style={{ padding: '4px 12px', textAlign: 'center', color: '#64748b', fontWeight: 'bold' }}>
                                 •••
                               </td>

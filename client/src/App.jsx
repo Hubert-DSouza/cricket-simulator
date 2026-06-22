@@ -19,6 +19,7 @@ function App() {
   const [gameModeConfig, setGameModeConfig] = useState(null);
   const [playerName, setPlayerName] = useState('GUEST');
   const [playerRole, setPlayerRole] = useState('host'); // 'host' or 'guest'
+  const [isDarkMode, setIsDarkMode] = useState(false);
   
   // Feedback System States
   const [showFeedbackModal, setShowFeedbackModal] = useState(null); // null, 'feature', or 'bug'
@@ -178,9 +179,6 @@ function App() {
     newSocket.on('controller-connected', ({ role }) => {
       setControllerConnected(true);
       trackEvent('controller_connected', { role });
-      if (viewRef.current === 'landing') {
-        setView('menu'); // Auto-transition to main menu view ONLY on initial pairing!
-      }
     });
 
     newSocket.on('controller-disconnected', () => {
@@ -210,13 +208,22 @@ function App() {
         <ControllerScreen initialRoomCode={roomCode} />
       ) : view === 'landing' || isMobile ? (
         <LandingPage 
-          onPlayNow={() => setView('menu')} 
+          onPlayNow={(config) => {
+            if (config) {
+              setGameModeConfig(config);
+              setView('game');
+            } else {
+              setView('landing');
+            }
+          }} 
           roomCode={roomCode}
           localIp={localIp}
           pairingUrl={pairingUrl}
           controllerConnected={controllerConnected}
           isMobileDirect={isMobile && !hasRoomParam}
           onOpenFeedback={openFeedbackModal}
+          isDarkMode={isDarkMode}
+          setIsDarkMode={setIsDarkMode}
         />
       ) : view === 'menu' ? (
         <MainMenu 
@@ -248,7 +255,7 @@ function App() {
             if (socket) {
               socket.emit('exit-to-menu');
             }
-            setView('menu');
+            setView('landing');
           }}
           playerName={playerName}
           onOpenFeedback={openFeedbackModal}
@@ -256,180 +263,224 @@ function App() {
       )}
 
       {/* FEEDBACK MODAL */}
-      {showFeedbackModal && (
-        <div style={{
-          position: 'fixed',
-          top: 0,
-          left: 0,
-          right: 0,
-          bottom: 0,
-          width: '100vw',
-          height: '100vh',
-          backgroundColor: 'rgba(15, 23, 42, 0.75)',
-          backdropFilter: 'blur(4px)',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          zIndex: 99999,
-          padding: '16px',
-          boxSizing: 'border-box'
-        }}>
-          <div 
-            style={{ 
-              borderRadius: '24px', 
-              backgroundColor: 'var(--cream)', 
-              color: 'var(--ink)', 
-              fontFamily: "'Space Grotesk', sans-serif",
-              border: '4px solid #000000',
-              padding: '24px',
-              maxWidth: '450px',
-              width: '100%',
-              display: 'flex',
-              flexDirection: 'column',
-              gap: '16px',
-              boxShadow: '8px 8px 0px var(--ink)',
-              boxSizing: 'border-box'
-            }}
-          >
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '3px solid #000000', paddingBottom: '8px' }}>
-              <h3 style={{ margin: 0, fontSize: '1.25rem', fontWeight: '900', textTransform: 'uppercase', fontFamily: "'Space Grotesk', sans-serif" }}>
-                {showFeedbackModal === 'feature' ? 'Suggest a Feature' : 'Report a Bug'}
-              </h3>
-              <button 
-                onClick={() => setShowFeedbackModal(null)}
-                style={{ 
-                  width: '32px',
-                  height: '32px',
-                  borderRadius: '50%',
-                  border: '3px solid #000000',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  boxShadow: '0 4px 0 var(--ink)', 
-                  backgroundColor: '#ffffff',
-                  color: 'var(--ink)',
-                  cursor: 'pointer',
-                  fontWeight: '900'
-                }}
-              >
-                <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round">
-                  <line x1="18" y1="6" x2="6" y2="18"></line>
-                  <line x1="6" y1="6" x2="18" y2="18"></line>
-                </svg>
-              </button>
-            </div>
-
-            {feedbackStatus === 'submitted' ? (
-              <div style={{ textAlign: 'center', padding: '24px 0', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '12px' }}>
-                <div style={{
-                  width: '64px',
-                  height: '64px',
-                  borderRadius: '50%',
-                  backgroundColor: '#d1fae5',
-                  border: '3px solid #000000',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  fontSize: '1.8rem',
-                  fontWeight: '900',
-                  boxShadow: '4px 4px 0px var(--ink)'
-                }}>
-                  ✓
-                </div>
-                <h4 style={{ margin: '8px 0 0 0', fontSize: '1.15rem', fontWeight: '900', textTransform: 'uppercase' }}>Feedback Received!</h4>
-                <p style={{ margin: 0, fontSize: '0.9rem', fontWeight: 'bold', color: '#475569' }}>Thanks for helping improve Swing Sports!</p>
+      {showFeedbackModal && (() => {
+        const modalTheme = {
+          overlayBg: isDarkMode ? 'rgba(2, 6, 23, 0.8)' : 'rgba(247, 245, 240, 0.8)',
+          modalBg: isDarkMode ? '#0f172a' : '#F7F5F0',
+          color: isDarkMode ? '#ffffff' : '#0f172a',
+          subBg: isDarkMode ? '#1e293b' : '#EAE6DC',
+          textMuted: isDarkMode ? '#94a3b8' : '#64748b',
+          shadow: isDarkMode 
+            ? '0 10px 25px -5px rgba(0, 0, 0, 0.5), 0 8px 10px -6px rgba(0, 0, 0, 0.5)' 
+            : '0 10px 25px -5px rgba(15, 23, 42, 0.12), 0 8px 10px -6px rgba(15, 23, 42, 0.12)',
+        };
+        return (
+          <div style={{
+            position: 'fixed',
+            top: 0,
+            left: 0,
+            right: 0,
+            bottom: 0,
+            width: '100vw',
+            height: '100vh',
+            backgroundColor: modalTheme.overlayBg,
+            backdropFilter: 'blur(12px)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            zIndex: 99999,
+            padding: '16px',
+            boxSizing: 'border-box'
+          }}>
+            <div 
+              style={{ 
+                borderRadius: '0px', 
+                backgroundColor: modalTheme.modalBg, 
+                color: modalTheme.color, 
+                fontFamily: "'Space Grotesk', sans-serif",
+                border: 'none',
+                padding: '32px',
+                maxWidth: '480px',
+                width: '100%',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: '20px',
+                boxShadow: modalTheme.shadow,
+                boxSizing: 'border-box',
+                position: 'relative'
+              }}
+            >
+              {/* Header section */}
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <h3 style={{ margin: 0, fontSize: '1.8rem', fontWeight: '955', textTransform: 'uppercase' }}>
+                  {showFeedbackModal === 'feature' ? 'Suggest a Feature' : 'Report a Bug'}
+                </h3>
                 <button 
                   onClick={() => setShowFeedbackModal(null)}
-                  className="neo-btn neo-btn-green"
-                  style={{
-                    marginTop: '16px',
-                    padding: '8px 24px',
-                    fontSize: '0.875rem',
-                    cursor: 'pointer'
+                  style={{ 
+                    backgroundColor: 'transparent',
+                    border: 'none',
+                    color: modalTheme.color,
+                    cursor: 'pointer',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    padding: '4px',
+                    transition: 'transform 0.15s',
+                    outline: 'none',
+                    boxShadow: 'none'
                   }}
+                  onMouseEnter={(e) => { e.currentTarget.style.color = '#ff4d5a'; e.currentTarget.style.transform = 'scale(1.15)'; }}
+                  onMouseLeave={(e) => { e.currentTarget.style.color = modalTheme.color; e.currentTarget.style.transform = 'scale(1)'; }}
                 >
-                  Close
+                  <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
+                    <line x1="18" y1="6" x2="6" y2="18"></line>
+                    <line x1="6" y1="6" x2="18" y2="18"></line>
+                  </svg>
                 </button>
               </div>
-            ) : (
-              <form onSubmit={handleFeedbackSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '16px', margin: 0 }}>
-                <p style={{ margin: 0, fontSize: '0.9rem', fontWeight: 'bold', color: '#475569' }}>
-                  {showFeedbackModal === 'feature' 
-                    ? 'What would make you play again?' 
-                    : 'What went wrong?'}
-                </p>
 
-                <textarea
-                  value={feedbackMessage}
-                  onChange={(e) => setFeedbackMessage(e.target.value)}
-                  placeholder={showFeedbackModal === 'feature'
-                    ? 'Tell us your ideas, feature requests, or suggestions...'
-                    : 'Describe the bug, what happened, and how to reproduce it...'}
-                  style={{ 
-                    width: '100%',
-                    height: '128px',
-                    padding: '12px',
-                    border: '3px solid #000000',
-                    borderRadius: '12px',
-                    boxShadow: 'inset 2px 2px 0px rgba(0,0,0,0.1)',
-                    backgroundColor: '#ffffff',
-                    color: 'var(--ink)',
-                    fontFamily: 'inherit',
-                    fontSize: '0.875rem',
-                    fontWeight: 'bold',
-                    resize: 'none',
-                    boxSizing: 'border-box'
-                  }}
-                  required
-                  disabled={feedbackStatus === 'submitting'}
-                />
+              {/* Separator Line */}
+              <div style={{ width: '100%', height: '1px', backgroundColor: modalTheme.textMuted, opacity: 0.15 }} />
 
-                {feedbackStatus === 'error' && (
+              {feedbackStatus === 'submitted' ? (
+                <div style={{ textAlign: 'center', padding: '20px 0', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '16px' }}>
                   <div style={{
-                    fontSize: '0.75rem',
-                    fontWeight: 'bold',
-                    color: '#ef4444',
-                    border: '2px solid #ef4444',
-                    padding: '8px',
-                    backgroundColor: '#fef2f2',
-                    borderRadius: '8px'
+                    width: '64px',
+                    height: '64px',
+                    borderRadius: '0px',
+                    backgroundColor: '#4ecb71',
+                    color: isDarkMode ? '#ffffff' : '#000000',
+                    border: 'none',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    fontSize: '2rem',
+                    fontWeight: '955',
+                    boxShadow: 'none'
                   }}>
-                    {feedbackError}
+                    ✓
                   </div>
-                )}
-
-                <div style={{ display: 'flex', gap: '12px', justifyContent: 'flex-end', marginTop: '8px' }}>
-                  <button
-                    type="button"
+                  <h4 style={{ margin: '8px 0 0 0', fontSize: '1.4rem', fontWeight: '955', textTransform: 'uppercase' }}>Feedback Received!</h4>
+                  <p style={{ margin: 0, fontSize: '1rem', fontWeight: '900', color: modalTheme.textMuted }}>Thanks for helping improve Swing Sports!</p>
+                  <button 
                     onClick={() => setShowFeedbackModal(null)}
-                    className="neo-btn neo-btn-white"
-                    disabled={feedbackStatus === 'submitting'}
                     style={{
-                      padding: '8px 16px',
-                      fontSize: '0.875rem',
-                      cursor: 'pointer'
+                      backgroundColor: '#4ecb71',
+                      color: isDarkMode ? '#ffffff' : '#000000',
+                      border: 'none',
+                      borderRadius: '0px',
+                      padding: '10px 24px',
+                      fontSize: '1rem',
+                      fontFamily: "'Space Grotesk', sans-serif",
+                      fontWeight: '955',
+                      textTransform: 'uppercase',
+                      cursor: 'pointer',
+                      boxShadow: 'none',
+                      transition: 'transform 0.1s'
                     }}
                   >
-                    Cancel
-                  </button>
-                  <button
-                    type="submit"
-                    className="neo-btn neo-btn-purple"
-                    disabled={feedbackStatus === 'submitting' || !feedbackMessage.trim()}
-                    style={{
-                      padding: '8px 24px',
-                      fontSize: '0.875rem',
-                      cursor: 'pointer'
-                    }}
-                  >
-                    {feedbackStatus === 'submitting' ? 'Submitting...' : 'Submit'}
+                    Close
                   </button>
                 </div>
-              </form>
-            )}
+              ) : (
+                <form onSubmit={handleFeedbackSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '20px', margin: 0 }}>
+                  <p style={{ margin: 0, fontSize: '1.05rem', fontWeight: '955', color: modalTheme.textMuted, textTransform: 'uppercase', letterSpacing: '0.02em' }}>
+                    {showFeedbackModal === 'feature' 
+                      ? 'What would make you play again?' 
+                      : 'What went wrong?'}
+                  </p>
+
+                  <textarea
+                    value={feedbackMessage}
+                    onChange={(e) => setFeedbackMessage(e.target.value)}
+                    placeholder={showFeedbackModal === 'feature'
+                      ? 'Tell us your ideas, feature requests, or suggestions...'
+                      : 'Describe the bug, what happened, and how to reproduce it...'}
+                    style={{ 
+                      width: '100%',
+                      height: '140px',
+                      padding: '14px',
+                      border: 'none',
+                      borderRadius: '0px',
+                      backgroundColor: modalTheme.subBg,
+                      color: modalTheme.color,
+                      fontFamily: 'inherit',
+                      fontSize: '1.05rem',
+                      fontWeight: '900',
+                      resize: 'none',
+                      boxSizing: 'border-box',
+                      outline: 'none',
+                      boxShadow: 'none'
+                    }}
+                    required
+                    disabled={feedbackStatus === 'submitting'}
+                  />
+
+                  {feedbackStatus === 'error' && (
+                    <div style={{
+                      fontSize: '0.9rem',
+                      fontWeight: '955',
+                      color: '#ff4d5a',
+                      border: 'none',
+                      padding: '10px 14px',
+                      backgroundColor: isDarkMode ? 'rgba(255, 77, 90, 0.15)' : 'rgba(255, 77, 90, 0.08)',
+                      borderRadius: '0px'
+                    }}>
+                      {feedbackError}
+                    </div>
+                  )}
+
+                  <div style={{ display: 'flex', gap: '12px', justifyContent: 'flex-end', marginTop: '4px' }}>
+                    <button
+                      type="button"
+                      onClick={() => setShowFeedbackModal(null)}
+                      disabled={feedbackStatus === 'submitting'}
+                      style={{
+                        backgroundColor: '#ff4d5a',
+                        color: '#ffffff',
+                        border: 'none',
+                        borderRadius: '0px',
+                        padding: '10px 24px',
+                        fontSize: '1rem',
+                        fontFamily: "'Space Grotesk', sans-serif",
+                        fontWeight: '955',
+                        textTransform: 'uppercase',
+                        cursor: 'pointer',
+                        boxShadow: 'none',
+                        transition: 'transform 0.1s'
+                      }}
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="submit"
+                      disabled={feedbackStatus === 'submitting' || !feedbackMessage.trim()}
+                      style={{
+                        backgroundColor: '#4ecb71',
+                        color: isDarkMode ? '#ffffff' : '#000000',
+                        border: 'none',
+                        borderRadius: '0px',
+                        padding: '10px 24px',
+                        fontSize: '1rem',
+                        fontFamily: "'Space Grotesk', sans-serif",
+                        fontWeight: '955',
+                        textTransform: 'uppercase',
+                        cursor: 'pointer',
+                        boxShadow: 'none',
+                        transition: 'transform 0.1s',
+                        opacity: (!feedbackMessage.trim() || feedbackStatus === 'submitting') ? 0.6 : 1
+                      }}
+                    >
+                      {feedbackStatus === 'submitting' ? 'Submitting...' : 'Submit'}
+                    </button>
+                  </div>
+                </form>
+              )}
+            </div>
           </div>
-        </div>
-      )}
+        );
+      })()}
 
       <DebugOverlay />
     </div>
