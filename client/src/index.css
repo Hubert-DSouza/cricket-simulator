@@ -1050,7 +1050,7 @@ body {
 
 /* ============ ARC/ADE / SWING SPORTS HUB DESIGN LANGUAGE ============ */
 :root {
-  --cream: #fff6e8; 
+  --cream: #EAEAEA; 
   --ink: #2d2440;
   --purple: #7c5cf0; 
   --coral: #ff5a5f; 
@@ -1655,13 +1655,13 @@ h1, h2, h3 {
   align-items: center;
   justify-content: center;
   gap: 10px;
-  font-family: 'Baloo 2', sans-serif;
-  font-weight: 800;
+  font-family: 'Space Grotesk', sans-serif;
+  font-weight: 900;
   font-size: 1rem;
   color: var(--ink);
   background: var(--sun);
   border: 3px solid var(--ink);
-  border-radius: 999px;
+  border-radius: 0px;
   padding: 12px 24px;
   text-decoration: none;
   box-shadow: 0 5px 0 var(--ink);
@@ -1869,119 +1869,199 @@ h1, h2, h3 {
 
 /* ============ SETTINGS MODAL REDESIGN ============ */
 .settings-modal-card {
-  background-color: var(--cream) !important;
-  color: var(--ink) !important;
-  border: 3px solid var(--ink) !important;
-  border-radius: 24px !important;
-  box-shadow: 0 8px 0 var(--ink) !important;
-  font-family: 'Nunito', sans-serif !important;
-  width: min(92vw, 440px) !important;
-  max-height: 85vh !important;
+  --settings-gap: 20px;
+  --settings-header-pad: 24px 28px 12px 28px;
+  --settings-body-pad: 12px 28px 28px 28px;
+  --settings-title-size: 1.8rem;
+  --settings-label-size: 1.2rem;
+  --settings-value-size: 1.3rem;
+  --settings-btn-size: 1.2rem;
+  --settings-feedback-btn-size: 1.1rem;
+  --settings-exit-size: 1.35rem;
+  --settings-code-size: 1.55rem;
+  --settings-url-size: 0.85rem;
+  --settings-qr-size: 130px;
+  --settings-qr-canvas-size: 122px;
+  --settings-row-gap: 10px;
+  --settings-checkbox-size: 28px;
+  --settings-close-size: 32px;
+
+  border-radius: 0px !important;
+  font-family: 'Space Grotesk', sans-serif !important;
+  width: min(95vw, 760px) !important;
+  max-height: 96vh !important;
   display: flex !important;
   flex-direction: column !important;
   overflow: hidden !important;
 }
+
+@media (max-height: 780px) {
+  .settings-modal-card {
+    --settings-gap: 14px;
+    --settings-header-pad: 16px 22px 8px 22px;
+    --settings-body-pad: 8px 22px 22px 22px;
+    --settings-title-size: 1.5rem;
+    --settings-label-size: 1.05rem;
+    --settings-value-size: 1.15rem;
+    --settings-btn-size: 1.05rem;
+    --settings-feedback-btn-size: 0.95rem;
+    --settings-exit-size: 1.2rem;
+    --settings-code-size: 1.3rem;
+    --settings-url-size: 0.75rem;
+    --settings-qr-size: 120px;
+    --settings-qr-canvas-size: 112px;
+    --settings-row-gap: 8px;
+    --settings-checkbox-size: 24px;
+    --settings-close-size: 28px;
+  }
+}
+
+@media (max-height: 620px) {
+  .settings-modal-card {
+    --settings-gap: 8px;
+    --settings-header-pad: 8px 16px 4px 16px;
+    --settings-body-pad: 4px 16px 16px 16px;
+    --settings-title-size: 1.25rem;
+    --settings-label-size: 0.9rem;
+    --settings-value-size: 0.95rem;
+    --settings-btn-size: 0.9rem;
+    --settings-feedback-btn-size: 0.85rem;
+    --settings-exit-size: 1.05rem;
+    --settings-code-size: 1.15rem;
+    --settings-url-size: 0.68rem;
+    --settings-qr-size: 105px;
+    --settings-qr-canvas-size: 97px;
+    --settings-row-gap: 6px;
+    --settings-checkbox-size: 20px;
+    --settings-close-size: 24px;
+  }
+}
+
+@media (max-height: 480px) {
+  .settings-modal-card {
+    --settings-gap: 6px;
+    --settings-header-pad: 6px 12px 2px 12px;
+    --settings-body-pad: 2px 12px 12px 12px;
+    --settings-title-size: 1.1rem;
+    --settings-label-size: 0.8rem;
+    --settings-value-size: 0.85rem;
+    --settings-btn-size: 0.8rem;
+    --settings-feedback-btn-size: 0.75rem;
+    --settings-exit-size: 0.9rem;
+    --settings-code-size: 1.0rem;
+    --settings-url-size: 0.62rem;
+    --settings-qr-size: 90px;
+    --settings-qr-canvas-size: 82px;
+    --settings-row-gap: 4px;
+    --settings-checkbox-size: 18px;
+    --settings-close-size: 20px;
+  }
+}
+
 .settings-modal-header {
-  background-color: var(--purple) !important;
-  color: #ffffff !important;
-  border-bottom: 3px solid var(--ink) !important;
-  padding: 0.85rem 1.2rem !important;
-  font-family: 'Baloo 2', sans-serif !important;
-  font-weight: 800 !important;
-  font-size: 1.1rem !important;
+  padding: var(--settings-header-pad) !important;
+  font-family: 'Bungee', cursive !important;
+  font-size: var(--settings-title-size) !important;
   text-transform: uppercase !important;
   letter-spacing: 0.05em !important;
   display: flex !important;
   justify-content: space-between !important;
   align-items: center !important;
 }
+
 .settings-modal-close {
+  width: var(--settings-close-size) !important;
+  height: var(--settings-close-size) !important;
+  background-color: var(--coral) !important;
   color: #ffffff !important;
-  background: transparent !important;
   border: none !important;
-  font-size: 1.25rem !important;
-  font-weight: 900 !important;
+  box-shadow: none !important;
+  border-radius: 0px !important;
+  font-size: calc(var(--settings-close-size) * 0.45) !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
   cursor: pointer !important;
-  transition: transform 0.15s !important;
+  padding: 0 !important;
+  transition: opacity 0.15s, transform 0.1s !important;
 }
 .settings-modal-close:hover {
-  transform: scale(1.15) rotate(90deg) !important;
-  color: var(--sun) !important;
+  opacity: 0.8 !important;
+}
+.settings-modal-close:active {
+  transform: scale(0.95) !important;
 }
 .settings-row-card {
-  background-color: #ffffff !important;
-  border: 3px solid var(--ink) !important;
-  border-radius: 14px !important;
-  box-shadow: 0 4px 0 var(--ink) !important;
-  padding: 0.55rem 0.85rem !important;
-  margin-bottom: 0.55rem !important;
+  border-radius: 0px !important;
+  padding: 0.75rem 1rem !important;
+  margin-bottom: 0.5rem !important;
+  border: none !important;
+  background-color: transparent !important;
+  box-shadow: none !important;
 }
 .settings-input-group {
   display: flex !important;
   gap: 8px !important;
-  background-color: #ffffff !important;
-  border: 2px solid var(--ink) !important;
-  border-radius: 10px !important;
+  border-radius: 0px !important;
   padding: 4px !important;
   margin-top: 6px !important;
+  border: none !important;
+  background-color: transparent !important;
 }
 .settings-input-btn {
   flex: 1 !important;
   padding: 6px 12px !important;
-  font-family: 'Baloo 2', sans-serif !important;
-  font-weight: 800 !important;
+  font-family: 'Space Grotesk', sans-serif !important;
+  font-weight: 700 !important;
   font-size: 0.85rem !important;
   text-transform: uppercase !important;
   border: none !important;
   background: transparent !important;
-  color: var(--ink) !important;
   cursor: pointer !important;
-  border-radius: 8px !important;
-  transition: background-color 0.15s, color 0.15s, transform 0.1s !important;
+  border-radius: 0px !important;
+  transition: background-color 0.15s, color 0.15s !important;
 }
 .settings-input-btn-active {
   background-color: var(--purple) !important;
   color: #ffffff !important;
-  border: 2px solid var(--ink) !important;
-  box-shadow: 0 2px 0 var(--ink) !important;
+  border: none !important;
+  box-shadow: none !important;
 }
 .settings-btn-action {
-  background-color: var(--sun) !important;
-  color: var(--ink) !important;
-  border: 3px solid var(--ink) !important;
-  border-radius: 999px !important;
-  box-shadow: 0 4px 0 var(--ink) !important;
-  font-family: 'Baloo 2', sans-serif !important;
+  background-color: var(--purple) !important;
+  color: #ffffff !important;
+  border: none !important;
+  border-radius: 0px !important;
+  box-shadow: none !important;
+  font-family: 'Space Grotesk', sans-serif !important;
   font-weight: 800 !important;
-  font-size: 0.9rem !important;
+  font-size: 0.95rem !important;
   text-transform: uppercase !important;
-  padding: 8px 16px !important;
+  padding: 10px 20px !important;
   cursor: pointer !important;
-  transition: transform 0.15s, box-shadow 0.15s !important;
+  transition: transform 0.1s, opacity 0.15s !important;
   display: inline-flex !important;
   align-items: center !important;
   justify-content: center !important;
   gap: 6px !important;
 }
 .settings-btn-action:hover {
-  transform: translateY(-2px) !important;
-  box-shadow: 0 6px 0 var(--ink) !important;
+  opacity: 0.9 !important;
 }
 .settings-btn-action:active {
-  transform: translateY(2px) !important;
-  box-shadow: 0 1px 0 var(--ink) !important;
+  transform: translateY(1px) !important;
 }
 .settings-btn-danger {
   background-color: var(--coral) !important;
   color: #ffffff !important;
 }
 .settings-trigger-btn {
-  background-color: #ffffff !important;
-  color: var(--ink) !important;
-  border: 3px solid var(--ink) !important;
-  border-radius: 999px !important;
-  box-shadow: 0 4px 0 var(--ink) !important;
-  font-family: 'Baloo 2', sans-serif !important;
+  background-color: rgba(15, 23, 42, 0.8) !important;
+  color: #ffffff !important;
+  border: 1px solid rgba(255, 255, 255, 0.1) !important;
+  border-radius: 0px !important;
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.3) !important;
+  font-family: 'Space Grotesk', sans-serif !important;
   font-weight: 800 !important;
   font-size: 0.85rem !important;
   text-transform: uppercase !important;
@@ -1990,16 +2070,71 @@ h1, h2, h3 {
   display: flex !important;
   align-items: center !important;
   gap: 6px !important;
-  transition: transform 0.15s, box-shadow 0.15s !important;
+  transition: transform 0.15s, background-color 0.15s !important;
 }
 .settings-trigger-btn:hover {
-  transform: translateY(-2px) !important;
-  box-shadow: 0 6px 0 var(--ink) !important;
+  transform: translateY(-1px) !important;
+  background-color: rgba(30, 41, 59, 0.9) !important;
 }
 .settings-trigger-btn:active {
-  transform: translateY(2px) !important;
-  box-shadow: 0 1px 0 var(--ink) !important;
+  transform: translateY(1px) !important;
 }
+
+/* ============ GAMEY SLIDER CONFIGURATION ============ */
+.gamey-slider {
+  -webkit-appearance: none !important;
+  width: 100% !important;
+  background: transparent !important;
+  outline: none !important;
+  margin: 8px 0 !important;
+}
+.gamey-slider::-webkit-slider-runnable-track {
+  width: 100% !important;
+  height: 8px !important;
+  cursor: pointer !important;
+  background: rgba(128, 128, 128, 0.35) !important;
+  border: none !important;
+  border-radius: 0px !important;
+}
+.gamey-slider::-moz-range-track {
+  width: 100% !important;
+  height: 8px !important;
+  cursor: pointer !important;
+  background: rgba(128, 128, 128, 0.35) !important;
+  border: none !important;
+  border-radius: 0px !important;
+}
+.gamey-slider::-webkit-slider-thumb {
+  height: 20px !important;
+  width: 12px !important;
+  border-radius: 0px !important;
+  background: var(--purple) !important;
+  border: none !important;
+  cursor: pointer !important;
+  -webkit-appearance: none !important;
+  margin-top: -6px !important;
+  box-shadow: none !important;
+  transition: background-color 0.1s !important;
+}
+.gamey-slider::-webkit-slider-thumb:hover {
+  background: var(--sun) !important;
+}
+.gamey-slider::-moz-range-thumb {
+  height: 20px !important;
+  width: 12px !important;
+  border-radius: 0px !important;
+  background: var(--purple) !important;
+  border: none !important;
+  cursor: pointer !important;
+  box-shadow: none !important;
+  transition: background-color 0.1s !important;
+}
+.gamey-slider::-moz-range-thumb:hover {
+  background: var(--sun) !important;
+}
+
+
+
 
 /* ============ FIELD MAP REDESIGN ============ */
 .field-map-container {
@@ -2223,20 +2358,20 @@ h1, h2, h3 {
   }
 }
 
-/* 3D PLAY Button for Landing Page */
+/* 3D PLAY Button for Landing Page with Static Glow */
 .play-btn-3d {
   position: relative;
   border: none !important;
   border-radius: 0px !important;
   border-bottom: 6px solid rgba(0, 0, 0, 0.4) !important;
-  box-shadow: 0 5px 0 rgba(0, 0, 0, 0.15), 0 8px 16px rgba(0, 0, 0, 0.25) !important;
+  box-shadow: 0 5px 0 rgba(0, 0, 0, 0.15), 0 8px 16px rgba(0, 0, 0, 0.25), 0 0 12px rgba(78, 203, 113, 0.6) !important;
   transition: transform 0.1s ease, box-shadow 0.1s ease, border-bottom-width 0.1s ease, background-color 0.15s ease !important;
 }
 
 .play-btn-3d:hover:not(:disabled) {
   transform: translateY(-4px) !important;
   border-bottom-width: 10px !important;
-  box-shadow: 0 9px 0 rgba(0, 0, 0, 0.15), 0 12px 24px rgba(0, 0, 0, 0.35) !important;
+  box-shadow: 0 9px 0 rgba(0, 0, 0, 0.15), 0 12px 24px rgba(0, 0, 0, 0.35), 0 0 20px rgba(78, 203, 113, 0.8) !important;
 }
 
 .play-btn-3d:active:not(:disabled) {

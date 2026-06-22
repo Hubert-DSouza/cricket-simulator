@@ -19,7 +19,7 @@ function App() {
   const [gameModeConfig, setGameModeConfig] = useState(null);
   const [playerName, setPlayerName] = useState('GUEST');
   const [playerRole, setPlayerRole] = useState('host'); // 'host' or 'guest'
-  const [isDarkMode, setIsDarkMode] = useState(false);
+  const [isDarkMode, setIsDarkMode] = useState(true);
   
   // Feedback System States
   const [showFeedbackModal, setShowFeedbackModal] = useState(null); // null, 'feature', or 'bug'
@@ -259,6 +259,7 @@ function App() {
           }}
           playerName={playerName}
           onOpenFeedback={openFeedbackModal}
+          isDarkMode={isDarkMode}
         />
       )}
 

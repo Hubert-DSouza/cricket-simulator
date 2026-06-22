@@ -15,29 +15,82 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
   const [activeModeIndex, setActiveModeIndex] = useState(1); // Default to Survival Mode (index 1)
   const canvasRef = useRef(null);
 
+  // Leaderboard States
+  const [showLeaderboard, setShowLeaderboard] = useState(false);
+  const [leaderboardData, setLeaderboardData] = useState([]);
+  const [isLoadingLeaderboard, setIsLoadingLeaderboard] = useState(false);
+  const [leaderboardLoadError, setLeaderboardLoadError] = useState('');
+  const [userRank, setUserRank] = useState(null);
+
+  const fetchLeaderboard = async () => {
+    if (!supabase) {
+      setLeaderboardLoadError('Leaderboard database is not configured.');
+      return;
+    }
+    setIsLoadingLeaderboard(true);
+    setLeaderboardLoadError('');
+    setUserRank(null);
+    try {
+      const { data: topTen, error } = await supabase
+        .rpc('get_player_rankings')
+        .limit(10);
+        
+      if (error) throw error;
+      setLeaderboardData(topTen || []);
+
+      let localPlayerId = localStorage.getItem('cricket_leaderboard_player_id');
+      if (!localPlayerId) {
+        localPlayerId = 'pl_' + Math.random().toString(36).substring(2, 15) + Math.random().toString(36).substring(2, 15);
+        localStorage.setItem('cricket_leaderboard_player_id', localPlayerId);
+      }
+
+      const { data: playerRankRow, error: localErr } = await supabase
+        .rpc('get_player_rankings', { target_player_id: localPlayerId });
+
+      if (localErr) throw localErr;
+
+      if (playerRankRow && playerRankRow.length > 0) {
+        const localData = playerRankRow[0];
+        setUserRank({
+          rank: parseInt(localData.rank),
+          runs: localData.runs,
+          balls_faced: localData.balls_faced,
+          name: localData.player_name
+        });
+      } else {
+        setUserRank({ unranked: true });
+      }
+    } catch (err) {
+      console.error('Error fetching leaderboard:', err);
+      setLeaderboardLoadError('Failed to load leaderboard scores.');
+    } finally {
+      setIsLoadingLeaderboard(false);
+    }
+  };
+
 
 
   const theme = {
-    cardBg: isDarkMode ? 'rgba(15, 23, 42, 0.8)' : '#F7F5F0',
+    cardBg: isDarkMode ? 'rgba(15, 23, 42, 0.8)' : '#EAEAEA',
     cardColor: isDarkMode ? '#ffffff' : '#0f172a',
-    subBg: isDarkMode ? 'rgba(30, 41, 59, 0.6)' : '#EAE6DC',
-    subBgMuted: isDarkMode ? 'rgba(30, 41, 59, 0.4)' : '#EAE6DC',
+    subBg: isDarkMode ? 'rgba(30, 41, 59, 0.6)' : '#D6D6D6',
+    subBgMuted: isDarkMode ? 'rgba(30, 41, 59, 0.4)' : '#D6D6D6',
     textPrimary: isDarkMode ? '#ffffff' : '#0f172a',
     textSecondary: isDarkMode ? '#e2e8f0' : '#334155',
     textMuted: isDarkMode ? '#94a3b8' : '#64748b',
     textF8: isDarkMode ? '#f8fafc' : '#1e293b',
     headerBg: isDarkMode
       ? 'linear-gradient(to bottom, rgba(15, 23, 42, 0.95) 0%, rgba(15, 23, 42, 0.55) 60%, rgba(0, 0, 0, 0) 100%)'
-      : 'linear-gradient(to bottom, rgba(234, 230, 220, 0.95) 0%, rgba(234, 230, 220, 0.55) 60%, rgba(234, 230, 220, 0) 100%)',
-    lockedBg: isDarkMode ? '#1e293b' : '#EAE6DC',
-    navBtnBg: isDarkMode ? 'rgba(30, 41, 59, 0.8)' : '#EAE6DC',
+      : 'linear-gradient(to bottom, rgba(234, 234, 234, 0.95) 0%, rgba(234, 234, 234, 0.55) 60%, rgba(234, 234, 234, 0) 100%)',
+    lockedBg: isDarkMode ? '#1e293b' : '#D6D6D6',
+    navBtnBg: isDarkMode ? 'rgba(30, 41, 59, 0.8)' : '#D6D6D6',
     statusConnectedBg: 'var(--green)',
     statusConnectedText: isDarkMode ? '#ffffff' : '#000000',
     statusLookingBg: isDarkMode ? '#991b1b' : '#fee2e2',
     statusLookingText: isDarkMode ? '#ffffff' : '#991b1b',
-    modalOverlay: isDarkMode ? 'rgba(2, 6, 23, 0.98)' : 'rgba(247, 245, 240, 0.98)',
-    modalBg: isDarkMode ? '#020617' : '#F7F5F0',
-    modalSubBg: isDarkMode ? '#1e293b' : '#EAE6DC',
+    modalOverlay: isDarkMode ? 'rgba(2, 6, 23, 0.4)' : 'rgba(230, 230, 230, 0.4)',
+    modalBg: isDarkMode ? 'rgba(15, 23, 42, 0.8)' : '#EAEAEA',
+    modalSubBg: isDarkMode ? 'rgba(30, 41, 59, 0.6)' : '#D6D6D6',
     textShadow: isDarkMode ? '0 2px 4px rgba(0, 0, 0, 0.5)' : 'none',
     cardShadow: isDarkMode 
       ? '0 10px 25px -5px rgba(0, 0, 0, 0.5), 0 8px 10px -6px rgba(0, 0, 0, 0.5)' 
@@ -81,6 +134,26 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
         if (!countErr && count !== null) {
           setGlobalGamesFinished(count);
           setGlobalInningsPlayed(count);
+        }
+
+        // Fetch local player's rank on load
+        let localPlayerId = localStorage.getItem('cricket_leaderboard_player_id');
+        if (localPlayerId) {
+          const { data: playerRankRow, error: localErr } = await supabase
+            .rpc('get_player_rankings', { target_player_id: localPlayerId });
+          if (!localErr && playerRankRow && playerRankRow.length > 0) {
+            const localData = playerRankRow[0];
+            setUserRank({
+              rank: parseInt(localData.rank),
+              runs: localData.runs,
+              balls_faced: localData.balls_faced,
+              name: localData.player_name
+            });
+          } else {
+            setUserRank({ unranked: true });
+          }
+        } else {
+          setUserRank({ unranked: true });
         }
       } catch (err) {
         console.error('Error fetching global stats:', err);
@@ -797,6 +870,7 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
 
         .side-panel-card.left {
           border-radius: 0px;
+          overflow-y: hidden;
         }
 
         .side-panel-card.right {
@@ -915,18 +989,26 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
 
           {/* Navigation menu row */}
           <div style={{ display: 'flex', alignItems: 'center', gap: '24px' }}>
-            <a href="#leaderboard-section" style={{
-              color: theme.textPrimary,
-              fontFamily: "'Space Grotesk', sans-serif",
-              fontWeight: '955',
-              fontSize: '1.25rem',
-              textDecoration: 'none',
-              textTransform: 'uppercase',
-              letterSpacing: '0.05em',
-              borderBottom: '2.5px solid transparent',
-              transition: 'border-color 0.2s',
-              textShadow: theme.textShadow
-            }} onMouseEnter={(e) => e.currentTarget.style.borderColor = '#ff4d5a'} onMouseLeave={(e) => e.currentTarget.style.borderColor = 'transparent'}>
+            <a 
+              href="#leaderboard" 
+              onClick={(e) => {
+                e.preventDefault();
+                setShowLeaderboard(true);
+                fetchLeaderboard();
+              }}
+              style={{
+                color: theme.textPrimary,
+                fontFamily: "'Space Grotesk', sans-serif",
+                fontWeight: '955',
+                fontSize: '1.25rem',
+                textDecoration: 'none',
+                textTransform: 'uppercase',
+                letterSpacing: '0.05em',
+                borderBottom: '2.5px solid transparent',
+                transition: 'border-color 0.2s',
+                textShadow: theme.textShadow,
+                cursor: 'pointer'
+              }} onMouseEnter={(e) => e.currentTarget.style.borderColor = '#ff4d5a'} onMouseLeave={(e) => e.currentTarget.style.borderColor = 'transparent'}>
               Leaderboard
             </a>
             <a href="#feedback" onClick={(e) => { e.preventDefault(); onOpenFeedback('feature', 'landing_header'); }} style={{
@@ -1050,46 +1132,76 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
 
             {/* Selector Contents */}
             {activeControlMode === 'phone' ? (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', flex: 1 }}>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', alignItems: 'center' }}>
-                  <div style={{ fontSize: '0.9rem', color: theme.textSecondary, fontWeight: '900', textAlign: 'center', lineHeight: '1.3' }}>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', flex: 1 }}>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', alignItems: 'center' }}>
+                  <div style={{ fontSize: '0.85rem', color: theme.textSecondary, fontWeight: '900', textAlign: 'center', lineHeight: '1.2' }}>
                     Scan the QR code to pair your phone.
                   </div>
                   {roomCode && (
-                    <div style={{ 
-                      fontSize: '0.95rem', 
-                      fontFamily: "'Space Grotesk', sans-serif", 
-                      fontWeight: '955', 
-                      color: theme.textPrimary,
-                      textTransform: 'uppercase',
-                      letterSpacing: '0.05em',
-                      backgroundColor: theme.subBg,
-                      padding: '3px 8px',
-                      borderRadius: '0px',
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: '4px'
-                    }}>
-                      ROOM: <span style={{ color: '#ff4d5a' }}>{roomCode}</span>
+                    <div style={{ textAlign: 'center', margin: '2px 0 0 0' }}>
+                      <div style={{ fontSize: '0.75rem', fontWeight: '955', color: theme.textMuted, textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: '1px' }}>
+                        YOUR ROOM CODE
+                      </div>
+                      <div style={{ fontSize: '1.75rem', fontWeight: '955', color: '#ff4d5a', fontFamily: "'Bungee', sans-serif", letterSpacing: '0.05em', lineHeight: '1' }}>
+                        {roomCode}
+                      </div>
                     </div>
                   )}
                 </div>
                 
-                {/* QR Code Frame (Flat solid background, no border) */}
-                <div style={{ display: 'flex', justifyContent: 'center', padding: '12px', borderRadius: '0px', backgroundColor: theme.subBgMuted, border: 'none' }}>
-                  <QRCodeCanvas 
-                    value={pairingUrl || 'https://swing.gg'} 
-                    size={110} 
-                    bgColor="#ffffff" 
-                    fgColor="#000000" 
-                  />
+                {/* QR Code Frame */}
+                <div style={{ display: 'flex', justifyContent: 'center', padding: '4px 0', border: 'none' }}>
+                  <div style={{
+                    display: 'flex',
+                    justifyContent: 'center',
+                    alignItems: 'center',
+                    padding: '4px',
+                    backgroundColor: '#ffffff',
+                    width: '130px',
+                    height: '130px',
+                    boxSizing: 'border-box'
+                  }}>
+                    <QRCodeCanvas 
+                      value={pairingUrl || 'https://swing.gg'} 
+                      size={122} 
+                      bgColor="#ffffff" 
+                      fgColor="#000000" 
+                    />
+                  </div>
                 </div>
 
-                {/* Copy link widget (Flat solid background, no border) */}
-                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '8px 12px', backgroundColor: theme.subBgMuted, borderRadius: '0px', width: '100%', boxSizing: 'border-box' }}>
-                  <span className="font-mono text-sm break-all flex-1 text-left leading-normal" style={{ color: theme.textPrimary, fontWeight: '900' }} title={pairingUrl}>
-                    {pairingUrl ? pairingUrl.substring(pairingUrl.indexOf('//') + 2) : 'swing.gg'}
-                  </span>
+                {/* Copy link widget */}
+                <div style={{ 
+                  display: 'flex', 
+                  alignItems: 'center', 
+                  justifyContent: 'space-between', 
+                  width: '100%', 
+                  boxSizing: 'border-box',
+                  padding: '4px 0',
+                  borderTop: `1px solid ${theme.textMuted}25`,
+                  marginTop: '2px'
+                }}>
+                  <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', overflow: 'hidden', flex: 1, marginRight: '8px' }}>
+                    <span style={{ fontSize: '0.7rem', fontWeight: '955', color: theme.textMuted, textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+                      Pairing Link
+                    </span>
+                    <span 
+                      style={{ 
+                        fontSize: '0.9rem', 
+                        fontWeight: '955', 
+                        color: theme.textPrimary, 
+                        fontFamily: "'Space Grotesk', sans-serif",
+                        whiteSpace: 'nowrap',
+                        overflow: 'hidden',
+                        textOverflow: 'ellipsis',
+                        maxWidth: '170px',
+                        display: 'inline-block'
+                      }}
+                      title={pairingUrl}
+                    >
+                      {pairingUrl ? pairingUrl.substring(pairingUrl.indexOf('//') + 2) : 'swing.gg'}
+                    </span>
+                  </div>
                   <button 
                     onClick={handleCopy}
                     className="pairing-copy-btn"
@@ -1098,10 +1210,10 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
                       color: '#ffffff',
                       border: 'none',
                       borderRadius: '0px',
-                      padding: '4px 12px',
+                      padding: '5px 10px',
                       fontFamily: "'Space Grotesk', sans-serif",
                       fontWeight: '955',
-                      fontSize: '0.95rem',
+                      fontSize: '0.8rem',
                       textTransform: 'uppercase',
                       cursor: 'pointer',
                       boxShadow: 'none',
@@ -1112,7 +1224,7 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
                   </button>
                 </div>
 
-                {/* Status Indicator (Flat color background, no border) */}
+                {/* Status Indicator */}
                 <div style={{
                   display: 'flex',
                   alignItems: 'center',
@@ -1121,15 +1233,19 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
                   padding: '12px',
                   borderRadius: '0px',
                   border: 'none',
-                  backgroundColor: theme.subBg,
-                  color: theme.textPrimary,
+                  backgroundColor: controllerConnected ? '#4ecb71' : '#ffc93c',
+                  color: '#000000',
                   fontWeight: '955',
-                  fontSize: '1.1rem',
+                  fontSize: '1rem',
                   textTransform: 'uppercase',
                   marginTop: 'auto',
+                  width: '100%',
+                  boxSizing: 'border-box',
                   fontFamily: "'Space Grotesk', sans-serif"
                 }}>
-                  <span className={controllerConnected ? "led-glow-green" : "led-glow-yellow"} />
+                  <span className={controllerConnected ? "led-glow-green" : "led-glow-yellow"} style={{
+                    boxShadow: '0 0 4px rgba(0,0,0,0.3)'
+                  }} />
                   <span>
                     {controllerConnected ? 'Phone Connected' : 'Waiting for phone'}
                   </span>
@@ -1137,15 +1253,14 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
               </div>
             ) : (
               <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', flex: 1 }}>
-                {/* Flat background, no border */}
                 <div style={{ 
                   display: 'flex', 
                   flexDirection: 'column', 
                   alignItems: 'center', 
                   gap: '10px', 
-                  padding: '20px 12px', 
+                  padding: '20px 0', 
                   borderRadius: '0px', 
-                  backgroundColor: theme.subBgMuted, 
+                  backgroundColor: 'transparent', 
                   textAlign: 'center',
                   flex: 1,
                   justifyContent: 'center',
@@ -1167,15 +1282,19 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
                   padding: '12px',
                   borderRadius: '0px',
                   border: 'none',
-                  backgroundColor: theme.subBg,
-                  color: theme.textPrimary,
+                  backgroundColor: '#4ecb71',
+                  color: '#000000',
                   fontWeight: '955',
-                  fontSize: '1.1rem',
+                  fontSize: '1rem',
                   textTransform: 'uppercase',
                   marginTop: 'auto',
+                  width: '100%',
+                  boxSizing: 'border-box',
                   fontFamily: "'Space Grotesk', sans-serif"
                 }}>
-                  <span className="led-glow-green" />
+                  <span className="led-glow-green" style={{
+                    boxShadow: '0 0 4px rgba(0,0,0,0.3)'
+                  }} />
                   <span>
                     Mouse Controls Ready
                   </span>
@@ -1395,12 +1514,50 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
 
           {/* RIGHT COLUMN: Top 3 Leaderboard Box */}
           <div className="side-panel-card right" id="leaderboard-section">
+            {/* USER PROFILE NAME INPUT */}
+            <div style={{
+              display: 'flex',
+              alignItems: 'center',
+              backgroundColor: theme.subBgMuted,
+              borderRadius: '0px',
+              padding: '0 12px',
+              width: '100%',
+              boxSizing: 'border-box',
+              border: 'none',
+              marginBottom: '4px'
+            }}>
+              <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" style={{ color: theme.textSecondary, marginRight: '4px', flexShrink: 0 }}>
+                <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
+                <circle cx="12" cy="7" r="4"></circle>
+              </svg>
+              <input 
+                type="text" 
+                value={localPlayerName} 
+                placeholder="GUEST"
+                onChange={handleNameChange}
+                maxLength={15}
+                style={{
+                  flex: 1,
+                  backgroundColor: 'transparent',
+                  color: theme.textPrimary,
+                  border: 'none',
+                  padding: '12px 8px',
+                  fontSize: '1.2rem',
+                  fontWeight: '955',
+                  fontFamily: "'Space Grotesk', sans-serif",
+                  textTransform: 'uppercase',
+                  outline: 'none',
+                  boxShadow: 'none'
+                }}
+              />
+            </div>
+
             <h3 style={{
               fontFamily: "'Bungee', sans-serif",
               fontWeight: '955',
               fontSize: '1.65rem',
               color: theme.textPrimary,
-              margin: 0,
+              margin: '2px 0 0 0',
               textTransform: 'uppercase',
               letterSpacing: '0.05em',
               textAlign: 'center'
@@ -1410,115 +1567,108 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
 
             <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
               {topThree && topThree.length > 0 ? (
-                topThree.map((player, index) => (
-                  <div key={index} style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    padding: '8px 12px',
-                    border: 'none',
-                    borderRadius: '0px',
-                    backgroundColor: index === 0 ? '#ffc93c' : index === 1 ? '#e2e8f0' : '#ff9f43',
-                    color: '#000000',
-                    boxShadow: 'none',
-                    boxSizing: 'border-box'
-                  }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                      <span style={{ fontWeight: '950', fontSize: '1.25rem', color: '#000000', fontFamily: "'Space Grotesk', sans-serif" }}>
-                        #{index + 1}
-                      </span>
-                      <span style={{ fontWeight: '950', fontSize: '1.1rem', color: '#000000', textTransform: 'uppercase', fontFamily: "'Space Grotesk', sans-serif" }}>
-                        {player.player_name || 'Anonymous'}
-                      </span>
-                    </div>
-                    <span style={{ fontWeight: '955', fontSize: '1.15rem', color: '#000000', fontFamily: "'Space Grotesk', sans-serif" }}>
-                      {player.runs} RUNS
-                    </span>
+                <>
+                  {topThree.map((player, index) => {
+                    const localPlayerId = typeof window !== 'undefined' ? localStorage.getItem('cricket_leaderboard_player_id') : null;
+                    const isLocalPlayer = localPlayerId && player.player_id === localPlayerId;
+                    return (
+                      <div key={index} style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        padding: '8px 12px',
+                        border: 'none',
+                        borderRadius: '0px',
+                        backgroundColor: index === 0 ? '#ffc93c' : index === 1 ? '#e2e8f0' : '#ff9f43',
+                        color: '#000000',
+                        boxShadow: 'none',
+                        boxSizing: 'border-box'
+                      }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                          <span style={{ fontWeight: '950', fontSize: '1.25rem', color: '#000000', fontFamily: "'Space Grotesk', sans-serif" }}>
+                            #{index + 1}
+                          </span>
+                          <span style={{ fontWeight: '955', fontSize: '1.1rem', color: '#000000', textTransform: 'uppercase', fontFamily: "'Space Grotesk', sans-serif" }}>
+                            {player.player_name || 'Anonymous'} {isLocalPlayer && <span style={{ color: '#ff4d5a', fontSize: '0.8rem', fontWeight: '955', marginLeft: '4px' }}>(YOU)</span>}
+                          </span>
+                        </div>
+                        <span style={{ fontWeight: '955', fontSize: '1.15rem', color: '#000000', fontFamily: "'Space Grotesk', sans-serif" }}>
+                          {player.runs} RUNS
+                        </span>
+                      </div>
+                    );
+                  })}
+
+                  <div style={{ textAlign: 'center', color: theme.textMuted, fontWeight: 'bold', margin: '2px 0', fontSize: '0.8rem' }}>
+                    •••
                   </div>
-                ))
+
+                  {/* YOUR HIGHSCORE SECTION */}
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', width: '100%', boxSizing: 'border-box' }}>
+                    <div style={{ fontSize: '0.9rem', fontWeight: '955', color: theme.textMuted, textTransform: 'uppercase', textAlign: 'center', letterSpacing: '0.05em' }}>
+                      YOUR HIGHSCORE
+                    </div>
+
+                    {/* YOUR RANK */}
+                    {userRank && (
+                      <div style={{ width: '100%' }}>
+                        {userRank.unranked ? (
+                          <div style={{
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'space-between',
+                            padding: '8px 12px',
+                            backgroundColor: theme.subBg,
+                            color: theme.textPrimary,
+                            borderRadius: '0px',
+                            boxSizing: 'border-box',
+                            fontWeight: '900',
+                            fontSize: '0.95rem'
+                          }}>
+                            <span style={{ textTransform: 'uppercase', fontFamily: "'Space Grotesk', sans-serif" }}>
+                              YOUR RANK:
+                            </span>
+                            <span style={{ color: theme.textMuted, fontFamily: "'Space Grotesk', sans-serif" }}>
+                              UNRANKED
+                            </span>
+                          </div>
+                        ) : (
+                          userRank.rank > 3 && (
+                            <div style={{
+                              display: 'flex',
+                              alignItems: 'center',
+                              justifyContent: 'space-between',
+                              padding: '8px 12px',
+                              backgroundColor: isDarkMode ? '#1e3a8a' : '#e0f2fe',
+                              color: isDarkMode ? '#ffffff' : '#000000',
+                              borderRadius: '0px',
+                              boxSizing: 'border-box',
+                              fontWeight: '955',
+                              fontSize: '1rem'
+                            }}>
+                              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                                <span style={{ fontWeight: '950', fontSize: '1.25rem', color: isDarkMode ? '#ffffff' : '#000000', fontFamily: "'Space Grotesk', sans-serif" }}>
+                                  #{userRank.rank}
+                                </span>
+                                <span style={{ fontWeight: '955', fontSize: '1.1rem', color: isDarkMode ? '#ffffff' : '#000000', textTransform: 'uppercase', fontFamily: "'Space Grotesk', sans-serif" }}>
+                                  {userRank.name || 'Anonymous'} <span style={{ color: '#ff4d5a', fontSize: '0.8rem', fontWeight: '955', marginLeft: '4px' }}>(YOU)</span>
+                                </span>
+                              </div>
+                              <span style={{ fontWeight: '955', fontSize: '1.15rem', color: isDarkMode ? '#ffffff' : '#000000', fontFamily: "'Space Grotesk', sans-serif" }}>
+                                {userRank.runs} RUNS
+                              </span>
+                            </div>
+                          )
+                        )}
+                      </div>
+                    )}
+                  </div>
+                </>
               ) : (
                 <div style={{ textAlign: 'center', padding: '24px 10px', color: theme.textMuted, fontSize: '1rem', fontWeight: '900' }}>
                   Connecting to global leaderboard...
                 </div>
               )}
-            </div>
-
-            {/* EDIT NAME & SURVIVAL HIGHSCORE Widgets */}
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', width: '100%', boxSizing: 'border-box', marginTop: 'auto' }}>
-              
-              {/* EDIT NAME PANEL */}
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', width: '100%', boxSizing: 'border-box' }}>
-                <div style={{ fontSize: '0.9rem', fontWeight: '955', color: theme.textMuted, textTransform: 'uppercase', textAlign: 'center', letterSpacing: '0.05em' }}>
-                  EDIT NAME
-                </div>
-                <input 
-                  type="text" 
-                  value={localPlayerName} 
-                  placeholder="GUEST"
-                  onChange={handleNameChange}
-                  style={{
-                    width: '100%',
-                    textAlign: 'center',
-                    backgroundColor: theme.subBgMuted,
-                    color: theme.textPrimary,
-                    border: 'none',
-                    borderRadius: '0px',
-                    padding: '10px',
-                    fontSize: '1.25rem',
-                    fontWeight: '955',
-                    fontFamily: "'Space Grotesk', sans-serif",
-                    textTransform: 'uppercase',
-                    boxSizing: 'border-box',
-                    outline: 'none',
-                    boxShadow: 'none'
-                  }}
-                />
-              </div>
-
-              {/* DIVIDER */}
-              <div style={{ width: '100%', height: '1px', backgroundColor: theme.textMuted, opacity: 0.15, margin: '6px 0' }} />
-
-              {/* SURVIVAL HIGHSCORE PANEL */}
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', width: '100%', boxSizing: 'border-box' }}>
-                <div style={{ fontSize: '0.9rem', fontWeight: '955', color: theme.textMuted, textTransform: 'uppercase', textAlign: 'center', letterSpacing: '0.05em' }}>
-                  SURVIVAL HIGHSCORE
-                </div>
-                <div style={{
-                  display: 'flex',
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  backgroundColor: theme.subBgMuted,
-                  padding: '12px 8px',
-                  borderRadius: '0px',
-                  boxSizing: 'border-box',
-                  width: '100%'
-                }}>
-                  {/* Runs Column */}
-                  <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}>
-                    <div style={{ fontSize: '0.85rem', fontWeight: '950', color: theme.textSecondary, textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '2px' }}>
-                      RUNS
-                    </div>
-                    <div style={{ fontSize: '1.8rem', fontWeight: '955', color: '#ff4d5a', fontFamily: "'Space Grotesk', sans-serif", lineHeight: '1.1' }}>
-                      {localBestRuns}
-                    </div>
-                  </div>
-
-                  {/* Divider Line */}
-                  <div style={{ width: '1px', alignSelf: 'stretch', backgroundColor: theme.textMuted, opacity: 0.15 }} />
-
-                  {/* Balls Column */}
-                  <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}>
-                    <div style={{ fontSize: '0.85rem', fontWeight: '950', color: theme.textSecondary, textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '2px' }}>
-                      BALLS
-                    </div>
-                    <div style={{ fontSize: '1.8rem', fontWeight: '955', color: '#ffc93c', fontFamily: "'Space Grotesk', sans-serif", lineHeight: '1.1' }}>
-                      {localBestBalls}
-                    </div>
-                  </div>
-                </div>
-              </div>
-
             </div>
           </div>
 
@@ -1623,6 +1773,8 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
           width: '100vw',
           height: '100vh',
           backgroundColor: theme.modalOverlay,
+          backdropFilter: 'blur(8px)',
+          WebkitBackdropFilter: 'blur(8px)',
           zIndex: 9999,
           display: 'flex',
           flexDirection: 'column',
@@ -1639,7 +1791,7 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
             border: 'none',
             borderRadius: '0px',
             padding: '32px',
-            boxShadow: 'none',
+            boxShadow: theme.cardShadow,
             maxHeight: '90vh',
             overflowY: 'auto',
             display: 'flex',
@@ -1773,6 +1925,8 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
           width: '100vw',
           height: '100vh',
           backgroundColor: theme.modalOverlay,
+          backdropFilter: 'blur(8px)',
+          WebkitBackdropFilter: 'blur(8px)',
           zIndex: 9999,
           display: 'flex',
           flexDirection: 'column',
@@ -1789,7 +1943,7 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
             border: 'none',
             borderRadius: '0px',
             padding: '32px',
-            boxShadow: 'none',
+            boxShadow: theme.cardShadow,
             maxHeight: '90vh',
             overflowY: 'auto',
             display: 'flex',
@@ -1884,6 +2038,178 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
                   We do not collect any personal information or account data. The game only processes your real-time motion data to handle the gameplay, alongside anonymous web analytics via Microsoft Clarity and PostHog to help us track performance and find bugs. For a full breakdown, please refer to our Privacy Policy.
                 </p>
               </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {showLeaderboard && (
+        <div style={{
+          position: 'fixed',
+          top: 0,
+          left: 0,
+          width: '100vw',
+          height: '100vh',
+          backgroundColor: theme.modalOverlay,
+          backdropFilter: 'blur(8px)',
+          WebkitBackdropFilter: 'blur(8px)',
+          zIndex: 9999,
+          display: 'flex',
+          flexDirection: 'column',
+          alignItems: 'center',
+          justifyContent: 'center',
+          padding: '24px',
+          boxSizing: 'border-box',
+          overflowY: 'auto'
+        }}>
+          <div className="pairing-card-left" style={{
+            maxWidth: '540px',
+            width: '100%',
+            backgroundColor: theme.modalBg,
+            border: 'none',
+            borderRadius: '0px',
+            padding: '32px',
+            boxShadow: theme.cardShadow,
+            maxHeight: '90vh',
+            overflowY: 'auto',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: '20px',
+            position: 'relative'
+          }}>
+            <button 
+              onClick={() => setShowLeaderboard(false)}
+              style={{
+                alignSelf: 'flex-start',
+                backgroundColor: '#ff4d5a',
+                color: '#ffffff',
+                border: 'none',
+                borderRadius: '0px',
+                padding: '8px 20px',
+                fontFamily: "'Space Grotesk', sans-serif",
+                fontWeight: '955',
+                fontSize: '1rem',
+                textTransform: 'uppercase',
+                cursor: 'pointer',
+                boxShadow: 'none',
+                transition: 'transform 0.1s'
+              }}
+            >
+              ← BACK
+            </button>
+
+            <h1 style={{ fontFamily: "'Space Grotesk', sans-serif", fontWeight: '955', fontSize: '2.5rem', margin: '0 0 10px 0', textTransform: 'uppercase', color: theme.textPrimary }}>
+              GLOBAL RANKINGS
+            </h1>
+
+            <div style={{ width: '100%', minHeight: '200px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
+              {isLoadingLeaderboard ? (
+                <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 'bold', color: theme.textPrimary, fontSize: '1.2rem' }}>
+                  Loading rankings...
+                </div>
+              ) : leaderboardLoadError ? (
+                <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: '8px', color: '#ff4d5a', fontSize: '1rem', fontWeight: 'bold', textAlign: 'center' }}>
+                  <span>{leaderboardLoadError}</span>
+                  <button onClick={fetchLeaderboard} style={{ padding: '8px 16px', border: 'none', backgroundColor: '#ff4d5a', color: '#ffffff', fontSize: '0.85rem', fontWeight: 'bold', cursor: 'pointer' }}>
+                    Retry
+                  </button>
+                </div>
+              ) : leaderboardData.length === 0 ? (
+                <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '1rem', color: theme.textMuted, fontWeight: 'bold' }}>
+                  No scores submitted yet. Be the first!
+                </div>
+              ) : (
+                <div style={{ border: 'none', borderRadius: '0px', overflow: 'hidden', width: '100%' }}>
+                  <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.95rem', fontFamily: "'Space Grotesk', sans-serif" }}>
+                    <thead>
+                      <tr style={{ backgroundColor: theme.modalSubBg, color: theme.textPrimary, textAlign: 'left', fontWeight: '955', textTransform: 'uppercase' }}>
+                        <th style={{ padding: '10px 12px', width: '40px' }}>#</th>
+                        <th style={{ padding: '10px 12px' }}>PLAYER</th>
+                        <th style={{ padding: '10px 12px', textAlign: 'right' }}>RUNS</th>
+                        <th style={{ padding: '10px 12px', textAlign: 'right' }}>BALLS</th>
+                        <th style={{ padding: '10px 12px', textAlign: 'right' }}>S/R</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {leaderboardData.map((row, index) => {
+                        const localPlayerId = localStorage.getItem('cricket_leaderboard_player_id');
+                        const isLocalPlayer = localPlayerId && row.player_id === localPlayerId;
+                        return (
+                          <tr key={row.player_id} style={{ 
+                            borderBottom: 'none', 
+                            backgroundColor: isLocalPlayer 
+                              ? (isDarkMode ? '#1e3a8a' : '#e0f2fe') 
+                              : (index === 0 
+                                  ? (isDarkMode ? '#854d0e' : '#fffbeb') 
+                                  : (index % 2 === 1 ? 'rgba(0,0,0,0.03)' : 'transparent')), 
+                            fontWeight: 'bold', 
+                            color: theme.textPrimary 
+                          }}>
+                            <td style={{ padding: '10px 12px' }}>
+                              {row.rank}
+                            </td>
+                            <td style={{ padding: '10px 12px', textTransform: 'uppercase' }}>
+                              {row.player_name || 'Anonymous'} {isLocalPlayer && <span style={{ color: '#ff4d5a', fontSize: '0.8rem', fontWeight: '955', marginLeft: '4px' }}>(YOU)</span>}
+                            </td>
+                            <td style={{ padding: '10px 12px', textAlign: 'right', fontWeight: '955', color: '#ff4d5a' }}>
+                              {row.runs}
+                            </td>
+                            <td style={{ padding: '10px 12px', textAlign: 'right', color: theme.textMuted }}>
+                              {row.balls_faced}
+                            </td>
+                            <td style={{ padding: '10px 12px', textAlign: 'right', fontWeight: '955', color: '#ffc93c' }}>
+                              {row.balls_faced > 0 ? ((row.runs / row.balls_faced) * 100).toFixed(1) : '0.0'}
+                            </td>
+                          </tr>
+                        );
+                      })}
+                      {/* If user is ranked and not in the top 10 */}
+                      {userRank && !userRank.unranked && userRank.rank > 10 && (
+                        <>
+                          <tr style={{ borderBottom: 'none' }}>
+                            <td colSpan="5" style={{ padding: '6px 12px', textAlign: 'center', color: theme.textMuted, fontWeight: 'bold' }}>
+                              •••
+                            </td>
+                          </tr>
+                          <tr style={{ backgroundColor: isDarkMode ? '#1e3a8a' : '#e0f2fe', fontWeight: 'bold', color: theme.textPrimary }}>
+                            <td style={{ padding: '10px 12px' }}>
+                              {userRank.rank}
+                            </td>
+                            <td style={{ padding: '10px 12px', textTransform: 'uppercase' }}>
+                              {userRank.name || 'Anonymous'} <span style={{ color: '#ff4d5a', fontSize: '0.8rem', fontWeight: '955', marginLeft: '4px' }}>(YOU)</span>
+                            </td>
+                            <td style={{ padding: '10px 12px', textAlign: 'right', fontWeight: '955', color: '#ff4d5a' }}>
+                              {userRank.runs}
+                            </td>
+                            <td style={{ padding: '10px 12px', textAlign: 'right', color: theme.textMuted }}>
+                              {userRank.balls_faced}
+                            </td>
+                            <td style={{ padding: '10px 12px', textAlign: 'right', fontWeight: '955', color: '#ffc93c' }}>
+                              {userRank.balls_faced > 0 ? ((userRank.runs / userRank.balls_faced) * 100).toFixed(1) : '0.0'}
+                            </td>
+                          </tr>
+                        </>
+                      )}
+                      
+                      {/* If user is unranked */}
+                      {userRank && userRank.unranked && (
+                        <>
+                          <tr style={{ borderBottom: 'none' }}>
+                            <td colSpan="5" style={{ padding: '6px 12px', textAlign: 'center', color: theme.textMuted, fontWeight: 'bold' }}>
+                              •••
+                            </td>
+                          </tr>
+                          <tr style={{ backgroundColor: theme.modalSubBg, fontWeight: 'bold', color: theme.textMuted }}>
+                            <td colSpan="5" style={{ padding: '10px 12px', textAlign: 'center', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+                              YOUR RANK: NOT RANKED
+                            </td>
+                          </tr>
+                        </>
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+              )}
             </div>
           </div>
         </div>

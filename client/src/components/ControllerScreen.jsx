@@ -8,6 +8,34 @@ import { Html5Qrcode } from 'html5-qrcode';
 
 
 function ControllerScreen({ initialRoomCode }) {
+  const [isDarkMode, setIsDarkMode] = useState(() => {
+    return localStorage.getItem('controller_theme_dark') !== 'false';
+  });
+
+  const toggleTheme = () => {
+    setIsDarkMode(prev => {
+      const next = !prev;
+      localStorage.setItem('controller_theme_dark', String(next));
+      return next;
+    });
+  };
+
+  const theme = {
+    bg: isDarkMode ? '#0d1b2e' : '#f7f5f0',
+    cardBg: isDarkMode ? '#0f172a' : '#ffffff',
+    inputBg: isDarkMode ? '#1e293b' : '#eae6dc',
+    textPrimary: isDarkMode ? '#ffffff' : '#0f172a',
+    textSecondary: isDarkMode ? '#cbd5e1' : '#334155',
+    textMuted: isDarkMode ? '#64748b' : '#64748b',
+    accent: '#ff4d5a',
+    green: '#4ecb71',
+    yellow: '#ffc93c',
+    cardShadow: isDarkMode 
+      ? '0 10px 25px -5px rgba(0, 0, 0, 0.4), 0 8px 10px -6px rgba(0, 0, 0, 0.4)' 
+      : '0 10px 25px -5px rgba(15, 23, 42, 0.08), 0 8px 10px -6px rgba(15, 23, 42, 0.08)',
+    border: isDarkMode ? '1px solid rgba(255, 255, 255, 0.08)' : '1px solid rgba(15, 23, 42, 0.08)'
+  };
+
   const params = new URLSearchParams(window.location.search);
   const initialRole = params.get('role') || 'host';
   const initialRoom = params.get('room') || initialRoomCode || '';
@@ -66,7 +94,6 @@ function ControllerScreen({ initialRoomCode }) {
             socketRef.current.emit('sensor-data', payload);
           }
           
-          autoCalibratedRef.current = true;
           setIsCalibrated(true);
           
           if (typeof window !== 'undefined' && window.navigator && window.navigator.vibrate) {
@@ -156,11 +183,11 @@ function ControllerScreen({ initialRoomCode }) {
   const animFrameRef = useRef(null);
   const hasLoggedDataSentRef = useRef(false);
   
-  const autoCalibratedRef = useRef(false);
   const sensorHistoryRef = useRef([]); // Stores { accelMag, alpha, beta, gamma, timestamp }
   const MAX_HISTORY_LEN = 60; // ~1.0 second of data at 60Hz
 
   const [isAutoMode, setIsAutoMode] = useState(false);
+  const [gameOverData, setGameOverData] = useState(null); // { score, balls }
   const [autoCountdown, setAutoCountdown] = useState(null);
   const isAutoModeRef = useRef(false);
   const autoTimerRef = useRef(null);
@@ -251,13 +278,12 @@ function ControllerScreen({ initialRoomCode }) {
   const iceCandidatesQueueRef = useRef([]);
 
     // Connect to the WebSocket server
-  const connectToRoom = (code, autoCalibrate = false) => {
+  const connectToRoom = (code) => {
     if (!code) return;
     setStatus('connecting');
     updateDebugState('socket', 'Connecting 🟡');
     setErrorMsg('');
 
-    autoCalibratedRef.current = false;
     sensorHistoryRef.current = [];
     setIsCalibrated(false);
 
@@ -300,14 +326,6 @@ function ControllerScreen({ initialRoomCode }) {
         debugLog('Paired desktop IP resolved from server:', data.desktopIp);
       }
 
-      if (autoCalibrate) {
-        setTimeout(() => {
-          if (socket.connected) {
-            socket.emit('calibrate');
-            debugLog('Auto-calibration triggered on connect from QR scan.');
-          }
-        }, 500);
-      }
 
       // Ping server every 2 seconds to measure end-to-end round trip latency
       if (localPingInterval) clearInterval(localPingInterval);
@@ -524,6 +542,13 @@ function ControllerScreen({ initialRoomCode }) {
     socket.on('exit-to-menu', () => {
       debugLog('Received exit-to-menu from desktop, disabling auto-bowling');
       setIsAutoMode(false);
+      setGameOverData(null);
+    });
+
+    socket.on('game-over', (data) => {
+      debugLog('Game over received from desktop:', data);
+      setIsAutoMode(false);
+      setGameOverData(data);
     });
 
     // Desktop acknowledged the bowl — ball is now in flight
@@ -670,115 +695,8 @@ function ControllerScreen({ initialRoomCode }) {
     }
   };
 
-  const performPreSwingCalibration = () => {
-    const history = sensorHistoryRef.current;
-    if (history.length < 20) return false;
+  // Auto-calibration removed. Calibration is manual only via the CALIBRATE button.
 
-    // Walk backwards starting from 10 frames ago (to get out of the active swing acceleration phase)
-    // and search for a stable window of 10 frames.
-    let stableIndex = -1;
-    for (let i = history.length - 10; i >= 10; i--) {
-      // Check if the 10 frames before this point were stable
-      let segmentIsStable = true;
-      for (let j = i - 10; j <= i; j++) {
-        if (history[j].accelMag > 0.40) {
-          segmentIsStable = false;
-          break;
-        }
-      }
-      if (segmentIsStable) {
-        stableIndex = i;
-        break;
-      }
-    }
-
-    if (stableIndex !== -1) {
-      const stableSample = history[stableIndex];
-      
-      // Filter out flat-on-table positions (beta and gamma both close to 0)
-      const isFlatOnTable = Math.abs(stableSample.beta) < 15 && Math.abs(stableSample.gamma) < 15;
-      
-      if (!isFlatOnTable) {
-        // Calculate Quaternion for the stable sample
-        const rad = Math.PI / 180;
-        const euler = new THREE.Euler(stableSample.beta * rad, stableSample.alpha * rad, -stableSample.gamma * rad, 'YXZ');
-        const quat = new THREE.Quaternion().setFromEuler(euler);
-
-        const payload = {
-          alpha: stableSample.alpha,
-          beta: stableSample.beta,
-          gamma: stableSample.gamma,
-          qx: quat.x,
-          qy: quat.y,
-          qz: quat.z,
-          qw: quat.w,
-          calibrate: true,
-          timestamp: Date.now()
-        };
-
-        if (socketRef.current && socketRef.current.connected) {
-          socketRef.current.emit('sensor-data', payload);
-        }
-
-        autoCalibratedRef.current = true;
-        setIsCalibrated(true);
-        debugLog('Pre-swing back-trace calibration triggered successfully.');
-        
-        if (typeof window !== 'undefined' && window.navigator && window.navigator.vibrate) {
-          window.navigator.vibrate([100, 50, 100]); // double pulse
-        }
-        return true;
-      }
-    }
-    return false;
-  };
-
-  const checkAutoCalibration = () => {
-    const history = sensorHistoryRef.current;
-    if (history.length < 15) return;
-
-    const maxAccel = Math.max(...history.map(h => h.accelMag));
-    const alphas = history.map(h => h.alpha);
-    const betas = history.map(h => h.beta);
-    const gammas = history.map(h => h.gamma);
-
-    const angleDelta = (arr) => {
-      let minVal = arr[0];
-      let maxVal = arr[0];
-      for (let i = 1; i < arr.length; i++) {
-        let val = arr[i];
-        if (Math.abs(val - arr[0]) > 180) {
-          if (val > arr[0]) val -= 360;
-          else val += 360;
-        }
-        if (val < minVal) minVal = val;
-        if (val > maxVal) maxVal = val;
-      }
-      return maxVal - minVal;
-    };
-
-    const alphaSpread = angleDelta(alphas);
-    const betaSpread = angleDelta(betas);
-    const gammaSpread = angleDelta(gammas);
-
-    const latestSample = history[history.length - 1];
-    // Filter out flat-on-table positions
-    const isFlatOnTable = Math.abs(latestSample.beta) < 15 && Math.abs(latestSample.gamma) < 15;
-
-    const IS_STABLE = maxAccel < 0.18 && alphaSpread < 1.8 && betaSpread < 1.8 && gammaSpread < 1.8;
-
-    if (IS_STABLE && !isFlatOnTable) {
-      autoCalibratedRef.current = true;
-      setIsCalibrated(true);
-      if (socketRef.current && socketRef.current.connected) {
-        socketRef.current.emit('calibrate');
-      }
-      debugLog('Auto-calibration triggered successfully based on stable resting orientation.');
-      if (typeof window !== 'undefined' && window.navigator && window.navigator.vibrate) {
-        window.navigator.vibrate(80);
-      }
-    }
-  };
 
   const startSensorListeners = () => {
     setSensorState('active');
@@ -811,28 +729,7 @@ function ControllerScreen({ initialRoomCode }) {
           gamma: Math.round(e.gamma)
         });
 
-        // Track stability history for auto-calibration
-        if (!autoCalibratedRef.current) {
-          const accel = sensorDataRef.current.acceleration || { x: 0, y: 0, z: 0 };
-          const accelMag = Math.sqrt(accel.x * accel.x + accel.y * accel.y + accel.z * accel.z);
-          sensorHistoryRef.current.push({
-            accelMag,
-            alpha: e.alpha,
-            beta: e.beta,
-            gamma: e.gamma,
-            timestamp: Date.now()
-          });
-          if (sensorHistoryRef.current.length > MAX_HISTORY_LEN) {
-            sensorHistoryRef.current.shift();
-          }
-
-          // If a swing is detected (high acceleration spike) before calibration, try pre-swing back-tracing
-          if (accelMag > 5.5) {
-            performPreSwingCalibration();
-          } else {
-            checkAutoCalibration();
-          }
-        }
+        // Auto-calibration removed – sensor history no longer tracked
 
         // Direct sensor streaming path with 8ms rate limiter (~120Hz limit)
         if (directSensorStreamingRef.current) {
@@ -913,33 +810,80 @@ function ControllerScreen({ initialRoomCode }) {
   };
 
   return (
-    <div id="controller-screen-root" className="w-full min-h-screen flex flex-col justify-between p-4 bg-cream text-ink select-none overflow-y-auto" style={{ boxSizing: 'border-box', backgroundColor: 'var(--cream)', color: 'var(--ink)' }}>
+    <div id="controller-screen-root" className="w-full min-h-screen flex flex-col justify-between p-4 select-none overflow-y-auto" style={{ boxSizing: 'border-box', backgroundColor: theme.bg, color: theme.textPrimary, transition: 'background-color 0.3s ease, color 0.3s ease', fontFamily: "'Space Grotesk', sans-serif" }}>
       {/* Header */}
-      <header className="flex justify-between items-center pb-4 mb-6" style={{ borderBottom: '3px solid var(--ink)' }}>
+      <header className="flex justify-between items-center pb-4 mb-6" style={{ borderBottom: theme.border }}>
         <div className="flex items-center gap-2">
-          <Smartphone className="w-6 h-6" style={{ color: 'var(--purple)' }} />
-          <h1 className="text-xl font-black uppercase tracking-tight" style={{ fontFamily: "'Baloo 2', sans-serif", color: 'var(--ink)' }}>
+          <Smartphone className="w-6 h-6" style={{ color: theme.accent }} />
+          <h1 className="text-xl font-black uppercase tracking-tight" style={{ fontFamily: "'Bungee', sans-serif", color: theme.textPrimary }}>
             BAT CONTROLLER
           </h1>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-3">
+          {/* Theme Toggle Button */}
+          <button 
+            onClick={toggleTheme}
+            style={{
+              background: 'transparent',
+              border: 'none',
+              color: theme.textPrimary,
+              cursor: 'pointer',
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              padding: '6px',
+              transition: 'transform 0.2s, color 0.2s',
+              outline: 'none',
+              boxShadow: 'none'
+            }}
+            onMouseEnter={(e) => { e.currentTarget.style.color = theme.accent; e.currentTarget.style.transform = 'scale(1.1)'; }}
+            onMouseLeave={(e) => { e.currentTarget.style.color = theme.textPrimary; e.currentTarget.style.transform = 'scale(1)'; }}
+            title={isDarkMode ? "Switch to Light Mode" : "Switch to Dark Mode"}
+          >
+            {isDarkMode ? (
+              /* Moon Icon */
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
+              </svg>
+            ) : (
+              /* Sun Icon */
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                <circle cx="12" cy="12" r="5" fill="currentColor" />
+                <line x1="12" y1="1" x2="12" y2="3" />
+                <line x1="12" y1="21" x2="12" y2="23" />
+                <line x1="4.22" y1="4.22" x2="5.64" y2="5.64" />
+                <line x1="18.36" y1="18.36" x2="19.78" y2="19.78" />
+                <line x1="1" y1="12" x2="3" y2="12" />
+                <line x1="21" y1="12" x2="23" y2="12" />
+                <line x1="4.22" y1="19.78" x2="5.64" y2="18.36" />
+                <line x1="18.36" y1="5.64" x2="19.78" y2="4.22" />
+              </svg>
+            )}
+          </button>
+
           <button
             onClick={handleReconnect}
-            className="pairing-btn-action uppercase flex items-center justify-center gap-1.5 text-xs text-white font-black px-3 py-1"
+            className="uppercase flex items-center justify-center gap-1.5 text-xs text-white font-black"
             style={{
-              backgroundColor: status === 'connected' ? 'var(--green)' : 'var(--coral)',
+              backgroundColor: status === 'connected' ? theme.green : theme.accent,
               color: '#ffffff',
-              textShadow: '1px 1px 0 var(--ink)',
-              padding: '6px 12px',
+              padding: '8px 16px',
               fontSize: '0.75rem',
               fontWeight: '900',
-              borderRadius: '8px',
-              border: '2px solid var(--ink)',
-              boxShadow: '2px 2px 0px var(--ink)',
+              borderRadius: '0px',
+              border: 'none',
+              boxShadow: theme.cardShadow,
               cursor: 'pointer',
               width: 'auto',
               minHeight: 0,
-              boxSizing: 'border-box'
+              boxSizing: 'border-box',
+              transition: 'all 0.2s'
+            }}
+            onMouseEnter={(e) => {
+              e.currentTarget.style.transform = 'translateY(-1px)';
+            }}
+            onMouseLeave={(e) => {
+              e.currentTarget.style.transform = 'none';
             }}
           >
             <RefreshCw className="w-3.5 h-3.5" /> Reconnect
@@ -950,11 +894,11 @@ function ControllerScreen({ initialRoomCode }) {
       {/* Main Area */}
       <div className="flex-1 flex flex-col justify-center gap-8 py-4">
         {status !== 'connected' ? (
-          <div className="p-6 flex flex-col gap-4 bg-white border-3 border-black shadow-[6px_6px_0px_rgba(45,36,64,1)]">
-            <h2 className="text-lg font-black text-center" style={{ fontFamily: "'Baloo 2', sans-serif", color: 'var(--ink)', margin: 0 }}>
+          <div className="p-6 flex flex-col gap-6" style={{ backgroundColor: theme.cardBg, border: theme.border, borderRadius: '0px', boxShadow: theme.cardShadow }}>
+            <h2 className="text-xl font-bold text-center uppercase tracking-wider" style={{ fontFamily: "'Bungee', sans-serif", color: theme.textPrimary, margin: 0 }}>
               PAIR WITH GAME
             </h2>
-            <div className="flex flex-col gap-3">
+            <div className="flex flex-col gap-4">
               <input
                 type="number"
                 pattern="[0-9]*"
@@ -965,104 +909,167 @@ function ControllerScreen({ initialRoomCode }) {
                 style={{
                   width: '100%',
                   boxSizing: 'border-box',
-                  backgroundColor: '#fff',
-                  border: '3px solid var(--ink)',
+                  backgroundColor: theme.inputBg,
+                  border: theme.border,
+                  borderRadius: '0px',
                   padding: '16px 12px',
                   textAlign: 'center',
-                  fontSize: '2.75rem',
+                  fontSize: '2.5rem',
                   fontWeight: '900',
-                  letterSpacing: '0.25em',
-                  color: 'var(--ink)',
-                  boxShadow: '0 4px 0 var(--ink)'
+                  letterSpacing: '0.2em',
+                  color: theme.textPrimary,
+                  boxShadow: 'none',
+                  outline: 'none',
+                  transition: 'all 0.2s'
                 }}
               />
               <button
                 onClick={() => connectToRoom(roomCode)}
                 disabled={roomCode.length !== 4 || status === 'connecting'}
-                className="pairing-btn-action w-full py-4 text-lg"
+                style={{
+                  width: '100%',
+                  padding: '16px',
+                  backgroundColor: (roomCode.length !== 4 || status === 'connecting') ? theme.inputBg : theme.accent,
+                  color: '#ffffff',
+                  border: 'none',
+                  borderRadius: '0px',
+                  fontWeight: '900',
+                  fontSize: '1.1rem',
+                  fontFamily: "'Space Grotesk', sans-serif",
+                  cursor: (roomCode.length !== 4 || status === 'connecting') ? 'not-allowed' : 'pointer',
+                  boxShadow: theme.cardShadow,
+                  transition: 'all 0.2s',
+                  textTransform: 'uppercase'
+                }}
+                onMouseEnter={(e) => {
+                  if (roomCode.length === 4 && status !== 'connecting') {
+                    e.currentTarget.style.transform = 'translateY(-1px)';
+                  }
+                }}
+                onMouseLeave={(e) => {
+                  e.currentTarget.style.transform = 'none';
+                }}
               >
                 CONNECT & JOIN GAME
               </button>
 
               <div style={{ display: 'flex', alignItems: 'center', margin: '0.25rem 0', gap: '0.5rem' }}>
-                <div style={{ flex: 1, height: '2px', backgroundColor: 'var(--ink)', opacity: 0.15 }}></div>
-                <span style={{ fontSize: '0.75rem', fontWeight: '900', color: '#64748b', fontFamily: 'monospace' }}>OR</span>
-                <div style={{ flex: 1, height: '2px', backgroundColor: 'var(--ink)', opacity: 0.15 }}></div>
+                <div style={{ flex: 1, height: '1px', backgroundColor: theme.textMuted, opacity: 0.15 }}></div>
+                <span style={{ fontSize: '0.75rem', fontWeight: '900', color: theme.textMuted, fontFamily: 'monospace' }}>OR</span>
+                <div style={{ flex: 1, height: '1px', backgroundColor: theme.textMuted, opacity: 0.15 }}></div>
               </div>
 
               <button
                 onClick={() => setIsScanning(true)}
-                className="pairing-btn-action w-full py-4 text-lg flex items-center justify-center gap-2"
                 style={{
-                  backgroundColor: 'var(--purple)',
+                  width: '100%',
+                  padding: '16px',
+                  backgroundColor: '#8b5cf6',
                   color: '#ffffff',
-                  textShadow: '1px 1px 0 var(--ink)'
+                  border: 'none',
+                  borderRadius: '0px',
+                  fontWeight: '900',
+                  fontSize: '1.1rem',
+                  fontFamily: "'Space Grotesk', sans-serif",
+                  cursor: 'pointer',
+                  boxShadow: theme.cardShadow,
+                  transition: 'all 0.2s',
+                  textTransform: 'uppercase',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: '8px'
+                }}
+                onMouseEnter={(e) => {
+                  e.currentTarget.style.transform = 'translateY(-1px)';
+                }}
+                onMouseLeave={(e) => {
+                  e.currentTarget.style.transform = 'none';
                 }}
               >
                 <Camera className="w-5 h-5" /> SCAN SCREEN QR
               </button>
             </div>
             {errorMsg && (
-              <div className="flex gap-2 text-white border-3 border-black p-3 text-sm items-start" style={{ backgroundColor: 'var(--coral)', boxShadow: '0 4px 0 var(--ink)' }}>
+              <div className="flex gap-2 text-red p-3 text-sm items-start" style={{ backgroundColor: 'rgba(239, 68, 68, 0.1)', border: '1px solid rgba(239, 68, 68, 0.2)', borderRadius: '0px', color: '#ef4444' }}>
                 <ShieldAlert className="w-5 h-5 flex-shrink-0" />
                 <span className="font-bold">{errorMsg}</span>
               </div>
             )}
           </div>
         ) : sensorState === 'prompt' ? (
-          <div className="text-center p-8 bg-white border-3 border-black flex flex-col items-center gap-6 shadow-[6px_6px_0px_rgba(45,36,64,1)]">
-            <Compass className="w-16 h-16" style={{ color: 'var(--purple)' }} />
+          <div className="text-center p-8 flex flex-col items-center gap-6" style={{ backgroundColor: theme.cardBg, border: theme.border, borderRadius: '0px', boxShadow: theme.cardShadow }}>
+            <Compass className="w-16 h-16" style={{ color: theme.accent }} />
             <div>
-              <h2 className="text-xl font-black" style={{ fontFamily: "'Baloo 2', sans-serif", color: 'var(--ink)' }}>
+              <h2 className="text-xl font-bold uppercase tracking-wider" style={{ fontFamily: "'Bungee', sans-serif", color: theme.textPrimary, margin: 0 }}>
                 CALIBRATION & SENSORS
               </h2>
-              <p className="text-sm font-semibold mt-2" style={{ color: '#475569' }}>
+              <p className="text-sm font-semibold mt-2" style={{ color: theme.textSecondary, lineHeight: '1.4' }}>
                 This game uses your phone's gyroscope and accelerometer to swing the cricket bat. Please allow sensor access.
               </p>
             </div>
-            <button onClick={requestSensors} className="pairing-btn-action w-full py-4 text-lg" style={{ backgroundColor: 'var(--green)', color: '#fff', textShadow: '1px 1px 0 var(--ink)' }}>
+            <button
+              onClick={requestSensors}
+              style={{
+                width: '100%',
+                padding: '16px',
+                backgroundColor: theme.green,
+                color: '#ffffff',
+                border: 'none',
+                borderRadius: '0px',
+                fontWeight: '900',
+                fontSize: '1.1rem',
+                fontFamily: "'Space Grotesk', sans-serif",
+                cursor: 'pointer',
+                boxShadow: theme.cardShadow,
+                transition: 'all 0.2s',
+                textTransform: 'uppercase'
+              }}
+              onMouseEnter={(e) => {
+                e.currentTarget.style.transform = 'translateY(-1px)';
+              }}
+              onMouseLeave={(e) => {
+                e.currentTarget.style.transform = 'none';
+              }}
+            >
               ALLOW SENSORS & PLAY
             </button>
           </div>
         ) : sensorState === 'unsupported' ? (
-          <div className="text-center p-8 bg-white border-3 border-black flex flex-col items-center gap-4 border-rose-500 shadow-[6px_6px_0px_rgba(45,36,64,1)]">
-            <ShieldAlert className="w-16 h-16" style={{ color: 'var(--coral)' }} />
-            <h2 className="text-xl font-black" style={{ fontFamily: "'Baloo 2', sans-serif", color: 'var(--coral)' }}>
+          <div className="text-center p-8 flex flex-col items-center gap-4" style={{ backgroundColor: theme.cardBg, border: `1px solid ${theme.accent}`, borderRadius: '0px', boxShadow: theme.cardShadow }}>
+            <ShieldAlert className="w-16 h-16" style={{ color: theme.accent }} />
+            <h2 className="text-xl font-bold uppercase tracking-wider" style={{ fontFamily: "'Bungee', sans-serif", color: theme.accent, margin: 0 }}>
               SENSORS BLOCKED
             </h2>
-            <p className="text-sm font-semibold" style={{ color: '#475569' }}>
+            <p className="text-sm font-semibold" style={{ color: theme.textSecondary }}>
               Your device or browser doesn't support orientation sensors, or permissions were denied. Ensure you are on HTTPS.
             </p>
             {errorMsg && <p className="text-xs text-rose-500 font-mono font-bold">{errorMsg}</p>}
           </div>
         ) : (
           <div className="flex flex-col gap-6 items-center justify-center w-full max-w-md mx-auto" style={{ boxSizing: 'border-box' }}>
-
-
-
             {/* Auto Mode Toggle Button */}
             <button
               onClick={() => setIsAutoMode(prev => !prev)}
               className="w-full py-4 text-base font-black uppercase transition-all duration-100 flex items-center justify-center gap-2"
               style={{
-                backgroundColor: isAutoMode ? 'var(--green)' : '#ffffff',
-                color: isAutoMode ? '#ffffff' : 'var(--ink)',
-                border: '3px solid var(--ink)',
-                borderRadius: '16px',
-                boxShadow: '0 6px 0 var(--ink)',
+                backgroundColor: isAutoMode ? theme.green : theme.cardBg,
+                color: isAutoMode ? '#ffffff' : theme.textPrimary,
+                border: theme.border,
+                borderRadius: '0px',
+                boxShadow: theme.cardShadow,
                 cursor: 'pointer',
-                fontFamily: "'Space Grotesk', sans-serif"
+                fontFamily: "'Space Grotesk', sans-serif",
+                transition: 'all 0.2s'
               }}
               onMouseEnter={(e) => {
-                e.currentTarget.style.transform = 'translateY(-2px)';
-                e.currentTarget.style.boxShadow = '0 8px 0 var(--ink)';
+                e.currentTarget.style.transform = 'translateY(-1px)';
               }}
               onMouseLeave={(e) => {
                 e.currentTarget.style.transform = 'none';
-                e.currentTarget.style.boxShadow = '0 6px 0 var(--ink)';
               }}
             >
-              <span className="w-2.5 h-2.5 rounded-full animate-ping" style={{ backgroundColor: isAutoMode ? '#ffffff' : 'var(--green)', display: 'inline-block' }}></span>
+              <span className="w-2.5 h-2.5 rounded-full animate-ping" style={{ backgroundColor: isAutoMode ? '#ffffff' : theme.green, display: 'inline-block' }}></span>
               {isAutoMode ? 'Auto Bowl: ON' : 'Auto Bowl: OFF'}
             </button>
 
@@ -1075,20 +1082,36 @@ function ControllerScreen({ initialRoomCode }) {
                 }
               }}
               disabled={isAutoMode}
-              className="pitch-ball-giant-btn"
               style={{
-                backgroundColor: isAutoMode ? '#cbd5e1' : 'var(--coral)',
-                color: isAutoMode ? '#64748b' : '#fff',
+                display: 'flex',
+                flexDirection: 'column',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: '16px',
+                width: '100%',
+                height: '200px',
+                backgroundColor: isAutoMode ? theme.inputBg : theme.accent,
+                color: isAutoMode ? theme.textSecondary : '#ffffff',
+                border: 'none',
+                borderRadius: '0px',
+                boxShadow: theme.cardShadow,
                 cursor: isAutoMode ? 'not-allowed' : 'pointer',
-                opacity: isAutoMode ? 0.85 : 1,
-                boxShadow: isAutoMode ? '0 4px 0 var(--ink)' : '0 8px 0 var(--ink)',
-                transform: isAutoMode ? 'none' : undefined,
-                textShadow: isAutoMode ? 'none' : '1.5px 1.5px 0px var(--ink)',
+                opacity: isAutoMode ? 0.7 : 1,
+                fontFamily: "'Space Grotesk', sans-serif",
+                transition: 'all 0.2s',
                 pointerEvents: isAutoMode ? 'none' : 'auto'
+              }}
+              onMouseEnter={(e) => {
+                if (!isAutoMode) {
+                  e.currentTarget.style.transform = 'translateY(-1px)';
+                }
+              }}
+              onMouseLeave={(e) => {
+                e.currentTarget.style.transform = 'none';
               }}
             >
               <Play className="w-10 h-10 fill-current" />
-              <span className="font-black text-2xl uppercase tracking-widest" style={{ fontFamily: "'Baloo 2', sans-serif" }}>
+              <span className="font-bold text-2xl uppercase tracking-widest" style={{ fontFamily: "'Bungee', sans-serif" }}>
                 {isAutoMode 
                   ? (autoCountdown !== null ? `BOWLER ${autoCountdown}...` : 'AUTO BOWLING') 
                   : 'PITCH BALL'}
@@ -1096,8 +1119,8 @@ function ControllerScreen({ initialRoomCode }) {
             </button>
 
             {/* Adjust View Panel */}
-            <div className="flex w-full items-center justify-between bg-white p-3 border-3 border-black shadow-[4px_4px_0px_rgba(45,36,64,1)]">
-              <span className="text-[10px] font-black text-slate-500 uppercase tracking-widest pl-1 font-mono">ADJUST VIEW</span>
+            <div className="flex w-full items-center justify-between p-3" style={{ backgroundColor: theme.cardBg, border: theme.border, borderRadius: '0px', boxShadow: theme.cardShadow }}>
+              <span className="text-[11px] font-bold uppercase tracking-wider pl-1 font-mono" style={{ color: theme.textSecondary }}>ADJUST VIEW</span>
               <div className="flex gap-2">
                 <button
                   onClick={() => {
@@ -1105,10 +1128,21 @@ function ControllerScreen({ initialRoomCode }) {
                       socketRef.current.emit('adjust-view', 'left');
                     }
                   }}
-                  className="bg-white hover:bg-slate-100 border-3 border-black cursor-pointer shadow-[2px_2px_0px_var(--ink)] active:translate-y-0.5 active:shadow-[1px_1px_0px_var(--ink)] transition flex items-center justify-center"
-                  style={{ width: '40px', height: '40px' }}
+                  className="cursor-pointer transition flex items-center justify-center"
+                  style={{ 
+                    width: '40px', 
+                    height: '40px',
+                    backgroundColor: theme.inputBg,
+                    border: 'none',
+                    borderRadius: '0px',
+                    color: theme.textPrimary,
+                    boxShadow: theme.cardShadow,
+                    transition: 'all 0.2s'
+                  }}
+                  onMouseEnter={(e) => { e.currentTarget.style.transform = 'translateY(-1px)'; }}
+                  onMouseLeave={(e) => { e.currentTarget.style.transform = 'none'; }}
                 >
-                  <ChevronLeft className="w-6 h-6 text-black" />
+                  <ChevronLeft className="w-6 h-6" style={{ color: theme.textPrimary }} />
                 </button>
                 <button
                   onClick={() => {
@@ -1116,8 +1150,18 @@ function ControllerScreen({ initialRoomCode }) {
                       socketRef.current.emit('adjust-view', 'reset');
                     }
                   }}
-                  className="px-3 bg-white hover:bg-slate-100 border-3 border-black cursor-pointer shadow-[2px_2px_0px_var(--ink)] active:translate-y-0.5 active:shadow-[1px_1px_0px_var(--ink)] transition text-[10px] font-black font-mono flex items-center justify-center"
-                  style={{ height: '40px' }}
+                  className="px-4 cursor-pointer transition text-[11px] font-bold font-mono flex items-center justify-center"
+                  style={{ 
+                    height: '40px',
+                    backgroundColor: theme.inputBg,
+                    border: 'none',
+                    borderRadius: '0px',
+                    color: theme.textPrimary,
+                    boxShadow: theme.cardShadow,
+                    transition: 'all 0.2s'
+                  }}
+                  onMouseEnter={(e) => { e.currentTarget.style.transform = 'translateY(-1px)'; }}
+                  onMouseLeave={(e) => { e.currentTarget.style.transform = 'none'; }}
                 >
                   RESET
                 </button>
@@ -1127,10 +1171,21 @@ function ControllerScreen({ initialRoomCode }) {
                       socketRef.current.emit('adjust-view', 'right');
                     }
                   }}
-                  className="bg-white hover:bg-slate-100 border-3 border-black cursor-pointer shadow-[2px_2px_0px_var(--ink)] active:translate-y-0.5 active:shadow-[1px_1px_0px_var(--ink)] transition flex items-center justify-center"
-                  style={{ width: '40px', height: '40px' }}
+                  className="cursor-pointer transition flex items-center justify-center"
+                  style={{ 
+                    width: '40px', 
+                    height: '40px',
+                    backgroundColor: theme.inputBg,
+                    border: 'none',
+                    borderRadius: '0px',
+                    color: theme.textPrimary,
+                    boxShadow: theme.cardShadow,
+                    transition: 'all 0.2s'
+                  }}
+                  onMouseEnter={(e) => { e.currentTarget.style.transform = 'translateY(-1px)'; }}
+                  onMouseLeave={(e) => { e.currentTarget.style.transform = 'none'; }}
                 >
-                  <ChevronRight className="w-6 h-6 text-black" />
+                  <ChevronRight className="w-6 h-6" style={{ color: theme.textPrimary }} />
                 </button>
               </div>
             </div>
@@ -1139,42 +1194,39 @@ function ControllerScreen({ initialRoomCode }) {
             <div className="w-full">
               <button
                 onClick={handleCalibrate}
-                className="pairing-btn-action uppercase flex items-center justify-center gap-1.5"
+                className="uppercase flex items-center justify-center gap-1.5"
                 style={{
-                  backgroundColor: isCalibrated ? 'var(--green)' : 'var(--purple)',
+                  backgroundColor: isCalibrated ? theme.green : '#8b5cf6',
                   color: '#ffffff',
-                  textShadow: '1px 1px 0 var(--ink)',
                   width: '100%',
                   padding: '14px 12px',
-                  fontSize: '0.95rem',
-                  transition: 'background-color 0.3s ease'
+                  fontSize: '1rem',
+                  fontWeight: '900',
+                  fontFamily: "'Space Grotesk', sans-serif",
+                  border: 'none',
+                  borderRadius: '0px',
+                  boxShadow: theme.cardShadow,
+                  transition: 'all 0.2s',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: '10px',
+                  cursor: 'pointer'
                 }}
+                onMouseEnter={(e) => { e.currentTarget.style.transform = 'translateY(-1px)'; }}
+                onMouseLeave={(e) => { e.currentTarget.style.transform = 'none'; }}
               >
-                <RefreshCw className={`w-5 h-5 ${isCalibrated ? '' : 'animate-spin-slow'}`} /> {isCalibrated ? '✓ BAT CALIBRATED' : 'CALIBRATE BAT'}
+                <RefreshCw className={`w-5 h-5 ${isCalibrated ? '' : 'animate-spin-slow'}`} /> {isCalibrated ? 'CALIBRATED' : 'CALIBRATE'}
               </button>
             </div>
 
-            {/* Sensor Data HUD (Moved under Calibrate / Reconnect) */}
-            <div className="grid grid-cols-3 gap-3 w-full font-mono text-center text-xs text-slate-700">
-              <div className="bg-white p-2 border-3 border-black shadow-[3px_3px_0px_rgba(45,36,64,1)]">
-                <div className="text-slate-500 font-bold">Roll (γ)</div>
-                <div className="text-sm font-black" style={{ color: 'var(--purple)' }}>{orientationData.gamma}°</div>
-              </div>
-              <div className="bg-white p-2 border-3 border-black shadow-[3px_3px_0px_rgba(45,36,64,1)]">
-                <div className="text-slate-500 font-bold">Pitch (β)</div>
-                <div className="text-sm font-black" style={{ color: 'var(--purple)' }}>{orientationData.beta}°</div>
-              </div>
-              <div className="bg-white p-2 border-3 border-black shadow-[3px_3px_0px_rgba(45,36,64,1)]">
-                <div className="text-slate-500 font-bold">Yaw (α)</div>
-                <div className="text-sm font-black" style={{ color: 'var(--purple)' }}>{orientationData.alpha}°</div>
-              </div>
-            </div>
+
           </div>
         )}
       </div>
 
       {/* Footer Instructions */}
-      <div className="text-center text-slate-500 text-xs mt-4">
+      <div className="text-center text-xs mt-4" style={{ color: theme.textMuted }}>
         {status === 'connected' ? (
           <p>Hold your phone like a cricket bat handle and point it towards the screen, then click Calibrate.</p>
         ) : (
@@ -1189,7 +1241,8 @@ function ControllerScreen({ initialRoomCode }) {
           left: 0,
           width: '100vw',
           height: '100vh',
-          backgroundColor: 'rgba(0,0,0,0.85)',
+          backgroundColor: isDarkMode ? 'rgba(2, 6, 23, 0.85)' : 'rgba(247, 245, 240, 0.85)',
+          backdropFilter: 'blur(12px)',
           zIndex: 10000,
           display: 'flex',
           flexDirection: 'column',
@@ -1201,39 +1254,121 @@ function ControllerScreen({ initialRoomCode }) {
           <div style={{
             width: '100%',
             maxWidth: '450px',
-            backgroundColor: '#ffffff',
-            borderRadius: '16px',
-            border: '3px solid var(--ink)',
+            backgroundColor: theme.cardBg,
+            borderRadius: '0px',
+            border: theme.border,
             padding: '20px',
             display: 'flex',
             flexDirection: 'column',
             gap: '16px',
-            boxShadow: '6px 6px 0 var(--ink)',
-            color: 'var(--ink)'
+            boxShadow: theme.cardShadow,
+            color: theme.textPrimary
           }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <h3 style={{ margin: 0, fontFamily: "'Baloo 2', sans-serif", fontWeight: '900' }}>SCAN GAME QR CODE</h3>
+              <h3 style={{ margin: 0, fontFamily: "'Bungee', sans-serif", fontWeight: '900', color: theme.textPrimary }}>SCAN GAME QR CODE</h3>
               <button 
                 onClick={stopScanning}
                 style={{
-                  backgroundColor: 'var(--coral)',
+                  backgroundColor: theme.accent,
                   color: '#ffffff',
-                  border: '2px solid var(--ink)',
-                  borderRadius: '8px',
-                  padding: '6px 12px',
+                  border: 'none',
+                  borderRadius: '0px',
+                  padding: '8px 16px',
                   fontWeight: 'bold',
-                  cursor: 'pointer'
+                  cursor: 'pointer',
+                  boxShadow: theme.cardShadow,
+                  transition: 'all 0.2s'
                 }}
               >
                 Close
               </button>
             </div>
-            <div id="qr-reader" style={{ width: '100%', overflow: 'hidden', borderRadius: '8px', border: '2px solid var(--ink)' }}></div>
+            <div id="qr-reader" style={{ width: '100%', overflow: 'hidden', borderRadius: '0px', border: theme.border }}></div>
           </div>
         </div>
       )}
+      {/* Game Over Mini Scorecard Overlay */}
+      {gameOverData && (
+        <div style={{
+          position: 'fixed', top: 0, left: 0, right: 0, bottom: 0,
+          backgroundColor: isDarkMode ? 'rgba(2,6,23,0.92)' : 'rgba(240,245,255,0.94)',
+          backdropFilter: 'blur(12px)',
+          zIndex: 20000,
+          display: 'flex', flexDirection: 'column',
+          alignItems: 'center', justifyContent: 'center',
+          padding: '32px 24px', boxSizing: 'border-box',
+          gap: '28px',
+        }}>
+          {/* Score */}
+          <div style={{ textAlign: 'center' }}>
+            <div style={{
+              fontFamily: "'Bungee', sans-serif",
+              fontSize: '7rem', lineHeight: 1,
+              color: isDarkMode ? '#f1f5f9' : 'var(--ink)',
+            }}>
+              {gameOverData.score}
+              <span style={{ fontSize: '2.2rem', color: '#94a3b8', marginLeft: '10px', fontFamily: "'Space Grotesk', sans-serif" }}>
+                ({gameOverData.balls})
+              </span>
+            </div>
+            <div style={{ fontFamily: "'Bungee', sans-serif", fontSize: '1rem', color: '#64748b', letterSpacing: '0.08em', marginTop: '6px' }}>
+              CAN YOUR FRIENDS BEAT IT?
+            </div>
+          </div>
+
+          {/* Challenge a Friend */}
+          <button
+            onClick={async () => {
+              const shareText = `I scored ${gameOverData.score} in Swing Sports (${gameOverData.balls} balls)\nCan you beat me?\n🏏 https://swingsports.online`;
+              if (navigator.share) {
+                try { await navigator.share({ title: 'Cricket – Swing Sports', text: shareText, url: 'https://swingsports.online' }); }
+                catch(e) { navigator.clipboard?.writeText(shareText); }
+              } else {
+                navigator.clipboard?.writeText(shareText);
+              }
+            }}
+            style={{
+              width: '100%', maxWidth: '340px',
+              backgroundColor: 'var(--sky)', color: 'var(--ink)',
+              border: 'none', padding: '20px 24px',
+              fontFamily: "'Bungee', sans-serif", fontSize: '1.3rem',
+              letterSpacing: '0.04em', cursor: 'pointer',
+              transition: 'transform 0.1s',
+            }}
+            onTouchStart={e => e.currentTarget.style.transform='scale(0.97)'}
+            onTouchEnd={e => e.currentTarget.style.transform='scale(1)'}
+          >
+            CHALLENGE A FRIEND 🏏
+          </button>
+
+          {/* Play Again */}
+          <button
+            onClick={() => {
+              if (socketRef.current && socketRef.current.connected) {
+                socketRef.current.emit('mobile-play-again');
+              }
+              setGameOverData(null);
+            }}
+            style={{
+              width: '100%', maxWidth: '340px',
+              backgroundColor: 'var(--green)', color: '#ffffff',
+              border: 'none', padding: '20px 24px',
+              fontFamily: "'Bungee', sans-serif", fontSize: '1.3rem',
+              letterSpacing: '0.04em', cursor: 'pointer',
+              transition: 'transform 0.1s',
+            }}
+            onTouchStart={e => e.currentTarget.style.transform='scale(0.97)'}
+            onTouchEnd={e => e.currentTarget.style.transform='scale(1)'}
+          >
+            PLAY AGAIN
+          </button>
+        </div>
+      )}
+
     </div>
   );
 }
 
 export default ControllerScreen;
+
+

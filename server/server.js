@@ -439,6 +439,30 @@ io.on('connection', (socket) => {
     }
   });
 
+  // Relay game-over event from Desktop to Mobile
+  socket.on('game-over', (data) => {
+    const roomsJoined = Array.from(socket.rooms);
+    const roomCode = roomsJoined.find(r => r !== socket.id && rooms[r]);
+    if (roomCode) {
+      const room = rooms[roomCode];
+      if (room && room.players.playerA.mobileSocketId) {
+        io.to(room.players.playerA.mobileSocketId).emit('game-over', data);
+      }
+    }
+  });
+
+  // Relay mobile-play-again from Mobile to Desktop
+  socket.on('mobile-play-again', () => {
+    const roomsJoined = Array.from(socket.rooms);
+    const roomCode = roomsJoined.find(r => r !== socket.id && rooms[r]);
+    if (roomCode) {
+      const room = rooms[roomCode];
+      if (room && room.players.playerA.socketId) {
+        io.to(room.players.playerA.socketId).emit('mobile-play-again');
+      }
+    }
+  });
+
   // Relay exit-to-menu event from Desktop to Mobile (to auto disable autobowling)
   socket.on('exit-to-menu', () => {
     const roomsJoined = Array.from(socket.rooms);

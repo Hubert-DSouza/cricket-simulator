@@ -732,7 +732,7 @@ function MainMenu({ onStartGame, onBackToConnect, controllerConnected, playerNam
             <hr className="profile-divider" style={{ borderColor: 'var(--ink)', opacity: 0.2, width: '100%', margin: 0 }} />
 
             <div style={{ width: '100%', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '0.5rem' }}>
-              <span className="text-[10px] font-mono font-bold text-slate-400 uppercase tracking-wider block">SURVIVAL HIGHSCORE</span>
+              <span className="text-[10px] font-mono font-bold text-slate-400 uppercase tracking-wider block">YOUR HIGHSCORE</span>
               <div style={{ width: '100%', display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem', border: '3px solid var(--ink)', borderRadius: '12px', padding: '0.75rem', boxSizing: 'border-box', backgroundColor: '#ffffff', boxShadow: '0 4px 0 var(--ink)' }}>
                 <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
                   <span style={{ fontFamily: "'Nunito', sans-serif", fontWeight: '800', fontSize: '0.75rem', color: 'var(--ink)', textTransform: 'uppercase' }}>RUNS</span>
