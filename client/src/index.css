@@ -1050,7 +1050,7 @@ body {
 
 /* ============ ARC/ADE / SWING SPORTS HUB DESIGN LANGUAGE ============ */
 :root {
-  --cream: #EAEAEA; 
+  --cream: #F5F3EC; 
   --ink: #2d2440;
   --purple: #7c5cf0; 
   --coral: #ff5a5f; 
@@ -2387,6 +2387,15 @@ h1, h2, h3 {
   opacity: 0.6;
   cursor: not-allowed;
 }
+
+/* Blue 3D button variant with matching sky-blue glow */
+.play-btn-3d-blue {
+  box-shadow: 0 5px 0 rgba(0, 0, 0, 0.15), 0 8px 16px rgba(0, 0, 0, 0.25), 0 0 12px rgba(61, 183, 255, 0.6) !important;
+}
+.play-btn-3d-blue:hover:not(:disabled) {
+  box-shadow: 0 9px 0 rgba(0, 0, 0, 0.15), 0 12px 24px rgba(0, 0, 0, 0.35), 0 0 20px rgba(61, 183, 255, 0.8) !important;
+}
+
 
 /* Glowing LED status dots */
 .led-glow-green {

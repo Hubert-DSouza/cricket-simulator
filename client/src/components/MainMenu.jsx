@@ -81,7 +81,9 @@ function MainMenu({ onStartGame, onBackToConnect, controllerConnected, playerNam
     if (isSelected) {
       if (mode === 'practice') {
         return {
-          backgroundColor: '#f0f9ff',
+          backgroundColor: 'rgba(224, 242, 254, 0.85)',
+          backdropFilter: 'blur(10px)',
+          WebkitBackdropFilter: 'blur(10px)',
           borderColor: 'var(--ink)',
           boxShadow: '0 8px 0 var(--sky)',
           borderWidth: '3px',
@@ -90,7 +92,9 @@ function MainMenu({ onStartGame, onBackToConnect, controllerConnected, playerNam
         };
       } else if (mode === 'survival') {
         return {
-          backgroundColor: '#fffbeb',
+          backgroundColor: 'rgba(254, 243, 199, 0.85)',
+          backdropFilter: 'blur(10px)',
+          WebkitBackdropFilter: 'blur(10px)',
           borderColor: 'var(--ink)',
           boxShadow: '0 8px 0 var(--sun)',
           borderWidth: '3px',
@@ -104,7 +108,9 @@ function MainMenu({ onStartGame, onBackToConnect, controllerConnected, playerNam
       boxShadow: '0 8px 0 var(--ink)',
       borderWidth: '3px',
       borderRadius: '16px',
-      backgroundColor: '#ffffff',
+      backgroundColor: 'rgba(255, 255, 255, 0.45)',
+      backdropFilter: 'blur(5px)',
+      WebkitBackdropFilter: 'blur(5px)',
       overflow: 'visible'
     };
   };
@@ -411,7 +417,7 @@ function MainMenu({ onStartGame, onBackToConnect, controllerConnected, playerNam
     scene.add(roof);
 
     // 8. Banners
-    const slogans = ['★ GO SIX! ★', '★ BOUNDARY! ★', '★ POWERPLAY ★', '★ CRICKET SIM ★', '★ CHASE MODE ★', '★ SURVIVAL ★'];
+    const slogans = ['★ GO SIX! ★', '★ BOUNDARY! ★', '★ POWERPLAY ★', '★ CRICKET SIM ★', '★ MULTIPLAYER ★', '★ SURVIVAL ★'];
     const bannersGroup = new THREE.Group();
     for (let i = 0; i < slogans.length; i++) {
       const bAngle = (i / slogans.length) * Math.PI * 2;
@@ -712,7 +718,7 @@ function MainMenu({ onStartGame, onBackToConnect, controllerConnected, playerNam
         
         {/* LEFT COLUMN: Profile Sidebar */}
         <div className="menu-sidebar" style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-          <div className="profile-card" style={{ border: '3px solid var(--ink)', boxShadow: '0 8px 0 var(--ink)', borderRadius: '16px', backgroundColor: '#ffffff', boxSizing: 'border-box', padding: '1.15rem', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '1rem' }}>
+          <div className="profile-card" style={{ border: '3px solid var(--ink)', boxShadow: '0 8px 0 var(--ink)', borderRadius: '16px', backgroundColor: 'rgba(245, 243, 236, 0.85)', backdropFilter: 'blur(10px)', WebkitBackdropFilter: 'blur(10px)', boxSizing: 'border-box', padding: '1.15rem', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '1rem' }}>
             <div className="profile-avatar" style={{ border: '3px solid var(--ink)', boxShadow: '0 4px 0 var(--ink)', backgroundColor: 'var(--sky)', margin: 0 }}>
               {playerName ? playerName.charAt(0).toUpperCase() : 'G'}
             </div>
@@ -733,7 +739,7 @@ function MainMenu({ onStartGame, onBackToConnect, controllerConnected, playerNam
 
             <div style={{ width: '100%', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '0.5rem' }}>
               <span className="text-[10px] font-mono font-bold text-slate-400 uppercase tracking-wider block">YOUR HIGHSCORE</span>
-              <div style={{ width: '100%', display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem', border: '3px solid var(--ink)', borderRadius: '12px', padding: '0.75rem', boxSizing: 'border-box', backgroundColor: '#ffffff', boxShadow: '0 4px 0 var(--ink)' }}>
+              <div style={{ width: '100%', display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem', border: '3px solid var(--ink)', borderRadius: '12px', padding: '0.75rem', boxSizing: 'border-box', backgroundColor: 'rgba(245, 243, 236, 0.55)', boxShadow: '0 4px 0 var(--ink)' }}>
                 <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
                   <span style={{ fontFamily: "'Nunito', sans-serif", fontWeight: '800', fontSize: '0.75rem', color: 'var(--ink)', textTransform: 'uppercase' }}>RUNS</span>
                   <span style={{ fontFamily: "'Nunito', sans-serif", fontWeight: '900', fontSize: '1.25rem', color: 'var(--coral)' }}>{localStorage.getItem('cricket_best_survival_runs') || '0'}</span>
@@ -784,7 +790,7 @@ function MainMenu({ onStartGame, onBackToConnect, controllerConnected, playerNam
 
         {/* RIGHT COLUMN: Mode Selector */}
         <div className="menu-main-area">
-          <div style={{ border: '3px solid var(--ink)', boxShadow: '0 8px 0 var(--ink)', borderRadius: '16px', backgroundColor: '#ffffff', padding: '1.25rem', display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+          <div style={{ border: '3px solid var(--ink)', boxShadow: '0 8px 0 var(--ink)', borderRadius: '16px', backgroundColor: 'rgba(245, 243, 236, 0.85)', backdropFilter: 'blur(10px)', WebkitBackdropFilter: 'blur(10px)', padding: '1.25rem', display: 'flex', flexDirection: 'column', gap: '1rem' }}>
 
             {/* Header row: SELECT MODE left, buttons right */}
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.75rem' }}>
@@ -1079,7 +1085,9 @@ function MainMenu({ onStartGame, onBackToConnect, controllerConnected, playerNam
         >
           <div
             style={{
-              backgroundColor: '#ffffff',
+              backgroundColor: 'rgba(245, 243, 236, 0.92)',
+              backdropFilter: 'blur(15px)',
+              WebkitBackdropFilter: 'blur(15px)',
               border: '4px solid var(--ink)',
               borderRadius: '24px',
               padding: '2.5rem 2rem 2rem 2rem',
@@ -1197,7 +1205,9 @@ function MainMenu({ onStartGame, onBackToConnect, controllerConnected, playerNam
         >
           <div
             style={{
-              backgroundColor: '#ffffff',
+              backgroundColor: 'rgba(245, 243, 236, 0.92)',
+              backdropFilter: 'blur(15px)',
+              WebkitBackdropFilter: 'blur(15px)',
               border: '4px solid var(--ink)',
               borderRadius: '24px',
               padding: '2.5rem 2rem 2rem 2rem',
@@ -1271,7 +1281,7 @@ function MainMenu({ onStartGame, onBackToConnect, controllerConnected, playerNam
                           const localPlayerId = localStorage.getItem('cricket_leaderboard_player_id');
                           const isLocalPlayer = localPlayerId && row.player_id === localPlayerId;
                           return (
-                            <tr key={row.player_id} style={{ borderBottom: 'none', backgroundColor: isLocalPlayer ? '#e0f2fe' : (index === 0 ? '#fffbeb' : (index % 2 === 1 ? 'rgba(45, 36, 64, 0.04)' : '#ffffff')), fontWeight: 'bold', color: 'var(--ink)' }}>
+                            <tr key={row.player_id} style={{ borderBottom: 'none', backgroundColor: isLocalPlayer ? 'rgba(224, 242, 254, 0.8)' : (index === 0 ? 'rgba(255, 251, 235, 0.8)' : (index % 2 === 1 ? 'rgba(45, 36, 64, 0.04)' : 'rgba(255, 255, 255, 0.45)')), fontWeight: 'bold', color: 'var(--ink)' }}>
                               <td style={{ padding: '8px 12px', color: 'var(--ink)' }}>
                                 {row.rank}
                               </td>
@@ -1298,7 +1308,7 @@ function MainMenu({ onStartGame, onBackToConnect, controllerConnected, playerNam
                                 •••
                               </td>
                             </tr>
-                            <tr style={{ backgroundColor: '#e0f2fe', fontWeight: 'bold', color: 'var(--ink)' }}>
+                            <tr style={{ backgroundColor: 'rgba(224, 242, 254, 0.8)', fontWeight: 'bold', color: 'var(--ink)' }}>
                               <td style={{ padding: '8px 12px', color: 'var(--ink)' }}>
                                 {userRank.rank}
                               </td>
@@ -1326,7 +1336,7 @@ function MainMenu({ onStartGame, onBackToConnect, controllerConnected, playerNam
                                 •••
                               </td>
                             </tr>
-                            <tr style={{ backgroundColor: '#f1f5f9', fontWeight: 'bold', color: '#64748b' }}>
+                            <tr style={{ backgroundColor: 'rgba(241, 245, 249, 0.5)', fontWeight: 'bold', color: '#64748b' }}>
                               <td colSpan="5" style={{ padding: '8px 12px', textAlign: 'center' }}>
                                 YOUR RANK: NOT RANKED
                               </td>

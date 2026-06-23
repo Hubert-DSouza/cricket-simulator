@@ -1,0 +1,3935 @@
+import * as THREE from 'three';
+import { soundManager } from '../utils/soundEffects';
+import { debugLog } from '../utils/logger';
+
+export class CricketGame {
+  constructor(container, onGameEvent, gameMode = 'practice') {
+    this.container = container;
+    this.onGameEvent = onGameEvent;
+    this.gameMode = gameMode;
+
+    this.width = container.clientWidth || window.innerWidth;
+    this.height = container.clientHeight || window.innerHeight;
+
+    // Game state
+    this.score = 0;
+    this.balls = 0;
+    this.runsLog = [];
+    this.gameStatus = 'ready';
+    this.controlMode = 'phone';
+    
+    // Physics parameters
+    this.ball = null;
+    this.ballVelocity = new THREE.Vector3();
+    this.ballInFlight = false;
+    this.ballState = 'none';
+    this.ballHasBounced = false;
+    this.postStrikeBounced = false;
+    this.postStrikeBouncedThisFrame = false;
+    this.collisionDetected = false;
+    this.gravity = 14.0;
+    this.currentBallGravity = this.gravity;
+    this.groundFriction = 0.993; // Decreased friction to allow further rolling
+    this.pitchBounceRestitution = 0.75;
+    this.grassBounceRestitution = 0.45;
+    
+    // Quaternion-based calibration anchor
+    this.phoneQCalib = new THREE.Quaternion();
+    this.calibrateQ = new THREE.Quaternion();
+    // null = not yet calibrated; auto-calibrates on first sensor frame
+    this.offsetAlpha = this.gameMode === 'calibration' ? 999 : null;
+
+    // Base Batting Stance: Upright/Vertical (0,0,0) centering
+    this.baseRotation = new THREE.Vector3(0, 0, 0);
+
+    // Target rotations from active controller
+    this.targetQ = new THREE.Quaternion();
+    this.prevBatQ = new THREE.Quaternion();
+    this.prevTargetEuler = new THREE.Euler(0, 0, 0, 'YXZ');
+    this.targetEuler = new THREE.Euler(0, 0, 0, 'YXZ');
+    this.swingSpeed = 0;
+
+    // Hawk-Eye tracking and pre-bowl preview properties
+    this.deliveryPathPoints = [];
+    this.hitPathPoints = [];
+    this.previewPathMesh = null;
+    this.hawkEyeMeshes = [];
+    this.cameraLookOffsetX = 0;
+    this.cameraLookTarget = new THREE.Vector3(0, 0.1, 4.0);
+    this.showHitPath = true;
+    this.showPreviewPath = true;
+
+    // Batting assist properties
+    this.battingAssistEnabled = false;
+    this.battingAssistStrength = 0.0; // disabled
+    this.currentAssistMultiplier = 1.0;
+    this.assistSpeedThreshold = 80.0 / 3.6; // 80 km/h in m/s
+    this.isFastDelivery = false;
+
+    // Keyboard state
+    this.keys = {};
+
+    this.swingSpeedMultiplier = 1.155;
+
+    this.audioCtx = null;
+
+    this.wicketType = null;
+    this.catchingFielder = null;
+
+    // ── Replica Mode (Duel RIGHT viewport) ─────────────────────────────────
+    // When true this instance NEVER runs collision/physics/scoring.
+    // It only renders the opponent's bat, driven by a 100ms interpolation buffer.
+    this.isReplica = false;
+    this.replicaBuffer   = [];   // [{ qx, qy, qz, qw, timestamp }, ...]
+    this.replicaRenderDelay = 100; // ms – how far behind we render
+    this._replicaQ0 = new THREE.Quaternion();
+    this._replicaQ1 = new THREE.Quaternion();
+
+    // Network FPS counter (updated by pushReplicaState)
+    this.networkFrameCount = 0;
+    this.networkFps = 0;
+    this._lastNetworkFpsTime = 0;
+    // ───────────────────────────────────────────────────────────────────────
+
+    // Ball meteor trail properties
+    this.trailHistory = [];
+    this.trailMeshes = [];
+
+    // Tutorial properties
+    this.tutorialScene = 1;
+    this.ballFrozen = false;
+    this.ballVelocitySaved = new THREE.Vector3();
+
+    this.init();
+  }
+
+  init() {
+    this.scene = new THREE.Scene();
+    const isPractice = this.gameMode === 'practice';
+    const isCalibration = this.gameMode === 'calibration';
+    const bgColor = isCalibration ? '#f1f5f9' : (isPractice ? '#e2e8f0' : '#bae6fd');
+    this.scene.background = new THREE.Color(bgColor);
+    this.scene.fog = new THREE.FogExp2(bgColor, isCalibration ? 0.015 : (isPractice ? 0.012 : 0.008));
+
+    this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, preserveDrawingBuffer: true });
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2)); // Cap DPR — prevents 2×/3× overdraw on HiDPI displays
+    this.renderer.setSize(this.width, this.height);
+    this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.type = THREE.PCFShadowMap; // PCFSoft is ~2× more expensive; PCF is visually indistinguishable at gameplay distance
+    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    this.renderer.toneMappingExposure = 1.05;
+    this.container.appendChild(this.renderer.domElement);
+
+    this.camera = new THREE.PerspectiveCamera(65, this.width / this.height, 0.1, 150);
+    if (isCalibration) {
+      this.cameraBasePos = new THREE.Vector3(0, 1.15, 1.5);
+      this.camera.position.copy(this.cameraBasePos);
+      this.camera.lookAt(0, 1.15, 0);
+    } else {
+      this.cameraBasePos = new THREE.Vector3(0, 1.45, 12.2); // Matches photo angle: low camera, behind striker stumps looking down
+      this.camera.position.copy(this.cameraBasePos);
+      this.camera.lookAt(0, 0.45, 2.0);
+    }
+
+    // Lighting — Minecraft Shader Style (Golden hour warm sun / cool blue shadows)
+    const skyColor = isCalibration ? '#ffffff' : (isPractice ? '#cbd5e1' : '#a5f3fc'); // clear blue sky color
+    const groundColor = isCalibration ? '#cbd5e1' : (isPractice ? '#334155' : '#1e3a1e'); // grass green/dark ground bounce
+    const hemiLight = new THREE.HemisphereLight(skyColor, groundColor, isCalibration ? 0.85 : (isPractice ? 1.0 : 0.65));
+    this.scene.add(hemiLight);
+
+    const sunLight = new THREE.DirectionalLight('#ffedd5', isCalibration ? 2.0 : (isPractice ? 1.6 : 2.4));
+    if (isCalibration) {
+      sunLight.position.set(5, 10, 5);
+    } else {
+      sunLight.position.set(26, 14, 10); // angled side light for late-afternoon long shadows
+    }
+    sunLight.castShadow = true;
+    sunLight.shadow.mapSize.width = 1024;  // 1024 saves 4× shadow map VRAM vs 2048; indistinguishable at this view distance
+    sunLight.shadow.mapSize.height = 1024;
+    sunLight.shadow.camera.near = 0.5;
+    sunLight.shadow.camera.far = 100;
+    const d = 25;
+    sunLight.shadow.camera.left = -d;
+    sunLight.shadow.camera.right = d;
+    sunLight.shadow.camera.top = d;
+    sunLight.shadow.camera.bottom = -d;
+    sunLight.shadow.bias = -0.0003;
+    this.scene.add(sunLight);
+
+    // Environment & Pitch
+    if (isCalibration) {
+      this.createCalibrationScene();
+    } else {
+      this.createField();
+      this.createWickets();
+      this.createBallMaterial();
+      this.createBallMachine();
+      this.createBowler();
+      this.createBat();
+    }
+    if (!isCalibration) {
+      if (this.gameMode !== 'practice') {
+        this.createStadium();
+      }
+      this.createFielders();
+      this.createSkyElements();
+      if (this.gameMode === 'practice') {
+        this.createPracticeNets();
+      }
+    }
+
+    // Setup input listeners
+    this._initTrailMeshes(); // Pre-allocate survival mode trail pool (eliminates per-frame geometry allocation)
+    this.setupInputs();
+
+    // Audio Context lazy init
+    const initAudio = () => {
+      this.audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      window.removeEventListener('click', initAudio);
+      window.removeEventListener('touchstart', initAudio);
+    };
+    window.addEventListener('click', initAudio);
+    window.addEventListener('touchstart', initAudio);
+
+    window.addEventListener('resize', this.onResize.bind(this));
+
+    this.clock = new THREE.Clock();
+    this.animate();
+  }
+
+  get disableShadows() {
+    return this._disableShadows || false;
+  }
+
+  set disableShadows(val) {
+    this._disableShadows = val;
+    if (this.renderer) {
+      this.renderer.shadowMap.enabled = !val;
+    }
+    if (this.scene) {
+      this.scene.traverse((child) => {
+        if (child.isMesh) {
+          child.castShadow = !val;
+          child.receiveShadow = !val;
+          if (child.material) {
+            child.material.needsUpdate = true;
+          }
+        }
+      });
+    }
+  }
+
+  createField() {
+    // 1. Programmatically generate a realistic lawn-striped turf grass texture
+    const grassCanvas = document.createElement('canvas');
+    grassCanvas.width = 1024;
+    grassCanvas.height = 1024;
+    const gCtx = grassCanvas.getContext('2d');
+    
+    // Fill base green field
+    gCtx.fillStyle = '#22543d'; // Dark forest green
+    gCtx.fillRect(0, 0, 1024, 1024);
+    
+    // Draw alternating vertical lawn cuts (mower stripes)
+    gCtx.fillStyle = '#2f7a4d'; // Lighter green mower stripe
+    const stripeWidth = 64;
+    for (let i = 0; i < 1024; i += stripeWidth * 2) {
+      gCtx.fillRect(i, 0, stripeWidth, 1024);
+    }
+    
+    // Draw horizontal cross mower lines
+    gCtx.fillStyle = 'rgba(255, 255, 255, 0.04)';
+    const horizontalWidth = 128;
+    for (let j = 0; j < 1024; j += horizontalWidth) {
+      gCtx.fillRect(0, j, 1024, 6);
+    }
+
+    // Add fine blade/speckle noise for organic realism
+    for (let k = 0; k < 60000; k++) {
+      const x = Math.random() * 1024;
+      const y = Math.random() * 1024;
+      gCtx.fillStyle = Math.random() > 0.5 ? '#1c3d27' : '#316e45';
+      gCtx.fillRect(x, y, 1, 2 + Math.random() * 3);
+    }
+
+    const grassTex = new THREE.CanvasTexture(grassCanvas);
+    grassTex.wrapS = THREE.RepeatWrapping;
+    grassTex.wrapT = THREE.RepeatWrapping;
+    grassTex.repeat.set(8, 8);
+
+    const grassGeo = new THREE.CircleGeometry(60, 64);
+    const grassMat = new THREE.MeshStandardMaterial({
+      map: grassTex,
+      roughness: 0.95,
+      metalness: 0.02
+    });
+    const grass = new THREE.Mesh(grassGeo, grassMat);
+    grass.rotation.x = -Math.PI / 2;
+    grass.position.set(0, 0, 4.0);
+    grass.receiveShadow = true;
+    if (this.gameMode !== 'practice') {
+      this.scene.add(grass);
+    }
+
+    // 2. Programmatically generate a realistic straw-colored/beige clay pitch texture
+    const pitchCanvas = document.createElement('canvas');
+    pitchCanvas.width = 256;
+    pitchCanvas.height = 1024;
+    const pCtx = pitchCanvas.getContext('2d');
+
+    // Base pitch clay color
+    pCtx.fillStyle = '#c5b083'; // Natural dry straw tan/beige
+    pCtx.fillRect(0, 0, 256, 1024);
+
+    // Wear and dust patches at crease ends
+    const grad1 = pCtx.createRadialGradient(128, 950, 10, 128, 950, 150);
+    grad1.addColorStop(0, '#9c8153'); // Darker worn clay
+    grad1.addColorStop(1, '#c5b083');
+    pCtx.fillStyle = grad1;
+    pCtx.fillRect(0, 800, 256, 224);
+
+    const grad2 = pCtx.createRadialGradient(128, 70, 10, 128, 70, 150);
+    grad2.addColorStop(0, '#9c8153');
+    grad2.addColorStop(1, '#c5b083');
+    pCtx.fillStyle = grad2;
+    pCtx.fillRect(0, 0, 256, 200);
+
+    // Draw white popping creases and bowling creases
+    pCtx.strokeStyle = '#ffffff';
+    pCtx.lineWidth = 6;
+    
+    // Striker Popping Crease (approx 1.22m from wickets, mapped to canvas Y coords)
+    // Release is at bottom (Y=950), striker is at top (Y=70)
+    pCtx.beginPath();
+    pCtx.moveTo(0, 890);
+    pCtx.lineTo(256, 890);
+    pCtx.stroke();
+
+    // Bowler Popping Crease
+    pCtx.beginPath();
+    pCtx.moveTo(0, 134);
+    pCtx.lineTo(256, 134);
+    pCtx.stroke();
+
+    // Side return creases
+    pCtx.lineWidth = 4;
+    pCtx.beginPath();
+    pCtx.moveTo(48, 890);
+    pCtx.lineTo(48, 950);
+    pCtx.moveTo(208, 890);
+    pCtx.lineTo(208, 950);
+    pCtx.moveTo(48, 134);
+    pCtx.lineTo(48, 70);
+    pCtx.moveTo(208, 134);
+    pCtx.lineTo(208, 70);
+    pCtx.stroke();
+
+    const pitchTex = new THREE.CanvasTexture(pitchCanvas);
+    const pitchGeo = new THREE.PlaneGeometry(3.05, 22.56);
+    const pitchMat = new THREE.MeshStandardMaterial({
+      map: pitchTex,
+      roughness: 0.82,
+      metalness: 0.02
+    });
+    this.pitch = new THREE.Mesh(pitchGeo, pitchMat);
+    this.pitch.rotation.x = -Math.PI / 2;
+    this.pitch.position.set(0, 0.003, 0);
+    this.pitch.receiveShadow = true;
+    this.scene.add(this.pitch);
+
+    // Visual Pitch Marker for ball landing prediction
+    const markerGeo = new THREE.RingGeometry(0.08, 0.12, 32);
+    const markerMat = new THREE.MeshBasicMaterial({
+      color: '#3b82f6',
+      side: THREE.DoubleSide,
+      transparent: true,
+      opacity: 0.7
+    });
+    this.pitchMarker = new THREE.Mesh(markerGeo, markerMat);
+    this.pitchMarker.rotation.x = -Math.PI / 2;
+    this.pitchMarker.position.set(0, 0.005, 0);
+    this.pitchMarker.visible = false;
+    this.scene.add(this.pitchMarker);
+  }
+
+  createWickets() {
+    this.wickets = new THREE.Group();
+    
+    const stumpHeight = 0.71;
+    const stumpRadius = 0.012;
+    const stumpGeo = new THREE.CylinderGeometry(stumpRadius, stumpRadius, stumpHeight, 8);
+    const woodenMat = new THREE.MeshStandardMaterial({ color: '#d97706', roughness: 0.6 });
+
+    // 1. Striker's End Wickets (at Z = 11.01)
+    this.stumps = [];
+    const positionsX = [-0.1, 0, 0.1];
+    
+    positionsX.forEach((xPos) => {
+      const stump = new THREE.Mesh(stumpGeo, woodenMat);
+      stump.position.set(xPos, stumpHeight / 2, 11.01);
+      stump.castShadow = true;
+      stump.receiveShadow = true;
+      this.wickets.add(stump);
+      this.stumps.push(stump);
+    });
+
+    const bailLength = 0.11;
+    const bailRadius = 0.008;
+    const bailGeo = new THREE.CylinderGeometry(bailRadius, bailRadius, bailLength, 8);
+    
+    this.bail1 = new THREE.Mesh(bailGeo, woodenMat);
+    this.bail1.rotation.z = Math.PI / 2;
+    this.bail1.position.set(-0.05, stumpHeight + bailRadius, 11.01);
+    this.bail1.castShadow = true;
+    this.wickets.add(this.bail1);
+
+    this.bail2 = new THREE.Mesh(bailGeo, woodenMat);
+    this.bail2.rotation.z = Math.PI / 2;
+    this.bail2.position.set(0.05, stumpHeight + bailRadius, 11.01);
+    this.bail2.castShadow = true;
+    this.wickets.add(this.bail2);
+
+    // 2. Bowler's End Wickets (at Z = -11.01)
+    positionsX.forEach((xPos) => {
+      const stump = new THREE.Mesh(stumpGeo, woodenMat);
+      stump.position.set(xPos, stumpHeight / 2, -11.01);
+      stump.castShadow = true;
+      stump.receiveShadow = true;
+      this.wickets.add(stump);
+    });
+
+    const bowlerBail1 = new THREE.Mesh(bailGeo, woodenMat);
+    bowlerBail1.rotation.z = Math.PI / 2;
+    bowlerBail1.position.set(-0.05, stumpHeight + bailRadius, -11.01);
+    bowlerBail1.castShadow = true;
+    this.wickets.add(bowlerBail1);
+
+    const bowlerBail2 = new THREE.Mesh(bailGeo, woodenMat);
+    bowlerBail2.rotation.z = Math.PI / 2;
+    bowlerBail2.position.set(0.05, stumpHeight + bailRadius, -11.01);
+    bowlerBail2.castShadow = true;
+    this.wickets.add(bowlerBail2);
+
+    this.scene.add(this.wickets);
+
+    this.bailsFlying = false;
+    this.bail1Vel = new THREE.Vector3();
+    this.bail2Vel = new THREE.Vector3();
+  }
+
+  createBallMachine() {
+    this.ballMachine = new THREE.Group();
+
+    // Materials
+    const metalMat = new THREE.MeshStandardMaterial({ color: '#475569', roughness: 0.5, metalness: 0.7 });
+    const redMat = new THREE.MeshStandardMaterial({ color: '#dc2626', roughness: 0.4 });
+    const wheelMat = new THREE.MeshStandardMaterial({ color: '#1e293b', roughness: 0.9 });
+
+    // Tripod legs (Leg 1 front, Leg 2 back-left, Leg 3 back-right)
+    const legGeo = new THREE.CylinderGeometry(0.015, 0.015, 2.0, 8);
+    
+    // Front Leg
+    const leg1 = new THREE.Mesh(legGeo, metalMat);
+    leg1.position.set(0, 0.95, -11.2);
+    leg1.rotation.x = 0.15;
+    leg1.castShadow = true;
+    this.ballMachine.add(leg1);
+
+    // Back Left Leg
+    const leg2 = new THREE.Mesh(legGeo, metalMat);
+    leg2.position.set(-0.35, 0.95, -11.6);
+    leg2.rotation.z = -0.18;
+    leg2.rotation.x = -0.1;
+    leg2.castShadow = true;
+    this.ballMachine.add(leg2);
+
+    // Back Right Leg
+    const leg3 = new THREE.Mesh(legGeo, metalMat);
+    leg3.position.set(0.35, 0.95, -11.6);
+    leg3.rotation.z = 0.18;
+    leg3.rotation.x = -0.1;
+    leg3.castShadow = true;
+    this.ballMachine.add(leg3);
+
+    // Machine Head / Case
+    const headGeo = new THREE.BoxGeometry(0.35, 0.35, 0.35);
+    const head = new THREE.Mesh(headGeo, redMat);
+    head.position.set(0, 1.9, -11.4);
+    head.castShadow = true;
+    this.ballMachine.add(head);
+
+    // Dual spinning wheels (left & right)
+    const wheelGeo = new THREE.CylinderGeometry(0.12, 0.12, 0.06, 16);
+    
+    const wheelLeft = new THREE.Mesh(wheelGeo, wheelMat);
+    wheelLeft.rotation.z = Math.PI / 2;
+    wheelLeft.position.set(-0.16, 1.95, -11.4);
+    wheelLeft.castShadow = true;
+    this.ballMachine.add(wheelLeft);
+
+    const wheelRight = new THREE.Mesh(wheelGeo, wheelMat);
+    wheelRight.rotation.z = Math.PI / 2;
+    wheelRight.position.set(0.16, 1.95, -11.4);
+    wheelRight.castShadow = true;
+    this.ballMachine.add(wheelRight);
+
+    // Launch Tube
+    const tubeGeo = new THREE.CylinderGeometry(0.05, 0.05, 0.35, 12);
+    const tubeMat = new THREE.MeshStandardMaterial({ color: '#0f172a', roughness: 0.6 });
+    const tube = new THREE.Mesh(tubeGeo, tubeMat);
+    tube.rotation.x = Math.PI / 2.3; // Pointing slightly down the pitch
+    tube.position.set(0, 1.9, -11.2);
+    tube.castShadow = true;
+    this.ballMachine.add(tube);
+
+    // LED Status Indicator
+    const ledGeo = new THREE.SphereGeometry(0.025, 8, 8);
+    this.ledMat = new THREE.MeshBasicMaterial({ color: '#ef4444' });
+    const led = new THREE.Mesh(ledGeo, this.ledMat);
+    led.position.set(0, 2.1, -11.4);
+    this.ballMachine.add(led);
+
+    this.scene.add(this.ballMachine);
+    if (this.gameMode === 'survival' || this.gameMode === 'duel' || this.gameMode === 'tutorial') {
+      this.ballMachine.visible = false;
+    }
+  }
+
+  createBowler() {
+    this.bowlerGroup = new THREE.Group();
+    this.bowlerGroup.position.set(0, 0, -11.8);
+
+    const whiteMat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.6 });
+    const trousersMat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.7 });
+    const skinMat = new THREE.MeshStandardMaterial({ color: '#ffdbac', roughness: 0.8 });
+    const hairMat = new THREE.MeshStandardMaterial({ color: '#d97706', roughness: 0.8 });
+    const ballMat = new THREE.MeshStandardMaterial({ color: '#ef4444', roughness: 0.35, metalness: 0.1 });
+
+    const torsoGeo = new THREE.BoxGeometry(0.35, 0.6, 0.2);
+    const headGeo = new THREE.BoxGeometry(0.25, 0.25, 0.25);
+    const hairGeo = new THREE.BoxGeometry(0.26, 0.08, 0.26);
+    const neckGeo = new THREE.CylinderGeometry(0.06, 0.06, 0.08, 8);
+
+    const legGeo = new THREE.BoxGeometry(0.12, 0.6, 0.12);
+    legGeo.translate(0, -0.3, 0);
+
+    const armGeo = new THREE.BoxGeometry(0.1, 0.5, 0.1);
+    armGeo.translate(0, -0.25, 0);
+
+    const torso = new THREE.Mesh(torsoGeo, whiteMat);
+    torso.position.y = 0.9;
+    torso.castShadow = true;
+    torso.receiveShadow = true;
+    this.bowlerGroup.add(torso);
+
+    const head = new THREE.Mesh(headGeo, skinMat);
+    head.position.y = 1.35;
+    head.castShadow = true;
+    this.bowlerGroup.add(head);
+
+    const hair = new THREE.Mesh(hairGeo, hairMat);
+    hair.position.y = 1.49;
+    this.bowlerGroup.add(hair);
+
+    const neck = new THREE.Mesh(neckGeo, skinMat);
+    neck.position.y = 1.195;
+    this.bowlerGroup.add(neck);
+
+    this.bowlerLeftLeg = new THREE.Mesh(legGeo, trousersMat);
+    this.bowlerLeftLeg.position.set(-0.1, 0.6, 0);
+    this.bowlerLeftLeg.castShadow = true;
+    this.bowlerGroup.add(this.bowlerLeftLeg);
+
+    this.bowlerRightLeg = new THREE.Mesh(legGeo, trousersMat);
+    this.bowlerRightLeg.position.set(0.1, 0.6, 0);
+    this.bowlerRightLeg.castShadow = true;
+    this.bowlerGroup.add(this.bowlerRightLeg);
+
+    this.bowlerLeftArm = new THREE.Mesh(armGeo, skinMat);
+    this.bowlerLeftArm.position.set(-0.23, 1.15, 0);
+    this.bowlerLeftArm.castShadow = true;
+    this.bowlerGroup.add(this.bowlerLeftArm);
+
+    this.bowlerShoulderPivot = new THREE.Group();
+    this.bowlerShoulderPivot.position.set(0.23, 1.15, 0);
+    this.bowlerGroup.add(this.bowlerShoulderPivot);
+
+    const bowlingArmMesh = new THREE.Mesh(armGeo, skinMat);
+    bowlingArmMesh.castShadow = true;
+    this.bowlerShoulderPivot.add(bowlingArmMesh);
+
+    const fakeBallGeo = new THREE.SphereGeometry(0.048, 16, 16);
+    this.fakeBall = new THREE.Mesh(fakeBallGeo, this.ballMaterial);
+    this.fakeBall.position.set(0, -0.5, 0);
+    this.bowlerShoulderPivot.add(this.fakeBall);
+
+    this.bowlerShoulderPivot.rotation.x = Math.PI * 0.8;
+
+    this.scene.add(this.bowlerGroup);
+    this.bowlerGroup.visible = (this.gameMode !== 'practice');
+  }
+
+  createBat() {
+    this.batGroup = new THREE.Group();
+    // Position the bat group pivot higher (Y=1.15) to clear the ground
+    this.batGroup.position.set(0.0, 1.15, 8.84);
+
+    // 1. Grip Texture for Handle (Vibrant black rubber grip texture)
+    const gripCanvas = document.createElement('canvas');
+    gripCanvas.width = 64;
+    gripCanvas.height = 128;
+    const gCtx = gripCanvas.getContext('2d');
+    gCtx.fillStyle = '#1e1b18'; // Dark charcoal black
+    gCtx.fillRect(0, 0, 64, 128);
+    // Draw spiral rubber ridge pattern
+    gCtx.strokeStyle = '#2d2d2a'; // Slightly lighter gray spiral lines
+    gCtx.lineWidth = 4;
+    gCtx.beginPath();
+    for (let i = -64; i < 128; i += 16) {
+      gCtx.moveTo(0, i);
+      gCtx.lineTo(64, i + 24);
+    }
+    gCtx.stroke();
+    
+    const gripTex = new THREE.CanvasTexture(gripCanvas);
+    gripTex.wrapS = THREE.RepeatWrapping;
+    gripTex.wrapT = THREE.RepeatWrapping;
+    gripTex.repeat.set(1, 4);
+
+    const handleMat = new THREE.MeshStandardMaterial({
+      map: gripTex,
+      roughness: 0.75,
+      metalness: 0.1
+    });
+
+    // 2. Wood Grain Texture for English Willow Blade (Warm Orangish Wood)
+    const woodCanvas = document.createElement('canvas');
+    woodCanvas.width = 128;
+    woodCanvas.height = 512;
+    const wCtx = woodCanvas.getContext('2d');
+    wCtx.fillStyle = '#d97d24'; // Warm varnished orangish-wood base color
+    wCtx.fillRect(0, 0, 128, 512);
+    
+    // Draw realistic vertical wood grains
+    wCtx.strokeStyle = '#8f4f10'; // Darker warm wood grain
+    wCtx.lineWidth = 1.0;
+    for (let x = 8; x < 128; x += 12) {
+      wCtx.beginPath();
+      wCtx.moveTo(x + (Math.random() - 0.5) * 2, 0);
+      wCtx.bezierCurveTo(
+        x + (Math.random() - 0.5) * 4, 170,
+        x + (Math.random() - 0.5) * 4, 340,
+        x + (Math.random() - 0.5) * 2, 512
+      );
+      wCtx.stroke();
+    }
+    const woodTex = new THREE.CanvasTexture(woodCanvas);
+    const woodMat = new THREE.MeshStandardMaterial({
+      map: woodTex,
+      roughness: 0.5,
+      metalness: 0.02
+    });
+
+    // 3. Handle Mesh
+    const handleGeo = new THREE.CylinderGeometry(0.015, 0.015, 0.28, 16);
+    const handle = new THREE.Mesh(handleGeo, handleMat);
+    handle.position.y = -0.14;
+    handle.castShadow = true;
+    this.batGroup.add(handle);
+
+    // 4. Handle Grip Top Cap
+    const capGeo = new THREE.CylinderGeometry(0.018, 0.015, 0.02, 16);
+    const cap = new THREE.Mesh(capGeo, handleMat);
+    cap.position.y = 0.0;
+    this.batGroup.add(cap);
+
+    // 5. Black Rubber Collar at handle base (joint to blade top)
+    const collarGeo = new THREE.CylinderGeometry(0.017, 0.017, 0.04, 16);
+    const collarMat = new THREE.MeshStandardMaterial({ color: '#090909', roughness: 0.9 });
+    const collar = new THREE.Mesh(collarGeo, collarMat);
+    collar.position.y = -0.30;
+    collar.castShadow = true;
+    this.batGroup.add(collar);
+
+    // 6. Main Blade (Clean Cuboid) - Flat faces, straight connection at the top
+    const faceGeo = new THREE.BoxGeometry(0.108, 0.64, 0.04);
+    const face = new THREE.Mesh(faceGeo, woodMat);
+    face.position.set(0, -0.60, 0.0);
+    face.castShadow = true;
+    face.receiveShadow = true;
+    this.batGroup.add(face);
+
+    // 7. Visual Hitbox Wireframe (Skeleton Frame)
+    const hitboxGeo = new THREE.BoxGeometry(0.18, 1.20, 0.30);
+    const hitboxMat = new THREE.MeshBasicMaterial({
+      color: '#22c55e', // Vibrant green
+      wireframe: true,
+      transparent: true,
+      opacity: 0.6
+    });
+    const hitboxMesh = new THREE.Mesh(hitboxGeo, hitboxMat);
+    hitboxMesh.position.set(0, -0.50, 0); // Centers the box around Y [-1.10, 0.10]
+    this.batGroup.add(hitboxMesh);
+
+    this.scene.add(this.batGroup);
+    this.bat = face;
+  }
+
+  createCalibrationScene() {
+    // Holographic Testing Environment (neon grid stage) - Light Mode
+    const size = 20;
+    const divisions = 20;
+    const gridHelper = new THREE.GridHelper(size, divisions, '#4f46e5', '#cbd5e1');
+    gridHelper.position.y = 0.01;
+    this.scene.add(gridHelper);
+
+    // Subtle stage platform - Light Mode grey
+    const stageGeo = new THREE.CylinderGeometry(1.5, 1.5, 0.1, 32);
+    const stageMat = new THREE.MeshStandardMaterial({
+      color: '#cbd5e1',
+      roughness: 0.8,
+      metalness: 0.2
+    });
+    const stage = new THREE.Mesh(stageGeo, stageMat);
+    stage.position.set(0, 0.05, 0);
+    this.scene.add(stage);
+
+    // Glowing circle on stage
+    const ringGeo = new THREE.RingGeometry(1.2, 1.3, 32);
+    const ringMat = new THREE.MeshBasicMaterial({ color: '#f59e0b', side: THREE.DoubleSide });
+    const ring = new THREE.Mesh(ringGeo, ringMat);
+    ring.rotation.x = -Math.PI / 2;
+    ring.position.set(0, 0.11, 0);
+    this.scene.add(ring);
+
+    // Stance: vertically upside-down, screen facing player (+Z facing)
+    const baseQ = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, Math.PI));
+    
+    // Renders Reference phone (Holographic target phone)
+    // We set isIdealPhone = true and full opacity = 1.0
+    this.referencePhone = this.createPhoneMesh('#f59e0b', 1.0, false, true);
+    this.referencePhone.position.set(-0.45, 1.15, 0);
+    this.referencePhone.quaternion.copy(baseQ);
+    this.scene.add(this.referencePhone);
+
+    // Renders Player phone (Solid controlled phone)
+    this.playerPhone = this.createPhoneMesh('#22c55e', 1.0, false, false);
+    this.playerPhone.position.set(0.45, 1.15, 0);
+    this.playerPhone.quaternion.copy(baseQ);
+    this.scene.add(this.playerPhone);
+  }
+  
+  createPhoneMesh(color, opacity = 1.0, isWireframe = false, isIdealPhone = false) {
+    const phoneGroup = new THREE.Group();
+    
+    // Phone body: width = 0.28, height = 0.55, depth = 0.04
+    const bodyGeo = new THREE.BoxGeometry(0.28, 0.55, 0.04);
+    const bodyMat = new THREE.MeshStandardMaterial({
+      color: isWireframe ? '#94a3b8' : '#cbd5e1', // Greyish silver for solid phone body
+      roughness: 0.5,
+      metalness: 0.8,
+      transparent: opacity < 1.0,
+      opacity: opacity,
+      wireframe: isWireframe
+    });
+    const body = new THREE.Mesh(bodyGeo, bodyMat);
+    phoneGroup.add(body);
+    
+    // Screen dimensions: width = 0.24, height = 0.41 (reduced height for classic top/bottom bezels)
+    const screenWidth = 0.24;
+    const screenHeight = 0.41;
+    
+    if (!isWireframe) {
+      // 1. Black front glass / bezel plate
+      const glassGeo = new THREE.PlaneGeometry(0.28, 0.55);
+      const glassMat = new THREE.MeshBasicMaterial({
+        color: '#000000',
+        transparent: opacity < 1.0,
+        opacity: opacity
+      });
+      const glass = new THREE.Mesh(glassGeo, glassMat);
+      glass.position.set(0, 0, 0.0201); // slightly in front of the body
+      phoneGroup.add(glass);
+
+      // 2. Active Screen area
+      const screenGeo = new THREE.PlaneGeometry(screenWidth, screenHeight);
+      let screenMat;
+      if (isIdealPhone) {
+        const texture = new THREE.TextureLoader().load('/controller_screen.png');
+        texture.colorSpace = THREE.SRGBColorSpace;
+        texture.flipY = false; // Flip texture vertically to make it right-side up
+        screenMat = new THREE.MeshBasicMaterial({
+          map: texture,
+          transparent: false,
+          opacity: 1.0
+        });
+      } else {
+        screenMat = new THREE.MeshBasicMaterial({
+          color: color,
+          transparent: opacity < 1.0,
+          opacity: opacity
+        });
+      }
+      const screen = new THREE.Mesh(screenGeo, screenMat);
+      screen.position.set(0, 0, 0.0205); // in front of glass
+      phoneGroup.add(screen);
+
+      // 3. Physical Home Button at the bottom bezel (Y = -0.24)
+      const buttonRingGeo = new THREE.RingGeometry(0.012, 0.016, 32);
+      const buttonRingMat = new THREE.MeshBasicMaterial({
+        color: '#cbd5e1', // Silver ring matching the body
+        transparent: opacity < 1.0,
+        opacity: opacity
+      });
+      const buttonRing = new THREE.Mesh(buttonRingGeo, buttonRingMat);
+      buttonRing.position.set(0, -0.24, 0.021);
+      phoneGroup.add(buttonRing);
+      
+      // 4. Back camera bump on the back (-Z)
+      const camGeo = new THREE.BoxGeometry(0.08, 0.08, 0.01);
+      const camMat = new THREE.MeshStandardMaterial({
+        color: '#0f172a',
+        transparent: opacity < 1.0,
+        opacity: opacity
+      });
+      const cam = new THREE.Mesh(camGeo, camMat);
+      cam.position.set(0.06, 0.20, -0.021);
+      phoneGroup.add(cam);
+    } else {
+      // If wireframe/holographic
+      const screenGeo = new THREE.PlaneGeometry(screenWidth, screenHeight);
+      const screenMat = new THREE.MeshBasicMaterial({
+        color: color,
+        wireframe: true,
+        transparent: true,
+        opacity: 0.4
+      });
+      const screen = new THREE.Mesh(screenGeo, screenMat);
+      screen.position.set(0, 0, 0.0205);
+      phoneGroup.add(screen);
+
+      // Wireframe Home Button ring at the bottom
+      const ringGeo = new THREE.RingGeometry(0.012, 0.016, 32);
+      const ringMat = new THREE.MeshBasicMaterial({
+        color: color,
+        wireframe: true,
+        transparent: true,
+        opacity: 0.6
+      });
+      const ring = new THREE.Mesh(ringGeo, ringMat);
+      ring.position.set(0, -0.24, 0.021);
+      phoneGroup.add(ring);
+    }
+    phoneGroup.scale.set(1.4, 1.4, 1.4);
+    return phoneGroup;
+  }
+
+  createStadium() {
+    // 1. Stand banner textures
+    const canvas = document.createElement('canvas');
+    canvas.width = 1024;
+    canvas.height = 256;
+    const ctx = canvas.getContext('2d');
+
+    // Concrete stands background (gradient to look 3D and deep)
+    const standGrad = ctx.createLinearGradient(0, 0, 0, canvas.height);
+    standGrad.addColorStop(0, '#0f172a'); // dark top
+    standGrad.addColorStop(0.3, '#1e293b'); // dark steel
+    standGrad.addColorStop(0.7, '#334155'); // concrete gray
+    standGrad.addColorStop(1, '#475569'); // base
+    ctx.fillStyle = standGrad;
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    // Draw rows of crowd seats with concrete dividers
+    const rows = 12;
+    const cols = 128;
+    const colors = ['#3b82f6', '#ef4444', '#10b981', '#f59e0b', '#ec4899', '#f8fafc', '#64748b', '#8b5cf6', '#06b6d4'];
+    for (let r = 0; r < rows; r++) {
+      const y = 30 + r * 18;
+      
+      // Horizontal concrete stand shelf
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(0, y, canvas.width, 3);
+
+      for (let c = 0; c < cols; c++) {
+        // Leave some random empty seats for realism (90% capacity)
+        if (Math.random() > 0.90) continue;
+
+        const x = c * (canvas.width / cols) + (Math.random() - 0.5) * 3;
+        
+        // Spectator Body (Shirt)
+        ctx.fillStyle = colors[Math.floor(Math.random() * colors.length)];
+        ctx.fillRect(x - 3, y - 6, 6, 6);
+        
+        // Head
+        ctx.fillStyle = Math.random() > 0.5 ? '#fbcfe8' : '#fed7aa'; // Skin tones
+        ctx.beginPath();
+        ctx.arc(x, y - 9, 2, 0, Math.PI * 2);
+        ctx.fill();
+        
+        // Hair or Cap
+        ctx.fillStyle = Math.random() > 0.4 ? '#1e293b' : '#b45309';
+        ctx.beginPath();
+        ctx.arc(x, y - 10, 1.8, Math.PI, 0); // top half
+        ctx.fill();
+      }
+    }
+
+    const texture = new THREE.CanvasTexture(canvas);
+    texture.wrapS = THREE.RepeatWrapping;
+    texture.repeat.set(6, 1);
+
+    // Concrete stadium cylinder
+    const stadiumGeo = new THREE.CylinderGeometry(45, 45, 12, 64, 1, true);
+    const stadiumMat = new THREE.MeshStandardMaterial({
+      map: texture,
+      side: THREE.DoubleSide,
+      roughness: 0.8,
+      metalness: 0.1
+    });
+    const stadium = new THREE.Mesh(stadiumGeo, stadiumMat);
+    stadium.position.set(0, 6.0, 4.0);
+    this.scene.add(stadium);
+
+    // 1.2 Circular Roof Ring structure on top of the stands
+    const roofGeo = new THREE.TorusGeometry(45, 1.0, 8, 64);
+    const roofMat = new THREE.MeshStandardMaterial({ color: '#1e293b', roughness: 0.6 });
+    const roof = new THREE.Mesh(roofGeo, roofMat);
+    roof.rotation.x = Math.PI / 2;
+    roof.position.set(0, 12.0, 4.0);
+    this.scene.add(roof);
+
+    // Hanging sponsor/fan banners from the roof torus (adds vibrant professional tournament vibe)
+    const slogans = ['★ GO SIX! ★', '★ BOUNDARY! ★', '★ POWERPLAY ★', '★ CRICKET SIM ★', '★ CHASE MODE ★', '★ SURVIVAL ★'];
+    for (let i = 0; i < slogans.length; i++) {
+      const bAngle = (i / slogans.length) * Math.PI * 2;
+      const br = 44.8;
+      const bx = br * Math.sin(bAngle);
+      const bz = 4.0 + br * Math.cos(bAngle);
+
+      const bannerGeo = new THREE.PlaneGeometry(6, 2.5);
+      const bCanvas = document.createElement('canvas');
+      bCanvas.width = 256;
+      bCanvas.height = 128;
+      const bCtx = bCanvas.getContext('2d');
+
+      // Wacky colorful gradients
+      const bGrad = bCtx.createLinearGradient(0, 0, 256, 128);
+      if (i % 3 === 0) {
+        bGrad.addColorStop(0, '#f59e0b');
+        bGrad.addColorStop(1, '#ef4444');
+      } else if (i % 3 === 1) {
+        bGrad.addColorStop(0, '#3b82f6');
+        bGrad.addColorStop(1, '#8b5cf6');
+      } else {
+        bGrad.addColorStop(0, '#10b981');
+        bGrad.addColorStop(1, '#06b6d4');
+      }
+      bCtx.fillStyle = bGrad;
+      bCtx.fillRect(0, 0, 256, 128);
+
+      // Fancy neon border
+      bCtx.strokeStyle = '#ffffff';
+      bCtx.lineWidth = 6;
+      bCtx.strokeRect(4, 4, 248, 120);
+
+      // Text
+      bCtx.fillStyle = '#ffffff';
+      bCtx.font = 'bold 26px sans-serif';
+      bCtx.textAlign = 'center';
+      bCtx.textBaseline = 'middle';
+      bCtx.shadowColor = 'rgba(0,0,0,0.5)';
+      bCtx.shadowBlur = 4;
+      bCtx.fillText(slogans[i], 128, 64);
+
+      const bTex = new THREE.CanvasTexture(bCanvas);
+      const bMat = new THREE.MeshStandardMaterial({
+        map: bTex,
+        side: THREE.DoubleSide,
+        roughness: 0.5
+      });
+      const banner = new THREE.Mesh(bannerGeo, bMat);
+      banner.position.set(bx, 10.5, bz);
+      banner.lookAt(0, 10.5, 4.0); // face towards center
+      this.scene.add(banner);
+    }
+
+    // 1.3 Stadium Boundary Advertising Boards (at boundary distance of 24m)
+    const boardCanvas = document.createElement('canvas');
+    boardCanvas.width = 512;
+    boardCanvas.height = 64;
+    const bCtx = boardCanvas.getContext('2d');
+    bCtx.fillStyle = '#0f172a'; // Navy board
+    bCtx.fillRect(0, 0, 512, 64);
+    
+    // Draw neon neobrutalist borders & branding
+    bCtx.strokeStyle = '#f59e0b';
+    bCtx.lineWidth = 4;
+    bCtx.strokeRect(0, 0, 512, 64);
+    bCtx.fillStyle = '#ffffff';
+    bCtx.font = 'bold 22px sans-serif';
+    bCtx.textAlign = 'center';
+    bCtx.fillText('★ CRICKET SIMULATOR ★', 256, 38);
+    
+    const boardTex = new THREE.CanvasTexture(boardCanvas);
+    boardTex.wrapS = THREE.RepeatWrapping;
+    boardTex.repeat.set(16, 1); // Repeat around the circumference
+    
+    const boardGeo = new THREE.CylinderGeometry(34.9, 34.9, 0.4, 64, 1, true);
+    const boardMat = new THREE.MeshStandardMaterial({ map: boardTex, side: THREE.DoubleSide, roughness: 0.7 });
+    const boardMesh = new THREE.Mesh(boardGeo, boardMat);
+    boardMesh.position.set(0, 0.2, 4.0);
+    this.scene.add(boardMesh);
+
+    // 1.4 Giant Floodlight Towers at 4 corners
+    const towerGroup = new THREE.Group();
+    const angles = [Math.PI / 4, 3 * Math.PI / 4, -Math.PI / 4, -3 * Math.PI / 4];
+    angles.forEach((angle) => {
+      const r = 46.5;
+      const lx = r * Math.sin(angle);
+      const lz = 4.0 + r * Math.cos(angle);
+      
+      // Light Pole structure
+      const poleGeo = new THREE.CylinderGeometry(0.18, 0.4, 22, 8);
+      const poleMat = new THREE.MeshStandardMaterial({ color: '#475569', metalness: 0.6, roughness: 0.3 });
+      const pole = new THREE.Mesh(poleGeo, poleMat);
+      pole.position.set(lx, 11, lz);
+      towerGroup.add(pole);
+      
+      // Light Head Grid
+      const headGeo = new THREE.BoxGeometry(2.8, 1.8, 0.4);
+      const headMat = new THREE.MeshStandardMaterial({ color: '#1e293b' });
+      const head = new THREE.Mesh(headGeo, headMat);
+      head.position.set(lx, 22, lz);
+      head.lookAt(0, 1.5, 4.0);
+      
+      // Array of small glowing bulb points
+      const bulbGeo = new THREE.SphereGeometry(0.15, 8, 8);
+      const bulbMat = new THREE.MeshBasicMaterial({ color: '#fffbeb' }); // Warm white glow
+      for (let xOff = -1.0; xOff <= 1.0; xOff += 0.5) {
+        for (let yOff = -0.6; yOff <= 0.6; yOff += 0.4) {
+          const bulb = new THREE.Mesh(bulbGeo, bulbMat);
+          bulb.position.set(xOff, yOff, 0.22);
+          head.add(bulb);
+        }
+      }
+      towerGroup.add(head);
+
+      // Volumetric light beam pointing from the floodlights down to the ground
+      const beamGeo = new THREE.CylinderGeometry(0.5, 12, 28, 16, 1, true);
+      const beamMat = new THREE.MeshBasicMaterial({
+        color: '#ffedd5',
+        transparent: true,
+        opacity: 0.08,
+        blending: THREE.AdditiveBlending,
+        side: THREE.DoubleSide,
+        depthWrite: false
+      });
+      const beam = new THREE.Mesh(beamGeo, beamMat);
+      beam.position.set(lx, 21.5, lz);
+      beam.lookAt(0, 0.2, 4.0);
+      beam.rotateX(Math.PI / 2);
+      towerGroup.add(beam);
+    });
+    this.scene.add(towerGroup);
+
+    // 2. Large Centered background Sponsor LED Video Screen (Stadium Jumbotron)
+    this.screenCanvas = document.createElement('canvas');
+    this.screenCanvas.width = 512;
+    this.screenCanvas.height = 256;
+    this.sCtx = this.screenCanvas.getContext('2d');
+    this.screenTex = new THREE.CanvasTexture(this.screenCanvas);
+
+    // Initial draw of the jumbotron
+    this.updateJumbotron();
+
+    const screenGeo = new THREE.BoxGeometry(16, 7.5, 0.4);
+    const screenMat = new THREE.MeshBasicMaterial({ map: this.screenTex });
+    const screenMesh = new THREE.Mesh(screenGeo, screenMat);
+    // Positioned in the middle background, facing the camera/batsman
+    screenMesh.position.set(0, 7.2, -35.0);
+    this.scene.add(screenMesh);
+
+    // Concrete support pillar for the LED board
+    const pillarGeo = new THREE.CylinderGeometry(0.5, 0.5, 4, 8);
+    const pillarMat = new THREE.MeshStandardMaterial({ color: '#718096', roughness: 0.7 });
+    const pillar = new THREE.Mesh(pillarGeo, pillarMat);
+    pillar.position.set(0, 2, -35.0);
+    this.scene.add(pillar);
+  }
+
+  addRunsLog(value) {
+    this.runsLog.push(value);
+    this.updateJumbotron();
+    if (this.onGameEvent) {
+      this.onGameEvent('runs-log', this.runsLog);
+    }
+    // Revert special effects (6, 4, W) back to normal scoreboard after 2 seconds
+    if (value === 6 || value === 4 || value === 'W') {
+      if (this.jumbotronTimeout) {
+        clearTimeout(this.jumbotronTimeout);
+      }
+      this.jumbotronTimeout = setTimeout(() => {
+        this.updateJumbotron(true);
+      }, 2000);
+    }
+  }
+
+  updateJumbotron(forceStandard = false) {
+    if (!this.sCtx || !this.screenTex) return;
+
+    // Get last ball outcome
+    const lastOutcome = forceStandard ? null : (this.runsLog.length > 0 ? this.runsLog[this.runsLog.length - 1] : null);
+
+    if (lastOutcome === 6) {
+      // Full giant 6 screen with vibrant purple/indigo gradient
+      const grad = this.sCtx.createLinearGradient(0, 0, 512, 256);
+      grad.addColorStop(0, '#7c3aed'); // Electric Violet
+      grad.addColorStop(0.5, '#4f46e5'); // Indigo
+      grad.addColorStop(1, '#9333ea'); // Purple
+      this.sCtx.fillStyle = grad;
+      this.sCtx.fillRect(0, 0, 512, 256);
+
+      // Angled accent stripes
+      this.sCtx.strokeStyle = 'rgba(255, 255, 255, 0.12)';
+      this.sCtx.lineWidth = 24;
+      this.sCtx.beginPath();
+      this.sCtx.moveTo(-50, 50); this.sCtx.lineTo(300, 300);
+      this.sCtx.moveTo(200, -50); this.sCtx.lineTo(550, 300);
+      this.sCtx.stroke();
+
+      // Bold yellow border
+      this.sCtx.strokeStyle = '#f59e0b';
+      this.sCtx.lineWidth = 14;
+      this.sCtx.strokeRect(7, 7, 498, 242);
+
+      this.sCtx.textAlign = 'center';
+      this.sCtx.textBaseline = 'middle';
+      
+      // Shadow
+      this.sCtx.fillStyle = '#1e1b4b';
+      this.sCtx.font = '900 italic 150px sans-serif';
+      this.sCtx.fillText('6', 260, 114);
+      
+      // Foreground
+      this.sCtx.fillStyle = '#ffffff';
+      this.sCtx.fillText('6', 256, 110);
+
+      this.sCtx.font = 'bold 36px sans-serif';
+      this.sCtx.fillStyle = '#fef08a';
+      this.sCtx.fillText('SIXER!', 256, 205);
+    } else if (lastOutcome === 4) {
+      // Full giant 4 screen with vibrant cyan/teal gradient
+      const grad = this.sCtx.createLinearGradient(0, 0, 512, 256);
+      grad.addColorStop(0, '#06b6d4'); // Cyan
+      grad.addColorStop(0.5, '#0891b2'); // Darker Cyan
+      grad.addColorStop(1, '#0d9488'); // Teal
+      this.sCtx.fillStyle = grad;
+      this.sCtx.fillRect(0, 0, 512, 256);
+
+      // Angled accent stripes
+      this.sCtx.strokeStyle = 'rgba(255, 255, 255, 0.12)';
+      this.sCtx.lineWidth = 24;
+      this.sCtx.beginPath();
+      this.sCtx.moveTo(-50, 50); this.sCtx.lineTo(300, 300);
+      this.sCtx.moveTo(200, -50); this.sCtx.lineTo(550, 300);
+      this.sCtx.stroke();
+
+      // Bold white border
+      this.sCtx.strokeStyle = '#ffffff';
+      this.sCtx.lineWidth = 14;
+      this.sCtx.strokeRect(7, 7, 498, 242);
+
+      this.sCtx.textAlign = 'center';
+      this.sCtx.textBaseline = 'middle';
+      
+      // Shadow
+      this.sCtx.fillStyle = '#083344';
+      this.sCtx.font = '900 italic 150px sans-serif';
+      this.sCtx.fillText('4', 260, 114);
+      
+      // Foreground
+      this.sCtx.fillStyle = '#ffffff';
+      this.sCtx.fillText('4', 256, 110);
+
+      this.sCtx.font = 'bold 36px sans-serif';
+      this.sCtx.fillStyle = '#a5f3fc';
+      this.sCtx.fillText('FOUR!', 256, 205);
+    } else if (lastOutcome === 'W') {
+      // Full giant OUT screen with vibrant red/crimson gradient
+      const grad = this.sCtx.createLinearGradient(0, 0, 512, 256);
+      grad.addColorStop(0, '#dc2626');
+      grad.addColorStop(0.5, '#b91c1c');
+      grad.addColorStop(1, '#7f1d1d');
+      this.sCtx.fillStyle = grad;
+      this.sCtx.fillRect(0, 0, 512, 256);
+
+      // Angled accent stripes
+      this.sCtx.strokeStyle = 'rgba(255, 255, 255, 0.1)';
+      this.sCtx.lineWidth = 24;
+      this.sCtx.beginPath();
+      this.sCtx.moveTo(-50, 50); this.sCtx.lineTo(300, 300);
+      this.sCtx.moveTo(200, -50); this.sCtx.lineTo(550, 300);
+      this.sCtx.stroke();
+
+      // Bold white border
+      this.sCtx.strokeStyle = '#ffffff';
+      this.sCtx.lineWidth = 14;
+      this.sCtx.strokeRect(7, 7, 498, 242);
+
+      this.sCtx.textAlign = 'center';
+      this.sCtx.textBaseline = 'middle';
+      
+      // Shadow
+      this.sCtx.fillStyle = '#450a0a';
+      this.sCtx.font = '900 italic 120px sans-serif';
+      this.sCtx.fillText('OUT!', 260, 114);
+      
+      // Foreground
+      this.sCtx.fillStyle = '#ffffff';
+      this.sCtx.fillText('OUT!', 256, 110);
+
+      this.sCtx.font = 'bold 36px sans-serif';
+      this.sCtx.fillStyle = '#fca5a5';
+      this.sCtx.fillText('WICKET', 256, 205);
+    } else {
+      // Standard scoreboard screen
+      this.sCtx.fillStyle = '#0b0f19';
+      this.sCtx.fillRect(0, 0, 512, 256);
+
+      // Gold border
+      this.sCtx.strokeStyle = '#f59e0b';
+      this.sCtx.lineWidth = 12;
+      this.sCtx.strokeRect(6, 6, 500, 244);
+
+      const scoreVal = this.score || 0;
+      const wicketsVal = this.runsLog.filter(x => x === 'W').length;
+      const ballsCount = this.runsLog.length;
+      const completedOvers = Math.floor(ballsCount / 6);
+      const remainingBalls = ballsCount % 6;
+      const oversStr = `${completedOvers}.${remainingBalls}`;
+
+      this.sCtx.textAlign = 'center';
+      this.sCtx.textBaseline = 'middle';
+      this.sCtx.fillStyle = '#ffffff';
+      this.sCtx.font = 'bold 72px sans-serif';
+      this.sCtx.fillText(`${scoreVal} - ${wicketsVal}`, 256, 95);
+
+      this.sCtx.font = 'bold 26px sans-serif';
+      this.sCtx.fillStyle = '#94a3b8';
+      this.sCtx.fillText(`Overs: ${oversStr}`, 256, 155);
+
+      // Lower banner for latest event details
+      this.sCtx.fillStyle = '#1e293b';
+      this.sCtx.fillRect(16, 192, 480, 48);
+
+      if (lastOutcome !== null) {
+        this.sCtx.fillStyle = lastOutcome === 0 ? '#64748b' : '#10b981';
+        this.sCtx.font = 'bold 22px sans-serif';
+        const lastOutcomeText = lastOutcome === 0 ? 'DOT BALL' : `LAST BALL: +${lastOutcome} RUNS`;
+        this.sCtx.fillText(lastOutcomeText, 256, 216);
+      } else {
+        this.sCtx.fillStyle = '#e2e8f0';
+        this.sCtx.font = 'bold 20px sans-serif';
+        this.sCtx.fillText('READY TO PLAY', 256, 216);
+      }
+    }
+
+    // Flag Three.js texture for update
+    this.screenTex.needsUpdate = true;
+  }
+
+  getAnticipatedTarget(fielderPos, fielderSpeed) {
+    if (!this.ball) return new THREE.Vector3();
+
+    const ballPos = this.ball.position;
+    const y0 = ballPos.y;
+    const vy = this.ballVelocity.y;
+    const vx = this.ballVelocity.x;
+    const vz = this.ballVelocity.z;
+
+    let tLand = 0;
+    const ballRadius = 0.048;
+
+    if (!this.postStrikeBounced && y0 > ballRadius + 0.05) {
+      // Ball is in the air before bouncing
+      const g = this.currentBallGravity;
+      const discriminant = vy * vy + 2 * g * (y0 - ballRadius);
+      if (discriminant >= 0) {
+        tLand = (vy + Math.sqrt(discriminant)) / g;
+      }
+    }
+
+    // If tLand is very small or the ball already bounced, use fielder's distance-based anticipation
+    if (tLand <= 0.05 || this.postStrikeBounced) {
+      const dist = fielderPos.distanceTo(ballPos);
+      tLand = Math.min(1.2, dist / fielderSpeed);
+    }
+
+    // Apply drag: velocity decays by factor of e^(-0.12 * t)
+    const dragFactor = Math.exp(-0.12 * tLand);
+    let predX = ballPos.x;
+    let predZ = ballPos.z;
+
+    if (Math.abs(vx) > 0.01) {
+      predX += vx * (1 - dragFactor) / 0.12;
+    }
+    if (Math.abs(vz) > 0.01) {
+      predZ += vz * (1 - dragFactor) / 0.12;
+    }
+
+    // Bound within boundary (34.5 meters)
+    const distFromCenter = Math.hypot(predX, predZ - 4.0);
+    if (distFromCenter > 34.5) {
+      const angle = Math.atan2(predZ - 4.0, predX);
+      predX = 34.5 * Math.cos(angle);
+      predZ = 4.0 + 34.5 * Math.sin(angle);
+    }
+
+    return new THREE.Vector3(predX, 0, predZ);
+  }
+
+  createFielders() {
+    this.fielders = [];
+    if (this.gameMode === 'practice') {
+      return;
+    }
+    
+    // Positions relative to batsman at (0, 0, 9.4)
+    // Angles: 0 is straight down the pitch (towards negative Z), positive is off-side (positive X)
+    const positions = [
+      { name: 'Wicketkeeper', angle: Math.PI, radius: 4.2 },
+      { name: 'Short Fine Leg', angle: -3 * Math.PI / 4, radius: 9.0 },
+      { name: 'Cover Point', angle: Math.PI / 2.3, radius: 12.0 },
+      { name: 'Deep Cover', angle: Math.PI / 2.8, radius: 32.0 },
+      { name: 'Extra Cover', angle: Math.PI / 4.5, radius: 14.0 },
+      { name: 'Long Off', angle: Math.PI / 10, radius: 32.0 },
+      { name: 'Mid Wicket', angle: -Math.PI / 2.2, radius: 14.0 },
+      { name: 'Mid On', angle: -Math.PI / 4, radius: 17.0 },
+      { name: 'Long On', angle: -Math.PI / 6.5, radius: 32.0 },
+      { name: 'Deep Square Leg', angle: -Math.PI / 1.9, radius: 32.0 }
+    ];
+
+    const whiteMat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.6 });
+    const trousersMat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.7 });
+    const skinMat = new THREE.MeshStandardMaterial({ color: '#ffdbac', roughness: 0.8 });
+    const hairMat = new THREE.MeshStandardMaterial({ color: '#d97706', roughness: 0.8 });
+
+    // Leg geometry with hip pivot at the top of the leg
+    const legGeo = new THREE.BoxGeometry(0.12, 0.6, 0.12);
+    legGeo.translate(0, -0.3, 0);
+
+    // Arm geometry with shoulder pivot at the top of the arm
+    const armGeo = new THREE.BoxGeometry(0.1, 0.5, 0.1);
+    armGeo.translate(0, -0.25, 0);
+
+    const torsoGeo = new THREE.BoxGeometry(0.35, 0.6, 0.2);
+    const headGeo = new THREE.BoxGeometry(0.25, 0.25, 0.25);
+    const hairGeo = new THREE.BoxGeometry(0.26, 0.08, 0.26);
+    const neckGeo = new THREE.CylinderGeometry(0.06, 0.06, 0.08, 8);
+
+    positions.forEach((pos) => {
+      const absX = pos.radius * Math.sin(pos.angle);
+      const absZ = 9.4 - pos.radius * Math.cos(pos.angle);
+
+      const fielderGroup = new THREE.Group();
+      fielderGroup.position.set(absX, 0.0, absZ); // base at ground level Y=0
+
+      // Torso
+      const torso = new THREE.Mesh(torsoGeo, whiteMat);
+      torso.position.y = 0.9;
+      torso.castShadow = true;
+      torso.receiveShadow = true;
+      fielderGroup.add(torso);
+
+      // Head
+      const head = new THREE.Mesh(headGeo, skinMat);
+      head.position.y = 1.35;
+      head.castShadow = true;
+      fielderGroup.add(head);
+
+      // Hair
+      const hair = new THREE.Mesh(hairGeo, hairMat);
+      hair.position.y = 1.49;
+      fielderGroup.add(hair);
+
+      // Neck
+      const neck = new THREE.Mesh(neckGeo, skinMat);
+      neck.position.y = 1.195;
+      fielderGroup.add(neck);
+
+      // Left Leg
+      const leftLeg = new THREE.Mesh(legGeo, trousersMat);
+      leftLeg.position.set(-0.1, 0.6, 0);
+      leftLeg.castShadow = true;
+      fielderGroup.add(leftLeg);
+
+      // Right Leg
+      const rightLeg = new THREE.Mesh(legGeo, trousersMat);
+      rightLeg.position.set(0.1, 0.6, 0);
+      rightLeg.castShadow = true;
+      fielderGroup.add(rightLeg);
+
+      // Left Arm
+      const leftArm = new THREE.Mesh(armGeo, skinMat);
+      leftArm.position.set(-0.23, 1.15, 0);
+      leftArm.castShadow = true;
+      fielderGroup.add(leftArm);
+
+      // Right Arm
+      const rightArm = new THREE.Mesh(armGeo, skinMat);
+      rightArm.position.set(0.23, 1.15, 0);
+      rightArm.castShadow = true;
+      fielderGroup.add(rightArm);
+
+      const initialPos = new THREE.Vector3(absX, 0.0, absZ);
+
+      this.scene.add(fielderGroup);
+      this.fielders.push({
+        name: pos.name,
+        mesh: fielderGroup,
+        leftLeg: leftLeg,
+        rightLeg: rightLeg,
+        leftArm: leftArm,
+        rightArm: rightArm,
+        initialPosition: initialPos,
+        position: fielderGroup.position,
+        state: 'idle',
+        speed: 4.2,
+        radius: 0.6,
+        animationTime: Math.random() * 100,
+        wanderTarget: null,
+        wanderTimer: 0
+      });
+    });
+
+    if (this.gameMode === 'survival' && this.bowlerGroup) {
+      this.fielders.push({
+        name: 'Bowler',
+        mesh: this.bowlerGroup,
+        leftLeg: this.bowlerLeftLeg,
+        rightLeg: this.bowlerRightLeg,
+        leftArm: this.bowlerLeftArm,
+        rightArm: this.bowlerShoulderPivot,
+        initialPosition: new THREE.Vector3(0, 0, -11.8),
+        position: this.bowlerGroup.position,
+        state: 'idle',
+        speed: 4.2,
+        radius: 0.6,
+        animationTime: Math.random() * 100,
+        wanderTarget: null,
+        wanderTimer: 0,
+        isBowler: true
+      });
+    }
+  }
+
+  createSkyElements() {
+    if (this.gameMode === 'practice') return; // keep indoor nets clean!
+
+    // 1. Voxel Sun
+    const sunGeo = new THREE.BoxGeometry(5.0, 5.0, 5.0);
+    const sunMat = new THREE.MeshBasicMaterial({ color: '#fef08a' }); // Glowing yellow/amber sun
+    const sunMesh = new THREE.Mesh(sunGeo, sunMat);
+    // Align with the directional light direction: position set to (26 * 1.6, 14 * 1.6, 10 * 1.6)
+    sunMesh.position.set(41.6, 22.4, 16.0);
+    this.scene.add(sunMesh);
+
+    // 2. Voxel Clouds
+    this.clouds = [];
+    const cloudMat = new THREE.MeshStandardMaterial({
+      color: '#ffffff',
+      roughness: 0.95,
+      metalness: 0.05,
+      transparent: true,
+      opacity: 0.85
+    });
+
+    const cloudConfigs = [
+      { x: -35, z: -35, y: 22, scaleX: 14, scaleZ: 7 },
+      { x: 28, z: -20, y: 26, scaleX: 12, scaleZ: 9 },
+      { x: -22, z: 25, y: 20, scaleX: 9, scaleZ: 9 },
+      { x: 32, z: 30, y: 25, scaleX: 16, scaleZ: 7 }
+    ];
+
+    cloudConfigs.forEach((cfg) => {
+      const cloudGroup = new THREE.Group();
+      
+      // Base layer
+      const baseGeo = new THREE.BoxGeometry(cfg.scaleX, 1.6, cfg.scaleZ);
+      const base = new THREE.Mesh(baseGeo, cloudMat);
+      base.castShadow = true;
+      base.receiveShadow = true;
+      cloudGroup.add(base);
+
+      // Top block
+      const topGeo = new THREE.BoxGeometry(cfg.scaleX * 0.65, 1.2, cfg.scaleZ * 0.7);
+      const topMesh = new THREE.Mesh(topGeo, cloudMat);
+      topMesh.position.set(cfg.scaleX * 0.1, 1.3, -cfg.scaleZ * 0.05);
+      topMesh.castShadow = true;
+      topMesh.receiveShadow = true;
+      cloudGroup.add(topMesh);
+
+      // Bottom/side extension
+      const sideGeo = new THREE.BoxGeometry(cfg.scaleX * 0.5, 1.0, cfg.scaleZ * 0.5);
+      const sideMesh = new THREE.Mesh(sideGeo, cloudMat);
+      sideMesh.position.set(-cfg.scaleX * 0.2, -0.7, cfg.scaleZ * 0.1);
+      sideMesh.castShadow = true;
+      sideMesh.receiveShadow = true;
+      cloudGroup.add(sideMesh);
+
+      cloudGroup.position.set(cfg.x, cfg.y, cfg.z);
+      this.scene.add(cloudGroup);
+      
+      this.clouds.push({
+        mesh: cloudGroup,
+        speed: 0.2 + Math.random() * 0.3,
+        initialX: cfg.x
+      });
+    });
+  }
+
+  createBallMaterial() {
+    const ballCanvas = document.createElement('canvas');
+    ballCanvas.width = 128;
+    ballCanvas.height = 128;
+    const bCtx = ballCanvas.getContext('2d');
+    
+    // Fill with a deep red/maroon leather color
+    bCtx.fillStyle = '#6e1212';
+    bCtx.fillRect(0, 0, 128, 128);
+    
+    // Add subtle leather texture noise/shading
+    for (let i = 0; i < 400; i++) {
+      const rx = Math.random() * 128;
+      const ry = Math.random() * 128;
+      bCtx.fillStyle = Math.random() > 0.5 ? '#530c0c' : '#7d1818';
+      bCtx.fillRect(rx, ry, 2, 2);
+    }
+    
+    // Draw white stitched seam in the middle (equator wraps Y=64)
+    bCtx.strokeStyle = '#f8fafc'; // white stitches
+    bCtx.lineWidth = 3.5;
+    bCtx.setLineDash([4, 4]); // stitched dashes
+    bCtx.beginPath();
+    bCtx.moveTo(0, 64);
+    bCtx.lineTo(128, 64);
+    bCtx.stroke();
+
+    // Draw dark seam indentations flanking the white stitches
+    bCtx.strokeStyle = '#3b0707'; // very dark leather crease
+    bCtx.lineWidth = 1.5;
+    bCtx.setLineDash([]); // solid line
+    bCtx.beginPath();
+    bCtx.moveTo(0, 60);
+    bCtx.lineTo(128, 60);
+    bCtx.moveTo(0, 68);
+    bCtx.lineTo(128, 68);
+    bCtx.stroke();
+    
+    const ballTex = new THREE.CanvasTexture(ballCanvas);
+    this.ballMaterial = new THREE.MeshStandardMaterial({
+      color: '#ef4444',
+      map: ballTex,
+      roughness: 0.18, // polished shiny leather finish
+      metalness: 0.08
+    });
+    // Pre-create ball geometry once to avoid per-delivery vertex buffer re-allocation
+    this.ballGeo = new THREE.SphereGeometry(0.048, 16, 16);
+  }
+
+  createPracticeNets() {
+    this.practiceNetsGroup = new THREE.Group();
+
+    // Nets geometry dimensions
+    const length = 31.8;
+    const height = 5.95;
+    const width = 9.9;
+
+    // Create indoor room walls (White walls + Blue bowler back wall)
+    const whiteWallMat = new THREE.MeshStandardMaterial({
+      color: '#f8fafc', // Clean plaster white
+      roughness: 0.85,
+      metalness: 0.05
+    });
+
+    const grayWallMat = new THREE.MeshStandardMaterial({
+      color: '#4b5563', // Premium cool gray end wall
+      roughness: 0.85,
+      metalness: 0.05,
+      side: THREE.DoubleSide
+    });
+
+    const roomLength = 32.0;
+    const roomWidth = 10.0;
+    const roomHeight = 6.0;
+
+    // Left wall: X = -roomWidth/2 (White)
+    const leftWallGeo = new THREE.PlaneGeometry(roomLength, roomHeight);
+    const leftWall = new THREE.Mesh(leftWallGeo, whiteWallMat);
+    leftWall.position.set(-roomWidth / 2, roomHeight / 2, 0);
+    leftWall.rotation.y = Math.PI / 2;
+    leftWall.receiveShadow = true;
+    this.practiceNetsGroup.add(leftWall);
+
+    // Right wall: X = roomWidth/2 (White)
+    const rightWallGeo = new THREE.PlaneGeometry(roomLength, roomHeight);
+    const rightWall = new THREE.Mesh(rightWallGeo, whiteWallMat);
+    rightWall.position.set(roomWidth / 2, roomHeight / 2, 0);
+    rightWall.rotation.y = -Math.PI / 2;
+    rightWall.receiveShadow = true;
+    this.practiceNetsGroup.add(rightWall);
+
+    // Back wall (behind batsman): Z = roomLength/2 (White)
+    const backWallGeo = new THREE.PlaneGeometry(roomWidth, roomHeight);
+    const backWall = new THREE.Mesh(backWallGeo, whiteWallMat);
+    backWall.position.set(0, roomHeight / 2, roomLength / 2);
+    backWall.receiveShadow = true;
+    this.practiceNetsGroup.add(backWall);
+
+    // Front wall (behind bowling machine): Z = -roomLength/2 (Gray)
+    const frontWallGeo = new THREE.PlaneGeometry(roomWidth, roomHeight);
+    const frontWall = new THREE.Mesh(frontWallGeo, grayWallMat);
+    frontWall.position.set(0, roomHeight / 2, -roomLength / 2);
+    // Removed rotation.y = Math.PI to ensure the wall faces the player camera
+    frontWall.receiveShadow = true;
+    this.practiceNetsGroup.add(frontWall);
+
+    // Ceiling: Y = roomHeight (White/Light Grey)
+    const ceilingGeo = new THREE.PlaneGeometry(roomWidth, roomLength);
+    const ceilingMat = new THREE.MeshStandardMaterial({
+      color: '#f1f5f9',
+      roughness: 0.9,
+      metalness: 0.05
+    });
+    const ceiling = new THREE.Mesh(ceilingGeo, ceilingMat);
+    ceiling.position.set(0, roomHeight, 0);
+    ceiling.rotation.x = Math.PI / 2;
+    ceiling.receiveShadow = true;
+    this.practiceNetsGroup.add(ceiling);
+
+    // Rectangular green turf floor (instead of the round circle grass field)
+    const floorGeo = new THREE.PlaneGeometry(roomWidth, roomLength);
+    const floorMat = new THREE.MeshStandardMaterial({
+      color: '#14422b', // Indoor turf dark green
+      roughness: 0.9,
+      metalness: 0.05
+    });
+    const floor = new THREE.Mesh(floorGeo, floorMat);
+    floor.position.set(0, 0.001, 0);
+    floor.rotation.x = -Math.PI / 2;
+    floor.receiveShadow = true;
+    this.practiceNetsGroup.add(floor);
+
+    // Overhead LED Spotlights in the ceiling
+    const ledLightGeo = new THREE.CylinderGeometry(0.15, 0.15, 0.02, 16);
+    const ledLightMat = new THREE.MeshBasicMaterial({ color: '#fffbeb' }); // bright warm white glow
+    const ledFrameMat = new THREE.MeshStandardMaterial({ color: '#27272a', roughness: 0.5 });
+
+    // Let's place 4 ceiling lights along the Z axis (e.g. at Z = -10, -3.3, 3.3, 10)
+    const ceilingZ = [-10.0, -3.3, 3.3, 10.0];
+    ceilingZ.forEach((z, index) => {
+      // Light fixture frame
+      const frameGeo = new THREE.CylinderGeometry(0.18, 0.18, 0.03, 16);
+      const frameMesh = new THREE.Mesh(frameGeo, ledFrameMat);
+      frameMesh.position.set(0, roomHeight - 0.015, z);
+      this.practiceNetsGroup.add(frameMesh);
+
+      // Glowing LED bulb mesh
+      const bulbMesh = new THREE.Mesh(ledLightGeo, ledLightMat);
+      bulbMesh.position.set(0, roomHeight - 0.03, z);
+      this.practiceNetsGroup.add(bulbMesh);
+
+      // Actual light source pointing down
+      const pointLight = new THREE.PointLight('#fffbeb', 1.8, 12);
+      pointLight.position.set(0, roomHeight - 0.4, z);
+      pointLight.castShadow = index % 2 === 0; // only cast shadow from some lights to save performance
+      pointLight.shadow.bias = -0.002;
+      this.practiceNetsGroup.add(pointLight);
+    });
+
+    // 1. Programmatically generate a wire mesh/net texture using a small canvas
+    const netCanvas = document.createElement('canvas');
+    netCanvas.width = 64;
+    netCanvas.height = 64;
+    const nCtx = netCanvas.getContext('2d');
+    
+    // Clear and draw grid pattern
+    nCtx.clearRect(0, 0, 64, 64);
+    nCtx.strokeStyle = 'rgba(16, 185, 129, 0.8)'; // green netting color with some alpha
+    nCtx.lineWidth = 1.5;
+    
+    // Diagonal lines (diamond chain-link appearance)
+    nCtx.beginPath();
+    nCtx.moveTo(0, 0); nCtx.lineTo(64, 64);
+    nCtx.moveTo(64, 0); nCtx.lineTo(0, 64);
+    nCtx.stroke();
+    
+    const netTex = new THREE.CanvasTexture(netCanvas);
+    netTex.wrapS = THREE.RepeatWrapping;
+    netTex.wrapT = THREE.RepeatWrapping;
+
+    // We want the textures to repeat so the pattern looks fine-grained
+    // Let's create materials
+    const netMat = new THREE.MeshStandardMaterial({
+      map: netTex,
+      transparent: true,
+      side: THREE.DoubleSide,
+      roughness: 0.9,
+      metalness: 0.1,
+      alphaTest: 0.05
+    });
+
+    // Support poles material (metallic steel cylinders)
+    const poleMat = new THREE.MeshStandardMaterial({
+      color: '#64748b',
+      roughness: 0.3,
+      metalness: 0.8
+    });
+
+    // Set texture repeat based on aspect ratio
+    // Left/Right side nets (length = 26.0, height = 4.0)
+    const sideNetTex = netTex.clone();
+    sideNetTex.repeat.set(length * 5, height * 5);
+    const sideNetMat = netMat.clone();
+    sideNetMat.map = sideNetTex;
+
+    // Back net (width = 4.5, height = 4.0)
+    const backNetTex = netTex.clone();
+    backNetTex.repeat.set(width * 5, height * 5);
+    const backNetMat = netMat.clone();
+    backNetMat.map = backNetTex;
+
+    // Roof net (width = 4.5, length = 26.0)
+    const roofNetTex = netTex.clone();
+    roofNetTex.repeat.set(width * 5, length * 5);
+    const roofNetMat = netMat.clone();
+    roofNetMat.map = roofNetTex;
+
+    // Left net plane: at x = -width/2, running along Z from -13.0 to 13.0
+    const sideNetGeo = new THREE.PlaneGeometry(length, height);
+    const leftNet = new THREE.Mesh(sideNetGeo, sideNetMat);
+    leftNet.position.set(-width / 2, height / 2, 0);
+    leftNet.rotation.y = Math.PI / 2;
+    leftNet.receiveShadow = true;
+    leftNet.castShadow = false;
+    this.practiceNetsGroup.add(leftNet);
+
+    // Right net plane: at x = width/2, running along Z from -13.0 to 13.0
+    const rightNet = new THREE.Mesh(sideNetGeo, sideNetMat);
+    rightNet.position.set(width / 2, height / 2, 0);
+    rightNet.rotation.y = -Math.PI / 2;
+    rightNet.receiveShadow = true;
+    rightNet.castShadow = false;
+    this.practiceNetsGroup.add(rightNet);
+
+    // Back net plane: at z = 13.0, from x = -width/2 to width/2
+    const backNetGeo = new THREE.PlaneGeometry(width, height);
+    const backNet = new THREE.Mesh(backWallGeo.geometry, backNetMat); // reuse backWallGeo for proper sizing if desired, or use backNetGeo
+    backNet.position.set(0, height / 2, length / 2 - 0.05); // slightly inset from wall
+    backNet.receiveShadow = true;
+    backNet.castShadow = false;
+    this.practiceNetsGroup.add(backNet);
+
+    // Roof net plane: at y = height, from x = -width/2 to width/2, z = -13.0 to 13.0
+    const roofNetGeo = new THREE.PlaneGeometry(width, length);
+    const roofNet = new THREE.Mesh(roofNetGeo, roofNetMat);
+    roofNet.position.set(0, height - 0.05, 0); // slightly under ceiling
+    roofNet.rotation.x = Math.PI / 2;
+    roofNet.receiveShadow = true;
+    roofNet.castShadow = false;
+    this.practiceNetsGroup.add(roofNet);
+
+    // Add support poles along the side nets and corners
+    const poleRadius = 0.04;
+    const poleGeo = new THREE.CylinderGeometry(poleRadius, poleRadius, height, 8);
+
+    // Positions for vertical poles: Left and Right sides at Z = [-13.0, -8.66, -4.33, 0.0, 4.33, 8.66, 13.0]
+    const zPositions = [-13.0, -8.66, -4.33, 0.0, 4.33, 8.66, 13.0];
+    const xPositions = [-width / 2, width / 2];
+
+    xPositions.forEach(x => {
+      zPositions.forEach(z => {
+        const pole = new THREE.Mesh(poleGeo, poleMat);
+        pole.position.set(x, height / 2, z);
+        pole.castShadow = true;
+        pole.receiveShadow = true;
+        this.practiceNetsGroup.add(pole);
+      });
+    });
+
+    // Add horizontal top bars linking the poles
+    const topBarLength = length;
+    const topBarGeo = new THREE.CylinderGeometry(poleRadius * 0.8, poleRadius * 0.8, topBarLength, 8);
+    
+    // Left top bar
+    const leftTopBar = new THREE.Mesh(topBarGeo, poleMat);
+    leftTopBar.position.set(-width / 2, height, 0);
+    leftTopBar.rotation.x = Math.PI / 2;
+    leftTopBar.castShadow = true;
+    this.practiceNetsGroup.add(leftTopBar);
+
+    // Right top bar
+    const rightTopBar = new THREE.Mesh(topBarGeo, poleMat);
+    rightTopBar.position.set(width / 2, height, 0);
+    rightTopBar.rotation.x = Math.PI / 2;
+    rightTopBar.castShadow = true;
+    this.practiceNetsGroup.add(rightTopBar);
+
+    // Cross bars linking left and right top corners at each Z pole position
+    const crossBarLength = width;
+    const crossBarGeo = new THREE.CylinderGeometry(poleRadius * 0.8, poleRadius * 0.8, crossBarLength, 8);
+    
+    zPositions.forEach(z => {
+      const crossBar = new THREE.Mesh(crossBarGeo, poleMat);
+      crossBar.position.set(0, height, z);
+      crossBar.rotation.z = Math.PI / 2;
+      crossBar.castShadow = true;
+      this.practiceNetsGroup.add(crossBar);
+    });
+
+    this.scene.add(this.practiceNetsGroup);
+  }
+
+  setupInputs() {
+    window.addEventListener('mousemove', (e) => {
+      if (this.controlMode !== 'mouse') return;
+      if (this.gameMode === 'calibration') return;
+
+      const rect = this.renderer.domElement.getBoundingClientRect();
+      const x = -(((e.clientX - rect.left) / rect.width) * 2 - 1);
+      const y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+
+      this.prevTargetEuler.copy(this.targetEuler);
+      this.targetEuler.set(
+        this.baseRotation.x + y * 1.0,
+        this.baseRotation.y + x * 1.5,
+        this.baseRotation.z - x * 0.4,
+        'YXZ'
+      );
+      this.targetQ.setFromEuler(this.targetEuler);
+    });
+
+    window.addEventListener('keydown', (e) => {
+      this.keys[e.code] = true;
+    });
+
+    window.addEventListener('keyup', (e) => {
+      this.keys[e.code] = false;
+    });
+  }
+
+  setControlMode(mode) {
+    this.controlMode = mode;
+    if (mode === 'phone') {
+      // Don't reset to baseRotation — the first sensor frame will auto-calibrate
+      // from the phone's actual position and fall through to apply it immediately.
+      // Just reset the calibration anchor so that happens cleanly.
+      this.offsetAlpha = this.gameMode === 'calibration' ? 999 : null;
+      this.calibrateQ = new THREE.Quaternion();
+    } else {
+      // Mouse / keyboard — reset bat to neutral stance
+      this.targetEuler.copy(this.baseRotation);
+      this.prevTargetEuler.copy(this.baseRotation);
+      this.targetQ.setFromEuler(this.baseRotation);
+    }
+    debugLog(`Control Mode set to: ${mode}`);
+  }
+
+  setSwingSpeedMultiplier(multiplier) {
+    this.swingSpeedMultiplier = multiplier;
+    debugLog(`Swing Speed Multiplier set to: ${multiplier}`);
+  }
+
+  // ── Replica API ─────────────────────────────────────────────────────────
+
+  /**
+   * Called by GameScreen when a bat-state-update arrives from the server.
+   * Pushes {qx,qy,qz,qw,timestamp} into the interpolation buffer and trims
+   * old entries (> 500 ms behind current render target) to keep memory lean.
+   */
+  pushReplicaState(state) {
+    this.replicaBuffer.push(state);
+    const cutoff = Date.now() - 500;
+    while (this.replicaBuffer.length > 2 && this.replicaBuffer[0].timestamp < cutoff) {
+      this.replicaBuffer.shift();
+    }
+    // Network FPS accounting
+    this.networkFrameCount++;
+    const now = performance.now();
+    if (now - this._lastNetworkFpsTime >= 1000) {
+      this.networkFps = Math.round(
+        (this.networkFrameCount * 1000) / (now - this._lastNetworkFpsTime)
+      );
+      this.networkFrameCount = 0;
+      this._lastNetworkFpsTime = now;
+    }
+  }
+
+  /**
+   * Returns the current authoritative bat quaternion + metadata for
+   * transmission to the server (30 hz loop in GameScreen).
+   */
+  getBatState() {
+    if (!this.batGroup) return null;
+    const q = this.batGroup.quaternion;
+    return {
+      qx: q.x, qy: q.y, qz: q.z, qw: q.w,
+      swingState: this.swingSpeed > 2.5 ? 'swinging' : 'idle',
+      timestamp: Date.now()
+    };
+  }
+
+  /**
+   * Applies buffered interpolation so the replica bat renders 100 ms behind
+   * real-time. This prevents jitter from irregular network delivery.
+   * Called every frame from animate() when isReplica === true.
+   */
+  _applyReplicaInterpolation() {
+    const renderTime = Date.now() - this.replicaRenderDelay;
+    const buf = this.replicaBuffer;
+    if (buf.length === 0) return;
+
+    // Find the two bracket frames
+    let prev = null;
+    let next = null;
+    for (let i = 0; i < buf.length; i++) {
+      if (buf[i].timestamp <= renderTime) {
+        prev = buf[i];
+      } else {
+        next = buf[i];
+        break;
+      }
+    }
+
+    let targetQ;
+    if (prev && next) {
+      // Interpolate between prev and next
+      const t = (renderTime - prev.timestamp) / (next.timestamp - prev.timestamp);
+      this._replicaQ0.set(prev.qx, prev.qy, prev.qz, prev.qw);
+      this._replicaQ1.set(next.qx, next.qy, next.qz, next.qw);
+      targetQ = this._replicaQ0.slerp(this._replicaQ1, Math.max(0, Math.min(1, t)));
+    } else if (prev) {
+      // All frames are in the past – hold the most recent
+      this._replicaQ0.set(prev.qx, prev.qy, prev.qz, prev.qw);
+      targetQ = this._replicaQ0;
+    } else {
+      // All frames are in the future – hold the oldest
+      this._replicaQ0.set(buf[0].qx, buf[0].qy, buf[0].qz, buf[0].qw);
+      targetQ = this._replicaQ0;
+    }
+
+    // Apply smoothly (light slerp to avoid teleporting on sudden network bursts)
+    this.batGroup.quaternion.slerp(targetQ, 0.25);
+  }
+
+  // ────────────────────────────────────────────────────────────────────────
+
+  calibrate(alpha, beta, gamma) {
+    if (alpha === null || beta === null || gamma === null ||
+        isNaN(alpha) || isNaN(beta) || isNaN(gamma)) return;
+
+    const rad = Math.PI / 180;
+    const euler = new THREE.Euler(beta * rad, alpha * rad, -gamma * rad, 'YXZ');
+    const phoneQ = new THREE.Quaternion().setFromEuler(euler);
+
+    this.calibrateWithQ(phoneQ);
+    this.offsetAlpha = alpha;
+  }
+
+  updateOrientation(alpha, beta, gamma) {
+    if (this.controlMode !== 'phone') return;
+
+    if (alpha === null || beta === null || gamma === null ||
+        isNaN(alpha) || isNaN(beta) || isNaN(gamma)) {
+      return;
+    }
+
+    const rad = Math.PI / 180;
+    const euler = new THREE.Euler(beta * rad, alpha * rad, -gamma * rad, 'YXZ');
+    const phoneQ = new THREE.Quaternion().setFromEuler(euler);
+
+    this.updateOrientationQ(phoneQ);
+  }
+
+  calibrateWithQ(phoneQ) {
+    if (!phoneQ) return;
+    
+    // Apply 180 degree flip around local X axis (pitch) to map upright scanning phone pose to neutral playing pose
+    const flipQ = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), Math.PI);
+    this.phoneQCalib.copy(phoneQ).multiply(flipQ);
+    
+    this.offsetAlpha = 9999; // mark as calibrated with a dummy value
+    debugLog(`Calibrated with relative Quaternion (vertically inverted). Anchor set.`);
+  }
+
+  updateOrientationQ(phoneQ) {
+    if (this.controlMode !== 'phone') return;
+
+    if (!phoneQ || isNaN(phoneQ.x) || isNaN(phoneQ.y) || isNaN(phoneQ.z) || isNaN(phoneQ.w)) {
+      return;
+    }
+
+    // First frame: silently calibrate and return.
+    if (this.offsetAlpha === null) {
+      this.calibrateWithQ(phoneQ);
+      return;
+    }
+
+    if (!this.phoneQCalib) {
+      this.phoneQCalib = phoneQ.clone();
+    }
+
+    // 1. Calculate relative rotation in the phone's local frame since calibration:
+    // L_local = phoneQCalib^-1 * phoneQ
+    const L_local = this.phoneQCalib.clone().invert().multiply(phoneQ);
+
+    if (!isNaN(L_local.x) && !isNaN(L_local.y) && !isNaN(L_local.z) && !isNaN(L_local.w)) {
+      // 2. Align to bat's coordinate system:
+      // Phone local X (pitch) -> Bat local X (pitch)
+      // Phone local Z (twist/roll) -> Bat local Y (twist)
+      // Phone local Y (yaw/swing) -> Bat local Z (yaw/swing, negated to preserve direction)
+      const x_aligned = L_local.x;
+      const y_aligned = L_local.z;
+      const z_aligned = -L_local.y;
+
+      // 3. Apply pure 1:1 aligned relative rotation to targetQ
+      this.targetQ.set(x_aligned, y_aligned, z_aligned, L_local.w).normalize();
+
+      // 4. Update targetEuler for positional stance shifting
+      this.targetEuler.setFromQuaternion(this.targetQ, 'YXZ');
+    }
+  }
+
+  // Pre-start the bowler run-up animation independently of the actual bowl params.
+  // Call this when the countdown begins so the animation is in sync with the 3-2-1.
+  startRunup() {
+    if (this.ballInFlight || this.bowlerRunupActive) return;
+    if (!this.bowlerGroup || this.gameMode === 'practice') return;
+
+    this.bowlerRunupActive = true;
+    this.bowlerRunupTime = 0.0;
+    this.bowlerRunupParams = null; // params will be supplied later via bowl()
+    this.bowlerRunupPreloaded = true; // flag: run-up was pre-triggered by countdown
+    this.bowlerGroup.position.set(0, 0, -14.8);
+    if (this.fakeBall) this.fakeBall.visible = true;
+    this.onGameEvent('status', 'Bowler running in...');
+  }
+
+  bowl(speedParam, targetYParam, targetXParam, spinTypeParam = 'none', spinValParam = 0, lengthParam = 'random') {
+    if (this.ballInFlight) return;
+
+    // If run-up was pre-started by the countdown signal, store params and let the
+    // animation finish naturally (it will call realBowl on completion).
+    if (this.bowlerRunupActive && this.bowlerRunupPreloaded) {
+      // Overwrite params so the right delivery is bowled when animation ends
+      this.bowlerRunupParams = { speedParam, targetYParam, targetXParam, spinTypeParam, spinValParam, lengthParam };
+      this.bowlerRunupPreloaded = false;
+      return;
+    }
+
+    // Standard path: run-up hasn't started yet (manual/keyboard bowl)
+    if (this.bowlerRunupActive) return;
+
+    if (this.bowlerGroup && this.gameMode !== 'practice') {
+      this.bowlerRunupActive = true;
+      this.bowlerRunupTime = 0.0;
+      this.bowlerRunupParams = { speedParam, targetYParam, targetXParam, spinTypeParam, spinValParam, lengthParam };
+      this.bowlerRunupPreloaded = false;
+      this.bowlerGroup.position.set(0, 0, -14.8);
+      if (this.fakeBall) this.fakeBall.visible = true;
+      this.onGameEvent('status', 'Bowler running in...');
+      return;
+    }
+
+    this.realBowl(speedParam, targetYParam, targetXParam, spinTypeParam, spinValParam, lengthParam);
+  }
+
+  realBowl(speedParam, targetYParam, targetXParam, spinTypeParam = 'none', spinValParam = 0, lengthParam = 'random') {
+    if (this.ballInFlight) return;
+
+    // Clear preview path mesh
+    if (this.previewPathMesh) {
+      this.scene.remove(this.previewPathMesh);
+      this.previewPathMesh = null;
+    }
+
+    // Clear previous Hawk-Eye meshes
+    if (this.hawkEyeMeshes) {
+      this.hawkEyeMeshes.forEach(mesh => this.scene.remove(mesh));
+      this.hawkEyeMeshes = [];
+    }
+
+    // Clear previous meteor trail
+    if (this.trailMeshes) {
+      this.trailMeshes.forEach(mesh => { mesh.visible = false; });
+    }
+    this.trailHistory = [];
+
+    this.deliveryPathPoints = [];
+    this.hitPathPoints = [];
+
+    this.gameStatus = 'bowling';
+    this.onGameEvent('status', 'Ball released...');
+
+    this.ledMat.color.set('#22c55e');
+
+    this.bowlerAnimTime = 0.0;
+    if (this.fakeBall) this.fakeBall.visible = true;
+
+     this.ballState = 'delivered';
+     this.retrievingFielder = null;
+      this.wicketType = null;
+      if (this.batGroup) this.batGroup.visible = true;
+      this.catchingFielder = null;
+
+    // Reset fielders to initial positions for the new delivery
+    if (this.fielders) {
+      this.fielders.forEach(f => {
+        f.state = 'idle';
+        f.position.copy(f.initialPosition);
+        f.leftLeg.rotation.x = 0;
+        f.rightLeg.rotation.x = 0;
+        f.leftArm.rotation.x = 0;
+        if (f.isBowler) {
+          f.rightArm.rotation.x = Math.PI * 0.8;
+          f.mesh.rotation.set(0, 0, 0); // Face the batsman
+        } else {
+          f.rightArm.rotation.x = 0;
+        }
+      });
+    }
+
+    // Explicitly reset the bowler group position and leg/arm rotations on release
+    if (this.bowlerGroup) {
+      this.bowlerGroup.position.set(0, 0, -11.8);
+      if (this.bowlerLeftLeg) this.bowlerLeftLeg.rotation.x = 0;
+      if (this.bowlerRightLeg) this.bowlerRightLeg.rotation.x = 0;
+      if (this.bowlerLeftArm) this.bowlerLeftArm.rotation.x = 0;
+      if (this.bowlerShoulderPivot) this.bowlerShoulderPivot.rotation.x = Math.PI * 0.8;
+    }
+
+    if (this.ball) {
+      this.scene.remove(this.ball);
+    }
+
+    // Reuse pre-created geometry (avoids per-delivery vertex buffer allocation)
+    this.ball = new THREE.Mesh(this.ballGeo, this.ballMaterial);
+    this.ball.position.set(0, 2.0, -11.2); // Released from top of realistic tripod machine
+    this.ball.castShadow = true;
+    this.scene.add(this.ball);
+
+    // Seed the delivery path points with the initial position
+    this.deliveryPathPoints.push(this.ball.position.clone());
+
+    // Initial parameters from args
+    let speed = speedParam !== undefined ? speedParam : 22.2;
+    this.isFastDelivery = speed >= this.assistSpeedThreshold;
+    this.currentAssistMultiplier = 1.0;
+    let targetX = targetXParam !== undefined ? targetXParam : 0.0;
+    let targetY = targetYParam !== undefined ? targetYParam : 0.65;
+    let spinType = spinTypeParam;
+    let spinVal = spinValParam;
+    let length = lengthParam;
+
+    let attempts = 0;
+    let isValid = false;
+    let vx = 0, vy = 0, vz = 0;
+    let bounceZ = 2.0;
+
+    while (!isValid && attempts < 25) {
+      attempts++;
+      
+      // Determine pitching length target Z coordinates (release Z is -11.2, batsman crease is 8.84)
+      if (length === 'short') {
+        bounceZ = -2.5 + Math.random() * 2.0; // short bouncer
+      } else if (length === 'good') {
+        bounceZ = 1.0 + Math.random() * 2.5;  // good length
+      } else if (length === 'full') {
+        bounceZ = 4.5 + Math.random() * 2.0;  // full length
+      } else if (length === 'yorker') {
+        bounceZ = 7.2 + Math.random() * 0.8;  // yorker
+      } else {
+        bounceZ = 1.5 + Math.random() * 2.0;
+      }
+
+      vz = speed;
+      const t1 = (bounceZ - (-11.2)) / speed;
+      vy = (-1.964 + 0.5 * this.gravity * t1 * t1) / t1;
+
+      let ax = 0;
+      if (spinType === 'swing') {
+        ax = spinVal;
+      }
+      vx = (targetX - 0.5 * ax * t1 * t1) / t1;
+
+      // Run pre-simulation to check for dead-ball outcomes (bouncing off pitch or double-bounce before crease)
+      let simPos = new THREE.Vector3(0, 2.0, -11.2);
+      let simVel = new THREE.Vector3(vx, vy, vz);
+      let simHasBounced = false;
+      let simDead = false;
+      const simDt = 0.01;
+      const ballRadius = 0.048;
+
+      for (let i = 0; i < 500; i++) {
+        if (spinType === 'swing') {
+          simVel.x += spinVal * simDt;
+        }
+        simVel.y -= this.gravity * simDt;
+        simVel.multiplyScalar(1 - 0.12 * simDt);
+        simPos.addScaledVector(simVel, simDt);
+
+        if (simPos.y <= ballRadius && simVel.y < 0) {
+          const onPitch = Math.abs(simPos.x) < 1.5 && Math.abs(simPos.z) < 11;
+          if (!onPitch) {
+            simDead = true;
+            break;
+          }
+
+          if (simHasBounced) {
+            if (simPos.z < 11.0) {
+              simDead = true;
+              break;
+            }
+          }
+
+          simPos.y = ballRadius;
+          simVel.y = -simVel.y * this.pitchBounceRestitution;
+          simVel.z *= 0.95; // Higher pitch friction
+          simHasBounced = true;
+
+          if (spinType === 'leg-spin' || spinType === 'off-spin' || spinType === 'seam-off' || spinType === 'seam-leg') {
+            simVel.x += spinVal;
+          }
+        }
+
+        if (simPos.z > 11.5) {
+          break;
+        }
+      }
+
+      if (!simDead) {
+        isValid = true;
+      } else {
+        // Heal delivery: adjust parameters to avoid dead-ball
+        if (length === 'short') {
+          length = 'good';
+        } else if (length === 'good') {
+          length = 'full';
+        }
+        speed = Math.min(27.8, speed + 1.5); // speed up ball so it doesn't drop twice
+        spinVal *= 0.8; // reduce swing/spin to avoid going off-pitch
+        targetX *= 0.8; // move target closer to stumps
+      }
+    }
+
+    // Assign final valid/healed properties
+    this.targetY = targetY;
+    this.ballVelocity.set(vx, vy, vz);
+    this.currentBallGravity = this.gravity;
+    this.spinType = spinType;
+    this.spinVal = spinVal;
+
+    // Run one final simulation pass to set the pitch marker visual
+    let finalSimPos = new THREE.Vector3(0, 2.0, -11.2);
+    let finalSimVel = new THREE.Vector3(vx, vy, vz);
+    let foundBounce = false;
+    const simDt = 0.01;
+    for (let i = 0; i < 500; i++) {
+      if (finalSimPos.y <= 0.048 && finalSimVel.y < 0) {
+        if (this.pitchMarker) {
+          this.pitchMarker.position.set(finalSimPos.x, 0.005, finalSimPos.z);
+          this.pitchMarker.visible = true;
+          this.pitchMarker.material.opacity = 0.7;
+        }
+        foundBounce = true;
+        break;
+      }
+
+      if (spinType === 'swing') {
+        finalSimVel.x += spinVal * simDt;
+      }
+      finalSimVel.y -= this.gravity * simDt;
+      finalSimVel.multiplyScalar(1 - 0.12 * simDt);
+      finalSimPos.addScaledVector(finalSimVel, simDt);
+    }
+
+    if (!foundBounce && this.pitchMarker) {
+      this.pitchMarker.visible = false;
+    }
+
+    // Regenerate preview trajectory with the final resolved parameters so it stays visible during flight
+    this.predictTrajectory(speed, targetY, targetX, spinType, spinVal, length);
+
+    this.ballInFlight = true;
+    this.ballFlightTime = 0;
+    this.ballHasBounced = false;
+    this.postStrikeBounced = false;
+    this.postStrikeBouncedThisFrame = false;
+    this.collisionDetected = false;
+    this.ballFrozen = false;
+    this.prevBallPos = this.ball.position.clone();
+
+    this.bailsFlying = false;
+    this.bail1.position.set(-0.05, 0.718, 11.01);
+    this.bail1.rotation.set(0, 0, Math.PI / 2);
+    this.bail2.position.set(0.05, 0.718, 11.01);
+    this.bail2.rotation.set(0, 0, Math.PI / 2);
+
+    this.balls += 1;
+    this.onGameEvent('balls', this.balls);
+    this.onGameEvent('hit-speed', (speed * 3.6).toFixed(1) + ' km/h');
+  }
+
+  playSound(type, volume = 1.0) {
+    if (type === 'hit') {
+      soundManager.playBat();
+      return;
+    }
+    if (type === 'bounce') {
+      soundManager.playBall(volume);
+      return;
+    }
+    if (type === 'wicket' || type === 'wickets') {
+      soundManager.playWicket(volume);
+      return;
+    }
+
+    if (!this.audioCtx) return;
+    try {
+      const osc = this.audioCtx.createOscillator();
+      const gain = this.audioCtx.createGain();
+      osc.connect(gain);
+      gain.connect(this.audioCtx.destination);
+      osc.start();
+      osc.stop(this.audioCtx.currentTime + 0.05);
+    } catch (e) {}
+  }
+
+  checkCollisions() {
+    if (!this.ball || !this.ballInFlight || this.collisionDetected) return;
+
+    const pPrev = this.batGroup.worldToLocal(this.prevBallPos.clone());
+    const pCurr = this.batGroup.worldToLocal(this.ball.position.clone());
+    
+    const xHalf = 0.09; // Tightened from 0.16 to 0.09 to match the visual bat blade (0.054 half-width) with reasonable leniency
+    const yMin = -1.10; 
+    const yMax = 0.10;
+    const zHalf = 0.15; // Tightened from 0.45 to 0.15 for visual accuracy at the moment of contact
+
+    const isPrevInside = Math.abs(pPrev.x) < xHalf && pPrev.y > yMin && pPrev.y < yMax && Math.abs(pPrev.z) < zHalf;
+    const isCurrInside = Math.abs(pCurr.x) < xHalf && pCurr.y > yMin && pCurr.y < yMax && Math.abs(pCurr.z) < zHalf;
+
+    let isPlaneCrossing = false;
+    let pInt = null;
+
+    if ((pPrev.z >= 0 && pCurr.z <= 0) || (pPrev.z <= 0 && pCurr.z >= 0)) {
+      const denom = pPrev.z - pCurr.z;
+      if (Math.abs(denom) > 0.0001) {
+        const t = pPrev.z / denom;
+        if (t >= 0 && t <= 1) {
+          pInt = pPrev.clone().lerp(pCurr, t);
+          if (Math.abs(pInt.x) < xHalf && pInt.y > yMin && pInt.y < yMax) {
+            isPlaneCrossing = true;
+          }
+        }
+      }
+    }
+
+    if (isPrevInside || isCurrInside || isPlaneCrossing) {
+      const ballLocal = isPlaneCrossing ? pInt : pCurr;
+      
+      this.collisionDetected = true;
+      this.playSound('hit');
+      this.onGameEvent('haptic', 'hit');
+      
+      if (this.previewPathMesh) {
+        this.scene.remove(this.previewPathMesh);
+        this.previewPathMesh = null;
+      }
+      
+      this.currentBallGravity = this.gravity; // Restore standard gravity after hit
+      this.hitPathPoints.push(this.ball.position.clone());
+
+      let effectiveSwingSpeed = this.swingSpeed;
+      if (this.controlMode === 'mouse') {
+        effectiveSwingSpeed = this.swingSpeed * 0.78;
+      }
+
+      const batNormal = new THREE.Vector3(0, 0, -1).applyQuaternion(this.batGroup.quaternion).normalize();
+      const incomingVel = this.ballVelocity.clone();
+      
+      // Ensure the bat normal points against the incoming ball velocity for symmetrical front/back faces
+      if (incomingVel.dot(batNormal) > 0) {
+        batNormal.negate();
+      }
+      
+      const loftFactor = Math.max(-0.2, Math.min(1.2, batNormal.y * 2.5));
+
+      const distX = Math.abs(ballLocal.x);
+      const distY = ballLocal.y; // note: y ranges from 0.0 to -1.0
+      
+      const incomingSpeed = this.ballVelocity.length();
+      const speedRatio = Math.max(0.3, Math.min(1.0, incomingSpeed / 32.0));
+      
+      // Classify the hit zone based on ballLocal position
+      let hitZone = 'decent'; // default
+      let connectionQuality = 0.8;
+      let powerScale = 1.0;
+      let lateralDeflection = 0.0;
+      let timingMsg = 'Decent Connection';
+      
+      const isEdge = distX > 0.054; // Edge zone near sides of visual blade (width 0.108, half-width 0.054)
+      const isTop = distY > -0.35; // Handle or top/shoulder of the blade (above -0.35)
+      const isSweetSpot = !isEdge && (distY <= -0.54 && distY >= -0.76) && distX < 0.0355;
+
+      if (isEdge) {
+        hitZone = 'edge';
+        connectionQuality = 0.2 + 0.3 * (1.0 - Math.min(1.0, (distX - 0.054) / 0.066)); // poor quality
+        powerScale = 0.35; // edge reduces power significantly
+        
+        // Deflect the ball left or right based on which edge was hit, scaled by speed ratio
+        const edgeSide = ballLocal.x > 0 ? 1.0 : -1.0;
+        lateralDeflection = edgeSide * (4.0 + Math.random() * 8.0) * speedRatio;
+        
+        timingMsg = Math.random() > 0.5 ? 'Thick Edge!' : 'Thin Edge!';
+      } else if (isTop) {
+        hitZone = 'top';
+        const topFactor = Math.max(0, Math.min(1.0, (distY - (-0.55)) / ((-0.10) - (-0.55)))); // 0.0 to 1.0
+        connectionQuality = 0.4 + 0.2 * topFactor;
+        powerScale = 0.50; // top of the blade has 50% power
+        timingMsg = 'Off the Toe/Top';
+      } else if (isSweetSpot) {
+        hitZone = 'sweet';
+        const xFactor = Math.max(0, 1.0 - (distX / 0.20));
+        const yDistFromSweetCenter = Math.abs(distY - (-0.65)); // center of sweet spot is at y=-0.65
+        const yFactor = Math.max(0, 1.0 - (yDistFromSweetCenter / 0.40));
+        connectionQuality = 0.9 + 0.1 * (xFactor * yFactor);
+        
+        // Relate sweet spot powerScale to swing speed: if not swung, no sweet spot multiplier boost.
+        const sweetSpotSwingFactor = Math.max(0.0, Math.min(1.0, (effectiveSwingSpeed - 1.0) / 3.0));
+        powerScale = 1.0 + 0.25 * sweetSpotSwingFactor;
+        
+        timingMsg = 'Sweet Spot!';
+      } else {
+        // Standard decent hit
+        const xFactor = Math.max(0, 1.0 - (distX / 0.25));
+        const distYFromCenter = Math.abs(distY - (-0.75));
+        const yFactor = Math.max(0, 1.0 - (distYFromCenter / 0.60));
+        connectionQuality = 0.6 + 0.3 * (xFactor * yFactor);
+        powerScale = 0.90;
+        timingMsg = 'Decent Connection';
+      }
+
+      // Binomial distribution simulation (sum of 6 coin tosses)
+      let binomialSum = 0;
+      for (let i = 0; i < 6; i++) {
+        if (Math.random() > 0.5) binomialSum++;
+      }
+      const binomialNoise = (binomialSum - 3) / 6; // range [-0.5, 0.5], peaking at 0
+
+      // Combine connectionQuality (70% weight) and binomial luck (30% weight)
+      const hitValue = connectionQuality * 0.7 + (binomialNoise + 0.5) * 0.3;
+      
+      // Calculate continuous timing multiplier on a quadratic curve
+      let timingMultiplier = 1.1 + 0.3 * Math.pow(hitValue, 2.0);
+      
+      // Determine timing HUD message based on resulting multiplier (made harder/rarer)
+      if (timingMultiplier >= 1.37) {
+        timingMsg = 'Sweet Spot!';
+      } else if (timingMultiplier >= 1.28) {
+        timingMsg = 'Decent Connection';
+      } else {
+        timingMsg = 'Leading Edge!';
+      }
+
+      // Clamp swing power to realistic levels (8 m/s to 22 m/s)
+      const normalizedSwing = Math.min(1.0, this.swingSpeed / 8.0); 
+      const basePushSpeed = 8.0 + normalizedSwing * 14.0; 
+      
+      // Scaling swing push speed by timing-based multiplier and overall swing speed multiplier
+      // If timing is exceptional ("Sweet Spot!"), use a 1.32 multiplier; otherwise use the standard 1.05 multiplier.
+      const speedMult = (timingMultiplier >= 1.37) ? 1.32 : this.swingSpeedMultiplier;
+      const swingPushSpeed = basePushSpeed * timingMultiplier * speedMult;
+      const swingPush = batNormal.clone().multiplyScalar(swingPushSpeed);
+
+      const reflectedVel = incomingVel.clone().reflect(batNormal).multiplyScalar(0.25);
+      
+      let finalVel = reflectedVel.add(swingPush).multiplyScalar(0.99); // Increased power imparted by 10% (0.90 * 1.1 = 0.99)
+      
+      // Classifications (Balanced thresholds for Sixes)
+      const isWellSwung = effectiveSwingSpeed >= 4.75;
+      const isMediumSwing = effectiveSwingSpeed >= 2.4 && effectiveSwingSpeed < 4.75;
+      const isVeryWellSwung = effectiveSwingSpeed >= 5.9;
+      const isSuperSweet = hitZone === 'sweet' && distX < 0.032 && distY <= -0.56 && distY >= -0.74;
+      const isPerfectMiddle = hitZone === 'sweet' && distX < 0.022 && distY <= -0.59 && distY >= -0.71;
+      
+      const isSix = (isVeryWellSwung && isSuperSweet) || (isPerfectMiddle && effectiveSwingSpeed >= 3.5) || (isWellSwung && hitZone === 'sweet');
+
+      if (isSix) {
+        // For the Sixes, we let the ball fly organically (no hardcoded velocity/height overrides!)
+        if (isVeryWellSwung && isSuperSweet) {
+          timingMsg = 'MONSTER SIX! Out of the park!';
+        } else if (isPerfectMiddle && effectiveSwingSpeed >= 2.7) {
+          timingMsg = 'Perfectly Middled! SIX!';
+        } else {
+          timingMsg = 'Sweet Spot! SIX!';
+        }
+        
+        // Prevent the ball from going straight up (cap launch angle at max 45 degrees)
+        const horizontalDist = Math.sqrt(finalVel.x * finalVel.x + finalVel.z * finalVel.z);
+        if (horizontalDist > 0.0001) {
+          const maxAngle = Math.PI / 4; // 45 degrees
+          const currentAngle = Math.atan2(finalVel.y, horizontalDist);
+          if (currentAngle > maxAngle) {
+            const speed = finalVel.length();
+            finalVel.y = speed * Math.sin(maxAngle);
+            const horizontalSpeed = speed * Math.cos(maxAngle);
+            finalVel.x = (finalVel.x / horizontalDist) * horizontalSpeed;
+            finalVel.z = (finalVel.z / horizontalDist) * horizontalSpeed;
+          }
+        }
+      } else {
+        // Apply zone-specific modifications & swing quality mapping from movement_backup_v12
+        if (hitZone === 'edge') {
+          const edgeSide = ballLocal.x > 0 ? 1.0 : -1.0;
+          const batSide = new THREE.Vector3(1, 0, 0).applyQuaternion(this.batGroup.quaternion).normalize();
+          
+          // Determine edge thickness (distX ranges from 0.054 to 0.12)
+          // Near 0.054 is thick, near 0.12 is thin
+          const edgeThickness = Math.max(0.0, Math.min(1.0, (0.12 - distX) / 0.066)); 
+          
+          // Soft or hard swing impact
+          const swingImpact = Math.max(0.1, Math.min(1.5, effectiveSwingSpeed / 4.0));
+          
+          // Local contact normal of the edge (blend of batNormal and batSide)
+          const sideBlend = 0.15 + (1.0 - edgeThickness) * 0.45; // 0.15 (thick) to 0.60 (thin)
+          const edgeNormal = new THREE.Vector3()
+            .addScaledVector(batNormal, 1.0 - sideBlend)
+            .addScaledVector(batSide, edgeSide * sideBlend)
+            .normalize();
+          
+          // Deflection logic for Caught Behind edges
+          // If the bat is stationary/slow, edges should "snick" past the bat to the keeper instead of reflecting.
+          // Weight towards deflection goes from 0.0 (active swing) to 1.0 (pure snick off a stationary bat).
+          const stationaryFactor = Math.max(0.0, 1.0 - (effectiveSwingSpeed / 3.0));
+          const deflectionWeight = stationaryFactor * (1.0 - edgeThickness * 0.5); 
+          
+          // 1. Standard Reflection (pushing the ball away, used heavily if swinging actively)
+          const reflected = incomingVel.clone().reflect(edgeNormal).multiplyScalar(0.30);
+          const pushEfficiency = 0.15 + edgeThickness * 0.45; 
+          const edgeSwingPush = edgeNormal.clone().multiplyScalar(swingPushSpeed * pushEfficiency * (1.0 - deflectionWeight));
+          const standardVel = reflected.add(edgeSwingPush);
+          standardVel.y += (0.4 + edgeThickness * 1.2) * swingImpact * Math.max(0.1, 1.0 + loftFactor);
+          
+          // 2. Deflection (glancing off the edge, maintaining forward momentum to the keeper)
+          const deflectionVel = incomingVel.clone();
+          deflectionVel.x += edgeSide * 3.0 * (1.0 - edgeThickness); // Mild lateral deflection
+          deflectionVel.y += 1.5 + (1.0 - edgeThickness) * 2.0; // Slight upward bounce so the keeper can catch it
+          deflectionVel.z *= 0.85; // Continues backwards towards the keeper
+          
+          // Blend standard reflection and deflection
+          finalVel.copy(standardVel).lerp(deflectionVel, deflectionWeight);
+          
+          // Deduct some energy due to off-center contact
+          finalVel.multiplyScalar(0.85);
+          
+          // Safety limits to prevent anomalous behavior
+          if (finalVel.length() > 0.0001) {
+            finalVel.setLength(Math.max(4.0, Math.min(28.0, finalVel.length())));
+          }
+          
+          if (deflectionWeight > 0.6) {
+            timingMsg = 'Snick! Edged behind!';
+          } else {
+            timingMsg = edgeThickness > 0.6 ? 'Thick Edge!' : 'Thin Edge!';
+          }
+        } else if (hitZone === 'top') {
+          finalVel.x += (Math.random() - 0.5) * 3.0;
+          finalVel.y = finalVel.y * Math.max(0.2, loftFactor);
+          finalVel.z *= 0.70;
+        } else if ((isMediumSwing && hitZone === 'sweet') || (isWellSwung && hitZone === 'decent')) {
+          // Guarantee FOUR
+          if (this.controlMode === 'phone') {
+            if (loftFactor < 0.15) {
+              timingMsg = 'Middled Ground Drive! FOUR!';
+              const speed = Math.max(9.5, finalVel.length());
+              finalVel.normalize().multiplyScalar(speed);
+              finalVel.y = -1.0;
+            } else if (loftFactor >= 0.35) {
+              timingMsg = 'Middled for Four! High Chip!';
+              const speed = Math.max(9.5, finalVel.length());
+              finalVel.normalize().multiplyScalar(speed);
+              finalVel.y = Math.max(3.0, finalVel.y);
+            } else {
+              timingMsg = 'Infield Chip / Line Drive!';
+              const speed = Math.max(9.5, finalVel.length());
+              finalVel.normalize().multiplyScalar(speed);
+            }
+          } else {
+            timingMsg = 'Middled for Four!';
+            const speed = Math.max(9.5, finalVel.length());
+            finalVel.normalize().multiplyScalar(speed);
+            finalVel.y = Math.max(1.5, Math.min(4.5, finalVel.y)); // modest loft
+          }
+        } else if (connectionQuality < 0.6 || effectiveSwingSpeed < 3.24) {
+          const penalty = (1.0 - connectionQuality);
+          finalVel.x += (Math.random() - 0.5) * 7.0 * penalty;
+          finalVel.y = finalVel.y * Math.max(0.2, loftFactor);
+          finalVel.z *= (0.45 + 0.55 * connectionQuality); // Less sticky/reduced decay for slow/poor connections
+        }
+      }
+
+      this.ballVelocity.copy(finalVel);
+      
+      // Limit camera shake to a subtle, satisfying rumble (max 0.02 units)
+      this.screenShake = normalizedSwing * 0.02;
+
+      this.gameStatus = 'hit';
+      this.onGameEvent('status', timingMsg);
+      
+      // Convert true ball velocity from m/s to km/h for the HUD display
+      const speedKmH = this.ballVelocity.length() * 3.6;
+      this.onGameEvent('hit-speed', speedKmH.toFixed(1) + ' km/h');
+    }
+  }
+
+  calculateRuns() {
+    const dX = this.ball.position.x;
+    const dZ = this.ball.position.z - 4.0;
+    const distance = Math.sqrt(dX * dX + dZ * dZ);
+
+    if (distance >= 35) {
+      const isSix = !this.postStrikeBounced;
+      this.ballInFlight = false;
+
+      if (isSix) {
+        this.gameStatus = 'six';
+        this.score += 6;
+        this.addRunsLog(6);
+        this.onGameEvent('status', 'SIXER!');
+        this.onGameEvent('score', this.score);
+        this.onGameEvent('runs-log', this.runsLog);
+      } else {
+        this.gameStatus = 'boundary';
+        this.score += 4;
+        this.addRunsLog(4);
+        this.onGameEvent('status', 'FOUR!');
+        this.onGameEvent('score', this.score);
+        this.onGameEvent('runs-log', this.runsLog);
+      }
+      this.ledMat.color.set('#ef4444');
+    } else if (this.ballVelocity.length() < 0.15 && this.ball.position.y < 0.15) {
+      this.ballInFlight = false;
+      this.ledMat.color.set('#ef4444');
+
+      let runs = 0;
+      if (distance > 22) runs = 2; // Moved closer to 35m boundary
+      else if (distance > 6) runs = 1;
+
+      this.score += runs;
+      this.addRunsLog(runs);
+      
+      const runsStr = runs === 0 ? 'Dot Ball' : `${runs} Run${runs > 1 ? 's' : ''}`;
+      this.onGameEvent('status', runsStr);
+      this.onGameEvent('score', this.score);
+      this.onGameEvent('runs-log', this.runsLog);
+    }
+  }
+
+  animate() {
+    requestAnimationFrame(this.animate.bind(this));
+    const wasBallInFlight = this.ballInFlight;
+
+    // Calculate rendering FPS
+    this.frameCount = (this.frameCount || 0) + 1;
+    const now = performance.now();
+    this.lastFpsUpdate = this.lastFpsUpdate || now;
+    if (now - this.lastFpsUpdate >= 1000) {
+      const fps = Math.round((this.frameCount * 1000) / (now - this.lastFpsUpdate));
+      this.onGameEvent('fps', fps);
+      this.frameCount = 0;
+      this.lastFpsUpdate = now;
+    }
+
+    const dt = Math.min(this.clock.getDelta(), 0.05);
+
+    // Update bowler run-up if active
+    if (this.bowlerRunupActive && this.bowlerGroup) {
+      this.bowlerRunupTime += dt;
+
+      const duration = 1.0; // 1.0 second run-up (matches the 1-second countdown trigger)
+      const progress = Math.min(1.0, this.bowlerRunupTime / duration);
+
+      // Animate Z position from -14.8 to -11.8
+      const startZ = -14.8;
+      const endZ = -11.8;
+      const currentZ = startZ + progress * (endZ - startZ);
+      this.bowlerGroup.position.set(0, 0, currentZ);
+
+      // Swing legs/arms to simulate running
+      const runFreq = 12; // steps per second (slightly faster to match the shorter run-up)
+      const swingAmplitude = 0.6;
+      const legSwing = Math.sin(this.bowlerRunupTime * runFreq) * swingAmplitude;
+
+      if (this.bowlerLeftLeg) this.bowlerLeftLeg.rotation.x = legSwing;
+      if (this.bowlerRightLeg) this.bowlerRightLeg.rotation.x = -legSwing;
+      if (this.bowlerLeftArm) this.bowlerLeftArm.rotation.x = -legSwing;
+
+      if (progress >= 1.0) {
+        // Run-up complete! If params are ready, bowl now. Otherwise wait at crease.
+        if (!this.bowlerRunupParams) {
+          // Params haven't arrived yet — hold the bowler at the crease and keep waiting
+          this.bowlerGroup.position.set(0, 0, endZ);
+          if (this.bowlerLeftLeg) this.bowlerLeftLeg.rotation.x = 0;
+          if (this.bowlerRightLeg) this.bowlerRightLeg.rotation.x = 0;
+          if (this.bowlerLeftArm) this.bowlerLeftArm.rotation.x = 0;
+          // Don't set bowlerRunupActive = false yet; bowl() will handle it when params arrive
+        } else {
+          // Reset legs/arms and trigger the actual pitch/bowl release
+          this.bowlerRunupActive = false;
+          this.bowlerRunupPreloaded = false;
+          if (this.bowlerLeftLeg) this.bowlerLeftLeg.rotation.x = 0;
+          if (this.bowlerRightLeg) this.bowlerRightLeg.rotation.x = 0;
+          if (this.bowlerLeftArm) this.bowlerLeftArm.rotation.x = 0;
+
+          // Call the inner release logic (which is the actual physics setup)
+          const p = this.bowlerRunupParams;
+          this.bowlerRunupParams = null;
+          this.realBowl(p.speedParam, p.targetYParam, p.targetXParam, p.spinTypeParam, p.spinValParam, p.lengthParam);
+        }
+      }
+    }
+
+    if (this.gameMode === 'calibration') {
+      if (this.controlMode === 'keyboard') {
+        const rotSpeed = 2.0;
+        if (this.keys['ArrowLeft'] || this.keys['KeyA']) this.targetEuler.y += rotSpeed * dt;
+        if (this.keys['ArrowRight'] || this.keys['KeyD']) this.targetEuler.y -= rotSpeed * dt;
+        if (this.keys['ArrowUp'] || this.keys['KeyW']) this.targetEuler.x -= rotSpeed * dt;
+        if (this.keys['ArrowDown'] || this.keys['KeyS']) this.targetEuler.x += rotSpeed * dt;
+        this.targetQ.setFromEuler(this.targetEuler);
+      }
+      
+      const slerpFactor = 1 - Math.exp(-15 * dt);
+      if (this.playerPhone) {
+        const baseQ = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, Math.PI));
+        const finalQ = new THREE.Quaternion().multiplyQuaternions(this.targetQ, baseQ);
+        this.playerPhone.quaternion.slerp(finalQ, slerpFactor);
+      }
+      
+      this.renderer.render(this.scene, this.camera);
+      return;
+    }
+
+    if (this.controlMode === 'keyboard') {
+      const rotSpeed = 2.0;
+      this.prevTargetEuler.copy(this.targetEuler);
+      if (this.keys['ArrowLeft'] || this.keys['KeyA']) {
+        this.targetEuler.y += rotSpeed * dt;
+      }
+      if (this.keys['ArrowRight'] || this.keys['KeyD']) {
+        this.targetEuler.y -= rotSpeed * dt;
+      }
+      if (this.keys['ArrowUp'] || this.keys['KeyW']) {
+        this.targetEuler.x -= rotSpeed * dt;
+      }
+      if (this.keys['ArrowDown'] || this.keys['KeyS']) {
+        this.targetEuler.x += rotSpeed * dt;
+      }
+      if (this.keys['KeyQ']) {
+        this.targetEuler.z += rotSpeed * dt;
+      }
+      if (this.keys['KeyE']) {
+        this.targetEuler.z -= rotSpeed * dt;
+      }
+
+      this.targetEuler.x = Math.max(-1.5, Math.min(0.5, this.targetEuler.x));
+      this.targetEuler.y = Math.max(-1.5, Math.min(1.5, this.targetEuler.y));
+      this.targetEuler.z = Math.max(-1.0, Math.min(1.0, this.targetEuler.z));
+      this.targetQ.setFromEuler(this.targetEuler);
+    }
+
+    // Double check that targetEuler and prevTargetEuler never harbor NaNs
+    if (isNaN(this.targetEuler.x)) this.targetEuler.x = this.baseRotation.x;
+    if (isNaN(this.targetEuler.y)) this.targetEuler.y = this.baseRotation.y;
+    if (isNaN(this.targetEuler.z)) this.targetEuler.z = this.baseRotation.z;
+    if (isNaN(this.prevTargetEuler.x)) this.prevTargetEuler.x = this.baseRotation.x;
+    if (isNaN(this.prevTargetEuler.y)) this.prevTargetEuler.y = this.baseRotation.y;
+    if (isNaN(this.prevTargetEuler.z)) this.prevTargetEuler.z = this.baseRotation.z;
+
+    // 1. Bat rotation — replica uses interpolation buffer; local uses direct slerp
+    if (this.isReplica) {
+      this._applyReplicaInterpolation();
+    } else {
+      // 1. Smoothly interpolate orientation to target (frame-rate independent slerp)
+      const slerpFactor = 1 - Math.exp(-28 * dt); // Increased from 15 to 28 to reduce input latency and tighten response
+      this.batGroup.quaternion.slerp(this.targetQ, slerpFactor);
+    }
+
+    // 2. Calculate swing speed based on the change in the bat's actual quaternion
+    const angleDiff = this.batGroup.quaternion.angleTo(this.prevBatQ);
+    if (dt > 0.001) {
+      const instantSpeed = (angleDiff / dt) * 1.54; // Boosted from 1.4x to 1.54x (10% increase) to make batting swings more lenient
+      this.swingSpeed = this.swingSpeed * 0.75 + instantSpeed * 0.25;
+    }
+    this.prevBatQ.copy(this.batGroup.quaternion);
+
+    // 3. Position displacement
+    // Invert the pitch angle for displacement to match the physical swing direction:
+    // When the bat tilts forward (negative Euler X), it should step forward (-Z) and lift up (+Y).
+    const deltaX = -this.targetEuler.x;
+    const deltaZ = this.targetEuler.z - this.baseRotation.z;
+
+    // Dynamic stance shifting: velocity-based reach for off-side cover drives (max 12cm reach on fast swings)
+    let targetPosX = 0.0;
+    if (this.swingSpeed > 2.5 && deltaZ > 0) {
+      const reachFactor = Math.min(1.0, (this.swingSpeed - 2.5) / 5.0);
+      targetPosX = reachFactor * 0.12;
+    }
+    // Lift the bat Y position slightly on swing to prevent clipping
+    let targetPosY = 1.15 + (deltaX * 0.03); 
+    let targetPosZ = 9.40 - (deltaX * 0.12); // Stepping forward down the pitch (forward stride)
+
+    if (this.swingSpeed > 3.2) {
+      const swingPower = Math.min(1.0, (this.swingSpeed - 3.2) / 8.0);
+      targetPosZ -= swingPower * 0.35;
+      targetPosY += swingPower * 0.10; // Lift up slightly on high speed swings to clear grass
+    }
+
+    // Smoothly interpolate position using the same frame-rate independent tight rate (28/s)
+    const posLerpFactor = 1 - Math.exp(-28 * dt);
+    this.batGroup.position.x += (targetPosX - this.batGroup.position.x) * posLerpFactor;
+    this.batGroup.position.y += (targetPosY - this.batGroup.position.y) * posLerpFactor;
+    this.batGroup.position.z += (targetPosZ - this.batGroup.position.z) * posLerpFactor;
+
+    // Prevent clipping into the ground dynamically
+    const batTipY = new THREE.Vector3(0, -0.95, 0).applyQuaternion(this.batGroup.quaternion).add(this.batGroup.position).y;
+    const batHandleY = new THREE.Vector3(0, 0, 0).applyQuaternion(this.batGroup.quaternion).add(this.batGroup.position).y;
+    const lowestY = Math.min(batTipY, batHandleY);
+    if (lowestY < 0.05) {
+      this.batGroup.position.y += (0.05 - lowestY);
+    }
+
+    // Ball physics — replica instances have no authoritative physics
+    if (this.isReplica) {
+      // Still render bails / screen shake / camera for visual realism
+      // but skip all collision, scoring and flight physics
+      if (this.screenShake > 0.01) {
+        this.camera.position.x = this.cameraBasePos.x + (Math.random() - 0.5) * this.screenShake;
+        this.camera.position.y = this.cameraBasePos.y + (Math.random() - 0.5) * this.screenShake;
+        this.screenShake *= 0.88;
+      } else {
+        this.camera.position.x = this.cameraBasePos.x;
+        this.camera.position.y = this.cameraBasePos.y;
+        this.camera.position.z = this.cameraBasePos.z;
+      }
+      const lookTargetR = new THREE.Vector3(0, 0.1, 4.0);
+      lookTargetR.x += this.cameraLookOffsetX || 0;
+      this.camera.lookAt(lookTargetR);
+      this.renderer.render(this.scene, this.camera);
+      return;
+    }
+
+    // ── Authoritative ball physics (local game only) ──────────────────────
+    if (this.ball && this.ballInFlight) {
+      if (this.ballState === 'snapped-to-fielder') {
+        const f = this.retrievingFielder;
+        if (f) {
+          this.fielderRetrieveTimer += dt;
+          f.rightArm.rotation.x = -Math.PI * 0.8;
+          const localHand = new THREE.Vector3(0.23, 1.15, 0).add(
+            new THREE.Vector3(0, -0.5, 0).applyQuaternion(f.rightArm.quaternion)
+          );
+          const worldHand = localHand.applyMatrix4(f.mesh.matrixWorld);
+          this.ball.position.copy(worldHand);
+
+          if (this.fielderRetrieveTimer >= 0.6) {
+            this.ballState = 'thrown-to-bowler';
+            this.throwProgress = 0.0;
+            this.throwStartPos = this.ball.position.clone();
+          }
+        }
+      } else if (this.ballState === 'thrown-to-bowler') {
+        const f = this.retrievingFielder;
+        this.throwProgress += dt * 1.25;
+        const t = Math.min(1.0, this.throwProgress);
+
+        if (f) {
+          f.rightArm.rotation.x = -Math.PI * 0.8 * (1.0 - t);
+        }
+
+        if (this.bowlerShoulderPivot && this.bowlerGroup) {
+          this.bowlerShoulderPivot.rotation.x = Math.PI * 0.8;
+
+          let targetHandPos;
+          if (f && f.isBowler) {
+            // Ball is thrown to the crease itself, not to the bowler's current moving position
+            targetHandPos = new THREE.Vector3(0.23, 0.65, -11.8);
+          } else {
+            const localBowlerHand = new THREE.Vector3(0.23, 1.15, 0).add(
+              new THREE.Vector3(0, -0.5, 0).applyQuaternion(this.bowlerShoulderPivot.quaternion)
+            );
+            targetHandPos = localBowlerHand.applyMatrix4(this.bowlerGroup.matrixWorld);
+          }
+
+          this.ball.position.lerpVectors(this.throwStartPos, targetHandPos, t);
+          const arcHeight = 3.0 * Math.sin(t * Math.PI);
+          this.ball.position.y += arcHeight;
+
+          if (t >= 1.0) {
+            this.ballState = 'snapped-to-bowler';
+            this.ballInFlight = false;
+            this.ball.position.copy(targetHandPos);
+            if (this.fakeBall) this.fakeBall.visible = true;
+            this.scene.remove(this.ball);
+            this.ball = null;
+          }
+        } else {
+          this.ballInFlight = false;
+          this.scene.remove(this.ball);
+          this.ball = null;
+        }
+      } else {
+        if (this.gameMode === 'tutorial' && this.tutorialScene === 2) {
+          if (this.ball.position.z >= 7.0 && !this.ballFrozen && !this.collisionDetected) {
+            this.ballFrozen = true;
+            this.ball.position.z = 8.0; // snap to exact position just before bat
+            this.ballVelocitySaved.copy(this.ballVelocity);
+            this.ballVelocity.set(0, 0, 0);
+            this.onGameEvent('tutorial-freeze');
+          }
+
+          if (this.ballFrozen) {
+            const isSwinging = this.swingSpeed >= 1.5 || 
+                               (this.controlMode === 'mouse' && this.swingSpeed >= 0.8) || 
+                               this.keys['Space'];
+            if (isSwinging) {
+              this.ballFrozen = false;
+              this.collisionDetected = true;
+              this.playSound('hit');
+              this.onGameEvent('haptic', 'hit');
+              
+              this.currentBallGravity = this.gravity;
+              this.hitPathPoints.push(this.ball.position.clone());
+
+              // Get swing direction from bat normal
+              const batNormal = new THREE.Vector3(0, 0, -1).applyQuaternion(this.batGroup.quaternion).normalize();
+              
+              // Force forward flight (negative Z) if normal is pointing backwards/weirdly
+              if (batNormal.z > -0.2) {
+                batNormal.z = -0.5;
+                batNormal.normalize();
+              }
+              
+              const hitDir = new THREE.Vector3(batNormal.x, 0.0, batNormal.z).normalize();
+              
+              // Rigged SIX in swing direction!
+              const riggedSpeed = 26.0 + Math.random() * 4.0;
+              const riggedVel = new THREE.Vector3(
+                hitDir.x * riggedSpeed * 0.75,
+                11.0 + Math.random() * 2.0, // high launch angle
+                hitDir.z * riggedSpeed * 0.75
+              );
+              this.ballVelocity.copy(riggedVel);
+
+              this.gameStatus = 'hit';
+              this.onGameEvent('status', 'Sweet Spot! SIX!');
+              this.onGameEvent('hit-speed', '102.5 km/h');
+              this.onGameEvent('tutorial-swing');
+            }
+            this.renderer.render(this.scene, this.camera);
+            return;
+          }
+        }
+
+      // Safety out-of-bounds and time limit checks to prevent soft-locks (NaN or out of range)
+      // Since boundary distance is 50, safety limits should be wider (e.g. 65)
+      this.ballFlightTime = (this.ballFlightTime || 0) + dt;
+      if (this.ballFlightTime > 6.0 ||
+          this.ball.position.z < -35 ||
+          this.ball.position.z > 35 ||
+          Math.abs(this.ball.position.x) > 35 ||
+          isNaN(this.ball.position.x)) {
+        this.ballInFlight = false;
+        this.ballFlightTime = 0;
+        if (this.pitchMarker) this.pitchMarker.visible = false;
+
+        if (this.collisionDetected) {
+          // Calculate runs based on final position
+          const dX = this.ball.position.x;
+          const dZ = this.ball.position.z - 4.0;
+          const distance = Math.sqrt(dX * dX + dZ * dZ);
+          let runs = 0;
+          if (distance >= 35) {
+            const isSix = !this.postStrikeBounced;
+            runs = isSix ? 6 : 4;
+          } else if (distance > 22) runs = 2; // Moved closer to 35m boundary
+          else if (distance > 6) runs = 1;
+
+          this.score += runs;
+          this.addRunsLog(runs);
+
+          let statusStr = runs === 6 ? 'SIXER!' : runs === 4 ? 'FOUR!' : runs === 0 ? 'Dot Ball' : `${runs} Run${runs > 1 ? 's' : ''}`;
+          this.onGameEvent('status', statusStr);
+          this.onGameEvent('score', this.score);
+          this.onGameEvent('runs-log', this.runsLog);
+        } else {
+          this.addRunsLog(0);
+          this.onGameEvent('status', 'Missed (Dead Ball)');
+          this.onGameEvent('runs-log', this.runsLog);
+        }
+      }
+
+      // Calculate batting assist multiplier (time dilation factor) - DEACTIVATED
+      let ballDt = dt;
+      this.currentAssistMultiplier = 1.0;
+
+      // 1. Apply swing physics (continuous lateral curve) before bounce
+      if (this.spinType === 'swing' && !this.ballHasBounced) {
+        this.ballVelocity.x += this.spinVal * ballDt;
+      }
+
+      this.ballVelocity.y -= this.currentBallGravity * ballDt;
+      this.ballVelocity.multiplyScalar(1 - 0.12 * ballDt);
+      if (!this.prevBallPos) {
+        this.prevBallPos = new THREE.Vector3();
+      }
+      this.prevBallPos.copy(this.ball.position);
+
+      this.ball.position.addScaledVector(this.ballVelocity, ballDt);
+
+      // Rotate the ball in flight to make the seam spin dynamically
+      this.ball.rotation.x += 15 * ballDt; // forward roll
+      if (this.spinVal) {
+        this.ball.rotation.y += this.spinVal * 5 * ballDt; // spin deflection roll
+      } else {
+        this.ball.rotation.y += 3 * ballDt; // default wobble
+      }
+
+      // Practice Nets Cage Collisions
+      if (this.gameMode === 'practice') {
+        const ballRadius = 0.048;
+        const netWidth = 2.25;
+        const netHeight = 4.0;
+        const netLength = 13.0;
+
+        // Collision with Left/Right side nets
+        if (Math.abs(this.ball.position.x) >= netWidth - ballRadius && Math.abs(this.ball.position.z) <= netLength) {
+          this.ball.position.x = Math.sign(this.ball.position.x) * (netWidth - ballRadius);
+          this.ballVelocity.x = -this.ballVelocity.x * 0.35; // Bounce with dampening
+          this.ballVelocity.z *= 0.85; // Sliding friction
+          this.ballVelocity.y *= 0.85;
+          const bounceDist = this.ball.position.distanceTo(new THREE.Vector3(0, 0.048, 8.84));
+          const bounceVol = Math.max(0.05, Math.min(1.0, 1.0 - bounceDist / 35.0));
+          this.playSound('bounce', bounceVol);
+          this.postStrikeBounced = true;
+        }
+
+        // Collision with Back net behind stumps
+        if (this.ball.position.z >= netLength - ballRadius && Math.abs(this.ball.position.x) <= netWidth) {
+          this.ball.position.z = netLength - ballRadius;
+          this.ballVelocity.z = -this.ballVelocity.z * 0.35;
+          this.ballVelocity.x *= 0.85;
+          this.ballVelocity.y *= 0.85;
+          const bounceDist = this.ball.position.distanceTo(new THREE.Vector3(0, 0.048, 8.84));
+          const bounceVol = Math.max(0.05, Math.min(1.0, 1.0 - bounceDist / 35.0));
+          this.playSound('bounce', bounceVol);
+          this.postStrikeBounced = true;
+        }
+
+        // Collision with Front net (by the bowling machine)
+        if (this.ball.position.z <= -netLength + ballRadius && Math.abs(this.ball.position.x) <= netWidth) {
+          this.ball.position.z = -netLength + ballRadius;
+          this.ballVelocity.z = -this.ballVelocity.z * 0.35;
+          this.ballVelocity.x *= 0.85;
+          this.ballVelocity.y *= 0.85;
+          const bounceDist = this.ball.position.distanceTo(new THREE.Vector3(0, 0.048, 8.84));
+          const bounceVol = Math.max(0.05, Math.min(1.0, 1.0 - bounceDist / 35.0));
+          this.playSound('bounce', bounceVol);
+          this.postStrikeBounced = true;
+        }
+
+        // Collision with Roof net
+        if (this.ball.position.y >= netHeight - ballRadius && Math.abs(this.ball.position.x) <= netWidth && Math.abs(this.ball.position.z) <= netLength) {
+          this.ball.position.y = netHeight - ballRadius;
+          this.ballVelocity.y = -this.ballVelocity.y * 0.35;
+          this.ballVelocity.x *= 0.85;
+          this.ballVelocity.z *= 0.85;
+          const bounceDist = this.ball.position.distanceTo(new THREE.Vector3(0, 0.048, 8.84));
+          const bounceVol = Math.max(0.05, Math.min(1.0, 1.0 - bounceDist / 35.0));
+          this.playSound('bounce', bounceVol);
+          this.postStrikeBounced = true;
+        }
+      }
+
+      if (this.collisionDetected) {
+        this.hitPathPoints.push(this.ball.position.clone());
+      } else {
+        this.deliveryPathPoints.push(this.ball.position.clone());
+      }
+
+      // 2. Pitch Marker fade out as the ball approaches it
+      if (this.pitchMarker && this.pitchMarker.visible) {
+        if (this.ball.position.z >= this.pitchMarker.position.z) {
+          this.pitchMarker.visible = false;
+        } else {
+          // Fade out based on distance to bounce point
+          const dist = this.pitchMarker.position.z - this.ball.position.z;
+          this.pitchMarker.material.opacity = Math.max(0, Math.min(0.7, dist / 4.0));
+        }
+      }
+
+      const ballRadius = 0.048;
+      if (this.ball.position.y <= ballRadius && this.ballVelocity.y < 0) {
+        if (this.collisionDetected) {
+          // Post-strike hit physics: let the ball bounce and roll naturally
+          this.ball.position.y = ballRadius;
+          this.postStrikeBouncedThisFrame = true; // Set bounce flag to be applied after catch checks this frame
+          // Ground rolling friction
+          this.ballVelocity.x *= this.groundFriction;
+          this.ballVelocity.z *= this.groundFriction;
+          if (Math.abs(this.ballVelocity.y) > 0.5) {
+            this.ballVelocity.y = -this.ballVelocity.y * this.grassBounceRestitution; // Dampened grass bounce
+            const bounceDist = this.ball.position.distanceTo(new THREE.Vector3(0, 0.048, 8.84));
+            const bounceVol = Math.max(0.05, Math.min(1.0, 1.0 - bounceDist / 35.0));
+            this.playSound('bounce', bounceVol);
+          } else {
+            this.ballVelocity.y = 0; // Roll on ground
+          }
+        } else {
+          // Pre-strike delivery bounce logic
+          const onPitch = Math.abs(this.ball.position.x) < 1.5 && Math.abs(this.ball.position.z) < 11;
+          if (onPitch) {
+            if (this.ballHasBounced) {
+              // Already bounced once! A second bounce before the crease is a dead ball/double bounce.
+              if (this.ball.position.z < 11.0) {
+                this.ballInFlight = false;
+                this.ledMat.color.set('#ef4444');
+                if (this.pitchMarker) this.pitchMarker.visible = false;
+                this.addRunsLog(0);
+                this.onGameEvent('status', 'Dead Ball (Double Bounce)');
+                this.onGameEvent('runs-log', this.runsLog);
+                return;
+              }
+            }
+            this.ball.position.y = ballRadius;
+            const t2 = (8.84 - this.ball.position.z) / this.ballVelocity.z;
+            if (t2 > 0.05) {
+              const targetVy = (this.targetY - ballRadius + 0.5 * this.gravity * t2 * t2) / t2;
+              this.ballVelocity.y = Math.min(5.5, targetVy);
+            } else {
+              this.ballVelocity.y = -this.ballVelocity.y * this.pitchBounceRestitution;
+            }
+            this.ballVelocity.z *= 0.95; 
+            this.ballHasBounced = true;
+            const bounceDist = this.ball.position.distanceTo(new THREE.Vector3(0, 0.048, 8.84));
+            const bounceVol = Math.max(0.05, Math.min(1.0, 1.0 - bounceDist / 35.0));
+            this.playSound('bounce', bounceVol);
+
+            // Restore normal gravity after bounce to ensure the ball carries smoothly and doesn't double-bounce
+            this.currentBallGravity = this.gravity;
+
+            // Apply Spin break (leg-spin / off-spin / seam-off / seam-leg deviation) on bounce
+            if (this.spinType === 'leg-spin' || this.spinType === 'off-spin' || this.spinType === 'seam-off' || this.spinType === 'seam-leg') {
+              this.ballVelocity.x += this.spinVal;
+              this.spinType = 'none'; // Only apply once
+            }
+            if (this.pitchMarker) {
+              this.pitchMarker.visible = false;
+            }
+          } else {
+            // Bounced off pitch before strike -> Dead Ball
+            this.ballInFlight = false;
+            this.ledMat.color.set('#ef4444');
+            if (this.pitchMarker) this.pitchMarker.visible = false;
+            this.addRunsLog(0);
+            this.onGameEvent('status', 'Dead Ball (Off Pitch)');
+            this.onGameEvent('runs-log', this.runsLog);
+            return;
+          }
+        }
+      }
+
+      this.checkCollisions();
+
+      if (this.collisionDetected) {
+        let wasCaught = false;
+        if (!this.postStrikeBounced) {
+          for (const fielder of this.fielders) {
+            let canCatch = false;
+            
+            if (fielder.name === 'Wicketkeeper' || fielder.name === 'First Slip') {
+              // Keeper and Slip catching check (minimum height 0.9m for waist-height catches)
+              const diffX = Math.abs(this.ball.position.x - fielder.position.x);
+              const diffZ = Math.abs(this.ball.position.z - fielder.position.z);
+              if (diffX < 0.85 && diffZ < 1.1 && this.ball.position.y >= 0.9 && this.ball.position.y < 3.5) {
+                canCatch = true;
+              }
+            } else {
+              // Standard fielders catch checking (wider catch radius 1.3m and vertical range for waist-height catches, min height 0.9m)
+              const distXZ = Math.sqrt(
+                Math.pow(this.ball.position.x - fielder.position.x, 2) +
+                Math.pow(this.ball.position.z - fielder.position.z, 2)
+              );
+              if (distXZ < 1.3 && this.ball.position.y >= 0.9 && this.ball.position.y < 3.5) {
+                canCatch = true;
+              }
+            }
+
+            if (canCatch) {
+              this.ballInFlight = false;
+              this.gameStatus = 'wicket';
+              this.ledMat.color.set('#ef4444');
+              this.playSound('wickets');
+              this.onGameEvent('haptic', 'wicket');
+              this.addRunsLog('W');
+              this.onGameEvent('status', `CAUGHT OUT! (${fielder.name})`);
+              this.onGameEvent('runs-log', this.runsLog);
+              
+              // Set the catching fielder's state to celebrating and freeze the ball in their hands
+              fielder.state = 'celebrating';
+              this.ball.position.set(fielder.position.x, 1.6, fielder.position.z);
+              this.ballVelocity.set(0, 0, 0);
+              // Keeping the ball visible so the fielder is seen holding it.
+
+              this.wicketType = 'caught';
+              this.catchingFielder = fielder;
+              this.onGameEvent('wicket-type', { type: 'caught', fielder: fielder.name });
+
+              wasCaught = true;
+              break;
+            }
+          }
+        }
+        
+        // Apply ground bounce state after the catch checks for this frame are completed
+        if (this.postStrikeBouncedThisFrame) {
+          this.postStrikeBounced = true;
+          this.postStrikeBouncedThisFrame = false;
+        }
+
+        if (!wasCaught) {
+          this.calculateRuns();
+        }
+      } else {
+        let hitStumps = false;
+        if (this.prevBallPos && this.prevBallPos.z < 11.01 && this.ball.position.z >= 11.01) {
+          const t = (11.01 - this.prevBallPos.z) / (this.ball.position.z - this.prevBallPos.z);
+          const xAtWickets = this.prevBallPos.x + t * (this.ball.position.x - this.prevBallPos.x);
+          const yAtWickets = this.prevBallPos.y + t * (this.ball.position.y - this.prevBallPos.y);
+          
+          if (Math.abs(xAtWickets) < 0.15 && yAtWickets < 0.74) {
+            hitStumps = true;
+          }
+        } else {
+          // Fallback static check
+          hitStumps = this.ball.position.z >= 10.97 && 
+                     this.ball.position.z <= 11.05 &&
+                     Math.abs(this.ball.position.x) < 0.13 &&
+                     this.ball.position.y < 0.74;
+        }
+
+        if (hitStumps) {
+          this.ballInFlight = false;
+          this.gameStatus = 'wicket';
+          this.ledMat.color.set('#ef4444');
+          this.playSound('wicket');
+          this.onGameEvent('haptic', 'wicket');
+          this.addRunsLog('W');
+          this.onGameEvent('status', 'BOWLED! OUT!');
+          this.onGameEvent('runs-log', this.runsLog);
+
+          this.wicketType = 'bowled';
+          if (this.batGroup) this.batGroup.visible = false;
+          this.onGameEvent('wicket-type', { type: 'bowled' });
+
+          this.bailsFlying = true;
+          this.bail1Vel.set(-1.2 - Math.random() * 2, 2.5 + Math.random() * 2, 2 + Math.random() * 2);
+          this.bail2Vel.set(1.2 + Math.random() * 2, 2.5 + Math.random() * 2, 2 + Math.random() * 2);
+        }
+
+        if (this.ball.position.z > 11.5) {
+          this.ballInFlight = false;
+          this.gameStatus = 'missed';
+          this.ledMat.color.set('#ef4444');
+          this.addRunsLog(0);
+          this.onGameEvent('status', 'Missed');
+          this.onGameEvent('runs-log', this.runsLog);
+        } else if (this.ballVelocity.length() < 0.15 && this.ball.position.y < 0.15) {
+          this.ballInFlight = false;
+          this.gameStatus = 'missed';
+          this.ledMat.color.set('#ef4444');
+          this.addRunsLog(0);
+          this.onGameEvent('status', 'Missed (Dead Ball)');
+          this.onGameEvent('runs-log', this.runsLog);
+        }
+      }
+      }
+    }
+
+    // Update ball meteor trail (survival mode only, after ball is hit)
+    if (this.gameMode === 'survival') {
+      if (this.ball && this.ballInFlight && this.collisionDetected && this.ballState === 'delivered' && !this.postStrikeBounced) {
+        this.trailHistory.push(this.ball.position.clone());
+        if (this.trailHistory.length > 60) {
+          this.trailHistory.shift();
+        }
+      } else {
+        // Slowly shrink/fade trail when ball is dead, caught or fielded, or has bounced
+        if (this.trailHistory && this.trailHistory.length > 0) {
+          this.trailHistory.shift();
+          if (this.trailHistory.length > 0) this.trailHistory.shift(); // fade twice as fast when dead/bounced
+        }
+      }
+
+      // Position, size, color and fade meshes (pool pre-allocated in _initTrailMeshes — no per-frame allocation)
+      for (let i = 0; i < this.trailMeshes.length; i++) {
+        const mesh = this.trailMeshes[i];
+        if (i < this.trailHistory.length) {
+          mesh.position.copy(this.trailHistory[i]);
+          mesh.visible = true;
+
+          // Distance from the center of the pitch (0, 0, 4.0), 1-run boundary is at 6.0m
+          const dX = mesh.position.x;
+          const dZ = mesh.position.z - 4.0;
+          const distanceFromCenter = Math.sqrt(dX * dX + dZ * dZ);
+          
+          let visibilityFactor = 0.0;
+          if (distanceFromCenter > 6.0) {
+            visibilityFactor = Math.min(1.0, (distanceFromCenter - 6.0) / 8.0); // Reach full opacity 8m past the boundary
+          }
+
+          const fade = i / this.trailHistory.length; // 0 (tail) to 1 (head)
+          const scaleVal = 0.4 + 0.8 * fade; // Toned down tubular scaling
+          mesh.scale.set(scaleVal, scaleVal, scaleVal);
+
+          // Faint dark red meteor trail (max 0.2 opacity)
+          mesh.material.color.set('#7f1d1d'); // Faint dark red (Tailwind red-900)
+          mesh.material.opacity = 0.2 * fade * visibilityFactor;
+        } else {
+          mesh.visible = false;
+        }
+      }
+    }
+
+    // Bail physics
+    if (this.bailsFlying) {
+      this.bail1Vel.y -= this.gravity * dt;
+      this.bail1.position.addScaledVector(this.bail1Vel, dt);
+      this.bail1.rotation.x += 10 * dt;
+      this.bail1.rotation.y += 5 * dt;
+      if (this.bail1.position.y < 0.01) {
+        this.bail1.position.y = 0.01;
+        this.bail1Vel.set(0, 0, 0);
+      }
+
+      this.bail2Vel.y -= this.gravity * dt;
+      this.bail2.position.addScaledVector(this.bail2Vel, dt);
+      this.bail2.rotation.x -= 8 * dt;
+      this.bail2.rotation.z += 6 * dt;
+      if (this.bail2.position.y < 0.01) {
+        this.bail2.position.y = 0.01;
+        this.bail2Vel.set(0, 0, 0);
+      }
+    }
+
+    // Screen shake status is updated in the final camera positioning block at the end of animate()
+
+    if (wasBallInFlight && !this.ballInFlight) {
+      this.showHawkEyePaths();
+      if (this.onGameEvent) {
+        this.onGameEvent('ball-stopped');
+      }
+    }
+
+    // ── Bowler Arm-Swing Animation (All Modes) ──────────────────
+    if (this.bowlerShoulderPivot) {
+      if (this.bowlerAnimTime !== undefined && this.bowlerAnimTime < 0.4) {
+        this.bowlerAnimTime += dt;
+        
+        // Swing arm forward from Math.PI * 0.8 down to -Math.PI * 0.2
+        const progress = Math.min(1.0, this.bowlerAnimTime / 0.3); // swing takes 0.3s
+        const angle = Math.PI * 0.8 - progress * (Math.PI * 1.0);
+        this.bowlerShoulderPivot.rotation.x = angle;
+
+        if (this.bowlerAnimTime >= 0.15) {
+          if (this.fakeBall) this.fakeBall.visible = false;
+        }
+      } else if (this.gameStatus === 'bowling' || !this.collisionDetected) {
+        // Reset to idle bowling stance
+        this.bowlerShoulderPivot.rotation.x = Math.PI * 0.8;
+        if (this.fakeBall) this.fakeBall.visible = true;
+        this.bowlerAnimTime = undefined;
+      } else {
+        // Hide fake ball when bowler is fielding
+        if (this.fakeBall) this.fakeBall.visible = false;
+      }
+    }
+
+    // ── Fielder AI and Animations (Survival Mode/Stadium games) ───────────
+    if (this.fielders && this.fielders.length > 0) {
+      let nearestFielder = null;
+      let chasingFielders = [];
+
+      // Only chase the ball if it is in flight AND has been hit (post-strike) and has not been snapped yet
+      if (this.ball && this.ballInFlight && this.collisionDetected && this.ballState === 'delivered') {
+        const sortedFielders = this.fielders
+          .filter(f => f.name !== 'Wicketkeeper') // Wicketkeeper stays stationary
+          .map(f => {
+            const anticipatedTarget = this.getAnticipatedTarget(f.position, f.speed);
+            return { fielder: f, dist: f.position.distanceTo(anticipatedTarget) };
+          })
+          .sort((a, b) => a.dist - b.dist);
+
+        if (sortedFielders.length > 0) {
+          nearestFielder = sortedFielders[0].fielder;
+          // Only the single closest fielder chases the ball to prevent them from moving together
+          chasingFielders = sortedFielders.slice(0, 1).map(item => item.fielder);
+        }
+      }
+
+      this.fielders.forEach(f => {
+        if (f.name === 'Wicketkeeper') {
+          // Keep Wicketkeeper stationary at initial position
+          f.position.copy(f.initialPosition);
+          if (f.state === 'celebrating') {
+            // Waving arms, look at batsman and raise arms to hold the ball
+            f.mesh.lookAt(0, f.mesh.position.y, 8.84);
+            f.leftLeg.rotation.x = 0;
+            f.rightLeg.rotation.x = 0;
+            f.leftArm.rotation.x = -Math.PI * 0.85; // Raise arms up
+            f.rightArm.rotation.x = -Math.PI * 0.85; // Raise arms up
+          } else {
+            f.state = 'idle';
+            f.leftLeg.rotation.x = 0;
+            f.rightLeg.rotation.x = 0;
+            f.leftArm.rotation.x = 0;
+            // Only recompute lookAt on state change (idle WK never moves, so this fires once)
+            if (f._lastLookState !== 'wk-idle') {
+              f.mesh.lookAt(0, f.mesh.position.y, -11.8); // Face bowler end
+              f._lastLookState = 'wk-idle';
+            }
+          }
+          return;
+        }
+
+        if (f.isBowler && (this.gameStatus === 'bowling' || !this.collisionDetected)) {
+          // Keep bowler in place and looking at batsman during delivery
+          f.state = 'idle';
+          f.position.copy(f.initialPosition);
+          f.leftLeg.rotation.x = 0;
+          f.rightLeg.rotation.x = 0;
+          f.leftArm.rotation.x = 0;
+          f.mesh.rotation.set(0, 0, 0); // Face the batsman
+          return;
+        }
+
+        if (f.state === 'celebrating') {
+          f.mesh.lookAt(0, f.mesh.position.y, 8.84); // look at batsman
+        } else if ((this.ballState === 'snapped-to-fielder' || this.ballState === 'thrown-to-bowler') && f === this.retrievingFielder) {
+          if (f.isBowler) {
+            // Bowler runs back to the crease immediately when throwing / after fielding
+            const dir = new THREE.Vector3(f.initialPosition.x - f.position.x, 0, f.initialPosition.z - f.position.z);
+            const distXZ = dir.length();
+            if (distXZ > 0.05) {
+              f.state = 'returning';
+              dir.normalize();
+              const moveDist = f.speed * dt;
+              if (moveDist >= distXZ) {
+                f.position.copy(f.initialPosition);
+                f.state = 'idle';
+              } else {
+                f.position.addScaledVector(dir, moveDist);
+              }
+              f.mesh.lookAt(f.initialPosition.x, f.mesh.position.y, f.initialPosition.z);
+              f.animationTime += dt * 15;
+            } else {
+              f.state = 'idle';
+            }
+          } else {
+            f.state = 'idle';
+            f.mesh.lookAt(0, f.mesh.position.y, -11.8); // look at bowler crease when throwing
+          }
+        } else if (chasingFielders.includes(f)) {
+          const anticipatedTarget = this.getAnticipatedTarget(f.position, f.speed);
+          const dir = new THREE.Vector3(anticipatedTarget.x - f.position.x, 0, anticipatedTarget.z - f.position.z);
+          const distXZ = dir.length();
+          if (distXZ > 0.05) {
+            f.state = 'chasing';
+            f._lastLookState = 'moving'; // reset so idle transition re-fires lookAt once
+            dir.normalize();
+            const moveDist = f.speed * dt;
+            if (moveDist >= distXZ) {
+              f.position.x = anticipatedTarget.x;
+              f.position.z = anticipatedTarget.z;
+              f.state = 'idle';
+            } else {
+              f.position.addScaledVector(dir, moveDist);
+            }
+            f.mesh.lookAt(anticipatedTarget.x, f.mesh.position.y, anticipatedTarget.z);
+            f.animationTime += dt * 15;
+          } else {
+            f.state = 'idle';
+          }
+
+          // Shitty fielding retrieval check: snap ball if close enough in 2D (horizontal < 0.8) and height is reasonable. Only allowed if ball has bounced!
+          // Only the absolute closest fielder (nearestFielder) fields the ball to prevent double fielding
+          const distXZToBall = f.position.distanceTo(new THREE.Vector3(this.ball.position.x, f.position.y, this.ball.position.z));
+          if (f === nearestFielder && distXZToBall < 0.8 && this.ball.position.y < 1.5 && this.ballState === 'delivered' && this.postStrikeBounced) {
+            this.ballState = 'snapped-to-fielder';
+            this.retrievingFielder = f;
+            this.fielderRetrieveTimer = 0.0;
+            this.ledMat.color.set('#ef4444');
+            if (this.pitchMarker) this.pitchMarker.visible = false;
+
+            const dX = this.ball.position.x;
+            const dZ = this.ball.position.z - 4.0;
+            const distance = Math.sqrt(dX * dX + dZ * dZ);
+            let runs = 0;
+            if (distance > 15) runs = 2;
+            else if (distance > 6) runs = 1;
+
+            this.score += runs;
+            this.addRunsLog(runs); // Use addRunsLog instead of direct runsLog.push to update the Jumbotron
+
+            const runsStr = runs === 0 ? `Fielded by ${f.name} (Dot Ball)` : `Fielded by ${f.name} (+${runs} Run${runs > 1 ? 's' : ''})`;
+            this.onGameEvent('status', runsStr);
+            this.onGameEvent('score', this.score);
+            this.onGameEvent('runs-log', this.runsLog);
+          }
+        } else {
+          // Returning or wandering behavior
+          const distToInitial = f.position.distanceTo(f.initialPosition);
+          
+          if (distToInitial > 0.15 && f.state !== 'wandering') {
+            const dir = new THREE.Vector3(f.initialPosition.x - f.position.x, 0, f.initialPosition.z - f.position.z);
+            const distXZ = dir.length();
+            if (distXZ > 0.05) {
+              f.state = 'returning';
+              f._lastLookState = 'moving'; // reset so idle transition re-fires lookAt once
+              dir.normalize();
+              const moveDist = (f.speed * 0.7) * dt;
+              if (moveDist >= distXZ) {
+                f.position.copy(f.initialPosition);
+                f.state = 'idle';
+                f.wanderTimer = Math.random() * 10 + 5;
+              } else {
+                f.position.addScaledVector(dir, moveDist);
+              }
+              f.mesh.lookAt(f.initialPosition.x, f.mesh.position.y, f.initialPosition.z);
+              f.animationTime += dt * 10;
+            } else {
+              f.position.copy(f.initialPosition);
+              f.state = 'idle';
+              f.wanderTimer = Math.random() * 10 + 5;
+            }
+          } else {
+            // Wandering or Idle state
+            if (f.state === 'wandering' && f.wanderTarget) {
+              const dir = new THREE.Vector3(f.wanderTarget.x - f.position.x, 0, f.wanderTarget.z - f.position.z);
+              const distXZ = dir.length();
+              if (distXZ > 0.05) {
+                dir.normalize();
+                const moveDist = 0.8 * dt; // wander slowly
+                f.position.addScaledVector(dir, moveDist);
+                f.mesh.lookAt(f.wanderTarget.x, f.mesh.position.y, f.wanderTarget.z);
+                f.animationTime += dt * 5;
+              } else {
+                f.position.copy(f.wanderTarget);
+                f.state = 'idle';
+                f.wanderTimer = Math.random() * 20 + 15; // stay idle for 15 to 35 seconds
+              }
+            } else {
+              // Idle state
+              f.state = 'idle';
+              // Only recompute lookAt matrix when transitioning into idle (avoids 8× per-frame matrix rebuild)
+              if (f._lastLookState !== 'idle') {
+                f.mesh.lookAt(0, f.mesh.position.y, 8.84); // look at batsman
+                f._lastLookState = 'idle';
+              }
+              
+              f.wanderTimer -= dt;
+              if (f.wanderTimer <= 0 && !this.ballInFlight) {
+                const angle = Math.random() * Math.PI * 2;
+                const dist = Math.random() * 1.5; // small wander radius
+                f.wanderTarget = new THREE.Vector3(
+                  f.initialPosition.x + dist * Math.cos(angle),
+                  f.initialPosition.y,
+                  f.initialPosition.z + dist * Math.sin(angle)
+                );
+                f.state = 'wandering';
+              }
+            }
+          }
+        }
+
+        // Swaying stick legs animation based on speed / state
+        if (f.state === 'idle') {
+          f.leftLeg.rotation.x = 0;
+          f.rightLeg.rotation.x = 0;
+          f.leftArm.rotation.x = 0;
+          if (f !== this.retrievingFielder || (this.ballState !== 'snapped-to-fielder' && this.ballState !== 'thrown-to-bowler')) {
+            f.rightArm.rotation.x = 0;
+          }
+        } else if (f.state === 'celebrating') {
+          f.leftLeg.rotation.x = 0;
+          f.rightLeg.rotation.x = 0;
+          f.leftArm.rotation.x = -Math.PI * 0.85; // Raise arms up
+          f.rightArm.rotation.x = -Math.PI * 0.85; // Raise arms up
+        } else {
+          const swayAmt = f.state === 'chasing' ? 0.6 : 0.4;
+          f.leftLeg.rotation.x = Math.sin(f.animationTime) * swayAmt;
+          f.rightLeg.rotation.x = -Math.sin(f.animationTime) * swayAmt;
+          f.leftArm.rotation.x = -Math.sin(f.animationTime) * (swayAmt * 0.6);
+          f.rightArm.rotation.x = Math.sin(f.animationTime) * (swayAmt * 0.6);
+        }
+      });
+    }
+
+    // ── Cloud Drift Animation ─────────────────────────────────────────────
+    if (this.clouds) {
+      this.clouds.forEach(c => {
+        c.mesh.position.x += c.speed * dt;
+        // Wrap around if they drift too far out
+        if (c.mesh.position.x > 65) {
+          c.mesh.position.x = -65;
+        }
+      });
+    }
+
+    // Screen shake update
+    if (this.screenShake > 0.01) {
+      this.screenShake *= 0.88;
+    }
+
+    const defaultTarget = new THREE.Vector3(this.cameraLookOffsetX || 0, 0.1, 4.0);
+    let targetCamPos = this.cameraBasePos.clone();
+    let targetLookAt = defaultTarget.clone();
+
+    const isMobile = (this.width || window.innerWidth) < 768;
+    const wicketOffset = isMobile ? 0 : 2.2;
+
+    if (this.gameStatus === 'wicket' && this.wicketType === 'caught' && this.catchingFielder) {
+      // Caught out killcam: center camera on the fielder
+      const fPos = this.catchingFielder.position;
+      targetLookAt.copy(fPos).y += 1.35; // Look at fielder's head/chest
+      
+      // Calculate a position 3.5 meters away from the fielder towards the pitch center (0, 1.0, 4.0)
+      const pitchCenter = new THREE.Vector3(0, 1.0, 4.0);
+      const dirToCenter = new THREE.Vector3().subVectors(pitchCenter, fPos).normalize();
+      targetCamPos.copy(fPos).addScaledVector(dirToCenter, 3.5);
+      targetCamPos.y = fPos.y + 1.6; // camera height
+
+      // Shift look-at target left relative to the camera's view direction
+      const dist = targetCamPos.distanceTo(targetLookAt);
+      const h = this.height || window.innerHeight || 800;
+      const fovRad = (this.camera.fov || 45) * Math.PI / 360;
+      // Shift look-at target by exactly 150px to center fielder inside the right-hand Polaroid photo window
+      const shiftX = isMobile ? 0 : (300 / h) * dist * Math.tan(fovRad);
+      
+      const forward = new THREE.Vector3().subVectors(targetLookAt, targetCamPos).normalize();
+      const up = new THREE.Vector3(0, 1, 0);
+      const right = new THREE.Vector3().crossVectors(forward, up).normalize();
+      targetLookAt.addScaledVector(right, -shiftX);
+      
+      const zoomSpeed = 1 - Math.exp(-3.5 * dt);
+      this.camera.position.lerp(targetCamPos, zoomSpeed);
+      this.cameraLookTarget.lerp(targetLookAt, zoomSpeed);
+    } else if (this.gameStatus === 'wicket' && this.wicketType === 'bowled') {
+      // Bowled out camera: dramatic close-up shot of the striker stumps
+      targetCamPos.set(wicketOffset * 0.35, 1.0, 7.8);
+      
+      // Calculate distance to stumps (0, 0.35, 11.01)
+      const dist = targetCamPos.distanceTo(new THREE.Vector3(0, 0.35, 11.01));
+      
+      // Shift look-at left proportionally to the distance so stumps center in Polaroid on desktop
+      const h = this.height || window.innerHeight || 800;
+      const fovRad = (this.camera.fov || 45) * Math.PI / 360;
+      // Shift look-at target by exactly 150px to center stumps inside the right-hand Polaroid photo window
+      const shiftX = isMobile ? 0 : (300 / h) * dist * Math.tan(fovRad);
+      
+      targetLookAt.set(0, 0.35, 11.01);
+      const forward = new THREE.Vector3().subVectors(targetLookAt, targetCamPos).normalize();
+      const up = new THREE.Vector3(0, 1, 0);
+      const right = new THREE.Vector3().crossVectors(forward, up).normalize();
+      targetLookAt.addScaledVector(right, -shiftX);
+      
+      const zoomSpeed = 1 - Math.exp(-3.5 * dt);
+      this.camera.position.lerp(targetCamPos, zoomSpeed);
+      this.cameraLookTarget.lerp(targetLookAt, zoomSpeed);
+    } else {
+      // Normal camera positioning with screen shake
+      if (this.screenShake > 0.01) {
+        this.camera.position.x = this.cameraBasePos.x + (Math.random() - 0.5) * this.screenShake;
+        this.camera.position.y = this.cameraBasePos.y + (Math.random() - 0.5) * this.screenShake;
+        this.camera.position.z = this.cameraBasePos.z;
+      } else {
+        this.camera.position.copy(this.cameraBasePos);
+      }
+      
+      if (this.ball && this.ballInFlight && this.collisionDetected) {
+        const trackingSpeed = 1 - Math.exp(-2.2 * dt);
+        this.cameraLookTarget.lerp(this.ball.position, trackingSpeed);
+      } else {
+        const returnSpeed = 1 - Math.exp(-4 * dt);
+        this.cameraLookTarget.lerp(defaultTarget, returnSpeed);
+      }
+    }
+    this.camera.lookAt(this.cameraLookTarget);
+
+    this.renderer.render(this.scene, this.camera);
+  }
+
+  onResize() {
+    this.width = this.container.clientWidth || window.innerWidth;
+    this.height = this.container.clientHeight || window.innerHeight;
+    this.camera.aspect = this.width / this.height;
+    this.camera.updateProjectionMatrix();
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2)); // Re-apply DPR cap on resize
+    this.renderer.setSize(this.width, this.height);
+  }
+
+  _initTrailMeshes() {
+    // Pre-allocate the full survival mode ball-trail mesh pool.
+    // Tubular shape using overlapping spheres
+    const TRAIL_MAX = 60;
+    const trailGeo = new THREE.SphereGeometry(0.06, 12, 12); // Smooth sphere geometry for tubular overlap
+    for (let i = 0; i < TRAIL_MAX; i++) {
+      const mat = new THREE.MeshBasicMaterial({ transparent: true, color: '#7f1d1d' });
+      const mesh = new THREE.Mesh(trailGeo, mat);
+      mesh.visible = false;
+      this.scene.add(mesh);
+      this.trailMeshes.push(mesh);
+    }
+  }
+
+  destroy() {
+    window.removeEventListener('resize', this.onResize);
+    if (this.renderer && this.renderer.domElement) {
+      this.container.removeChild(this.renderer.domElement);
+    }
+    if (this.trailMeshes) {
+      this.trailMeshes.forEach(mesh => this.scene.remove(mesh));
+      this.trailMeshes = [];
+    }
+  }
+
+  showHawkEyePaths() {
+    // Clear preview path mesh so it is replaced by the bold Hawk-Eye path
+    if (this.previewPathMesh) {
+      this.scene.remove(this.previewPathMesh);
+      this.previewPathMesh = null;
+    }
+
+    // Clear old HawkEye meshes just in case
+    if (this.hawkEyeMeshes) {
+      this.hawkEyeMeshes.forEach(mesh => this.scene.remove(mesh));
+      this.hawkEyeMeshes = [];
+    }
+
+    // Helper to create a tube mesh
+    const createTubeMesh = (points, colorCode, opacityVal) => {
+      if (points.length < 2) return null;
+      
+      // Remove duplicate consecutive points
+      const cleanPoints = [];
+      points.forEach(p => {
+        if (cleanPoints.length === 0 || cleanPoints[cleanPoints.length - 1].distanceTo(p) > 0.01) {
+          cleanPoints.push(p);
+        }
+      });
+      if (cleanPoints.length < 2) return null;
+
+      const curve = new THREE.CatmullRomCurve3(cleanPoints);
+      const tubeGeo = new THREE.TubeGeometry(curve, 32, 0.025, 6, false); // 32 vs 64 segments: ~40% fewer tris, indistinguishable at view distance
+      const tubeMat = new THREE.MeshStandardMaterial({
+        color: colorCode,
+        emissive: colorCode,
+        emissiveIntensity: 0.8,
+        roughness: 0.2,
+        metalness: 0.1,
+        transparent: true,
+        opacity: opacityVal,
+        side: THREE.DoubleSide
+      });
+      const mesh = new THREE.Mesh(tubeGeo, tubeMat);
+      mesh.castShadow = true;
+      this.scene.add(mesh);
+      return mesh;
+    };
+
+  }
+
+  adjustView(direction) {
+    if (direction === 'left') {
+      this.cameraLookOffsetX -= 0.5;
+    } else if (direction === 'right') {
+      this.cameraLookOffsetX += 0.5;
+    } else if (direction === 'reset') {
+      this.cameraLookOffsetX = 0;
+    }
+    // Clamp to a reasonable horizontal pan range
+    this.cameraLookOffsetX = Math.max(-5.0, Math.min(5.0, this.cameraLookOffsetX));
+  }
+
+  predictTrajectory(speed, targetY, targetX, spinType, spinVal, length) {
+    if (this.ballInFlight) return;
+
+    if (this.previewPathMesh) {
+      this.scene.remove(this.previewPathMesh);
+      this.previewPathMesh = null;
+    }
+
+    let vx = 0, vy = 0, vz = 0;
+    let bounceZ = 2.0;
+    let attempts = 0;
+    let isValid = false;
+
+    let currentSpeed = speed;
+    let currentSpinVal = spinVal;
+    let currentTargetX = targetX;
+    let currentLength = length;
+
+    while (!isValid && attempts < 25) {
+      attempts++;
+      
+      if (currentLength === 'short') {
+        bounceZ = -1.5;
+      } else if (currentLength === 'good') {
+        bounceZ = 2.25;
+      } else if (currentLength === 'full') {
+        bounceZ = 5.5;
+      } else if (currentLength === 'yorker') {
+        bounceZ = 7.6;
+      } else {
+        bounceZ = 2.5;
+      }
+
+      vz = currentSpeed;
+      const t1 = (bounceZ - (-11.2)) / currentSpeed;
+      vy = (-1.964 + 0.5 * this.gravity * t1 * t1) / t1;
+
+      let ax = 0;
+      if (spinType === 'swing') {
+        ax = currentSpinVal;
+      }
+      vx = (currentTargetX - 0.5 * ax * t1 * t1) / t1;
+
+      let simPos = new THREE.Vector3(0, 2.0, -11.2);
+      let simVel = new THREE.Vector3(vx, vy, vz);
+      let simHasBounced = false;
+      let simDead = false;
+      const simDt = 0.01;
+      const ballRadius = 0.048;
+
+      for (let i = 0; i < 500; i++) {
+        if (spinType === 'swing') {
+          simVel.x += currentSpinVal * simDt;
+        }
+        simVel.y -= this.gravity * simDt;
+        simVel.multiplyScalar(1 - 0.12 * simDt);
+        simPos.addScaledVector(simVel, simDt);
+
+        if (simPos.y <= ballRadius && simVel.y < 0) {
+          const onPitch = Math.abs(simPos.x) < 1.5 && Math.abs(simPos.z) < 11;
+          if (!onPitch) {
+            simDead = true;
+            break;
+          }
+          if (simHasBounced) {
+            if (simPos.z < 11.0) {
+              simDead = true;
+              break;
+            }
+          }
+          simPos.y = ballRadius;
+          simVel.y = -simVel.y * this.pitchBounceRestitution;
+          simVel.z *= 0.95; // Higher pitch friction
+          simHasBounced = true;
+          if (spinType === 'leg-spin' || spinType === 'off-spin') {
+            simVel.x += currentSpinVal;
+          }
+        }
+        if (simPos.z > 11.5) {
+          break;
+        }
+      }
+
+      if (!simDead) {
+        isValid = true;
+      } else {
+        if (currentLength === 'short') {
+          currentLength = 'good';
+        } else if (currentLength === 'good') {
+          currentLength = 'full';
+        }
+        currentSpeed = Math.min(27.8, currentSpeed + 1.5);
+        currentSpinVal *= 0.8;
+        currentTargetX *= 0.8;
+      }
+    }
+
+    const points = [];
+    let pos = new THREE.Vector3(0, 2.0, -11.2);
+    let vel = new THREE.Vector3(vx, vy, vz);
+    let hasBounced = false;
+    const dt = 0.01;
+    const ballRadius = 0.048;
+
+    for (let i = 0; i < 500; i++) {
+      points.push(pos.clone());
+
+      if (spinType === 'swing' && !hasBounced) {
+        vel.x += currentSpinVal * dt;
+      }
+      vel.y -= this.gravity * dt;
+      vel.multiplyScalar(1 - 0.12 * dt);
+      pos.addScaledVector(vel, dt);
+
+      if (pos.y <= ballRadius && vel.y < 0) {
+        pos.y = ballRadius;
+        const t2 = (8.84 - pos.z) / vel.z;
+        if (t2 > 0.05) {
+          const targetVy = (targetY - ballRadius + 0.5 * this.gravity * t2 * t2) / t2;
+          vel.y = Math.min(5.5, targetVy);
+        } else {
+          vel.y = -vel.y * this.pitchBounceRestitution;
+        }
+        vel.z *= 0.95; 
+        hasBounced = true;
+
+        if (spinType === 'leg-spin' || spinType === 'off-spin') {
+          vel.x += currentSpinVal;
+        }
+      }
+
+      if (pos.z > 11.5) {
+        points.push(pos.clone());
+        break;
+      }
+    }
+
+    if (this.showPreviewPath && points.length >= 2) {
+      const curve = new THREE.CatmullRomCurve3(points);
+      const tubeGeo = new THREE.TubeGeometry(curve, 32, 0.02, 6, false); // 32 vs 64 segments: ~40% fewer tris, indistinguishable at view distance
+      const tubeMat = new THREE.MeshBasicMaterial({
+        color: '#2563eb', // Darker royal blue shade
+        transparent: true,
+        opacity: 0.55, // Increased visibility
+        side: THREE.DoubleSide
+      });
+      this.previewPathMesh = new THREE.Mesh(tubeGeo, tubeMat);
+      this.scene.add(this.previewPathMesh);
+    }
+  }
+
+  destroy() {
+    if (this.jumbotronTimeout) {
+      clearTimeout(this.jumbotronTimeout);
+    }
+    if (this.renderer && this.renderer.domElement) {
+      this.renderer.domElement.remove();
+    }
+  }
+}

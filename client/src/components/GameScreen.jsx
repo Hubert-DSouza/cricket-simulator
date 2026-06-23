@@ -206,12 +206,6 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
 
   const role = gameModeConfig?.role || 'host'; // 'host' or 'guest'
   const [calibratedSuccess, setCalibratedSuccess] = useState(false);
-  const [showCalibrateQr, setShowCalibrateQr] = useState(false);
-  const showCalibrateQrRef = useRef(false);
-  const hasAutoCalibratedRef = useRef(false);
-  useEffect(() => {
-    showCalibrateQrRef.current = showCalibrateQr;
-  }, [showCalibrateQr]);
   const initialOversLimit = mode === 'chase' ? (gameModeConfig?.overs || '1') : 'unlimited';
   const [oversLimit, setOversLimit] = useState(initialOversLimit);
   
@@ -285,6 +279,150 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
       });
   };
 
+  const handleDownloadPolaroid = () => {
+    const localGame = mode === 'duel' ? (role === 'host' ? gameLeftRef.current : gameRightRef.current) : gameRef.current;
+    if (!localGame || !localGame.renderer) return;
+
+    // Render one frame to ensure buffer is fresh
+    localGame.renderer.render(localGame.scene, localGame.camera);
+    const webglCanvas = localGame.renderer.domElement;
+
+    const canvas = document.createElement('canvas');
+    canvas.width = 748;
+    canvas.height = 448; // reduced bottom margin by 30px
+    const ctx = canvas.getContext('2d');
+
+    // 1. Fill cardboard background
+    ctx.fillStyle = '#f7f5f0';
+    ctx.fillRect(0, 0, 748, 448);
+
+    // 2. Title "CRASHED OUT" or similar
+    ctx.fillStyle = '#b91c1c';
+    ctx.font = "bold 24px 'Bungee', sans-serif";
+    ctx.textAlign = 'center';
+    ctx.fillText(getScoreIdentity(score), 164, 52);
+
+    // 3. Score & Balls count
+    ctx.fillStyle = '#2d2440';
+    ctx.font = "bold 56px 'Space Grotesk', sans-serif";
+    ctx.fillText(score, 140, 110);
+    ctx.font = "bold 16px 'Space Grotesk', sans-serif";
+    ctx.fillStyle = '#64748b';
+    ctx.fillText('(' + balls + ')', 195, 92);
+
+    // 4. Subtitle
+    ctx.fillStyle = '#64748b';
+    ctx.font = "900 10px 'Space Grotesk', sans-serif";
+    ctx.fillText('CAN YOUR FRIENDS BEAT IT?', 164, 140);
+
+    // 5. Cricket Scorebook stats
+    ctx.strokeStyle = '#2d2440';
+    ctx.lineWidth = 1.5;
+
+    const cols = [
+      { label: '4S', val: runsLog.filter(x => x === 4).length, color: '#2d2440' },
+      { label: '6S', val: runsLog.filter(x => x === 6).length, color: '#2d2440' },
+      { label: 'RUN RATE', val: balls > 0 ? ((score / balls) * 6).toFixed(2) : '0.00', color: '#2d2440' }
+    ];
+    if (mode !== 'survival') {
+      cols.push({ label: 'WKTS', val: wickets, color: '#2d2440' });
+    }
+
+    const colWidth = 260 / cols.length;
+    cols.forEach((col, i) => {
+      const colCenter = 34 + i * colWidth + colWidth / 2;
+      if (i < cols.length - 1) {
+        ctx.beginPath();
+        ctx.moveTo(34 + (i + 1) * colWidth, 160);
+        ctx.lineTo(34 + (i + 1) * colWidth, 222);
+        ctx.stroke();
+      }
+      ctx.font = "bold 20px 'Space Grotesk', sans-serif";
+      ctx.fillStyle = col.color;
+      ctx.fillText(col.val, colCenter, 192);
+      ctx.font = "bold 9px 'Space Grotesk', sans-serif";
+      ctx.fillStyle = '#2d2440';
+      ctx.fillText(col.label, colCenter, 210);
+    });
+
+    // 6. Leaderboard Rank
+    if (mode === 'survival' && currentScoreRank !== null) {
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(34, 240, 260, 42);
+      ctx.strokeStyle = '#2d2440';
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(34, 240, 260, 42);
+      
+      ctx.font = "900 12px 'Space Grotesk', sans-serif";
+      ctx.fillStyle = '#2d2440';
+      ctx.fillText('LEADERBOARD RANK:', 164, 258);
+      ctx.fillStyle = '#7c5cf0';
+      ctx.fillText('#' + currentScoreRank, 164, 274);
+    }
+
+    // 7. Load and Draw WebGL Image
+    const img = new Image();
+    img.onload = () => {
+      ctx.save();
+      // Translate to photo window center
+      ctx.translate(524, 204);
+      ctx.rotate(0.8 * Math.PI / 180);
+      ctx.translate(-210, -190);
+
+      // Crop and draw
+      const cw = webglCanvas.width;
+      const ch = webglCanvas.height;
+      let sw, sh, sx, sy;
+      if (cw / ch > 1.105) {
+        sh = ch;
+        sw = ch * 1.105;
+        sx = (cw - sw) / 2;
+        sy = 0;
+      } else {
+        sw = cw;
+        sh = cw / 1.105;
+        sx = 0;
+        sy = (ch - sh) / 2;
+      }
+      ctx.drawImage(webglCanvas, sx, sy, sw, sh, 0, 0, 420, 380);
+
+      // Inner border
+      ctx.strokeStyle = 'rgba(0, 0, 0, 0.2)';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(0, 0, 420, 380);
+      ctx.restore();
+
+      // Outer margins overlay (covers rotated image overlap)
+      ctx.fillStyle = '#f7f5f0';
+      ctx.fillRect(0, 0, 14, 448); // Left
+      ctx.fillRect(734, 0, 14, 448); // Right
+      ctx.fillRect(0, 0, 748, 14); // Top
+      ctx.fillRect(0, 394, 748, 54); // Bottom
+
+      // Caption
+      const captionText = wicketDetails ? (wicketDetails.type === 'caught' ? `CAUGHT (${wicketDetails.fielder || 'FIELD'})` : 'BOWLED!') : '';
+      ctx.fillStyle = '#475569';
+      ctx.font = "bold 15px 'Space Grotesk', sans-serif";
+      ctx.textAlign = 'center';
+      ctx.fillText(captionText, 524, 427);
+
+      // Watermark
+      ctx.fillStyle = '#94a3b8';
+      ctx.font = "800 11px 'Baloo 2', sans-serif";
+      ctx.textAlign = 'right';
+      ctx.fillText('SWING SPORTS', 734, 427);
+
+      // Trigger download
+      const dataUrl = canvas.toDataURL('image/png');
+      const link = document.createElement('a');
+      link.download = `swing_sports_cricket_${score}_runs.png`;
+      link.href = dataUrl;
+      link.click();
+    };
+    img.src = webglCanvas.toDataURL('image/png');
+  };
+
+
   const submitScore = async () => {
     if (!supabase) {
       setLeaderboardError('Leaderboard database is not configured yet.');
@@ -293,7 +431,11 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
     }
 
     // 1. Client-Side Score Validation
-    if (balls <= 0 || score < 0 || score > balls * 6) {
+    if (score <= 0) {
+      setLeaderboardStatus('idle');
+      return;
+    }
+    if (balls <= 0 || score > balls * 6) {
       setLeaderboardError('Invalid score submission.');
       setLeaderboardStatus('error');
       return;
@@ -329,20 +471,45 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
       }
 
       // Call the secure Edge Function (submit-score)
+      console.log("Submitting score payload:", {
+        player_id: playerId,
+        playerId: playerId,
+        player_name: cleanName,
+        playerName: cleanName,
+        runs: score,
+        score: score,
+        balls_faced: balls,
+        balls: balls
+      });
       const { data, error } = await supabase.functions.invoke('submit-score', {
         body: {
           player_id: playerId,
+          playerId: playerId,
           player_name: cleanName,
+          playerName: cleanName,
           runs: score,
-          balls_faced: balls
+          score: score,
+          balls_faced: balls,
+          balls: balls
         }
       });
 
-      if (error) throw error;
+      if (error) {
+        console.error('Edge function invocation error:', error);
+        if (error.context) {
+          try {
+            const bodyText = await error.context.text();
+            console.error('Edge function response body:', bodyText);
+          } catch (e) {
+            console.error('Could not read error context response body:', e);
+          }
+        }
+        throw error;
+      }
       if (data && data.error) throw new Error(data.error);
 
       // Keep local storage perfectly updated based on status response
-      if (data && data.status === 'updated_score') {
+      if (data && (data.status === 'updated_score' || data.status === 'updated_all_time')) {
         localStorage.setItem('cricket_best_survival_runs', score.toString());
         localStorage.setItem('cricket_best_survival_balls', balls.toString());
         localStorage.setItem('cricket_leaderboard_player_name', cleanName);
@@ -441,6 +608,7 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
   const [diagnosticsLog, setDiagnosticsLog] = useState('Idle');
   const [showTutorial, setShowTutorial] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
+  const [showGuide, setShowGuide] = useState(false);
   const [fov, setFov] = useState(65);
   const [volume, setVolume] = useState(() => parseFloat(localStorage.getItem('cricket_master_volume') ?? '1.0'));
 
@@ -469,6 +637,35 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
       gameRef.current.offsetAlpha = null;
       setCalibratedSuccess(true);
       setStatusMsg('Bat calibrated! Stance recentered.');
+      setTimeout(() => {
+        setCalibratedSuccess(false);
+        setTutorialAdvanceReady(true);
+      }, 1500);
+    }
+  };
+
+  const handleCalibrateSuccess = (data) => {
+    const localGame = mode === 'duel' ? gameLeftRef.current : gameRef.current;
+    if (!localGame) return;
+
+    if (data && data.qx !== undefined) {
+      const phoneQ = new THREE.Quaternion(data.qx, data.qy, data.qz, data.qw);
+      localGame.calibrateWithQ(phoneQ);
+    } else if (data && data.alpha !== undefined) {
+      localGame.calibrate(data.alpha, data.beta, data.gamma);
+    } else {
+      localGame.offsetAlpha = null;
+    }
+
+    setStatusMsg('Bat calibrated! Stance recentered.');
+    
+    if (mode === 'calibration') {
+      setCalibratedSuccess(true);
+      setTimeout(() => setCalibratedSuccess(false), 2000);
+    }
+    
+    if (mode === 'tutorial' && tutorialSceneRef.current === 1) {
+      setCalibratedSuccess(true);
       setTimeout(() => {
         setCalibratedSuccess(false);
         setTutorialAdvanceReady(true);
@@ -548,6 +745,7 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
   const [battingAssistStrength, setBattingAssistStrength] = useState(0.50);
   const [directSensorStreaming, setDirectSensorStreaming] = useState(false);
   const [mobileRates, setMobileRates] = useState({ sensorRate: 0, packetRate: 0 });
+  const [disableShadows, setDisableShadows] = useState(false);
 
   useEffect(() => {
     const applyToGames = (g) => {
@@ -556,12 +754,13 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
         g.showHitPath = showHitPath;
         g.battingAssistEnabled = battingAssistEnabled;
         g.battingAssistStrength = battingAssistStrength;
+        g.disableShadows = disableShadows;
       }
     };
     applyToGames(gameRef.current);
     applyToGames(gameLeftRef.current);
     applyToGames(gameRightRef.current);
-  }, [showPreviewPath, showHitPath, battingAssistEnabled, battingAssistStrength]);
+  }, [showPreviewPath, showHitPath, battingAssistEnabled, battingAssistStrength, disableShadows]);
 
   useEffect(() => {
     if (socketRef.current && socketRef.current.connected) {
@@ -634,34 +833,30 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
           if (data.type === 'webrtc-pong') {
             const rtt = Date.now() - data.timestamp;
             setWebrtcPing(rtt);
-          } else if (data.type === 'request-calibration') {
-            console.log("Desktop: Received request-calibration via WebRTC DataChannel. Showing QR overlay.");
-            setShowCalibrateQr(true);
           } else if (data.qx !== undefined) {
             packetCountRef.current++;
             if (packetCountRef.current % 100 === 0) {
               console.log("Desktop received WebRTC Quat:", data.qx.toFixed(3), data.qy.toFixed(3), data.qz.toFixed(3), data.qw.toFixed(3));
             }
+            if (data.calibrate) {
+              handleCalibrateSuccess(data);
+            }
             if (transportModeRef.current === 'webrtc') {
               const localGame = mode === 'duel' ? gameLeftRef.current : gameRef.current;
               if (localGame) {
                 const phoneQ = new THREE.Quaternion(data.qx, data.qy, data.qz, data.qw);
-                if (data.calibrate) {
-                  localGame.calibrateWithQ(phoneQ);
-                  setShowCalibrateQr(false);
-                }
                 localGame.updateOrientationQ(phoneQ);
               }
             }
           } else if (data.alpha !== undefined) {
             packetCountRef.current++;
+            if (data.calibrate) {
+              handleCalibrateSuccess(data);
+            }
             if (transportModeRef.current === 'webrtc') {
               // In duel mode the WebRTC channel is always paired to the LOCAL (left) game
               const localGame = mode === 'duel' ? gameLeftRef.current : gameRef.current;
               if (localGame) {
-                if (data.calibrate) {
-                  localGame.calibrate(data.alpha, data.beta, data.gamma);
-                }
                 localGame.updateOrientation(data.alpha, data.beta, data.gamma);
               }
             }
@@ -741,21 +936,13 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
        
        socket.emit('change-transport', transportModeRef.current);
        socket.emit('change-direct-streaming', directStreamingRef.current);
-        initiateWebRTC();
-        if (!hasAutoCalibratedRef.current) {
-          setShowCalibrateQr(true);
-          hasAutoCalibratedRef.current = true;
-        }
+       initiateWebRTC();
       });
  
      if (initialControllerConnected) {
        socket.emit('change-transport', transportModeRef.current);
        socket.emit('change-direct-streaming', directStreamingRef.current);
        initiateWebRTC();
-       if (!hasAutoCalibratedRef.current) {
-         setShowCalibrateQr(true);
-         hasAutoCalibratedRef.current = true;
-       }
      }
  
      socket.on('controller-disconnected', ({ role: controllerRole } = {}) => {
@@ -899,19 +1086,7 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
       // Process calibration immediately via socket.io even if transport mode is webrtc
       if (data.calibrate) {
         console.log("Desktop: Received calibrate signal via SocketIO. Executing calibration.");
-        if (data.qx !== undefined) {
-          const phoneQ = new THREE.Quaternion(data.qx, data.qy, data.qz, data.qw);
-          const localGame = mode === 'duel' ? gameLeftRef.current : gameRef.current;
-          if (localGame) {
-            localGame.calibrateWithQ(phoneQ);
-          }
-        } else if (data.alpha !== undefined) {
-          const localGame = mode === 'duel' ? gameLeftRef.current : gameRef.current;
-          if (localGame) {
-            localGame.calibrate(data.alpha, data.beta, data.gamma);
-          }
-        }
-        setShowCalibrateQr(false);
+        handleCalibrateSuccess(data);
       }
 
       if (transportModeRef.current === 'socketio') {
@@ -924,18 +1099,10 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
             const localPlayerId = role === 'host' ? 'playerA' : 'playerB';
             const targetGame = data.playerId === localPlayerId ? gameLeftRef.current : null;
             if (targetGame) {
-              if (data.calibrate) {
-                targetGame.calibrateWithQ(phoneQ);
-                setShowCalibrateQr(false);
-              }
               targetGame.updateOrientationQ(phoneQ);
             }
           } else {
             if (gameRef.current) {
-              if (data.calibrate) {
-                gameRef.current.calibrateWithQ(phoneQ);
-                setShowCalibrateQr(false);
-              }
               gameRef.current.updateOrientationQ(phoneQ);
             }
           }
@@ -945,16 +1112,10 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
             const localPlayerId = role === 'host' ? 'playerA' : 'playerB';
             const targetGame = data.playerId === localPlayerId ? gameLeftRef.current : null;
             if (targetGame) {
-              if (data.calibrate) {
-                targetGame.calibrate(data.alpha, data.beta, data.gamma);
-              }
               targetGame.updateOrientation(data.alpha, data.beta, data.gamma);
             }
           } else {
             if (gameRef.current) {
-              if (data.calibrate) {
-                gameRef.current.calibrate(data.alpha, data.beta, data.gamma);
-              }
               gameRef.current.updateOrientation(data.alpha, data.beta, data.gamma);
             }
           }
@@ -967,37 +1128,12 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
         // Only calibrate the local (left) game — ignore the opponent's calibrate signal
         const localPlayerId = role === 'host' ? 'playerA' : 'playerB';
         if (data && data.playerId && data.playerId !== localPlayerId) return;
-        if (gameLeftRef.current) {
-          gameLeftRef.current.offsetAlpha = null;
-          setStatusMsg('Bat calibrated! Stance recentered.');
-          setShowCalibrateQr(true);
-        }
-      } else {
-        if (gameRef.current) {
-          gameRef.current.offsetAlpha = null;
-          setStatusMsg('Bat calibrated! Stance recentered.');
-          setShowCalibrateQr(true);
-          if (mode === 'calibration') {
-            setCalibratedSuccess(true);
-            setTimeout(() => setCalibratedSuccess(false), 2000);
-          }
-          if (mode === 'tutorial' && tutorialSceneRef.current === 1) {
-            setCalibratedSuccess(true);
-            setTimeout(() => {
-              setCalibratedSuccess(false);
-              setTutorialAdvanceReady(true);
-            }, 1500);
-          }
-        }
       }
+      handleCalibrateSuccess(data);
     });
 
     // Bowler run-up pre-start: triggered when mobile countdown begins (at "Pitching in 3")
     socket.on('desktop-startrunup', () => {
-      if (showCalibrateQrRef.current) {
-        console.log("Blocking startrunup: calibration QR is open");
-        return;
-      }
       const localGame = mode === 'duel' ? (role === 'host' ? gameLeftRef.current : gameRightRef.current) : gameRef.current;
       if (localGame && typeof localGame.startRunup === 'function') {
         localGame.startRunup();
@@ -1009,10 +1145,6 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
     });
 
     socket.on('desktop-bowl', () => {
-      if (showCalibrateQrRef.current) {
-        console.log("Blocking bowl: calibration QR is open");
-        return;
-      }
       if (mode === 'duel') {
         setWaitingForBowl(false);
         setDuelBowlReady({ host: false, guest: false });
@@ -1027,9 +1159,8 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
     });
 
     socket.on('show-calibration-qr', () => {
-      console.log("Desktop: Received show-calibration-qr event from server. Setting showCalibrateQr to true.");
-      setShowCalibrateQr(true);
-      setStatusMsg('Calibration required. Scan the screen QR code.');
+      console.log("Desktop: Received show-calibration-qr event from server. Resetting bat stance.");
+      handleCalibrateSuccess({});
     });
 
     // Receive view adjustment command from phone controller
@@ -1077,8 +1208,8 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
 
     const handleGlobalKeyDown = (e) => {
       if (e.key === 'c' || e.key === 'C') {
-        console.log("Desktop: 'C' key pressed. Toggling calibration QR.");
-        setShowCalibrateQr(prev => !prev);
+        console.log("Desktop: 'C' key pressed. Resetting bat stance.");
+        handleCalibrateSuccess({});
       }
     };
     window.addEventListener('keydown', handleGlobalKeyDown);
@@ -1233,11 +1364,13 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
               }
             }
           } else {
+            // If caught out, wait longer so the fielder is seen holding the ball
+            const isCaughtOut = game.wicketType === 'caught';
             setTimeout(() => {
               if (prepareNextBallRef.current) {
                 prepareNextBallRef.current(ballsRef.current);
               }
-            }, 1000);
+            }, isCaughtOut ? 3000 : 1000);
           }
         }
       }, mode);
@@ -1696,6 +1829,9 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
       gameRef.current.gameStatus = 'ready';
       gameRef.current.ballState = 'none';
       gameRef.current.wicketType = null;
+      if (gameRef.current.batGroup) {
+        gameRef.current.batGroup.visible = true;
+      }
       gameRef.current.catchingFielder = null;
 
       // Reset bowler run-up states to prevent getting stuck
@@ -1955,7 +2091,12 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
 
       // Notify mobile controller of game over
       if (socket) {
-        socket.emit('game-over', { score, balls });
+        socket.emit('game-over', {
+          score,
+          balls,
+          fours: runsLog.filter(x => x === 4).length,
+          sixes: runsLog.filter(x => x === 6).length
+        });
       }
 
       if (mode === 'survival') {
@@ -1973,6 +2114,10 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
           const isNewHigh = localBestRuns === 0 || score > localBestRuns || (score === localBestRuns && balls < localBestBalls);
           if (isNewHigh) {
             setIsNewHighScore(true);
+          }
+          
+          // 2. Always submit score so it registers on the daily leaderboard
+          if (score > 0) {
             await submitScore();
           }
 
@@ -2119,35 +2264,7 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
         </div>
       )}
 
-      {/* Calibration QR Code Overlay */}
-      {showCalibrateQr && (
-        <div style={{
-          position: 'absolute',
-          top: 0,
-          left: 0,
-          right: 0,
-          bottom: 0,
-          backgroundColor: isDarkMode ? 'rgba(2, 6, 23, 0.4)' : 'rgba(230, 230, 230, 0.4)',
-          backdropFilter: 'blur(8px)',
-          zIndex: 9999,
-          display: 'flex',
-          justifyContent: 'center',
-          alignItems: 'center',
-          padding: '24px',
-          boxSizing: 'border-box'
-        }}>
-          <div className="flex flex-col items-center text-center gap-5 p-8" style={{ borderRadius: '0px', border: 'none', boxShadow: 'none', maxWidth: '440px', width: '90%', backgroundColor: isDarkMode ? 'rgba(15, 23, 42, 0.8)' : '#EAEAEA', color: isDarkMode ? '#ffffff' : 'var(--ink)' }}>
-            <h2 className="text-2xl font-black uppercase tracking-wider" style={{ fontFamily: "'Bungee', cursive", color: 'var(--purple)', margin: 0 }}>Calibrate Bat</h2>
-            <p className="text-sm font-medium leading-relaxed" style={{ fontFamily: "'Space Grotesk', sans-serif" }}>Click <strong>Calibrate</strong> on your phone controller to scan the Calibration QR.</p>
-            <div className="swing-qr-glow-frame flex items-center justify-center p-1" style={{ border: 'none', borderRadius: '0px', backgroundColor: '#ffffff', width: '208px', height: '208px', boxSizing: 'border-box' }}>
-              <QRCodeCanvas value="calibrate" size={200} style={{ width: '100%', height: '100%', maxWidth: '200px', maxHeight: '200px' }} bgColor="#ffffff" fgColor="#000000" />
-            </div>
-            <p className="text-xs font-semibold mt-2" style={{ color: isDarkMode ? '#94a3b8' : '#64748b', fontFamily: "'Space Grotesk', sans-serif" }}>
-              Aim your phone camera at the screen and hold it upright.
-            </p>
-          </div>
-        </div>
-      )}
+
 
       {/* Disconnection Warning Overlay */}
       {status === 'controller-disconnected' && mode !== 'duel' && (
@@ -2640,55 +2757,220 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
             </div>
           )}
 
-          {/* Left panel for practice Nets */}
+          {/* Right panel for practice Nets */}
           {mode === 'practice' && (
-            <div className="absolute left-6 z-10 pointer-events-auto flex flex-col gap-3" style={{ width: '230px', top: '24px', bottom: '24px', height: 'calc(100% - 48px)' }}>
+            <div className="absolute right-6 z-10 pointer-events-auto flex flex-col gap-4" style={{ width: '280px', top: '24px', bottom: '24px', height: 'calc(100% - 48px)' }}>
               
               {/* Options Card */}
-              <div className="nets-options-card flex-1 flex flex-col gap-2 overflow-y-auto no-scrollbar" style={{ padding: '14px 12px', minHeight: 0 }}>
-                <button onClick={() => { if (onBackToMenu) onBackToMenu(); else window.location.reload(); }} className="nets-btn-reset" style={{ padding: '6px 12px', fontSize: '0.85rem', marginBottom: '10px' }}>Exit</button>
-                <label className="nets-label-box select-none cursor-pointer" style={{ marginBottom: '10px', padding: '0.45rem 0.6rem' }}>
-                  <span className="font-black text-[11px] uppercase tracking-wide">Random Delivery</span>
-                  <input type="checkbox" checked={isRandomized} onChange={(e) => setIsRandomized(e.target.checked)} className="accent-[var(--purple)] h-3.5 w-3.5 cursor-pointer" />
-                </label>
-                <div className="nets-slider-box" style={{ marginBottom: '10px', padding: '0.45rem 0.6rem' }}>
-                  <div className="flex justify-between font-black text-[11px] uppercase tracking-wide">
-                    <span>Speed:</span>
-                    <span className="text-[var(--purple)]">{sliderSpeed} KM/H</span>
+              <div 
+                className="flex-1 flex flex-col gap-4 overflow-y-auto no-scrollbar" 
+                style={{ 
+                  padding: '24px 20px', 
+                  minHeight: 0,
+                  backgroundColor: isDarkMode ? 'rgba(15, 23, 42, 0.8)' : 'var(--cream)',
+                  color: isDarkMode ? '#ffffff' : 'var(--ink)',
+                  fontFamily: "'Space Grotesk', sans-serif",
+                  borderRadius: '0px',
+                  border: 'none',
+                  boxShadow: 'none'
+                }}
+              >
+                <div 
+                  className="settings-modal-header" 
+                  style={{ 
+                    display: 'flex', 
+                    justifyContent: 'space-between', 
+                    alignItems: 'center',
+                    backgroundColor: 'transparent',
+                    borderBottom: 'none',
+                    color: isDarkMode ? '#ffffff' : 'var(--ink)',
+                    fontFamily: "'Bungee', cursive",
+                    fontWeight: 900,
+                    textTransform: 'uppercase',
+                    padding: 0,
+                    marginBottom: 'calc(var(--settings-gap) * 0.4)'
+                  }}
+                >
+                  <span style={{ fontSize: 'var(--settings-title-size)', letterSpacing: '0.05em' }}>Nets Options</span>
+                </div>
+
+                <button 
+                  onClick={() => { if (onBackToMenu) onBackToMenu(); else window.location.reload(); }} 
+                  className="settings-btn-action settings-btn-danger w-full text-center"
+                  style={{ 
+                    padding: '12px 16px',
+                    fontSize: 'var(--settings-exit-size)',
+                    fontFamily: "'Bungee', cursive",
+                    backgroundColor: 'var(--coral)',
+                    color: '#ffffff',
+                    border: 'none',
+                    borderRadius: '0px',
+                    boxShadow: 'none',
+                    cursor: 'pointer',
+                    textTransform: 'uppercase',
+                    width: '100%',
+                    display: 'block',
+                    marginBottom: '10px',
+                    transition: 'transform 0.1s'
+                  }}
+                >
+                  Exit
+                </button>
+
+                <div className="settings-row-card" style={{
+                  backgroundColor: 'transparent',
+                  border: 'none',
+                  borderRadius: '0px',
+                  padding: 0,
+                  marginBottom: 0
+                }}>
+                  <label className="flex items-center justify-between cursor-pointer select-none" style={{ margin: 0, width: '100%' }}>
+                    <span className="font-black text-xs uppercase tracking-wide block" style={{ color: isDarkMode ? '#ffffff' : 'var(--ink)', fontFamily: "'Bungee', cursive", fontSize: 'var(--settings-label-size)' }}>Random Delivery</span>
+                    <input 
+                      type="checkbox" 
+                      checked={isRandomized} 
+                      onChange={(e) => setIsRandomized(e.target.checked)} 
+                      className="accent-[var(--purple)] cursor-pointer" 
+                      style={{ width: 'var(--settings-checkbox-size)', height: 'var(--settings-checkbox-size)', cursor: 'pointer' }}
+                    />
+                  </label>
+                </div>
+
+                <div className="settings-row-card" style={{
+                  backgroundColor: 'transparent',
+                  border: 'none',
+                  borderRadius: '0px',
+                  padding: 0,
+                  marginBottom: 0,
+                  opacity: isRandomized ? 0.5 : 1,
+                  transition: 'opacity 0.2s'
+                }}>
+                  <div className="flex justify-between items-center" style={{ marginBottom: '4px' }}>
+                    <span className="font-black text-xs uppercase tracking-wide block" style={{ color: isDarkMode ? '#ffffff' : 'var(--ink)', fontFamily: "'Bungee', cursive", fontSize: 'var(--settings-label-size)' }}>Speed</span>
+                    <span className="font-black text-xs font-mono" style={{ color: 'var(--purple)', fontFamily: "'Bungee', cursive", fontSize: 'var(--settings-value-size)' }}>{sliderSpeed} KM/H</span>
                   </div>
-                  <input type="range" min="70" max="155" step="1" value={sliderSpeed} disabled={isRandomized} onChange={(e) => setSliderSpeed(parseInt(e.target.value))} className="w-full cursor-pointer h-1 accent-[var(--purple)]" />
+                  <input 
+                    type="range" 
+                    min="70" 
+                    max="155" 
+                    step="1" 
+                    value={sliderSpeed} 
+                    disabled={isRandomized} 
+                    onChange={(e) => setSliderSpeed(parseInt(e.target.value))} 
+                    className="gamey-slider mt-2" 
+                  />
                 </div>
                 
-                <div className="nets-select-row" style={{ marginBottom: '10px', padding: '0.45rem 0.6rem', flexDirection: 'column', alignItems: 'stretch', gap: '4px' }}>
-                  <span className="font-black text-[11px] uppercase tracking-wide text-left">Length</span>
-                  <select value={deliveryLength} disabled={isRandomized} onChange={(e) => setDeliveryLength(e.target.value)} className="nets-select-input" style={{ width: '100%', fontSize: '0.75rem', padding: '2px' }}>
-                    <option value="yorker">Yorker</option>
-                    <option value="full">Full Length</option>
-                    <option value="good">Good Length</option>
-                    <option value="short">Short Ball</option>
-                    <option value="bouncer">Bouncer</option>
+                <div className="settings-row-card" style={{
+                  backgroundColor: 'transparent',
+                  border: 'none',
+                  borderRadius: '0px',
+                  padding: 0,
+                  marginBottom: 0,
+                  opacity: isRandomized ? 0.5 : 1,
+                  transition: 'opacity 0.2s'
+                }}>
+                  <span className="font-black text-xs uppercase tracking-wide block text-left" style={{ color: isDarkMode ? '#ffffff' : 'var(--ink)', marginBottom: 'var(--settings-row-gap)', fontFamily: "'Bungee', cursive", fontSize: 'var(--settings-label-size)' }}>Length</span>
+                  <select 
+                    value={deliveryLength} 
+                    disabled={isRandomized} 
+                    onChange={(e) => setDeliveryLength(e.target.value)} 
+                    style={{ 
+                      width: '100%', 
+                      fontSize: 'var(--settings-btn-size)', 
+                      fontFamily: "'Space Grotesk', sans-serif", 
+                      fontWeight: 900, 
+                      padding: '10px 16px', 
+                      backgroundColor: isDarkMode ? 'rgba(255, 255, 255, 0.1)' : 'rgba(0, 0, 0, 0.08)', 
+                      color: isDarkMode ? 'rgba(255, 255, 255, 0.9)' : 'var(--ink)', 
+                      border: 'none', 
+                      borderRadius: '0px', 
+                      outline: 'none', 
+                      cursor: isRandomized ? 'not-allowed' : 'pointer',
+                      textTransform: 'uppercase'
+                    }}
+                  >
+                    <option value="yorker" style={{ backgroundColor: isDarkMode ? '#1e293b' : '#ffffff', color: isDarkMode ? '#ffffff' : 'var(--ink)' }}>Yorker</option>
+                    <option value="full" style={{ backgroundColor: isDarkMode ? '#1e293b' : '#ffffff', color: isDarkMode ? '#ffffff' : 'var(--ink)' }}>Full Length</option>
+                    <option value="good" style={{ backgroundColor: isDarkMode ? '#1e293b' : '#ffffff', color: isDarkMode ? '#ffffff' : 'var(--ink)' }}>Good Length</option>
+                    <option value="short" style={{ backgroundColor: isDarkMode ? '#1e293b' : '#ffffff', color: isDarkMode ? '#ffffff' : 'var(--ink)' }}>Short Ball</option>
+                    <option value="bouncer" style={{ backgroundColor: isDarkMode ? '#1e293b' : '#ffffff', color: isDarkMode ? '#ffffff' : 'var(--ink)' }}>Bouncer</option>
                   </select>
                 </div>
-                <div className="nets-select-row" style={{ marginBottom: '10px', padding: '0.45rem 0.6rem', flexDirection: 'column', alignItems: 'stretch', gap: '4px' }}>
-                  <span className="font-black text-[11px] uppercase tracking-wide text-left">Line</span>
-                  <select value={deliveryLine} disabled={isRandomized} onChange={(e) => setDeliveryLine(e.target.value)} className="nets-select-input" style={{ width: '100%', fontSize: '0.75rem', padding: '2px' }}>
-                    <option value="outside-off">Outside Off</option>
-                    <option value="off">Off Stump</option>
-                    <option value="middle">Middle Stump</option>
-                    <option value="leg">Leg Stump</option>
-                    <option value="outside-leg">Outside Leg</option>
+
+                <div className="settings-row-card" style={{
+                  backgroundColor: 'transparent',
+                  border: 'none',
+                  borderRadius: '0px',
+                  padding: 0,
+                  marginBottom: 0,
+                  opacity: isRandomized ? 0.5 : 1,
+                  transition: 'opacity 0.2s'
+                }}>
+                  <span className="font-black text-xs uppercase tracking-wide block text-left" style={{ color: isDarkMode ? '#ffffff' : 'var(--ink)', marginBottom: 'var(--settings-row-gap)', fontFamily: "'Bungee', cursive", fontSize: 'var(--settings-label-size)' }}>Line</span>
+                  <select 
+                    value={deliveryLine} 
+                    disabled={isRandomized} 
+                    onChange={(e) => setDeliveryLine(e.target.value)} 
+                    style={{ 
+                      width: '100%', 
+                      fontSize: 'var(--settings-btn-size)', 
+                      fontFamily: "'Space Grotesk', sans-serif", 
+                      fontWeight: 900, 
+                      padding: '10px 16px', 
+                      backgroundColor: isDarkMode ? 'rgba(255, 255, 255, 0.1)' : 'rgba(0, 0, 0, 0.08)', 
+                      color: isDarkMode ? 'rgba(255, 255, 255, 0.9)' : 'var(--ink)', 
+                      border: 'none', 
+                      borderRadius: '0px', 
+                      outline: 'none', 
+                      cursor: isRandomized ? 'not-allowed' : 'pointer',
+                      textTransform: 'uppercase'
+                    }}
+                  >
+                    <option value="outside-off" style={{ backgroundColor: isDarkMode ? '#1e293b' : '#ffffff', color: isDarkMode ? '#ffffff' : 'var(--ink)' }}>Outside Off</option>
+                    <option value="off" style={{ backgroundColor: isDarkMode ? '#1e293b' : '#ffffff', color: isDarkMode ? '#ffffff' : 'var(--ink)' }}>Off Stump</option>
+                    <option value="middle" style={{ backgroundColor: isDarkMode ? '#1e293b' : '#ffffff', color: isDarkMode ? '#ffffff' : 'var(--ink)' }}>Middle Stump</option>
+                    <option value="leg" style={{ backgroundColor: isDarkMode ? '#1e293b' : '#ffffff', color: isDarkMode ? '#ffffff' : 'var(--ink)' }}>Leg Stump</option>
+                    <option value="outside-leg" style={{ backgroundColor: isDarkMode ? '#1e293b' : '#ffffff', color: isDarkMode ? '#ffffff' : 'var(--ink)' }}>Outside Leg</option>
                   </select>
                 </div>
-                <div className="nets-select-row" style={{ marginBottom: '0', padding: '0.45rem 0.6rem', flexDirection: 'column', alignItems: 'stretch', gap: '4px' }}>
-                  <span className="font-black text-[11px] uppercase tracking-wide text-left">Spin/Cut</span>
-                  <select value={deliveryMovement} disabled={isRandomized} onChange={(e) => setDeliveryMovement(e.target.value)} className="nets-select-input" style={{ width: '100%', fontSize: '0.75rem', padding: '2px' }}>
-                    <option value="none">Straight</option>
-                    <option value="inswing">Inswing</option>
-                    <option value="outswing">Outswing</option>
-                    <option value="seam-off">Off-Cutter</option>
-                    <option value="seam-leg">Leg-Cutter</option>
-                    <option value="off-spin">Off-Spin</option>
-                    <option value="leg-spin">Leg-Spin</option>
+
+                <div className="settings-row-card" style={{
+                  backgroundColor: 'transparent',
+                  border: 'none',
+                  borderRadius: '0px',
+                  padding: 0,
+                  marginBottom: 0,
+                  opacity: isRandomized ? 0.5 : 1,
+                  transition: 'opacity 0.2s'
+                }}>
+                  <span className="font-black text-xs uppercase tracking-wide block text-left" style={{ color: isDarkMode ? '#ffffff' : 'var(--ink)', marginBottom: 'var(--settings-row-gap)', fontFamily: "'Bungee', cursive", fontSize: 'var(--settings-label-size)' }}>Spin/Cut</span>
+                  <select 
+                    value={deliveryMovement} 
+                    disabled={isRandomized} 
+                    onChange={(e) => setDeliveryMovement(e.target.value)} 
+                    style={{ 
+                      width: '100%', 
+                      fontSize: 'var(--settings-btn-size)', 
+                      fontFamily: "'Space Grotesk', sans-serif", 
+                      fontWeight: 900, 
+                      padding: '10px 16px', 
+                      backgroundColor: isDarkMode ? 'rgba(255, 255, 255, 0.1)' : 'rgba(0, 0, 0, 0.08)', 
+                      color: isDarkMode ? 'rgba(255, 255, 255, 0.9)' : 'var(--ink)', 
+                      border: 'none', 
+                      borderRadius: '0px', 
+                      outline: 'none', 
+                      cursor: isRandomized ? 'not-allowed' : 'pointer',
+                      textTransform: 'uppercase'
+                    }}
+                  >
+                    <option value="none" style={{ backgroundColor: isDarkMode ? '#1e293b' : '#ffffff', color: isDarkMode ? '#ffffff' : 'var(--ink)' }}>Straight</option>
+                    <option value="inswing" style={{ backgroundColor: isDarkMode ? '#1e293b' : '#ffffff', color: isDarkMode ? '#ffffff' : 'var(--ink)' }}>Inswing</option>
+                    <option value="outswing" style={{ backgroundColor: isDarkMode ? '#1e293b' : '#ffffff', color: isDarkMode ? '#ffffff' : 'var(--ink)' }}>Outswing</option>
+                    <option value="seam-off" style={{ backgroundColor: isDarkMode ? '#1e293b' : '#ffffff', color: isDarkMode ? '#ffffff' : 'var(--ink)' }}>Off-Cutter</option>
+                    <option value="seam-leg" style={{ backgroundColor: isDarkMode ? '#1e293b' : '#ffffff', color: isDarkMode ? '#ffffff' : 'var(--ink)' }}>Leg-Cutter</option>
+                    <option value="off-spin" style={{ backgroundColor: isDarkMode ? '#1e293b' : '#ffffff', color: isDarkMode ? '#ffffff' : 'var(--ink)' }}>Off-Spin</option>
+                    <option value="leg-spin" style={{ backgroundColor: isDarkMode ? '#1e293b' : '#ffffff', color: isDarkMode ? '#ffffff' : 'var(--ink)' }}>Leg-Spin</option>
                   </select>
                 </div>
               </div>
@@ -2696,8 +2978,23 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
               {/* Pitch Ball Button at bottom of Sidebar */}
               <button
                 onClick={triggerBowlSingle}
-                className="px-2 py-3 flex items-center justify-center gap-1 font-black uppercase transition"
-                style={{ backgroundColor: 'var(--green)', color: '#fff', fontSize: '0.85rem', width: '100%', borderRadius: '0px', border: 'none', boxShadow: 'none', cursor: 'pointer', flexShrink: 0, fontFamily: "'Space Grotesk', sans-serif", fontWeight: 900 }}
+                className="transition hover:opacity-90 active:translate-y-[1px] flex items-center justify-center gap-1"
+                style={{ 
+                  backgroundColor: 'var(--green)', 
+                  color: '#ffffff', 
+                  padding: '14px 16px', 
+                  fontSize: '1.1rem', 
+                  fontFamily: "'Space Grotesk', sans-serif", 
+                  fontWeight: 900,
+                  letterSpacing: '0.04em', 
+                  width: '100%', 
+                  border: 'none', 
+                  borderRadius: '0px', 
+                  boxShadow: 'none', 
+                  cursor: 'pointer', 
+                  flexShrink: 0,
+                  textTransform: 'uppercase'
+                }}
               >
                 PITCH BALL (SPACE)
               </button>
@@ -2863,118 +3160,10 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
                   PITCH BALL (SPACE)
                 </button>
               )}
-              {mode !== 'duel' && (
-                <button
-                  onClick={() => setShowCalibrateQr(true)}
-                  className="px-2 py-3 flex items-center justify-center gap-1 font-black uppercase transition"
-                  style={{ backgroundColor: 'var(--purple)', color: '#fff', fontSize: '0.85rem', width: '120px', height: '64px', borderRadius: '0px', border: 'none', boxShadow: 'none', cursor: 'pointer', flexShrink: 0, marginLeft: '8px', fontFamily: "'Space Grotesk', sans-serif", fontWeight: 900 }}
-                >
-                  CALIBRATE (C)
-                </button>
-              )}
-
             </div>
           )}
 
-          {/* Innings Completed Game Over Overlay */}
-          {isGameOver && mode !== 'tutorial' && (
-            <div className={wicketDetails ? "absolute inset-0 flex items-center justify-start z-50 pointer-events-auto p-4 md:pl-24" : "absolute inset-0 flex items-center justify-center z-50 pointer-events-auto p-4"}>
-              <div
-                style={{
-                  backgroundColor: isDarkMode ? 'rgba(15, 23, 42, 0.78)' : 'rgba(247, 245, 240, 0.82)',
-                  backdropFilter: 'blur(18px)',
-                  WebkitBackdropFilter: 'blur(18px)',
-                  color: isDarkMode ? '#f1f5f9' : 'var(--ink)',
-                  padding: '28px 24px 24px 24px',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  gap: '14px',
-                  maxHeight: '95vh',
-                  maxWidth: '360px',
-                  width: '100%',
-                  overflowY: 'auto',
-                }}
-              >
-                {/* Title & Score */}
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '2px', textAlign: 'center' }}>
-                  <h2 style={{ fontFamily: "'Bungee', sans-serif", fontSize: '3rem', color: 'var(--coral)', margin: 0, lineHeight: 1 }}>
-                    {getScoreIdentity(score)}
-                  </h2>
-                  <div style={{ fontFamily: "'Bungee', sans-serif", fontSize: '4.5rem', color: isDarkMode ? '#f1f5f9' : 'var(--ink)', lineHeight: 1, marginTop: '4px' }}>
-                    {score}
-                    <span style={{ fontSize: '1.4rem', color: '#94a3b8', marginLeft: '8px', fontFamily: "'Space Grotesk', sans-serif" }}>({balls})</span>
-                  </div>
-                  <p style={{ fontFamily: "'Bungee', sans-serif", fontSize: '0.8rem', color: isDarkMode ? '#64748b' : '#64748b', margin: 0, letterSpacing: '0.08em' }}>
-                    CAN YOUR FRIENDS BEAT IT?
-                  </p>
-                </div>
 
-                {/* Challenge button */}
-                <button onClick={handleShareScore} className="neo-btn neo-btn-sky" style={{ padding: '14px 16px', fontSize: '0.8rem', fontFamily: "'Bungee', sans-serif", letterSpacing: '0.05em', width: '100%' }}>
-                  {shareSuccess ? 'COPIED TO CLIPBOARD!' : 'CHALLENGE A FRIEND 🏏'}
-                </button>
-
-                {/* Stats rows */}
-                <div style={{ display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
-                  {[
-                    { label: 'Run Rate', value: balls > 0 ? ((score / balls) * 6).toFixed(2) : '0.00', color: isDarkMode ? '#f1f5f9' : 'var(--ink)' },
-                    { label: 'Sixes (6s)', value: runsLog.filter(x => x === 6).length, color: 'var(--purple)' },
-                    { label: 'Boundaries (4s)', value: runsLog.filter(x => x === 4).length, color: 'var(--sky)' },
-                    ...(mode !== 'survival' ? [{ label: 'Wickets Lost', value: wickets, color: 'var(--coral)' }] : []),
-                  ].map((row, i, arr) => (
-                    <div key={row.label} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '12px 16px', borderBottom: i < arr.length - 1 ? `1px solid ${isDarkMode ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.08)'}` : 'none', backgroundColor: isDarkMode ? (i % 2 === 0 ? 'rgba(30,41,59,0.6)' : 'rgba(15,23,42,0.4)') : (i % 2 === 0 ? 'rgba(220,220,220,0.5)' : 'rgba(200,200,200,0.4)') }}>
-                      <span style={{ fontFamily: "'Space Grotesk', sans-serif", fontSize: '0.92rem', fontWeight: '700', color: isDarkMode ? '#94a3b8' : 'var(--ink)', opacity: 0.85 }}>{row.label}</span>
-                      <span style={{ fontFamily: "'Bungee', sans-serif", fontSize: '1.05rem', color: row.color }}>{row.value}</span>
-                    </div>
-                  ))}
-                </div>
-
-                {/* Leaderboard + actions */}
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-                  {mode === 'survival' && (
-                    <>
-                      {currentScoreRank !== null && (
-                        <div className="neo-btn neo-btn-white" style={{ padding: '12px 16px', cursor: 'default', position: 'relative', flexDirection: 'column', gap: '2px', backgroundColor: isNewHighScore ? '#fffbeb' : (isDarkMode ? '#1e293b' : '#ffffff'), color: isDarkMode ? '#f1f5f9' : 'var(--ink)' }}>
-                          {isNewHighScore && (
-                            <div style={{ position: 'absolute', top: '-10px', left: '50%', transform: 'translateX(-50%)', backgroundColor: 'var(--sun)', color: 'var(--ink)', fontFamily: "'Bungee', sans-serif", fontSize: '0.6rem', padding: '2px 10px', letterSpacing: '0.06em', whiteSpace: 'nowrap' }}>
-                              NEW HIGH SCORE! 🔥
-                            </div>
-                          )}
-                          <span style={{ fontFamily: "'Bungee', sans-serif", fontSize: '0.9rem', letterSpacing: '0.04em' }}>
-                            LEADERBOARD RANK: <span style={{ color: 'var(--purple)' }}>#{currentScoreRank}</span>
-                          </span>
-                        </div>
-                      )}
-                      {leaderboardStatus === 'submitting' && (
-                        <div style={{ textAlign: 'center', fontSize: '0.82rem', fontWeight: '700', color: isDarkMode ? '#94a3b8' : '#64748b', fontFamily: "'Space Grotesk', sans-serif" }}>Saving highscore...</div>
-                      )}
-                      {leaderboardStatus === 'submitted' && (
-                        <div style={{ textAlign: 'center', fontSize: '0.82rem', fontWeight: '700', color: '#059669', fontFamily: "'Space Grotesk', sans-serif" }}>Highscore saved to leaderboard!</div>
-                      )}
-                      {leaderboardStatus === 'error' && (
-                        <div style={{ fontSize: '0.82rem', fontWeight: '700', color: '#e11d48', textAlign: 'center', padding: '8px', backgroundColor: isDarkMode ? '#1f0a0a' : '#fff1f2', fontFamily: "'Space Grotesk', sans-serif" }}>{leaderboardError}</div>
-                      )}
-                    </>
-                  )}
-
-                  {/* Play Again - 3D landing-page style */}
-                  <button onClick={resetGame} className="neo-btn neo-btn-green play-btn-3d" style={{ padding: '14px 16px', fontSize: '1.1rem', fontFamily: "'Bungee', sans-serif", letterSpacing: '0.04em', width: '100%' }}>
-                    PLAY AGAIN
-                  </button>
-
-                  {/* Suggest Feature + Exit to Menu */}
-                  <div style={{ display: 'flex', gap: '8px' }}>
-                    <button onClick={() => onOpenFeedback('feature', 'scorecard')} className="neo-btn neo-btn-white" style={{ flex: 1, padding: '12px 10px', fontSize: '0.72rem', fontFamily: "'Bungee', sans-serif", letterSpacing: '0.04em', backgroundColor: isDarkMode ? '#1e293b' : '#ffffff', color: isDarkMode ? '#f1f5f9' : 'var(--ink)' }}>
-                      SUGGEST FEATURE
-                    </button>
-                    <button onClick={onBackToMenu} className="neo-btn neo-btn-white" style={{ flex: 1, padding: '12px 10px', fontSize: '0.72rem', fontFamily: "'Bungee', sans-serif", letterSpacing: '0.04em', backgroundColor: isDarkMode ? '#1e293b' : '#ffffff', color: isDarkMode ? '#f1f5f9' : 'var(--ink)' }}>
-                      EXIT TO MENU
-                    </button>
-                  </div>
-                </div>
-              </div>
-            </div>
-          )}
 
           {/* DUEL RESULTS SCREEN OVERLAY */}
           {mode === 'duel' && duelState === 'finished' && (
@@ -3397,20 +3586,134 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
         <>
           {(status === 'playing' || status === 'controller-disconnected') && duelState === 'playing' && mode !== 'calibration' && (
             <>
-              {/* Settings Trigger Button (Top Left) */}
-              <div style={{ position: 'fixed', top: '24px', left: '24px', zIndex: 10000 }}>
+              {/* Settings and Calibration Guide Trigger Buttons (Top Left) */}
+              <div style={{ position: 'fixed', top: '24px', left: '24px', zIndex: isGameOver ? 40 : 10000, display: 'flex', gap: '8px' }}>
                 <button onClick={() => setShowSettings(true)} className="settings-trigger-btn">SETTINGS</button>
+                <button onClick={() => setShowGuide(true)} className="settings-trigger-btn">CALIBRATION GUIDE</button>
               </div>
 
               {/* Field Map Radar (Top Right) */}
-              {mode !== 'duel' && status === 'playing' && (
-                <div style={{ position: 'fixed', top: '24px', right: '24px', zIndex: 10000 }}>
+              {mode !== 'duel' && mode !== 'practice' && status === 'playing' && (
+                <div style={{ position: 'fixed', top: '24px', right: '24px', zIndex: isGameOver ? 40 : 10000 }}>
                   <div className="field-map-container">
                     <canvas ref={radarCanvasRef} width="120" height="120" className="rounded-full" />
                   </div>
                 </div>
               )}
             </>
+          )}
+          {showGuide && (
+            <div style={{ 
+              position: 'fixed', 
+              inset: 0, 
+              zIndex: 10100, 
+              display: 'flex', 
+              alignItems: 'center', 
+              justifyContent: 'center', 
+              padding: '16px', 
+              background: isDarkMode ? 'rgba(2, 6, 23, 0.4)' : 'rgba(230, 230, 230, 0.4)', 
+              backdropFilter: 'blur(8px)',
+              WebkitBackdropFilter: 'blur(8px)'
+            }}
+            onClick={() => setShowGuide(false)}
+            >
+              <div 
+                style={{ 
+                  maxWidth: '1100px', 
+                  maxHeight: '92vh',
+                  width: '95vw',
+                  height: 'fit-content',
+                  borderRadius: '0px', 
+                  border: '3px solid var(--ink)', 
+                  boxShadow: '8px 8px 0px rgba(0,0,0,0.15)',
+                  backgroundColor: '#202534',
+                  color: '#ffffff',
+                  position: 'relative',
+                  padding: '24px',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  boxSizing: 'border-box'
+                }}
+                onClick={(e) => e.stopPropagation()}
+              >
+                {/* Modal Header */}
+                <div style={{
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                  width: '100%',
+                  marginBottom: '20px',
+                  boxSizing: 'border-box'
+                }}>
+                  <h2 style={{ fontFamily: "'Bungee', cursive", color: '#ffffff', margin: 0, fontSize: '1.4rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+                    Calibration Guide
+                  </h2>
+                  <button 
+                    onClick={() => setShowGuide(false)} 
+                    style={{
+                      width: '32px',
+                      height: '32px',
+                      backgroundColor: 'var(--coral)',
+                      color: '#ffffff',
+                      border: 'none',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      fontFamily: "'Space Grotesk', sans-serif",
+                      fontSize: '14px',
+                      fontWeight: '900',
+                      cursor: 'pointer',
+                      padding: 0,
+                      boxSizing: 'border-box',
+                      transition: 'opacity 0.15s, transform 0.1s'
+                    }}
+                    onMouseEnter={(e) => { e.currentTarget.style.opacity = '0.8'; }}
+                    onMouseLeave={(e) => { e.currentTarget.style.opacity = '1'; }}
+                    onMouseDown={(e) => { e.currentTarget.style.transform = 'scale(0.95)'; }}
+                    onMouseUp={(e) => { e.currentTarget.style.transform = 'scale(1)'; }}
+                  >
+                    ✕
+                  </button>
+                </div>
+                
+                <img 
+                  src="/calibration.png" 
+                  alt="Calibration Guide" 
+                  style={{ 
+                    maxWidth: '100%', 
+                    maxHeight: '80vh', 
+                    width: 'auto',
+                    height: 'auto',
+                    objectFit: 'contain',
+                    display: 'block'
+                  }} 
+                  onError={(e) => {
+                    e.target.style.display = 'none';
+                    const fallback = e.target.nextSibling;
+                    if (fallback) fallback.style.display = 'flex';
+                  }}
+                />
+                <div style={{
+                  display: 'none',
+                  flexDirection: 'column',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  padding: '40px 20px',
+                  textAlign: 'center',
+                  color: isDarkMode ? '#94a3b8' : '#64748b',
+                  fontFamily: "'Space Grotesk', sans-serif",
+                  border: '3px solid var(--ink)',
+                  backgroundColor: isDarkMode ? '#0d1527' : '#f1f5f9',
+                  boxSizing: 'border-box',
+                  width: '320px'
+                }}>
+                  <p style={{ fontWeight: 'bold', margin: '0 0 8px 0' }}>calibration.png not found!</p>
+                  <p style={{ fontSize: '0.85rem' }}>Please place the calibration image in the public folder as: <code style={{ backgroundColor: 'rgba(0,0,0,0.2)', padding: '2px 4px' }}>client/public/calibration.png</code></p>
+                </div>
+              </div>
+            </div>
           )}
           {showSettings && (
             <div style={{ 
@@ -3432,7 +3735,7 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
                   borderRadius: '0px', 
                   border: 'none', 
                   boxShadow: 'none',
-                  backgroundColor: isDarkMode ? 'rgba(15, 23, 42, 0.8)' : '#EAEAEA',
+                  backgroundColor: isDarkMode ? 'rgba(15, 23, 42, 0.8)' : 'var(--cream)',
                   color: isDarkMode ? '#ffffff' : 'var(--ink)',
                   display: 'flex',
                   flexDirection: 'column',
@@ -3601,6 +3904,26 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
                           />
                         </label>
                       </div>
+
+                      {/* Row 4: Disable Shadows Checkbox */}
+                      <div className="settings-row-card" style={{
+                        backgroundColor: 'transparent',
+                        border: 'none',
+                        borderRadius: '0px',
+                        padding: 0,
+                        marginBottom: 0
+                      }}>
+                        <label className="flex items-center justify-between cursor-pointer select-none" style={{ margin: 0, width: '100%' }}>
+                          <span className="font-black text-xs uppercase tracking-wide" style={{ color: isDarkMode ? '#ffffff' : 'var(--ink)', fontFamily: "'Bungee', cursive", fontSize: 'var(--settings-label-size)' }}>Disable Shadows</span>
+                          <input
+                            type="checkbox"
+                            checked={disableShadows}
+                            onChange={(e) => setDisableShadows(e.target.checked)}
+                            className="accent-[var(--purple)] cursor-pointer"
+                            style={{ width: 'var(--settings-checkbox-size)', height: 'var(--settings-checkbox-size)', cursor: 'pointer' }}
+                          />
+                        </label>
+                      </div>
                     </div>
 
                     {/* Right Column (Pairing & Feedback) */}
@@ -3750,6 +4073,229 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
             </div>
           )}
 
+          {/* Innings Completed Game Over Overlay (Rendered inside portal for proper stacking) */}
+          {isGameOver && mode !== 'tutorial' && (
+            <div style={{
+              position: 'fixed',
+              inset: 0,
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              zIndex: 10050,
+              pointerEvents: 'auto',
+              padding: '16px',
+              boxSizing: 'border-box',
+              background: 'none',
+              overflow: 'hidden',
+            }}>
+              
+              {/* One unified frame wrapping both scorecard (left) and photo window (right) */}
+              <div style={{
+                display: 'flex',
+                flexDirection: 'row',
+                border: '14px solid #f7f5f0', // unified off-white cardboard border
+                borderBottom: wicketDetails ? '54px solid #f7f5f0' : '14px solid #f7f5f0', // massive margin at bottom
+                boxShadow: '0 0 0 9999px rgba(0, 0, 0, 0.82), 0 8px 32px rgba(0, 0, 0, 0.45)',
+                maxHeight: '88vh',
+                boxSizing: 'border-box',
+                position: 'relative',
+                flexShrink: 0,
+              }}>
+
+                {/* Scorecard - LEFT half, opaque off-white background */}
+                <div style={{
+                  backgroundColor: '#f7f5f0', // cardboard base color
+                  color: 'var(--ink)',
+                  padding: '38px 20px 24px 20px', // added more top padding to shift elements down
+                  display: 'flex',
+                  flexDirection: 'column',
+                  justifyContent: 'center', // center elements vertically
+                  width: '300px',
+                  flexShrink: 0,
+                  overflowY: 'hidden',
+                  gap: '16px',
+                  boxSizing: 'border-box',
+                  borderRight: 'none', // removed vertical divider line
+                }}>
+                  <h2 style={{
+                    fontFamily: "'Bungee', sans-serif",
+                    fontSize: '2rem',
+                    color: '#b91c1c',
+                    margin: '0 0 4px 0',
+                    textAlign: 'center',
+                    lineHeight: 1.1,
+                    letterSpacing: '0.02em'
+                  }}>
+                    {getScoreIdentity(score)}
+                  </h2>
+
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '2px', textAlign: 'center' }}>
+                    <div style={{ fontFamily: "'Bungee', sans-serif", fontSize: '4rem', color: 'var(--ink)', lineHeight: 1, marginTop: '4px' }}>
+                      {score}
+                      <span style={{ fontSize: '1.3rem', color: '#64748b', marginLeft: '8px', fontFamily: "'Space Grotesk', sans-serif" }}>({balls})</span>
+                    </div>
+                    <p style={{ fontFamily: "'Space Grotesk', sans-serif", fontSize: '0.8rem', fontWeight: '900', color: '#64748b', margin: '0 auto', textTransform: 'uppercase', letterSpacing: '0.08em' }}>
+                      CAN YOUR FRIENDS BEAT IT?
+                    </p>
+                  </div>
+
+                  <button onClick={handleShareScore} className="neo-btn neo-btn-sky play-btn-3d play-btn-3d-blue" style={{
+                    padding: '12px 16px',
+                    fontSize: '1.05rem',
+                    fontFamily: "'Bungee', sans-serif",
+                    letterSpacing: '0.04em',
+                    width: '100%',
+                    border: '3px solid var(--ink)',
+                    boxShadow: 'none'
+                  }}>
+                    {shareSuccess ? 'COPIED!' : 'CHALLENGE A FRIEND'}
+                  </button>
+
+                  {/* Cricket Scorebook Print styled stats */}
+                  <div style={{
+                    display: 'flex',
+                    flexDirection: 'row',
+                    backgroundColor: 'transparent',
+                    borderRadius: '0px',
+                    boxShadow: 'none',
+                    margin: '4px 0'
+                  }}>
+                    {[
+                      { label: '4S', value: runsLog.filter(x => x === 4).length, color: 'var(--ink)' },
+                      { label: '6S', value: runsLog.filter(x => x === 6).length, color: 'var(--ink)' },
+                      { label: 'RUN RATE', value: balls > 0 ? ((score / balls) * 6).toFixed(2) : '0.00', color: 'var(--ink)' },
+                      ...(mode !== 'survival' ? [{ label: 'WKTS', value: wickets, color: 'var(--ink)' }] : []),
+                    ].map((col, i, arr) => (
+                      <div key={col.label} style={{
+                        display: 'flex',
+                        flexDirection: 'column',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        flex: 1,
+                        padding: '10px 4px',
+                        borderRight: i < arr.length - 1 ? '2px solid var(--ink)' : 'none',
+                        textAlign: 'center',
+                      }}>
+                        <span style={{
+                          fontFamily: "'Space Grotesk', sans-serif",
+                          fontSize: '1.65rem',
+                          fontWeight: '900',
+                          color: col.color,
+                          lineHeight: 1.1,
+                        }}>
+                          {col.value}
+                        </span>
+                        <span style={{
+                          fontFamily: "'Space Grotesk', sans-serif",
+                          fontSize: '0.62rem',
+                          fontWeight: '900',
+                          textTransform: 'uppercase',
+                          color: 'var(--ink)',
+                          opacity: 0.8,
+                          letterSpacing: '0.04em',
+                          marginTop: '2px',
+                        }}>
+                          {col.label}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', marginTop: '4px' }}>
+                    {mode === 'survival' && (
+                      <>
+                        {currentScoreRank !== null && (
+                          <div className="neo-btn neo-btn-white" style={{ padding: '12px 16px', cursor: 'default', position: 'relative', flexDirection: 'column', gap: '2px', backgroundColor: isNewHighScore ? '#fffbeb' : '#ffffff', color: 'var(--ink)', boxShadow: 'none' }}>
+                            {isNewHighScore && (
+                              <div style={{ position: 'absolute', top: '-10px', left: '50%', transform: 'translateX(-50%)', backgroundColor: 'var(--sun)', color: 'var(--ink)', fontFamily: "'Bungee', sans-serif", fontSize: '0.6rem', padding: '2px 10px', letterSpacing: '0.06em', whiteSpace: 'nowrap' }}>
+                                NEW HIGH SCORE! 🔥
+                              </div>
+                            )}
+                            <span style={{ fontFamily: "'Space Grotesk', sans-serif", fontSize: '1rem', fontWeight: '900', letterSpacing: '0.04em' }}>
+                              LEADERBOARD RANK: <span style={{ color: 'var(--purple)', fontWeight: '900' }}>#{currentScoreRank}</span>
+                            </span>
+                          </div>
+                        )}
+                        {leaderboardStatus === 'submitting' && <div style={{ textAlign: 'center', fontSize: '0.82rem', fontWeight: '700', color: '#64748b', fontFamily: "'Space Grotesk', sans-serif" }}>Saving highscore...</div>}
+                        {leaderboardStatus === 'error' && <div style={{ fontSize: '0.82rem', fontWeight: '700', color: '#e11d48', textAlign: 'center', padding: '8px', backgroundColor: '#fff1f2', fontFamily: "'Space Grotesk', sans-serif" }}>{leaderboardError}</div>}
+                      </>
+                    )}
+
+                    <button onClick={resetGame} className="neo-btn neo-btn-green play-btn-3d" style={{ padding: '14px 16px', fontSize: '1.3rem', fontFamily: "'Bungee', sans-serif", letterSpacing: '0.04em', width: '100%', border: '3px solid var(--ink)', boxShadow: 'none' }}>
+                      PLAY AGAIN
+                    </button>
+
+                    <button onClick={onBackToMenu} className="neo-btn neo-btn-white" style={{ padding: '12px 16px', fontSize: '1rem', fontFamily: "'Space Grotesk', sans-serif", fontWeight: '900', letterSpacing: '0.04em', backgroundColor: '#ffffff', color: 'var(--ink)', width: '100%', border: '3px solid var(--ink)', boxShadow: 'none' }}>
+                      EXIT TO MENU
+                    </button>
+
+                    <div style={{ display: 'flex', flexDirection: 'row', justifyContent: 'center', alignItems: 'center', marginTop: '6px' }}>
+                      <button onClick={() => onOpenFeedback('feature', 'scorecard')} style={{ background: 'none', border: 'none', color: '#64748b', fontSize: '0.78rem', fontWeight: '700', fontFamily: "'Space Grotesk', sans-serif", textDecoration: 'underline', cursor: 'pointer', opacity: 0.8 }}>
+                        SUGGEST FEATURE
+                      </button>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Photo window - RIGHT half, fully transparent to show 3D scene */}
+                {wicketDetails && (
+                  <div style={{
+                    width: '420px',
+                    alignSelf: 'stretch',
+                    backgroundColor: 'transparent',
+                    flexShrink: 0,
+                    position: 'relative',
+                    minHeight: '300px',
+                    border: '2px solid rgba(0, 0, 0, 0.2)', // crisp dark inner border
+                    boxShadow: 'inset 0 0 12px rgba(0, 0, 0, 0.3)', // inner vignette shadow
+                    transform: 'rotate(0.8deg)', // 1-degree rotation style
+                    margin: '6px',
+                    boxSizing: 'border-box',
+                  }} />
+                )}
+
+                {/* Wicket caption inside the bottom white border, centered under the photo window */}
+                {wicketDetails && (
+                  <span style={{
+                    position: 'absolute',
+                    bottom: '-36px', // centered vertically in the 54px bottom border
+                    left: '306px',
+                    width: '420px',
+                    textAlign: 'center',
+                    fontFamily: "'Space Grotesk', sans-serif",
+                    fontWeight: '900',
+                    color: '#475569',
+                    fontSize: '1rem',
+                    textTransform: 'uppercase',
+                    letterSpacing: '0.08em',
+                    pointerEvents: 'none',
+                  }}>
+                    {wicketDetails.type === 'caught' ? `CAUGHT (${wicketDetails.fielder || 'FIELD'})` : 'BOWLED!'}
+                  </span>
+                )}
+
+                {/* Brand watermark in the bottom-right corner */}
+                {wicketDetails && (
+                  <span style={{
+                    position: 'absolute',
+                    bottom: '-42px',
+                    right: '8px',
+                    fontFamily: "'Baloo 2', sans-serif",
+                    fontWeight: '800',
+                    color: '#94a3b8',
+                    fontSize: '0.62rem',
+                    textTransform: 'uppercase',
+                    letterSpacing: '0.1em',
+                    pointerEvents: 'none',
+                  }}>
+                    SWING SPORTS
+                  </span>
+                )}
+
+              </div>
+
+            </div>
+          )}
         </>,
         document.body
       )}

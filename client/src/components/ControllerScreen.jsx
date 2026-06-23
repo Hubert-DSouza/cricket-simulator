@@ -3,10 +3,6 @@ import { io } from 'socket.io-client';
 import { Smartphone, RefreshCw, Compass, ShieldAlert, Wifi, WifiOff, Play, ChevronLeft, ChevronRight, Camera } from 'lucide-react';
 import { log, setSocketForLogging, updateDebugState, debugLog } from '../utils/logger';
 import * as THREE from 'three';
-import { Html5Qrcode } from 'html5-qrcode';
-
-
-
 function ControllerScreen({ initialRoomCode }) {
   const [isDarkMode, setIsDarkMode] = useState(() => {
     return localStorage.getItem('controller_theme_dark') !== 'false';
@@ -49,139 +45,12 @@ function ControllerScreen({ initialRoomCode }) {
   const [orientationData, setOrientationData] = useState({ alpha: 0, beta: 0, gamma: 0 });
 
   const [isCalibrated, setIsCalibrated] = useState(false);
-  const [isScanning, setIsScanning] = useState(false);
-  const html5QrcodeRef = useRef(null);
-
-  const stopScanning = () => {
-    if (html5QrcodeRef.current && html5QrcodeRef.current.isScanning) {
-      html5QrcodeRef.current.stop().then(() => {
-        setIsScanning(false);
-      }).catch(err => {
-        console.error("Failed to stop scanner:", err);
-        setIsScanning(false);
-      });
-    } else {
-      setIsScanning(false);
-    }
-  };
-
-  useEffect(() => {
-    let activeScanner = null;
-    if (isScanning) {
-      const scanner = new Html5Qrcode("qr-reader");
-      html5QrcodeRef.current = scanner;
-      activeScanner = scanner;
-
-      const qrCodeSuccessCallback = (decodedText, decodedResult) => {
-        debugLog(`QR Scan Success: ${decodedText}`);
-        
-        if (decodedText.trim() === 'calibrate') {
-          const payload = {
-            ...sensorDataRef.current,
-            calibrate: true,
-            timestamp: Date.now()
-          };
-          
-          if (transportModeRef.current === 'webrtc' && dataChannelRef.current && dataChannelRef.current.readyState === 'open') {
-            try {
-              dataChannelRef.current.send(JSON.stringify(payload));
-            } catch (err) {
-              console.error('Failed to send calibrate packet over WebRTC DataChannel:', err);
-            }
-          }
-          
-          if (socketRef.current && socketRef.current.connected) {
-            socketRef.current.emit('sensor-data', payload);
-          }
-          
-          setIsCalibrated(true);
-          
-          if (typeof window !== 'undefined' && window.navigator && window.navigator.vibrate) {
-            window.navigator.vibrate(80);
-          }
-          stopScanning();
-          return;
-        }
-
-        try {
-          const url = new URL(decodedText);
-          const params = new URLSearchParams(url.search);
-          const scannedRoom = params.get('room');
-          const scannedRole = params.get('role');
-          
-          if (scannedRoom && scannedRoom.length === 4) {
-            setRoomCode(scannedRoom);
-            if (scannedRole === 'host' || scannedRole === 'guest') {
-              setRole(scannedRole);
-            }
-            
-            // Stop scanning and connect
-            if (scanner.isScanning) {
-              scanner.stop().then(() => {
-                setIsScanning(false);
-                connectToRoom(scannedRoom, true);
-              }).catch(err => {
-                console.error("Error stopping scanner after success:", err);
-                setIsScanning(false);
-                connectToRoom(scannedRoom, true);
-              });
-            } else {
-              setIsScanning(false);
-              connectToRoom(scannedRoom, true);
-            }
-          } else {
-            alert("Invalid QR Code for Swing Sports. Room code should be 4 digits.");
-          }
-        } catch (err) {
-          // Fallback: Check if the text itself is just a 4 digit code
-          const codeVal = decodedText.trim();
-          if (codeVal.length === 4 && !isNaN(codeVal)) {
-            setRoomCode(codeVal);
-            if (scanner.isScanning) {
-              scanner.stop().then(() => {
-                setIsScanning(false);
-                connectToRoom(codeVal, true);
-              }).catch(e => {
-                setIsScanning(false);
-                connectToRoom(codeVal, true);
-              });
-            } else {
-              setIsScanning(false);
-              connectToRoom(codeVal, true);
-            }
-          } else {
-            alert("Scanned QR code does not contain a valid game pairing URL.");
-          }
-        }
-      };
-
-      const config = { fps: 10, qrbox: { width: 250, height: 250 } };
-
-      scanner.start(
-        { facingMode: "environment" },
-        config,
-        qrCodeSuccessCallback,
-        (errorMessage) => {
-          // Keep it quiet for regular scanning logs
-        }
-      ).catch(err => {
-        console.error("Failed to start QR scanner:", err);
-        alert("Could not open camera. Please grant camera permissions or enter the code manually.");
-        setIsScanning(false);
-      });
-    }
-
-    return () => {
-      if (activeScanner && activeScanner.isScanning) {
-        activeScanner.stop().catch(err => console.error("Error stopping QR scanner in cleanup:", err));
-      }
-    };
-  }, [isScanning]);
 
   const socketRef = useRef(null);
   const sensorDataRef = useRef({ alpha: 0, beta: 0, gamma: 0, acceleration: { x: 0, y: 0, z: 0 } });
   const animFrameRef = useRef(null);
   const hasLoggedDataSentRef = useRef(false);
+  const calibrateTimeoutRef = useRef(null);
   
   const sensorHistoryRef = useRef([]); // Stores { accelMag, alpha, beta, gamma, timestamp }
   const MAX_HISTORY_LEN = 60; // ~1.0 second of data at 60Hz
@@ -189,6 +58,7 @@ function ControllerScreen({ initialRoomCode }) {
   const [isAutoMode, setIsAutoMode] = useState(false);
   const [gameOverData, setGameOverData] = useState(null); // { score, balls }
   const [autoCountdown, setAutoCountdown] = useState(null);
+  const [shareSuccess, setShareSuccess] = useState(false);
   const isAutoModeRef = useRef(false);
   const autoTimerRef = useRef(null);
   // Guards against triggering a bowl while one is already in flight
@@ -528,6 +398,7 @@ function ControllerScreen({ initialRoomCode }) {
 
     socket.on('next-ball-ready', (data) => {
       debugLog('Mobile controller received next-ball-ready event:', data);
+      setGameOverData(null); // Clear game-over overlay to return to active controller screen
       // Clear bowling active flag — the previous ball has fully settled
       isBowlingActiveRef.current = false;
       if (safetyTimeoutRef.current) {
@@ -617,6 +488,9 @@ function ControllerScreen({ initialRoomCode }) {
       if (safetyTimeoutRef.current) {
         clearTimeout(safetyTimeoutRef.current);
         safetyTimeoutRef.current = null;
+      }
+      if (calibrateTimeoutRef.current) {
+        clearTimeout(calibrateTimeoutRef.current);
       }
       setSocketForLogging(null);
     };
@@ -776,30 +650,43 @@ function ControllerScreen({ initialRoomCode }) {
 
   const handleCalibrate = () => {
     console.log("handleCalibrate triggered on controller, socket connected:", socketRef.current?.connected);
-    const payload = { type: 'request-calibration' };
+    
+    const payload = {
+      ...sensorDataRef.current,
+      calibrate: true,
+      timestamp: Date.now()
+    };
     
     // 1. Try sending directly over WebRTC DataChannel first
     if (transportModeRef.current === 'webrtc' && dataChannelRef.current && dataChannelRef.current.readyState === 'open') {
       try {
-        console.log("Emitting request-calibration over WebRTC DataChannel");
+        console.log("Sending calibrate packet over WebRTC DataChannel");
         dataChannelRef.current.send(JSON.stringify(payload));
       } catch (err) {
-        console.error('Failed to send request-calibration over WebRTC DataChannel:', err);
+        console.error('Failed to send calibrate packet over WebRTC DataChannel:', err);
       }
     }
     
     // 2. Also send/fallback via Socket.io signaling
     if (socketRef.current && socketRef.current.connected) {
-      console.log("Emitting request-calibration to server");
-      socketRef.current.emit('request-calibration');
+      console.log("Emitting sensor-data with calibrate:true to server");
+      socketRef.current.emit('sensor-data', payload);
     } else {
-      console.warn("Socket not connected for request-calibration fallback");
+      console.warn("Socket not connected for calibrate fallback");
     }
 
-    // 3. Briefly delay camera activation so the messages are fully sent before browser camera overlay mounts
-    setTimeout(() => {
-      setIsScanning(true);
-    }, 150);
+    setIsCalibrated(true);
+    if (calibrateTimeoutRef.current) {
+      clearTimeout(calibrateTimeoutRef.current);
+    }
+    calibrateTimeoutRef.current = setTimeout(() => {
+      setIsCalibrated(false);
+      calibrateTimeoutRef.current = null;
+    }, 1500);
+    
+    if (typeof window !== 'undefined' && window.navigator && window.navigator.vibrate) {
+      window.navigator.vibrate(80);
+    }
   };
 
   const handleReconnect = () => {
@@ -816,7 +703,7 @@ function ControllerScreen({ initialRoomCode }) {
         <div className="flex items-center gap-2">
           <Smartphone className="w-6 h-6" style={{ color: theme.accent }} />
           <h1 className="text-xl font-black uppercase tracking-tight" style={{ fontFamily: "'Bungee', sans-serif", color: theme.textPrimary }}>
-            BAT CONTROLLER
+            SWING CONTROLLER
           </h1>
         </div>
         <div className="flex items-center gap-3">
@@ -951,43 +838,6 @@ function ControllerScreen({ initialRoomCode }) {
                 }}
               >
                 CONNECT & JOIN GAME
-              </button>
-
-              <div style={{ display: 'flex', alignItems: 'center', margin: '0.25rem 0', gap: '0.5rem' }}>
-                <div style={{ flex: 1, height: '1px', backgroundColor: theme.textMuted, opacity: 0.15 }}></div>
-                <span style={{ fontSize: '0.75rem', fontWeight: '900', color: theme.textMuted, fontFamily: 'monospace' }}>OR</span>
-                <div style={{ flex: 1, height: '1px', backgroundColor: theme.textMuted, opacity: 0.15 }}></div>
-              </div>
-
-              <button
-                onClick={() => setIsScanning(true)}
-                style={{
-                  width: '100%',
-                  padding: '16px',
-                  backgroundColor: '#8b5cf6',
-                  color: '#ffffff',
-                  border: 'none',
-                  borderRadius: '0px',
-                  fontWeight: '900',
-                  fontSize: '1.1rem',
-                  fontFamily: "'Space Grotesk', sans-serif",
-                  cursor: 'pointer',
-                  boxShadow: theme.cardShadow,
-                  transition: 'all 0.2s',
-                  textTransform: 'uppercase',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  gap: '8px'
-                }}
-                onMouseEnter={(e) => {
-                  e.currentTarget.style.transform = 'translateY(-1px)';
-                }}
-                onMouseLeave={(e) => {
-                  e.currentTarget.style.transform = 'none';
-                }}
-              >
-                <Camera className="w-5 h-5" /> SCAN SCREEN QR
               </button>
             </div>
             {errorMsg && (
@@ -1234,59 +1084,7 @@ function ControllerScreen({ initialRoomCode }) {
         )}
       </div>
 
-      {isScanning && (
-        <div style={{
-          position: 'fixed',
-          top: 0,
-          left: 0,
-          width: '100vw',
-          height: '100vh',
-          backgroundColor: isDarkMode ? 'rgba(2, 6, 23, 0.85)' : 'rgba(247, 245, 240, 0.85)',
-          backdropFilter: 'blur(12px)',
-          zIndex: 10000,
-          display: 'flex',
-          flexDirection: 'column',
-          alignItems: 'center',
-          justifyContent: 'center',
-          padding: '20px',
-          boxSizing: 'border-box'
-        }}>
-          <div style={{
-            width: '100%',
-            maxWidth: '450px',
-            backgroundColor: theme.cardBg,
-            borderRadius: '0px',
-            border: theme.border,
-            padding: '20px',
-            display: 'flex',
-            flexDirection: 'column',
-            gap: '16px',
-            boxShadow: theme.cardShadow,
-            color: theme.textPrimary
-          }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <h3 style={{ margin: 0, fontFamily: "'Bungee', sans-serif", fontWeight: '900', color: theme.textPrimary }}>SCAN GAME QR CODE</h3>
-              <button 
-                onClick={stopScanning}
-                style={{
-                  backgroundColor: theme.accent,
-                  color: '#ffffff',
-                  border: 'none',
-                  borderRadius: '0px',
-                  padding: '8px 16px',
-                  fontWeight: 'bold',
-                  cursor: 'pointer',
-                  boxShadow: theme.cardShadow,
-                  transition: 'all 0.2s'
-                }}
-              >
-                Close
-              </button>
-            </div>
-            <div id="qr-reader" style={{ width: '100%', overflow: 'hidden', borderRadius: '0px', border: theme.border }}></div>
-          </div>
-        </div>
-      )}
+
       {/* Game Over Mini Scorecard Overlay */}
       {gameOverData && (
         <div style={{
@@ -1318,13 +1116,29 @@ function ControllerScreen({ initialRoomCode }) {
 
           {/* Challenge a Friend */}
           <button
-            onClick={async () => {
-              const shareText = `I scored ${gameOverData.score} in Swing Sports (${gameOverData.balls} balls)\nCan you beat me?\n🏏 https://swingsports.online`;
+            onClick={() => {
+              const fours = gameOverData.fours || 0;
+              const sixes = gameOverData.sixes || 0;
+              const shareText = `I scored ${gameOverData.score} in Swing Sports\n${fours} fours | ${sixes} sixes \nCan you beat me?\n🏏 https://swingsports.online`;
+              
               if (navigator.share) {
-                try { await navigator.share({ title: 'Cricket – Swing Sports', text: shareText, url: 'https://swingsports.online' }); }
-                catch(e) { navigator.clipboard?.writeText(shareText); }
+                navigator.share({
+                  title: 'Cricket – Swing Sports',
+                  text: shareText
+                }).catch(e => {
+                  console.log('Share failed:', e);
+                  if (e.name !== 'AbortError') {
+                    navigator.clipboard?.writeText(shareText);
+                    setShareSuccess(true);
+                    setTimeout(() => setShareSuccess(false), 2500);
+                    window.open(`https://api.whatsapp.com/send?text=${encodeURIComponent(shareText)}`, '_blank');
+                  }
+                });
               } else {
                 navigator.clipboard?.writeText(shareText);
+                setShareSuccess(true);
+                setTimeout(() => setShareSuccess(false), 2500);
+                window.open(`https://api.whatsapp.com/send?text=${encodeURIComponent(shareText)}`, '_blank');
               }
             }}
             style={{
@@ -1338,7 +1152,7 @@ function ControllerScreen({ initialRoomCode }) {
             onTouchStart={e => e.currentTarget.style.transform='scale(0.97)'}
             onTouchEnd={e => e.currentTarget.style.transform='scale(1)'}
           >
-            CHALLENGE A FRIEND 🏏
+            {shareSuccess ? 'COPIED!' : 'CHALLENGE A FRIEND 🏏'}
           </button>
 
           {/* Play Again */}

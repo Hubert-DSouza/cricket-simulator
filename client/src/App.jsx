@@ -17,7 +17,12 @@ function App() {
   const [socket, setSocket] = useState(null);
   const [controllerConnected, setControllerConnected] = useState(false);
   const [gameModeConfig, setGameModeConfig] = useState(null);
-  const [playerName, setPlayerName] = useState('GUEST');
+  const [playerName, setPlayerName] = useState(() => {
+    if (typeof window !== 'undefined') {
+      return localStorage.getItem('cricket_leaderboard_player_name') || 'GUEST';
+    }
+    return 'GUEST';
+  });
   const [playerRole, setPlayerRole] = useState('host'); // 'host' or 'guest'
   const [isDarkMode, setIsDarkMode] = useState(true);
   
@@ -210,6 +215,8 @@ function App() {
         <LandingPage 
           onPlayNow={(config) => {
             if (config) {
+              const savedName = localStorage.getItem('cricket_leaderboard_player_name') || 'GUEST';
+              setPlayerName(savedName);
               setGameModeConfig(config);
               setView('game');
             } else {

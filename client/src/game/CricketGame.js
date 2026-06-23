@@ -43,7 +43,8 @@ export class CricketGame {
     this.baseRotation = new THREE.Vector3(0, 0, 0);
 
     // Target rotations from active controller
-    this.targetQ = new THREE.Quaternion();
+    this.rawTargetQ = new THREE.Quaternion(); // raw packet destination — updated on each sensor arrival
+    this.targetQ = new THREE.Quaternion();    // intermediate buffer — chases rawTargetQ at 12 rad/s
     this.prevBatQ = new THREE.Quaternion();
     this.prevTargetEuler = new THREE.Euler(0, 0, 0, 'YXZ');
     this.targetEuler = new THREE.Euler(0, 0, 0, 'YXZ');
@@ -111,7 +112,7 @@ export class CricketGame {
     this.scene.background = new THREE.Color(bgColor);
     this.scene.fog = new THREE.FogExp2(bgColor, isCalibration ? 0.015 : (isPractice ? 0.012 : 0.008));
 
-    this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
+    this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, preserveDrawingBuffer: true });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2)); // Cap DPR — prevents 2×/3× overdraw on HiDPI displays
     this.renderer.setSize(this.width, this.height);
     this.renderer.shadowMap.enabled = true;
@@ -195,6 +196,28 @@ export class CricketGame {
 
     this.clock = new THREE.Clock();
     this.animate();
+  }
+
+  get disableShadows() {
+    return this._disableShadows || false;
+  }
+
+  set disableShadows(val) {
+    this._disableShadows = val;
+    if (this.renderer) {
+      this.renderer.shadowMap.enabled = !val;
+    }
+    if (this.scene) {
+      this.scene.traverse((child) => {
+        if (child.isMesh) {
+          child.castShadow = !val;
+          child.receiveShadow = !val;
+          if (child.material) {
+            child.material.needsUpdate = true;
+          }
+        }
+      });
+    }
   }
 
   createField() {
@@ -551,6 +574,8 @@ export class CricketGame {
     this.batGroup = new THREE.Group();
     // Position the bat group pivot higher (Y=1.15) to clear the ground
     this.batGroup.position.set(0.0, 1.15, 8.84);
+    // Make the bat 5% smaller
+    this.batGroup.scale.set(0.95, 0.95, 0.95);
 
     // 1. Grip Texture for Handle (Vibrant black rubber grip texture)
     const gripCanvas = document.createElement('canvas');
@@ -608,31 +633,31 @@ export class CricketGame {
       metalness: 0.02
     });
 
-    // 3. Handle Mesh
-    const handleGeo = new THREE.CylinderGeometry(0.015, 0.015, 0.28, 16);
+    // 3. Handle Mesh (Slightly longer & thicker)
+    const handleGeo = new THREE.CylinderGeometry(0.0175, 0.0175, 0.32, 16);
     const handle = new THREE.Mesh(handleGeo, handleMat);
-    handle.position.y = -0.14;
+    handle.position.y = -0.16;
     handle.castShadow = true;
     this.batGroup.add(handle);
 
-    // 4. Handle Grip Top Cap
-    const capGeo = new THREE.CylinderGeometry(0.018, 0.015, 0.02, 16);
+    // 4. Handle Grip Top Cap (Scaled up to match grip diameter)
+    const capGeo = new THREE.CylinderGeometry(0.021, 0.0175, 0.02, 16);
     const cap = new THREE.Mesh(capGeo, handleMat);
     cap.position.y = 0.0;
     this.batGroup.add(cap);
 
     // 5. Black Rubber Collar at handle base (joint to blade top)
-    const collarGeo = new THREE.CylinderGeometry(0.017, 0.017, 0.04, 16);
+    const collarGeo = new THREE.CylinderGeometry(0.020, 0.020, 0.04, 16);
     const collarMat = new THREE.MeshStandardMaterial({ color: '#090909', roughness: 0.9 });
     const collar = new THREE.Mesh(collarGeo, collarMat);
-    collar.position.y = -0.30;
+    collar.position.y = -0.34;
     collar.castShadow = true;
     this.batGroup.add(collar);
 
-    // 6. Main Blade (Clean Cuboid) - Flat faces, straight connection at the top
-    const faceGeo = new THREE.BoxGeometry(0.108, 0.64, 0.04);
+    // 6. Main Blade (Clean Cuboid) - Flat faces, straight connection at the top (Slightly longer & wider)
+    const faceGeo = new THREE.BoxGeometry(0.125, 0.76, 0.048);
     const face = new THREE.Mesh(faceGeo, woodMat);
-    face.position.set(0, -0.60, 0.0);
+    face.position.set(0, -0.70, 0.0);
     face.castShadow = true;
     face.receiveShadow = true;
     this.batGroup.add(face);
@@ -1495,6 +1520,7 @@ export class CricketGame {
     
     const ballTex = new THREE.CanvasTexture(ballCanvas);
     this.ballMaterial = new THREE.MeshStandardMaterial({
+      color: '#ef4444',
       map: ballTex,
       roughness: 0.18, // polished shiny leather finish
       metalness: 0.08
@@ -1772,7 +1798,8 @@ export class CricketGame {
         this.baseRotation.z - x * 0.4,
         'YXZ'
       );
-      this.targetQ.setFromEuler(this.targetEuler);
+      this.rawTargetQ.setFromEuler(this.targetEuler);
+      this.targetQ.copy(this.rawTargetQ); // mouse is polled every frame — no buffering needed
     });
 
     window.addEventListener('keydown', (e) => {
@@ -1796,6 +1823,7 @@ export class CricketGame {
       // Mouse / keyboard — reset bat to neutral stance
       this.targetEuler.copy(this.baseRotation);
       this.prevTargetEuler.copy(this.baseRotation);
+      this.rawTargetQ.setFromEuler(this.baseRotation);
       this.targetQ.setFromEuler(this.baseRotation);
     }
     debugLog(`Control Mode set to: ${mode}`);
@@ -1958,11 +1986,11 @@ export class CricketGame {
       const y_aligned = L_local.z;
       const z_aligned = -L_local.y;
 
-      // 3. Apply pure 1:1 aligned relative rotation to targetQ
-      this.targetQ.set(x_aligned, y_aligned, z_aligned, L_local.w).normalize();
+      // 3. Store raw sensor quaternion — intermediate buffer (targetQ) will chase it in animate()
+      this.rawTargetQ.set(x_aligned, y_aligned, z_aligned, L_local.w).normalize();
 
-      // 4. Update targetEuler for positional stance shifting
-      this.targetEuler.setFromQuaternion(this.targetQ, 'YXZ');
+      // 4. Update targetEuler for positional stance shifting (reads rawTargetQ so position tracks raw sensor)
+      this.targetEuler.setFromQuaternion(this.rawTargetQ, 'YXZ');
     }
   }
 
@@ -2044,8 +2072,9 @@ export class CricketGame {
 
      this.ballState = 'delivered';
      this.retrievingFielder = null;
-     this.wicketType = null;
-     this.catchingFielder = null;
+      this.wicketType = null;
+      if (this.batGroup) this.batGroup.visible = true;
+      this.catchingFielder = null;
 
     // Reset fielders to initial positions for the new delivery
     if (this.fielders) {
@@ -2276,10 +2305,10 @@ export class CricketGame {
     const pPrev = this.batGroup.worldToLocal(this.prevBallPos.clone());
     const pCurr = this.batGroup.worldToLocal(this.ball.position.clone());
     
-    const xHalf = 0.09; // Tightened from 0.16 to 0.09 to match the visual bat blade (0.054 half-width) with reasonable leniency
-    const yMin = -1.10; 
-    const yMax = 0.10;
-    const zHalf = 0.15; // Tightened from 0.45 to 0.15 for visual accuracy at the moment of contact
+    const xHalf = 0.105; // Slightly wider for the bigger bat (0.0625 half-width) with reasonable leniency
+    const yMin = -1.25; // Adjusted down for the longer bat blade (blade tip at -1.08)
+    const yMax = 0.12; // Adjusted up for the longer handle
+    const zHalf = 0.17; // Slightly thicker bat
 
     const isPrevInside = Math.abs(pPrev.x) < xHalf && pPrev.y > yMin && pPrev.y < yMax && Math.abs(pPrev.z) < zHalf;
     const isCurrInside = Math.abs(pCurr.x) < xHalf && pCurr.y > yMin && pCurr.y < yMax && Math.abs(pCurr.z) < zHalf;
@@ -2343,13 +2372,13 @@ export class CricketGame {
       let lateralDeflection = 0.0;
       let timingMsg = 'Decent Connection';
       
-      const isEdge = distX > 0.054; // Edge zone near sides of visual blade (width 0.108, half-width 0.054)
-      const isTop = distY > -0.35; // Handle or top/shoulder of the blade (above -0.35)
-      const isSweetSpot = !isEdge && (distY <= -0.54 && distY >= -0.76) && distX < 0.0355;
+      const isEdge = distX > 0.0625; // Edge zone near sides of visual blade (width 0.125, half-width 0.0625)
+      const isTop = distY > -0.40; // Handle or top/shoulder of the blade (above -0.40)
+      const isSweetSpot = !isEdge && (distY <= -0.62 && distY >= -0.88) && distX < 0.041;
 
       if (isEdge) {
         hitZone = 'edge';
-        connectionQuality = 0.2 + 0.3 * (1.0 - Math.min(1.0, (distX - 0.054) / 0.066)); // poor quality
+        connectionQuality = 0.2 + 0.3 * (1.0 - Math.min(1.0, (distX - 0.0625) / 0.076)); // poor quality
         powerScale = 0.35; // edge reduces power significantly
         
         // Deflect the ball left or right based on which edge was hit, scaled by speed ratio
@@ -2359,14 +2388,14 @@ export class CricketGame {
         timingMsg = Math.random() > 0.5 ? 'Thick Edge!' : 'Thin Edge!';
       } else if (isTop) {
         hitZone = 'top';
-        const topFactor = Math.max(0, Math.min(1.0, (distY - (-0.55)) / ((-0.10) - (-0.55)))); // 0.0 to 1.0
+        const topFactor = Math.max(0, Math.min(1.0, (distY - (-0.60)) / ((-0.15) - (-0.60)))); // 0.0 to 1.0
         connectionQuality = 0.4 + 0.2 * topFactor;
         powerScale = 0.50; // top of the blade has 50% power
         timingMsg = 'Off the Toe/Top';
       } else if (isSweetSpot) {
         hitZone = 'sweet';
         const xFactor = Math.max(0, 1.0 - (distX / 0.20));
-        const yDistFromSweetCenter = Math.abs(distY - (-0.65)); // center of sweet spot is at y=-0.65
+        const yDistFromSweetCenter = Math.abs(distY - (-0.75)); // center of sweet spot is at y=-0.75
         const yFactor = Math.max(0, 1.0 - (yDistFromSweetCenter / 0.40));
         connectionQuality = 0.9 + 0.1 * (xFactor * yFactor);
         
@@ -2672,7 +2701,8 @@ export class CricketGame {
         if (this.keys['ArrowRight'] || this.keys['KeyD']) this.targetEuler.y -= rotSpeed * dt;
         if (this.keys['ArrowUp'] || this.keys['KeyW']) this.targetEuler.x -= rotSpeed * dt;
         if (this.keys['ArrowDown'] || this.keys['KeyS']) this.targetEuler.x += rotSpeed * dt;
-        this.targetQ.setFromEuler(this.targetEuler);
+        this.rawTargetQ.setFromEuler(this.targetEuler);
+        this.targetQ.copy(this.rawTargetQ); // calibration path — snap immediately, no lag needed
       }
       
       const slerpFactor = 1 - Math.exp(-15 * dt);
@@ -2726,9 +2756,11 @@ export class CricketGame {
     if (this.isReplica) {
       this._applyReplicaInterpolation();
     } else {
-      // 1. Smoothly interpolate orientation to target (frame-rate independent slerp)
-      const slerpFactor = 1 - Math.exp(-28 * dt); // Increased from 15 to 28 to reduce input latency and tighten response
-      this.batGroup.quaternion.slerp(this.targetQ, slerpFactor);
+      // 1. Two-stage interpolation buffer: rawTargetQ → targetQ → batGroup
+      // Stage 1: intermediate buffer nearly instantly follows raw sensor (absorbs packet bursts only, not full smoothing)
+      this.targetQ.slerp(this.rawTargetQ, 1 - Math.exp(-40 * dt));
+      // Stage 2: visual bat chases the intermediate buffer — provides smooth frame-to-frame motion
+      this.batGroup.quaternion.slerp(this.targetQ, 1 - Math.exp(-28 * dt));
     }
 
     // 2. Calculate swing speed based on the change in the bat's actual quaternion
@@ -3153,8 +3185,13 @@ export class CricketGame {
               
               // Set the catching fielder's state to celebrating and freeze the ball in their hands
               fielder.state = 'celebrating';
-              this.ball.position.set(fielder.position.x, 1.6, fielder.position.z);
+              
+              // Calculate direction from fielder to batsman to offset the ball in front of them (so it doesn't render inside their head/body)
+              const dirToPitch = new THREE.Vector3(0, 0, 8.84).sub(fielder.position).normalize();
+              this.ball.position.copy(fielder.position).addScaledVector(dirToPitch, 0.28);
+              this.ball.position.y = 1.55; // Place at hands level
               this.ballVelocity.set(0, 0, 0);
+              // Keeping the ball visible so the fielder is seen holding it.
 
               this.wicketType = 'caught';
               this.catchingFielder = fielder;
@@ -3204,6 +3241,7 @@ export class CricketGame {
           this.onGameEvent('runs-log', this.runsLog);
 
           this.wicketType = 'bowled';
+          if (this.batGroup) this.batGroup.visible = false;
           this.onGameEvent('wicket-type', { type: 'bowled' });
 
           this.bailsFlying = true;
@@ -3356,8 +3394,12 @@ export class CricketGame {
           // Keep Wicketkeeper stationary at initial position
           f.position.copy(f.initialPosition);
           if (f.state === 'celebrating') {
-            // Waving arms, look at batsman
+            // Waving arms, look at batsman and raise arms to hold the ball
             f.mesh.lookAt(0, f.mesh.position.y, 8.84);
+            f.leftLeg.rotation.x = 0;
+            f.rightLeg.rotation.x = 0;
+            f.leftArm.rotation.x = -Math.PI * 0.85; // Raise arms up
+            f.rightArm.rotation.x = -Math.PI * 0.85; // Raise arms up
           } else {
             f.state = 'idle';
             f.leftLeg.rotation.x = 0;
@@ -3565,6 +3607,9 @@ export class CricketGame {
     let targetCamPos = this.cameraBasePos.clone();
     let targetLookAt = defaultTarget.clone();
 
+    const isMobile = (this.width || window.innerWidth) < 768;
+    const wicketOffset = isMobile ? 0 : 2.2;
+
     if (this.gameStatus === 'wicket' && this.wicketType === 'caught' && this.catchingFielder) {
       // Caught out killcam: center camera on the fielder
       const fPos = this.catchingFielder.position;
@@ -3573,19 +3618,46 @@ export class CricketGame {
       // Calculate a position 3.5 meters away from the fielder towards the pitch center (0, 1.0, 4.0)
       const pitchCenter = new THREE.Vector3(0, 1.0, 4.0);
       const dirToCenter = new THREE.Vector3().subVectors(pitchCenter, fPos).normalize();
-      // Position the camera 3.5m towards center, slightly elevated
       targetCamPos.copy(fPos).addScaledVector(dirToCenter, 3.5);
       targetCamPos.y = fPos.y + 1.6; // camera height
+
+      // Shift look-at target left relative to the camera's view direction
+      const dist = targetCamPos.distanceTo(targetLookAt);
+      const h = this.height || window.innerHeight || 800;
+      const fovRad = (this.camera.fov || 45) * Math.PI / 360;
+      // Shift look-at target by exactly 150px to center fielder inside the right-hand Polaroid photo window
+      const shiftX = isMobile ? 0 : (300 / h) * dist * Math.tan(fovRad);
+      
+      const forward = new THREE.Vector3().subVectors(targetLookAt, targetCamPos).normalize();
+      const up = new THREE.Vector3(0, 1, 0);
+      const right = new THREE.Vector3().crossVectors(forward, up).normalize();
+      targetLookAt.addScaledVector(right, -shiftX);
       
       const zoomSpeed = 1 - Math.exp(-3.5 * dt);
       this.camera.position.lerp(targetCamPos, zoomSpeed);
       this.cameraLookTarget.lerp(targetLookAt, zoomSpeed);
     } else if (this.gameStatus === 'wicket' && this.wicketType === 'bowled') {
-      // Bowled out camera: look at the striker's stumps
-      targetLookAt.set(0, 0.5, 11.01);
+      // Bowled out camera: dramatic close-up shot of the striker stumps
+      targetCamPos.set(wicketOffset * 0.35, 1.0, 7.8);
+      
+      // Calculate distance to stumps (0, 0.35, 11.01)
+      const dist = targetCamPos.distanceTo(new THREE.Vector3(0, 0.35, 11.01));
+      
+      // Shift look-at left proportionally to the distance so stumps center in Polaroid on desktop
+      const h = this.height || window.innerHeight || 800;
+      const fovRad = (this.camera.fov || 45) * Math.PI / 360;
+      // Shift look-at target by exactly 150px to center stumps inside the right-hand Polaroid photo window
+      const shiftX = isMobile ? 0 : (300 / h) * dist * Math.tan(fovRad);
+      
+      targetLookAt.set(0, 0.35, 11.01);
+      const forward = new THREE.Vector3().subVectors(targetLookAt, targetCamPos).normalize();
+      const up = new THREE.Vector3(0, 1, 0);
+      const right = new THREE.Vector3().crossVectors(forward, up).normalize();
+      targetLookAt.addScaledVector(right, -shiftX);
+      
       const zoomSpeed = 1 - Math.exp(-3.5 * dt);
+      this.camera.position.lerp(targetCamPos, zoomSpeed);
       this.cameraLookTarget.lerp(targetLookAt, zoomSpeed);
-      this.camera.position.copy(this.cameraBasePos);
     } else {
       // Normal camera positioning with screen shake
       if (this.screenShake > 0.01) {
