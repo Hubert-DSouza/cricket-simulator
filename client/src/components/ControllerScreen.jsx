@@ -183,10 +183,12 @@ function ControllerScreen({ initialRoomCode }) {
     let localPingInterval = null;
 
     socket.on('connect', () => {
+      console.log(`[MOBILE_SOCKET] Connected! socketId=${socket.id}. Emitting join-room with roomCode=${code}, role=${roleRef.current}`);
       socket.emit('join-room', code, roleRef.current);
     });
 
     socket.on('joined-successfully', (data) => {
+      console.log(`[MOBILE_SOCKET] Joined room successfully! roomCode=${code}. Server data:`, data);
       setStatus('connected');
       updateDebugState('socket', 'Connected ✅');
       log('room_joined', { roomCode: code, role: roleRef.current });
@@ -443,6 +445,7 @@ function ControllerScreen({ initialRoomCode }) {
     });
 
     socket.on('error-msg', (msg) => {
+      console.error("[MOBILE_SOCKET] error-msg received from server:", msg);
       setStatus('error');
       setErrorMsg(msg);
       if (localPingInterval) clearInterval(localPingInterval);
@@ -450,19 +453,48 @@ function ControllerScreen({ initialRoomCode }) {
     });
 
     socket.on('desktop-disconnected', () => {
+      console.warn(
+        "[MOBILE_SOCKET_DESKTOP_DISCONNECTED]",
+        {
+          socketId: socket.id,
+          roomCode,
+          assignedSlot: roleRef.current,
+          timestamp: Date.now()
+        }
+      );
       setStatus('disconnected');
       setErrorMsg('Game session ended by desktop.');
       if (localPingInterval) clearInterval(localPingInterval);
       socket.disconnect();
     });
 
-    socket.on('disconnect', () => {
+    socket.on('disconnect', (reason) => {
+      console.log(
+        "[MOBILE_SOCKET_DISCONNECT]",
+        {
+          socketId: socket.id,
+          roomCode,
+          assignedSlot: roleRef.current,
+          reason,
+          timestamp: Date.now()
+        }
+      );
       setStatus('disconnected');
       if (localPingInterval) clearInterval(localPingInterval);
       updateDebugState('socket', 'Disconnected ❌');
     });
 
-    socket.on('connect_error', () => {
+    socket.on('connect_error', (error) => {
+      console.error(
+        "[MOBILE_SOCKET_CONNECT_ERROR]",
+        {
+          socketId: socket.id,
+          roomCode,
+          assignedSlot: roleRef.current,
+          error: error.message,
+          timestamp: Date.now()
+        }
+      );
       setStatus('error');
       setErrorMsg('Cannot connect to server. Ensure server is running and HTTPS is accepted.');
       if (localPingInterval) clearInterval(localPingInterval);
@@ -551,6 +583,14 @@ function ControllerScreen({ initialRoomCode }) {
       hasLoggedDataSentRef.current = true;
     }
 
+    console.count("[PHONE SENSOR PACKET SENT]");
+    console.log(
+      "[PHONE SENSOR SAMPLE]",
+      {
+        slot: roleRef.current,
+        roomCode: roomCode
+      }
+    );
     packetSendCountRef.current++;
 
     if (transportModeRef.current === 'webrtc' && dataChannelRef.current && dataChannelRef.current.readyState === 'open') {

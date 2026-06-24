@@ -184,9 +184,151 @@ const getBallParams = (overIndex, ballIndex, seed, bowlerClass) => {
   };
 };
 
-function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl, initialControllerConnected, gameModeConfig, onBackToMenu, playerName, onOpenFeedback, isDarkMode }) {
+const calculateDeliveryParams = (speedKmH, lengthParam, lineParam, movementParam, rng) => {
+  const { rngX, rngY, rngSpin, lineOffset, lengthOffset } = rng;
+  const speed = speedKmH / 3.6;
+
+  let targetX = 0;
+  if (lineParam === 'outside-off') targetX = 0.25 + rngX * 0.11;
+  else if (lineParam === 'off') targetX = 0.11 + rngX * 0.11;
+  else if (lineParam === 'middle') targetX = -0.05 + rngX * 0.1;
+  else if (lineParam === 'leg') targetX = -0.15 - rngX * 0.15;
+  else if (lineParam === 'outside-leg') targetX = -0.35 - rngX * 0.15;
+  targetX += lineOffset;
+
+  let targetY = 0.65;
+  if (lengthParam === 'yorker') targetY = 0.15 + rngY * 0.1;
+  else if (lengthParam === 'full') targetY = 0.4 + rngY * 0.15;
+  else if (lengthParam === 'good') targetY = 0.75 + rngY * 0.15;
+  else if (lengthParam === 'short') targetY = 1.25 + rngY * 0.15;
+  else if (lengthParam === 'bouncer') targetY = 1.65 + rngY * 0.25;
+  targetY += lengthOffset;
+
+  let spinType = 'none';
+  let spinVal = 0;
+  if (movementParam === 'inswing') {
+    spinType = 'swing';
+    spinVal = -0.7 - rngSpin * 0.6;
+  } else if (movementParam === 'outswing') {
+    spinType = 'swing';
+    spinVal = 0.7 + rngSpin * 0.6;
+  } else if (movementParam === 'seam-off') {
+    spinType = 'seam-off';
+    spinVal = -0.35 - rngSpin * 0.25;
+  } else if (movementParam === 'seam-leg') {
+    spinType = 'seam-leg';
+    spinVal = 0.35 + rngSpin * 0.25;
+  } else if (movementParam === 'off-spin') {
+    spinType = 'off-spin';
+    spinVal = -0.65 - rngSpin * 0.45;
+  } else if (movementParam === 'leg-spin') {
+    spinType = 'leg-spin';
+    spinVal = 0.65 + rngSpin * 0.45;
+  }
+
+  return {
+    speed,
+    targetX,
+    targetY,
+    spinType,
+    spinVal,
+    lengthParam
+  };
+};
+
+const getDeliveryForBall = (seed, ballIndex) => {
+  const overIndex = Math.floor(ballIndex / 6);
+  const subIndex = ballIndex % 6;
+  const bowler = getBowlerForOver(overIndex, seed);
+  const ballParams = getBallParams(overIndex, subIndex, seed, bowler?.classKey || 'FAST');
+
+  const speedKmH = ballParams.speed;
+  const speedOffset = ballParams.speedOffset;
+  const lengthParam = ballParams.movement === 'none' ? (ballParams.length === 'bouncer' ? 'good' : ballParams.length) : ballParams.length;
+  const lineParam = ballParams.line;
+  const movementParam = ballParams.movement;
+
+  const rng = {
+    rngX: ballParams.rngVal1,
+    rngY: ballParams.rngVal2,
+    rngSpin: ballParams.rngVal3,
+    lineOffset: ballParams.lineOffset,
+    lengthOffset: ballParams.lengthOffset,
+    speedOffset: ballParams.speedOffset
+  };
+
+  const calculated = calculateDeliveryParams(speedKmH + speedOffset, lengthParam, lineParam, movementParam, rng);
+
+  return {
+    ...calculated,
+    speedKmH: speedKmH + speedOffset,
+    lineParam,
+    movementParam,
+    ...rng
+  };
+};
+
+function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl, initialControllerConnected, gameModeConfig, onBackToMenu, playerName, onOpenFeedback, isDarkMode, setIsDarkMode, localSlot = 1 }) {
+  console.log("[DESKTOP_GAMESCREEN] Mounting. initialRoomCode:", initialRoomCode, "initialPairingUrl:", initialPairingUrl, "localSlot:", localSlot);
+  console.count(
+    "[GAMESCREEN MOUNT COUNT]"
+  );
+  console.log(
+    "[GAMESCREEN PROPS]",
+    {
+      roomCode: initialRoomCode,
+      localSlot,
+      pairingUrl: initialPairingUrl
+    }
+  );
+  const getPlayerNameFontSize = (name) => {
+    if (!name) return '2.2rem';
+    if (name.length <= 8) return '2.2rem';
+    // Slowly scale down the text size as length increases
+    return `${Math.max(1.1, 2.2 * (8 / name.length))}rem`;
+  };
+
+  const [roomState, setRoomState] = useState({
+    matchState: 'lobby',
+    matchLength: 6,
+    slot1: { desktopConnected: false, phoneConnected: false, ready: false, score: 0, wickets: 0, balls: 0 },
+    slot2: { desktopConnected: false, phoneConnected: false, ready: false, score: 0, wickets: 0, balls: 0 }
+  });
+  const [copied, setCopied] = useState(false);
+  const [showPrivacy, setShowPrivacy] = useState(false);
+  const [localPlayerName, setLocalPlayerName] = useState(playerName || 'GUEST');
+  const handleNameChange = (e) => {
+    const val = e.target.value.toUpperCase();
+    setLocalPlayerName(val);
+    localStorage.setItem('cricket_leaderboard_player_name', val);
+    socketRef.current?.emit('update-name', { roomCode, slot: localSlot, playerName: val });
+  };
+  const handleOversChange = (newOvers) => {
+    if (role !== 'host') return;
+    setOversLimit(newOvers);
+    socketRef.current?.emit('duel-init', { roomCode, matchLength: parseInt(newOvers) * 6 });
+  };
+  const handleCopy = () => {
+    const textToCopy = pairingUrl || 'https://swing.gg';
+    if (navigator.clipboard && window.isSecureContext) {
+      navigator.clipboard.writeText(textToCopy)
+        .then(() => {
+          setCopied(true);
+          setTimeout(() => setCopied(false), 2000);
+        })
+        .catch((err) => {
+          console.error('Failed to copy text: ', err);
+        });
+    }
+  };
   const [matchSeed, setMatchSeed] = useState(() => Math.random().toString(36).substr(2, 9).toUpperCase());
   const [roomCode, setRoomCode] = useState(initialRoomCode || '');
+  useEffect(() => {
+    if (initialRoomCode) {
+      console.log("[DESKTOP_GAMESCREEN] Syncing roomCode from prop:", initialRoomCode);
+      setRoomCode(initialRoomCode);
+    }
+  }, [initialRoomCode]);
   const [localIp, setLocalIp] = useState(initialLocalIp || '');
   const [status, setStatus] = useState('playing'); // directly starts in playing mode
   const [controlMode, setControlMode] = useState(initialControllerConnected ? 'phone' : 'mouse'); // phone, mouse, keyboard
@@ -204,9 +346,9 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
     };
   }, [mode]);
 
-  const role = gameModeConfig?.role || 'host'; // 'host' or 'guest'
+  const role = localSlot === 1 ? 'host' : 'guest'; // 'host' or 'guest', derived from localSlot
   const [calibratedSuccess, setCalibratedSuccess] = useState(false);
-  const initialOversLimit = mode === 'chase' ? (gameModeConfig?.overs || '1') : 'unlimited';
+  const initialOversLimit = (mode === 'chase' || mode === 'duel') ? (gameModeConfig?.overs || '1') : 'unlimited';
   const [oversLimit, setOversLimit] = useState(initialOversLimit);
   
   // Game HUD state
@@ -280,7 +422,7 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
   };
 
   const handleDownloadPolaroid = () => {
-    const localGame = mode === 'duel' ? (role === 'host' ? gameLeftRef.current : gameRightRef.current) : gameRef.current;
+    const localGame = mode === 'duel' ? gameLeftRef.current : gameRef.current;
     if (!localGame || !localGame.renderer) return;
 
     // Render one frame to ensure buffer is fresh
@@ -531,7 +673,11 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
 
   // Batting Duel States
   const [duelState, setDuelState] = useState(mode === 'duel' ? 'lobby' : 'playing'); // 'lobby', 'playing', 'finished'
-  const [duelReady, setDuelReady] = useState({ host: false, guest: false });
+  const [forfeitWinner, setForfeitWinner] = useState(null);
+  const [duelWinner, setDuelWinner] = useState(null);
+  const [playAgainRequested, setPlayAgainRequested] = useState(false);
+  const [opponentConnected, setOpponentConnected] = useState(mode === 'duel' && role === 'guest');
+  // roomState.slot1.ready and roomState.slot2.ready are used as the single source of truth
   const [duelBowlReady, setDuelBowlReady] = useState({ host: false, guest: false }); // per-ball bowl readiness
   const [waitingForBowl, setWaitingForBowl] = useState(false); // true after ball stops, waiting for both to press bowl
   const [duelScores, setDuelScores] = useState({ host: 0, guest: 0 });
@@ -540,14 +686,19 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
   const [currentBallIndex, setCurrentBallIndex] = useState(0);
   const [hostFeedback, setHostFeedback] = useState('');
   const [guestFeedback, setGuestFeedback] = useState('');
+  const [sharedFlash, setSharedFlash] = useState(null);
+  const [duelLeftFlash, setDuelLeftFlash] = useState(null);
+  const [duelRightFlash, setDuelRightFlash] = useState(null);
   const [countdown, setCountdown] = useState(0);
 
   const socketRef = useRef(null);
+  const soundProcessedBallIndexRef = useRef({ slot1: -1, slot2: -1 });
   
   // ThreeJS Refs
   const gameContainerRef = useRef(null);
   const gameLeftContainerRef = useRef(null);
   const gameRightContainerRef = useRef(null);
+  const lobbyCanvasRef = useRef(null);
   
   const gameRef = useRef(null);
   const gameLeftRef = useRef(null);
@@ -775,13 +926,479 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
 
   const peerConnectionRef = useRef(null);
   const dataChannelRef = useRef(null);
+  
+  const [desktopTransport, setDesktopTransport] = useState('Relay');
+  const desktopPeerConnectionRef = useRef(null);
+  const desktopDataChannelRef = useRef(null);
+  const desktopIceQueueRef = useRef([]);
+  
   const webrtcPingIntervalRef = useRef(null);
   const iceCandidatesQueueRef = useRef([]);
+
+  useEffect(() => {
+    if (mode !== 'duel' || duelState !== 'lobby' || !lobbyCanvasRef.current) return;
+
+    // 1. Scene, Camera, Renderer
+    const scene = new THREE.Scene();
+    const bgColor = '#bae6fd';
+    scene.background = new THREE.Color(bgColor);
+    scene.fog = new THREE.FogExp2(bgColor, 0.008);
+
+    const camera = new THREE.PerspectiveCamera(65, window.innerWidth / window.innerHeight, 0.1, 150);
+
+    const renderer = new THREE.WebGLRenderer({
+      canvas: lobbyCanvasRef.current,
+      antialias: true,
+      alpha: true
+    });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.setSize(window.innerWidth, window.innerHeight, false);
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.05;
+
+    // 2. Lighting
+    const hemiLight = new THREE.HemisphereLight('#a5f3fc', '#1e3a1e', 0.65);
+    scene.add(hemiLight);
+
+    const sunLight = new THREE.DirectionalLight('#ffedd5', 2.4);
+    sunLight.position.set(26, 14, 10);
+    sunLight.castShadow = true;
+    sunLight.shadow.mapSize.width = 2048;
+    sunLight.shadow.mapSize.height = 2048;
+    sunLight.shadow.camera.near = 0.5;
+    sunLight.shadow.camera.far = 100;
+    const d = 25;
+    sunLight.shadow.camera.left = -d;
+    sunLight.shadow.camera.right = d;
+    sunLight.shadow.camera.top = d;
+    sunLight.shadow.camera.bottom = -d;
+    sunLight.shadow.bias = -0.0003;
+    scene.add(sunLight);
+
+    // 3. Ground Plane (Grass Circle)
+    const grassCanvas = document.createElement('canvas');
+    grassCanvas.width = 1024;
+    grassCanvas.height = 1024;
+    const gCtx = grassCanvas.getContext('2d');
+    gCtx.fillStyle = '#22543d';
+    gCtx.fillRect(0, 0, 1024, 1024);
+    gCtx.fillStyle = '#2f7a4d';
+    const stripeWidth = 64;
+    for (let i = 0; i < 1024; i += stripeWidth * 2) {
+      gCtx.fillRect(i, 0, stripeWidth, 1024);
+    }
+    gCtx.fillStyle = 'rgba(255, 255, 255, 0.04)';
+    const horizontalWidth = 128;
+    for (let j = 0; j < 1024; j += horizontalWidth) {
+      gCtx.fillRect(0, j, 1024, 6);
+    }
+    for (let k = 0; k < 60000; k++) {
+      const x = Math.random() * 1024;
+      const y = Math.random() * 1024;
+      gCtx.fillStyle = Math.random() > 0.5 ? '#1c3d27' : '#316e45';
+      gCtx.fillRect(x, y, 1, 2 + Math.random() * 3);
+    }
+
+    const grassTex = new THREE.CanvasTexture(grassCanvas);
+    grassTex.wrapS = THREE.RepeatWrapping;
+    grassTex.wrapT = THREE.RepeatWrapping;
+    grassTex.repeat.set(8, 8);
+
+    const grassGeo = new THREE.CircleGeometry(60, 64);
+    const grassMat = new THREE.MeshStandardMaterial({
+      map: grassTex,
+      roughness: 0.95,
+      metalness: 0.02
+    });
+    const grass = new THREE.Mesh(grassGeo, grassMat);
+    grass.rotation.x = -Math.PI / 2;
+    grass.position.set(0, 0, 4.0);
+    grass.receiveShadow = true;
+    scene.add(grass);
+
+    // 4. Pitch
+    const pitchCanvas = document.createElement('canvas');
+    pitchCanvas.width = 256;
+    pitchCanvas.height = 1024;
+    const pCtx = pitchCanvas.getContext('2d');
+    pCtx.fillStyle = '#c5b083';
+    pCtx.fillRect(0, 0, 256, 1024);
+    const grad1 = pCtx.createRadialGradient(128, 950, 10, 128, 950, 150);
+    grad1.addColorStop(0, '#9c8153');
+    grad1.addColorStop(1, '#c5b083');
+    pCtx.fillStyle = grad1;
+    pCtx.fillRect(0, 800, 256, 224);
+    const grad2 = pCtx.createRadialGradient(128, 70, 10, 128, 70, 150);
+    grad2.addColorStop(0, '#9c8153');
+    grad2.addColorStop(1, '#c5b083');
+    pCtx.fillStyle = grad2;
+    pCtx.fillRect(0, 0, 256, 200);
+    pCtx.strokeStyle = '#ffffff';
+    pCtx.lineWidth = 6;
+    pCtx.beginPath();
+    pCtx.moveTo(0, 890);
+    pCtx.lineTo(256, 890);
+    pCtx.stroke();
+    pCtx.beginPath();
+    pCtx.moveTo(0, 134);
+    pCtx.lineTo(256, 134);
+    pCtx.stroke();
+    pCtx.lineWidth = 4;
+    pCtx.beginPath();
+    pCtx.moveTo(48, 890);
+    pCtx.lineTo(48, 950);
+    pCtx.moveTo(208, 890);
+    pCtx.lineTo(208, 950);
+    pCtx.moveTo(48, 134);
+    pCtx.lineTo(48, 70);
+    pCtx.moveTo(208, 134);
+    pCtx.lineTo(208, 70);
+    pCtx.stroke();
+
+    const pitchTex = new THREE.CanvasTexture(pitchCanvas);
+    const pitchGeo = new THREE.PlaneGeometry(3.05, 22.56);
+    const pitchMat = new THREE.MeshStandardMaterial({
+      map: pitchTex,
+      roughness: 0.82,
+      metalness: 0.02
+    });
+    const pitch = new THREE.Mesh(pitchGeo, pitchMat);
+    pitch.rotation.x = -Math.PI / 2;
+    pitch.position.set(0, 0.003, 0);
+    pitch.receiveShadow = true;
+    scene.add(pitch);
+
+    // 5. Wickets
+    const wickets = new THREE.Group();
+    const stumpHeight = 0.71;
+    const stumpRadius = 0.012;
+    const stumpGeo = new THREE.CylinderGeometry(stumpRadius, stumpRadius, stumpHeight, 8);
+    const woodenMat = new THREE.MeshStandardMaterial({ color: '#d97706', roughness: 0.6 });
+    const positionsX = [-0.1, 0, 0.1];
+    positionsX.forEach((xPos) => {
+      const stump = new THREE.Mesh(stumpGeo, woodenMat);
+      stump.position.set(xPos, stumpHeight / 2, 11.01);
+      stump.castShadow = true;
+      stump.receiveShadow = true;
+      wickets.add(stump);
+    });
+    const bailLength = 0.11;
+    const bailRadius = 0.008;
+    const bailGeo = new THREE.CylinderGeometry(bailRadius, bailRadius, bailLength, 8);
+    const bail1 = new THREE.Mesh(bailGeo, woodenMat);
+    bail1.rotation.z = Math.PI / 2;
+    bail1.position.set(-0.05, stumpHeight + bailRadius, 11.01);
+    bail1.castShadow = true;
+    wickets.add(bail1);
+    const bail2 = new THREE.Mesh(bailGeo, woodenMat);
+    bail2.rotation.z = Math.PI / 2;
+    bail2.position.set(0.05, stumpHeight + bailRadius, 11.01);
+    bail2.castShadow = true;
+    wickets.add(bail2);
+    positionsX.forEach((xPos) => {
+      const stump = new THREE.Mesh(stumpGeo, woodenMat);
+      stump.position.set(xPos, stumpHeight / 2, -11.01);
+      stump.castShadow = true;
+      stump.receiveShadow = true;
+      wickets.add(stump);
+    });
+    const bowlerBail1 = new THREE.Mesh(bailGeo, woodenMat);
+    bowlerBail1.rotation.z = Math.PI / 2;
+    bowlerBail1.position.set(-0.05, stumpHeight + bailRadius, -11.01);
+    bowlerBail1.castShadow = true;
+    wickets.add(bowlerBail1);
+    const bowlerBail2 = new THREE.Mesh(bailGeo, woodenMat);
+    bowlerBail2.rotation.z = Math.PI / 2;
+    bowlerBail2.position.set(0.05, stumpHeight + bailRadius, -11.01);
+    bowlerBail2.castShadow = true;
+    wickets.add(bowlerBail2);
+    scene.add(wickets);
+
+    // 6. Stands
+    const standCanvas = document.createElement('canvas');
+    standCanvas.width = 1024;
+    standCanvas.height = 256;
+    const sCtx = standCanvas.getContext('2d');
+    const standGrad = sCtx.createLinearGradient(0, 0, 0, standCanvas.height);
+    standGrad.addColorStop(0, '#0f172a');
+    standGrad.addColorStop(0.3, '#1e293b');
+    standGrad.addColorStop(0.7, '#334155');
+    standGrad.addColorStop(1, '#475569');
+    sCtx.fillStyle = standGrad;
+    sCtx.fillRect(0, 0, standCanvas.width, standCanvas.height);
+    const rows = 12;
+    const cols = 128;
+    const colors = ['#3b82f6', '#ef4444', '#10b981', '#f59e0b', '#ec4899', '#f8fafc', '#64748b', '#8b5cf6', '#06b6d4'];
+    for (let r = 0; r < rows; r++) {
+      const y = 30 + r * 18;
+      sCtx.fillStyle = '#0f172a';
+      sCtx.fillRect(0, y, standCanvas.width, 3);
+      for (let c = 0; c < cols; c++) {
+        if (Math.random() > 0.90) continue;
+        const x = c * (standCanvas.width / cols) + (Math.random() - 0.5) * 3;
+        sCtx.fillStyle = colors[Math.floor(Math.random() * colors.length)];
+        sCtx.fillRect(x - 3, y - 6, 6, 6);
+        sCtx.fillStyle = Math.random() > 0.5 ? '#fbcfe8' : '#fed7aa';
+        sCtx.beginPath();
+        sCtx.arc(x, y - 9, 2, 0, Math.PI * 2);
+        sCtx.fill();
+        sCtx.fillStyle = Math.random() > 0.4 ? '#1e293b' : '#b45309';
+        sCtx.beginPath();
+        sCtx.arc(x, y - 10, 1.8, Math.PI, 0);
+        sCtx.fill();
+      }
+    }
+    const standsTex = new THREE.CanvasTexture(standCanvas);
+    standsTex.wrapS = THREE.RepeatWrapping;
+    standsTex.repeat.set(6, 1);
+    const standsGeo = new THREE.CylinderGeometry(45, 45, 12, 64, 1, true);
+    const standsMat = new THREE.MeshStandardMaterial({
+      map: standsTex,
+      side: THREE.DoubleSide,
+      roughness: 0.8,
+      metalness: 0.1
+    });
+    const stands = new THREE.Mesh(standsGeo, standsMat);
+    stands.position.set(0, 6.0, 4.0);
+    scene.add(stands);
+
+    // 7. Roof
+    const roofGeo = new THREE.TorusGeometry(45, 1.0, 8, 64);
+    const roofMat = new THREE.MeshStandardMaterial({ color: '#1e293b', roughness: 0.6 });
+    const roof = new THREE.Mesh(roofGeo, roofMat);
+    roof.rotation.x = Math.PI / 2;
+    roof.position.set(0, 12.0, 4.0);
+    scene.add(roof);
+
+    // 8. Banners
+    const slogans = ['★ GO SIX! ★', '★ BOUNDARY! ★', '★ POWERPLAY ★', '★ CRICKET SIM ★', '★ MULTIPLAYER ★', '★ SURVIVAL ★'];
+    const bannersGroup = new THREE.Group();
+    for (let i = 0; i < slogans.length; i++) {
+      const bAngle = (i / slogans.length) * Math.PI * 2;
+      const br = 44.8;
+      const bx = br * Math.sin(bAngle);
+      const bz = 4.0 + br * Math.cos(bAngle);
+      const bannerGeo = new THREE.PlaneGeometry(6, 2.5);
+      const bCanvas = document.createElement('canvas');
+      bCanvas.width = 256;
+      bCanvas.height = 128;
+      const bCtx = bCanvas.getContext('2d');
+      const bGrad = bCtx.createLinearGradient(0, 0, 256, 128);
+      if (i % 3 === 0) {
+        bGrad.addColorStop(0, '#f59e0b');
+        bGrad.addColorStop(1, '#ef4444');
+      } else if (i % 3 === 1) {
+        bGrad.addColorStop(0, '#3b82f6');
+        bGrad.addColorStop(1, '#8b5cf6');
+      } else {
+        bGrad.addColorStop(0, '#10b981');
+        bGrad.addColorStop(1, '#06b6d4');
+      }
+      bCtx.fillStyle = bGrad;
+      bCtx.fillRect(0, 0, 256, 128);
+      bCtx.strokeStyle = '#ffffff';
+      bCtx.lineWidth = 6;
+      bCtx.strokeRect(4, 4, 248, 120);
+      bCtx.fillStyle = '#ffffff';
+      bCtx.font = 'bold 26px sans-serif';
+      bCtx.textAlign = 'center';
+      bCtx.textBaseline = 'middle';
+      bCtx.shadowColor = 'rgba(0,0,0,0.5)';
+      bCtx.shadowBlur = 4;
+      bCtx.fillText(slogans[i], 128, 64);
+      const bTex = new THREE.CanvasTexture(bCanvas);
+      const bMat = new THREE.MeshStandardMaterial({
+        map: bTex,
+        side: THREE.DoubleSide,
+        roughness: 0.5
+      });
+      const banner = new THREE.Mesh(bannerGeo, bMat);
+      banner.position.set(bx, 10.5, bz);
+      banner.lookAt(0, 10.5, 4.0);
+      bannersGroup.add(banner);
+    }
+    scene.add(bannersGroup);
+
+    // 9. Boundary Advertisements
+    const boardCanvas = document.createElement('canvas');
+    boardCanvas.width = 512;
+    boardCanvas.height = 64;
+    const boardCtx = boardCanvas.getContext('2d');
+    boardCtx.fillStyle = '#0f172a';
+    boardCtx.fillRect(0, 0, 512, 64);
+    boardCtx.strokeStyle = '#f59e0b';
+    boardCtx.lineWidth = 4;
+    boardCtx.strokeRect(0, 0, 512, 64);
+    boardCtx.fillStyle = '#ffffff';
+    boardCtx.font = 'bold 22px sans-serif';
+    boardCtx.textAlign = 'center';
+    boardCtx.fillText('★ CRICKET SIMULATOR ★', 256, 38);
+    const boardTex = new THREE.CanvasTexture(boardCanvas);
+    boardTex.wrapS = THREE.RepeatWrapping;
+    boardTex.repeat.set(16, 1);
+    const boardGeo = new THREE.CylinderGeometry(34.9, 34.9, 0.4, 64, 1, true);
+    const boardMat = new THREE.MeshStandardMaterial({ map: boardTex, side: THREE.DoubleSide, roughness: 0.7 });
+    const boardMesh = new THREE.Mesh(boardGeo, boardMat);
+    boardMesh.position.set(0, 0.2, 4.0);
+    scene.add(boardMesh);
+
+    // 10. Floodlights
+    const towerGroup = new THREE.Group();
+    const towerAngles = [Math.PI / 4, 3 * Math.PI / 4, -Math.PI / 4, -3 * Math.PI / 4];
+    towerAngles.forEach((angle) => {
+      const r = 46.5;
+      const lx = r * Math.sin(angle);
+      const lz = 4.0 + r * Math.cos(angle);
+      const poleGeo = new THREE.CylinderGeometry(0.18, 0.4, 22, 8);
+      const poleMat = new THREE.MeshStandardMaterial({ color: '#475569', metalness: 0.6, roughness: 0.3 });
+      const pole = new THREE.Mesh(poleGeo, poleMat);
+      pole.position.set(lx, 11, lz);
+      towerGroup.add(pole);
+      const headGeo = new THREE.BoxGeometry(2.8, 1.8, 0.4);
+      const headMat = new THREE.MeshStandardMaterial({ color: '#1e293b' });
+      const head = new THREE.Mesh(headGeo, headMat);
+      head.position.set(lx, 22, lz);
+      head.lookAt(0, 1.5, 4.0);
+      const bulbGeo = new THREE.SphereGeometry(0.15, 8, 8);
+      const bulbMat = new THREE.MeshBasicMaterial({ color: '#fffbeb' });
+      for (let xOff = -1.0; xOff <= 1.0; xOff += 0.5) {
+        for (let yOff = -0.6; yOff <= 0.6; yOff += 0.4) {
+          const bulb = new THREE.Mesh(bulbGeo, bulbMat);
+          bulb.position.set(xOff, yOff, 0.22);
+          head.add(bulb);
+        }
+      }
+      towerGroup.add(head);
+      const beamGeo = new THREE.CylinderGeometry(0.5, 12, 28, 16, 1, true);
+      const beamMat = new THREE.MeshBasicMaterial({
+        color: '#ffedd5',
+        transparent: true,
+        opacity: 0.08,
+        blending: THREE.AdditiveBlending,
+        side: THREE.DoubleSide,
+        depthWrite: false
+      });
+      const beam = new THREE.Mesh(beamGeo, beamMat);
+      beam.position.set(lx, 21.5, lz);
+      beam.lookAt(0, 0.2, 4.0);
+      beam.rotateX(Math.PI / 2);
+      towerGroup.add(beam);
+    });
+    scene.add(towerGroup);
+
+    // 11. Sun & Clouds
+    const sunGeo = new THREE.BoxGeometry(5.0, 5.0, 5.0);
+    const sunMat = new THREE.MeshBasicMaterial({ color: '#fef08a' });
+    const sunMesh = new THREE.Mesh(sunGeo, sunMat);
+    sunMesh.position.set(41.6, 22.4, 16.0);
+    scene.add(sunMesh);
+
+    const clouds = [];
+    const cloudMat = new THREE.MeshStandardMaterial({
+      color: '#ffffff',
+      roughness: 0.95,
+      metalness: 0.05,
+      transparent: true,
+      opacity: 0.85
+    });
+    const cloudConfigs = [
+      { x: -35, z: -35, y: 22, scaleX: 14, scaleZ: 7 },
+      { x: 28, z: -20, y: 26, scaleX: 12, scaleZ: 9 },
+      { x: -22, z: 25, y: 20, scaleX: 9, scaleZ: 9 },
+      { x: 32, z: 30, y: 25, scaleX: 16, scaleZ: 7 }
+    ];
+    cloudConfigs.forEach((cfg) => {
+      const cloudGroup = new THREE.Group();
+      const baseGeo = new THREE.BoxGeometry(cfg.scaleX, 1.6, cfg.scaleZ);
+      const base = new THREE.Mesh(baseGeo, cloudMat);
+      base.castShadow = true;
+      base.receiveShadow = true;
+      cloudGroup.add(base);
+      const topGeo = new THREE.BoxGeometry(cfg.scaleX * 0.65, 1.2, cfg.scaleZ * 0.7);
+      const topMesh = new THREE.Mesh(topGeo, cloudMat);
+      topMesh.position.set(cfg.scaleX * 0.1, 1.3, -cfg.scaleZ * 0.05);
+      topMesh.castShadow = true;
+      topMesh.receiveShadow = true;
+      cloudGroup.add(topMesh);
+      const sideGeo = new THREE.BoxGeometry(cfg.scaleX * 0.5, 1.0, cfg.scaleZ * 0.5);
+      const sideMesh = new THREE.Mesh(sideGeo, cloudMat);
+      sideMesh.position.set(-cfg.scaleX * 0.2, -0.7, cfg.scaleZ * 0.1);
+      sideMesh.castShadow = true;
+      sideMesh.receiveShadow = true;
+      cloudGroup.add(sideMesh);
+      cloudGroup.position.set(cfg.x, cfg.y, cfg.z);
+      scene.add(cloudGroup);
+      clouds.push({
+        mesh: cloudGroup,
+        speed: 0.2 + Math.random() * 0.3,
+        initialX: cfg.x
+      });
+    });
+
+    let time = 0;
+    let reqId;
+    const clock = new THREE.Clock();
+    const animate = () => {
+      reqId = requestAnimationFrame(animate);
+      const dt = clock.getDelta();
+      time += dt * 0.035;
+      camera.position.x = 30 * Math.sin(time);
+      camera.position.z = 4.0 + 30 * Math.cos(time);
+      camera.position.y = 8.0 + 3.0 * Math.sin(time * 0.5);
+      camera.lookAt(0, 2.0, 4.0);
+      clouds.forEach(c => {
+        c.mesh.position.x += c.speed * dt;
+        if (c.mesh.position.x > 65) {
+          c.mesh.position.x = -65;
+        }
+      });
+      renderer.render(scene, camera);
+    };
+    animate();
+
+    const handleResize = () => {
+      if (!lobbyCanvasRef.current) return;
+      const w = window.innerWidth;
+      const h = window.innerHeight;
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
+      renderer.setSize(w, h, false);
+    };
+    window.addEventListener('resize', handleResize);
+
+    return () => {
+      cancelAnimationFrame(reqId);
+      window.removeEventListener('resize', handleResize);
+      renderer.dispose();
+    };
+  }, [mode, duelState]);
 
   const ballsRef = useRef(0);
   useEffect(() => {
     ballsRef.current = balls;
   }, [balls]);
+
+  const currentBallIndexRef = useRef(0);
+  const lastProcessedBallIndexRef = useRef({ slot1: -1, slot2: -1 });
+  useEffect(() => {
+    currentBallIndexRef.current = currentBallIndex;
+  }, [currentBallIndex]);
+
+  const matchSeedRef = useRef(matchSeed);
+  useEffect(() => {
+    matchSeedRef.current = matchSeed;
+  }, [matchSeed]);
+
+  const sendToOpponent = (type, payload) => {
+    const msg = { type, ...payload };
+    if (desktopDataChannelRef.current && desktopDataChannelRef.current.readyState === 'open') {
+      desktopDataChannelRef.current.send(JSON.stringify(msg));
+    } else if (socketRef.current && socketRef.current.connected) {
+      socketRef.current.emit('desktop-relay', msg);
+    }
+  };
 
   const preparedBallRef = useRef({ rngX: 0.5, rngY: 0.5, rngSpin: 0.5, lineOffset: 0, lengthOffset: 0, speedOffset: 0 });
   const prepareNextBallRef = useRef(null);
@@ -796,14 +1413,22 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
   useEffect(() => {
     slidersRef.current = { speed: sliderSpeed, length: deliveryLength, line: deliveryLine, movement: deliveryMovement };
   }, [sliderSpeed, deliveryLength, deliveryLine, deliveryMovement]);
-
-
   // Bind socket connection from prop
   useEffect(() => {
     if (!socket) return;
     socketRef.current = socket;
     setSocketForLogging(socket);
     updateDebugState('socket', 'Connected ✅');
+
+    if (mode === 'duel') {
+      socket.emit('duel-get-status', roomCode);
+      socket.emit('update-name', { roomCode, slot: localSlot, playerName: localPlayerName });
+      socket.emit('change-control-mode', { roomCode, slot: localSlot, controlMode: controlModeRef.current });
+      if (role === 'host') {
+        const oversVal = parseInt(initialOversLimit) || 1;
+        socket.emit('duel-init', { roomCode, matchLength: oversVal * 6 });
+      }
+    }
 
     const setupDataChannel = (dc) => {
       dc.onopen = () => {
@@ -845,7 +1470,10 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
               const localGame = mode === 'duel' ? gameLeftRef.current : gameRef.current;
               if (localGame) {
                 const phoneQ = new THREE.Quaternion(data.qx, data.qy, data.qz, data.qw);
+                console.log('[ORIENTATION][WebRTC-qx] game.controlMode=' + localGame.controlMode, { qx: data.qx?.toFixed(4), qy: data.qy?.toFixed(4), qz: data.qz?.toFixed(4), qw: data.qw?.toFixed(4) });
                 localGame.updateOrientationQ(phoneQ);
+              } else {
+                console.warn('[ORIENTATION][WebRTC-qx] localGame is NULL. mode=' + mode);
               }
             }
           } else if (data.alpha !== undefined) {
@@ -857,7 +1485,10 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
               // In duel mode the WebRTC channel is always paired to the LOCAL (left) game
               const localGame = mode === 'duel' ? gameLeftRef.current : gameRef.current;
               if (localGame) {
+                console.log('[ORIENTATION][WebRTC-alpha] game.controlMode=' + localGame.controlMode, { alpha: data.alpha, beta: data.beta, gamma: data.gamma });
                 localGame.updateOrientation(data.alpha, data.beta, data.gamma);
+              } else {
+                console.warn('[ORIENTATION][WebRTC-alpha] localGame is NULL. mode=' + mode);
               }
             }
           }
@@ -919,13 +1550,144 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
       }
     };
 
+    const handleOpponentMessage = (data) => {
+      if (data.type === 'bat-state-update') {
+        // Stale packet protection
+        if (data.ballIndex !== undefined && data.ballIndex < currentBallIndexRef.current) return;
+        if (gameRightRef.current) {
+          gameRightRef.current.pushReplicaState(data);
+        }
+      } else if (data.type === 'shot-result') {
+        // Stale packet protection
+        if (data.ballIndex !== undefined && data.ballIndex !== currentBallIndexRef.current) return;
+        if (gameRightRef.current) {
+          gameRightRef.current.applyOpponentShot(data);
+        }
+      }
+    };
+
+    const initiateDesktopWebRTC = async (isInitiator = true, remoteOffer = null) => {
+      console.log("Desktop WebRTC: Initializing. Initiator =", isInitiator);
+      if (desktopPeerConnectionRef.current) {
+        try {
+          desktopPeerConnectionRef.current.close();
+        } catch (e) {}
+      }
+      desktopIceQueueRef.current = [];
+
+      const pc = new RTCPeerConnection({
+        iceServers: [{ urls: 'stun:stun.l.google.com:19302' }]
+      });
+      desktopPeerConnectionRef.current = pc;
+
+      const setupDesktopDataChannel = (dc) => {
+        dc.onopen = () => {
+          console.log("Desktop P2P: WebRTC Data Channel opened!");
+          console.log(
+            "[TRANSPORT MODE]",
+            {
+              connectionState: pc.connectionState,
+              dataChannelState: dc.readyState
+            }
+          );
+          setDesktopTransport('Direct P2P');
+        };
+        dc.onclose = () => {
+          console.log("Desktop P2P: WebRTC Data Channel closed.");
+          console.log(
+            "[TRANSPORT MODE]",
+            {
+              connectionState: pc.connectionState,
+              dataChannelState: dc.readyState
+            }
+          );
+          setDesktopTransport('Relay');
+        };
+        dc.onmessage = (event) => {
+          try {
+            const data = JSON.parse(event.data);
+            handleOpponentMessage(data);
+          } catch (err) {
+            console.error("Desktop P2P: Fail to parse packet:", err);
+          }
+        };
+      };
+
+      if (isInitiator) {
+        const dc = pc.createDataChannel('desktop-sync', {
+          ordered: false,
+          maxRetransmits: 0
+        });
+        desktopDataChannelRef.current = dc;
+        setupDesktopDataChannel(dc);
+      } else {
+        pc.ondatachannel = (event) => {
+          const dc = event.channel;
+          desktopDataChannelRef.current = dc;
+          setupDesktopDataChannel(dc);
+        };
+      }
+
+      pc.onicecandidate = (event) => {
+        if (event.candidate) {
+          socket.emit('desktop-webrtc-signal', { candidate: event.candidate });
+        }
+      };
+
+      pc.onconnectionstatechange = () => {
+        console.log(`Desktop PC State: ${pc.connectionState}`);
+        console.log(
+          "[TRANSPORT MODE]",
+          {
+            connectionState: pc.connectionState,
+            dataChannelState: desktopDataChannelRef.current?.readyState || 'none'
+          }
+        );
+        if (pc.connectionState === 'connected') {
+          setDesktopTransport('Direct P2P');
+        } else if (pc.connectionState === 'failed' || pc.connectionState === 'closed') {
+          setDesktopTransport('Relay');
+        }
+      };
+
+      try {
+        if (isInitiator) {
+          const offer = await pc.createOffer();
+          await pc.setLocalDescription(offer);
+          socket.emit('desktop-webrtc-signal', { sdp: pc.localDescription });
+        } else if (remoteOffer) {
+          await pc.setRemoteDescription(new RTCSessionDescription(remoteOffer));
+          const answer = await pc.createAnswer();
+          await pc.setLocalDescription(answer);
+          socket.emit('desktop-webrtc-signal', { sdp: pc.localDescription });
+
+          // Process queued candidates
+          while (desktopIceQueueRef.current.length > 0) {
+            const cand = desktopIceQueueRef.current.shift();
+            try {
+              await pc.addIceCandidate(new RTCIceCandidate(cand));
+            } catch (e) {
+              console.error("Desktop: Fail to add candidate:", e);
+            }
+          }
+        }
+      } catch (err) {
+        console.error("Desktop: WebRTC setup error:", err);
+        setDesktopTransport('Relay');
+      }
+    };
+
      socket.on('controller-connected', ({ role: controllerRole }) => {
+       console.log(`[DESKTOP_SOCKET] controller-connected received! controllerRole=${controllerRole}. Local role=${role}`);
        // Normalize server-sent 'playerA'/'playerB' to 'host'/'guest' for comparison
        let normalizedControllerRole = controllerRole;
        if (controllerRole === 'playerA') normalizedControllerRole = 'host';
        if (controllerRole === 'playerB') normalizedControllerRole = 'guest';
        // In duel mode only accept our own controller, not the opponent's
-       if (mode === 'duel' && normalizedControllerRole !== role) return;
+       if (mode === 'duel' && normalizedControllerRole !== role) {
+         console.log(`[DESKTOP_SOCKET] Ignoring opponent's controller-connected event (role mismatch).`);
+         return;
+       }
 
        setControllerConnected(true);
        setStatus('playing');
@@ -946,6 +1708,7 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
      }
  
      socket.on('controller-disconnected', ({ role: controllerRole } = {}) => {
+        console.log(`[DESKTOP_SOCKET] controller-disconnected received! controllerRole=${controllerRole}. Local role=${role}`);
         // In duel mode, ignore disconnect events from the opponent's controller
         if (mode === 'duel' && controllerRole) {
           let normalizedControllerRole = controllerRole;
@@ -1006,82 +1769,332 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
     });
 
     // Batting Duel Listeners
-    socket.on('duel-ready-status', (readyStatus) => {
-      setDuelReady(readyStatus);
+    socket.on('room-state', (newRoomState) => {
+      console.log(
+        "[ROOM STATE RECEIVED]",
+        JSON.stringify(newRoomState, null, 2)
+      );
+      setRoomState(newRoomState);
+      if (newRoomState) {
+        const localSlotInfo = localSlot === 1 ? newRoomState.slot1 : newRoomState.slot2;
+        const opponentSlotInfo = localSlot === 1 ? newRoomState.slot2 : newRoomState.slot1;
+        setOpponentConnected(!!opponentSlotInfo.desktopConnected);
+        setControllerConnected(!!localSlotInfo.phoneConnected);
+      }
     });
 
-    socket.on('duel-start', () => {
+    socket.on('guest-desktop-connected', () => {
+      console.log("Desktop WebRTC: Guest desktop joined the room.");
+      setOpponentConnected(true);
+    });
+
+    socket.on('opponent-disconnected', () => {
+      console.warn("Desktop WebRTC: Opponent disconnected. Triggering forfeit.");
+      setForfeitWinner(role === 'host' ? 'host' : 'guest');
+      setDuelState('finished');
+    });
+
+    socket.on('desktop-relay', (data) => {
+      handleOpponentMessage(data);
+    });
+
+    socket.on('desktop-webrtc-signal', async (data) => {
+      console.log("Desktop WebRTC: Received signaling data:", data);
+      const pc = desktopPeerConnectionRef.current;
+      try {
+        if (data.sdp) {
+          if (data.sdp.type === 'offer') {
+            console.log("Desktop WebRTC: Received remote offer, answering...");
+            await initiateDesktopWebRTC(false, data.sdp);
+          } else if (data.sdp.type === 'answer') {
+            console.log("Desktop WebRTC: Received remote answer...");
+            if (pc) {
+              await pc.setRemoteDescription(new RTCSessionDescription(data.sdp));
+              while (desktopIceQueueRef.current.length > 0) {
+                const cand = desktopIceQueueRef.current.shift();
+                try {
+                  await pc.addIceCandidate(new RTCIceCandidate(cand));
+                } catch (e) {
+                  console.error("Desktop WebRTC: failed to add ICE candidate:", e);
+                }
+              }
+            }
+          }
+        } else if (data.candidate) {
+          if (pc && pc.remoteDescription) {
+            await pc.addIceCandidate(new RTCIceCandidate(data.candidate));
+          } else {
+            desktopIceQueueRef.current.push(data.candidate);
+          }
+        }
+      } catch (err) {
+        console.error("Desktop WebRTC: Error handling signaling message:", err);
+      }
+    });
+
+    socket.on('duel-start', (data) => {
+      const seed = data?.deliverySeed || matchSeed;
+      setMatchSeed(seed);
+      console.log(
+        "[DUEL STATE]",
+        {
+          currentBallIndex: 0,
+          matchSeed: seed,
+          waitingForBowl: false,
+          countdownActive: true
+        }
+      );
       setDuelState('playing');
-      // Don't auto-bowl — wait for both players to press bowl on their phones
-      setWaitingForBowl(true);
+      setWaitingForBowl(false);
       setDuelBowlReady({ host: false, guest: false });
+
+      // Host establishes WebRTC connection
+      if (role === 'host') {
+        initiateDesktopWebRTC(true);
+      }
+
+      // Automatically start the first ball countdown
+      setTimeout(() => {
+        startCountdown();
+      }, 1000);
+    });
+
+    socket.on('duel-initialized', ({ matchLength }) => {
+      console.log(`[CLIENT] duel-initialized matching length=${matchLength}`);
+      setOversLimit((matchLength / 6).toString());
     });
 
     socket.on('duel-bowl-ready-status', (status) => {
       setDuelBowlReady({ host: status.host || false, guest: status.guest || false });
     });
 
-    socket.on('duel-score-update', ({ scores, wickets: wicks, balls: bProgress, lastOutcome }) => {
+    socket.on('duel-score-update', ({ scores, wickets: wicks, balls: bProgress, lastOutcome, lastBallOutcomes }) => {
       setDuelScores(scores);
       setDuelWickets(wicks);
       setDuelBallsProgress(bProgress);
 
-      if (lastOutcome) {
-        const { role: scorer, runs, outcomeMsg } = lastOutcome;
-        if (scorer !== role && (runs === 6 || runs === 4)) {
-          soundManager.triggerCheer();
+      // Log server scores
+      console.log(
+        "[SERVER SCORE]",
+        {
+          slot1Score: scores.host,
+          slot2Score: scores.guest,
+          slot1Wickets: wicks.host,
+          slot2Wickets: wicks.guest
         }
-        let outcomeBanner = 'DOT';
-        if (runs === 6) outcomeBanner = 'SIX!';
-        else if (runs === 4) outcomeBanner = 'FOUR!';
-        else if (runs === 'W') outcomeBanner = 'OUT!';
-        else if (runs > 0) outcomeBanner = `${runs} RUNS`;
+      );
 
-        if (scorer === 'host') {
-          setHostFeedback(outcomeBanner);
-          setTimeout(() => setHostFeedback(''), 2200);
-        } else {
-          setGuestFeedback(outcomeBanner);
-          setTimeout(() => setGuestFeedback(''), 2200);
-        }
+      // Update both game instances' scoreboard variables and jumbotrons
+      if (gameLeftRef.current) {
+        const gl = gameLeftRef.current;
+        gl.score = role === 'host' ? scores.host : scores.guest;
+        gl.wicketsCount = role === 'host' ? wicks.host : wicks.guest;
+        gl.ballsCount = role === 'host' ? bProgress.host : bProgress.guest;
+        gl.updateJumbotron();
+      }
+      if (gameRightRef.current) {
+        const gr = gameRightRef.current;
+        gr.score = role === 'host' ? scores.guest : scores.host;
+        gr.wicketsCount = role === 'host' ? wicks.guest : wicks.host;
+        gr.ballsCount = role === 'host' ? bProgress.guest : bProgress.host;
+        gr.updateJumbotron();
       }
 
-      // Check if both players have finished the current ball index
-      const limit = parseInt(oversLimit) * 6;
-      if (bProgress.host === currentBallIndex + 1 && bProgress.guest === currentBallIndex + 1) {
-        const nextIndex = currentBallIndex + 1;
-        if (nextIndex < limit) {
-          // Don't auto-bowl — wait for both players to signal ready on their phones
+      if (lastBallOutcomes) {
+        // gameRightRef is always the opponent REPLICA.
+        // Only apply cosmetic outcomes to the replica for the opponent's slot.
+        // slot1 = host's ball: applies to replica if I'm the guest
+        // slot2 = guest's ball: applies to replica if I'm the host
+        const opponentSlot = (role === 'host') ? 'slot2' : 'slot1';
+
+        if (lastBallOutcomes[opponentSlot] && gameRightRef.current) {
+          const opponentOutcome = lastBallOutcomes[opponentSlot];
+          if (opponentOutcome.outcomeType === 'WICKET' && opponentOutcome.dismissalType === 'caught') {
+            gameRightRef.current.applyOpponentCatch(opponentOutcome.catchFielderId, opponentOutcome.catchPosition);
+          } else {
+            gameRightRef.current.triggerCosmeticOutcome(opponentOutcome);
+          }
+        }
+
+        // Trigger sounds for opponent outcome when it lands
+        ['slot1', 'slot2'].forEach(slotKey => {
+          const outcome = lastBallOutcomes[slotKey];
+          const scorer = (slotKey === 'slot1') ? 'host' : 'guest';
+          if (outcome && outcome.ballIndex !== undefined && outcome.ballIndex > soundProcessedBallIndexRef.current[slotKey]) {
+            soundProcessedBallIndexRef.current[slotKey] = outcome.ballIndex;
+            // We only play sounds for the OPPONENT (local player already got local sounds).
+            if (scorer !== role) {
+              if (outcome.outcomeType === 'SIX' || outcome.outcomeType === 'FOUR') {
+                soundManager.triggerCheer();
+              }
+              if (outcome.dismissalType === 'bowled') {
+                soundManager.playWicket();
+              } else if (outcome.dismissalType === 'caught') {
+                soundManager.playBall();
+                soundManager.playWicket();
+              }
+            }
+          }
+        });
+
+        // Sync flashing: only flash when BOTH players have completed the shot for this ball
+        const o1 = lastBallOutcomes.slot1;
+        const o2 = lastBallOutcomes.slot2;
+        if (o1 && o2 && o1.ballIndex === o2.ballIndex && o1.ballIndex > lastProcessedBallIndexRef.current.slot1) {
+          lastProcessedBallIndexRef.current.slot1 = o1.ballIndex;
+          lastProcessedBallIndexRef.current.slot2 = o2.ballIndex;
+
+          const getOutcomeText = (outcome) => {
+            if (outcome.outcomeType === 'SIX') return '6';
+            if (outcome.outcomeType === 'FOUR') return '4';
+            if (outcome.outcomeType === 'WICKET') return 'OUT';
+            if (outcome.outcomeType === 'RUN') return `${outcome.runs}`;
+            return 'DOT';
+          };
+
+          const hostOutcome = getOutcomeText(o1);
+          const guestOutcome = getOutcomeText(o2);
+
+          const leftOutcome = (role === 'host') ? hostOutcome : guestOutcome;
+          const rightOutcome = (role === 'host') ? guestOutcome : hostOutcome;
+
+          setDuelLeftFlash(leftOutcome);
+          setDuelRightFlash(rightOutcome);
+
           setTimeout(() => {
-            setCurrentBallIndex(nextIndex);
-            setWaitingForBowl(true);
-            setDuelBowlReady({ host: false, guest: false });
-          }, 2600);
-        } else {
-          setTimeout(() => {
-            setDuelState('finished');
-          }, 2600);
+            setDuelLeftFlash(null);
+            setDuelRightFlash(null);
+          }, 1800);
         }
       }
     });
 
-    socket.on('duel-reset', ({ matchSeed: newSeed }) => {
+    socket.on('duel-next-ball', ({ nextBallIndex }) => {
+      console.log(
+        "[DUEL STATE]",
+        {
+          currentBallIndex: nextBallIndex,
+          matchSeed: matchSeedRef.current,
+          waitingForBowl: false,
+          countdownActive: true
+        }
+      );
+      const limit = parseInt(oversLimit) * 6;
+      if (nextBallIndex < limit) {
+        setTimeout(() => {
+          setCurrentBallIndex(nextBallIndex);
+          setWaitingForBowl(false);
+          setDuelBowlReady({ host: false, guest: false });
+          startCountdown();
+        }, 2600);
+      } else {
+        setTimeout(() => {
+          console.log("[DUEL MATCH] All balls completed. Waiting for server duel-match-finished broadcast...");
+        }, 2600);
+      }
+    });
+
+    const handleDuelReset = ({ matchSeed: newSeed }) => {
       setMatchSeed(newSeed);
       setDuelScores({ host: 0, guest: 0 });
       setDuelWickets({ host: 0, guest: 0 });
       setDuelBallsProgress({ host: 0, guest: 0 });
       setCurrentBallIndex(0);
       setDuelState('lobby');
-      setDuelReady({ host: false, guest: false });
       setScore(0);
       setBalls(0);
       setRunsLog([]);
       setHitSpeed('');
+      setForfeitWinner(null);
+      setDuelWinner(null);
+      setPlayAgainRequested(false);
+
+      // Reset the local game instances if they exist
+      if (gameLeftRef.current) {
+        const gl = gameLeftRef.current;
+        gl.score = 0;
+        gl.balls = 0;
+        gl.wicketsCount = 0;
+        gl.ballsCount = 0;
+        gl.currentBallIndex = 0;
+        gl.runsLog = [];
+        gl.updateJumbotron();
+        gl.ballInFlight = false;
+        gl.gameStatus = 'ready';
+        gl.ballState = 'none';
+        gl.wicketType = null;
+        if (gl.batGroup) gl.batGroup.visible = true;
+        gl.catchingFielder = null;
+        gl.bowlerRunupActive = false;
+        gl.bowlerRunupTime = 0.0;
+        gl.bowlerRunupParams = null;
+        gl.bowlerRunupPreloaded = false;
+        if (gl.bowlerGroup) gl.bowlerGroup.position.set(0, 0, -11.8);
+        if (gl.bowlerLeftLeg) gl.bowlerLeftLeg.rotation.x = 0;
+        if (gl.bowlerRightLeg) gl.bowlerRightLeg.rotation.x = 0;
+        if (gl.bowlerLeftArm) gl.bowlerLeftArm.rotation.x = 0;
+        if (gl.bowlerShoulderPivot) gl.bowlerShoulderPivot.rotation.x = Math.PI * 0.8;
+        if (gl.fakeBall) gl.fakeBall.visible = true;
+        if (gl.pitchMarker) gl.pitchMarker.visible = false;
+      }
+      if (gameRightRef.current) {
+        const gr = gameRightRef.current;
+        gr.score = 0;
+        gr.balls = 0;
+        gr.wicketsCount = 0;
+        gr.ballsCount = 0;
+        gr.currentBallIndex = 0;
+        gr.runsLog = [];
+        gr.updateJumbotron();
+        gr.ballInFlight = false;
+        gr.gameStatus = 'ready';
+        gr.ballState = 'none';
+        gr.wicketType = null;
+        if (gr.batGroup) gr.batGroup.visible = true;
+        gr.catchingFielder = null;
+        gr.bowlerRunupActive = false;
+        gr.bowlerRunupTime = 0.0;
+        gr.bowlerRunupParams = null;
+        gr.bowlerRunupPreloaded = false;
+        if (gr.bowlerGroup) gr.bowlerGroup.position.set(0, 0, -11.8);
+        if (gr.bowlerLeftLeg) gr.bowlerLeftLeg.rotation.x = 0;
+        if (gr.bowlerRightLeg) gr.bowlerRightLeg.rotation.x = 0;
+        if (gr.bowlerLeftArm) gr.bowlerLeftArm.rotation.x = 0;
+        if (gr.bowlerShoulderPivot) gr.bowlerShoulderPivot.rotation.x = Math.PI * 0.8;
+        if (gr.fakeBall) gr.fakeBall.visible = true;
+        if (gr.pitchMarker) gr.pitchMarker.visible = false;
+      }
+    };
+
+    socket.on('duel-reset', handleDuelReset);
+    socket.on('duel-return-lobby', handleDuelReset);
+
+    socket.on('duel-match-finished', ({ slot1, slot2, winner }) => {
+      console.log(`[DUEL MATCH] Match finished broadcast received. Winner=${winner}`);
+      setDuelScores({ host: slot1.score, guest: slot2.score });
+      setDuelWickets({ host: slot1.wickets, guest: slot2.wickets });
+      setDuelWinner(winner);
+      setDuelState('finished');
     });
 
     // Receive motion updates
     socket.on('bat-motion', (data) => {
+      const localPlayerId = role === 'host' ? 'playerA' : 'playerB';
+      console.log(
+        "[BAT MOTION RECEIVED]",
+        {
+          playerId: data.playerId,
+          localPlayerId,
+          accepted:
+            data.playerId === localPlayerId
+        }
+      );
       packetCountRef.current++;
+      console.count("[DESKTOP PHONE PACKET RECEIVED]");
+      console.log(
+        "[DESKTOP PHONE DATA]",
+        data
+      );
       
       // Process calibration immediately via socket.io even if transport mode is webrtc
       if (data.calibrate) {
@@ -1099,10 +2112,14 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
             const localPlayerId = role === 'host' ? 'playerA' : 'playerB';
             const targetGame = data.playerId === localPlayerId ? gameLeftRef.current : null;
             if (targetGame) {
+              console.count("[BAT ORIENTATION UPDATE]");
+              console.log("[BAT UPDATE INPUT]", phoneQ);
               targetGame.updateOrientationQ(phoneQ);
             }
           } else {
             if (gameRef.current) {
+              console.count("[BAT ORIENTATION UPDATE]");
+              console.log("[BAT UPDATE INPUT]", phoneQ);
               gameRef.current.updateOrientationQ(phoneQ);
             }
           }
@@ -1112,10 +2129,14 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
             const localPlayerId = role === 'host' ? 'playerA' : 'playerB';
             const targetGame = data.playerId === localPlayerId ? gameLeftRef.current : null;
             if (targetGame) {
+              console.count("[BAT ORIENTATION UPDATE]");
+              console.log("[BAT UPDATE INPUT]", { alpha: data.alpha, beta: data.beta, gamma: data.gamma });
               targetGame.updateOrientation(data.alpha, data.beta, data.gamma);
             }
           } else {
             if (gameRef.current) {
+              console.count("[BAT ORIENTATION UPDATE]");
+              console.log("[BAT UPDATE INPUT]", { alpha: data.alpha, beta: data.beta, gamma: data.gamma });
               gameRef.current.updateOrientation(data.alpha, data.beta, data.gamma);
             }
           }
@@ -1134,7 +2155,7 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
 
     // Bowler run-up pre-start: triggered when mobile countdown begins (at "Pitching in 3")
     socket.on('desktop-startrunup', () => {
-      const localGame = mode === 'duel' ? (role === 'host' ? gameLeftRef.current : gameRightRef.current) : gameRef.current;
+      const localGame = mode === 'duel' ? gameLeftRef.current : gameRef.current;
       if (localGame && typeof localGame.startRunup === 'function') {
         localGame.startRunup();
       }
@@ -1165,7 +2186,7 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
 
     // Receive view adjustment command from phone controller
     socket.on('desktop-adjust-view', (direction) => {
-      const localGame = mode === 'duel' ? (role === 'host' ? gameLeftRef.current : gameRightRef.current) : gameRef.current;
+      const localGame = mode === 'duel' ? gameLeftRef.current : gameRef.current;
       if (localGame) {
         localGame.adjustView(direction);
       }
@@ -1181,12 +2202,15 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
       setServerLatency(Math.max(1, Math.round(val * 0.12)));
     });
 
-    // Receive opponent bat replica state
+    // Receive opponent bat replica state and shot results via SocketIO
     socket.on('bat-state-update', (data) => {
       if (mode !== 'duel') return;
-      if (gameRightRef.current) {
-        gameRightRef.current.pushReplicaState(data);
-      }
+      handleOpponentMessage({ type: 'bat-state-update', ...data });
+    });
+
+    socket.on('shot-result', (data) => {
+      if (mode !== 'duel') return;
+      handleOpponentMessage({ type: 'shot-result', ...data });
     });
 
     const statsInterval = setInterval(() => {
@@ -1232,17 +2256,31 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
       socket.off('sensor-ping');
       socket.off('latency-report');
       socket.off('bat-state-update');
+      socket.off('shot-result');
       socket.off('duel-reset');
+      socket.off('duel-initialized');
+      socket.off('duel-return-lobby');
+      socket.off('duel-match-finished');
       socket.off('mobile-play-again');
+      socket.off('desktop-webrtc-signal');
+      socket.off('desktop-relay');
+      socket.off('opponent-disconnected');
+      socket.off('guest-desktop-connected');
+      socket.off('duel-next-ball');
+      socket.off('webrtc-signal');
+      socket.off('room-state');
+      socket.off('duel-start');
+      socket.off('duel-bowl-ready-status');
+      socket.off('duel-score-update');
       
       setSocketForLogging(null);
     };
-  }, [socket, currentBallIndex, matchSeed, duelState]);
+  }, [socket, currentBallIndex, matchSeed, duelState, roomCode, role, localSlot]);
 
   const updatePreviewRef = useRef(null);
 
   const updateTrajectoryPreview = () => {
-    const localGame = mode === 'duel' ? (role === 'host' ? gameLeftRef.current : gameRightRef.current) : gameRef.current;
+    const localGame = mode === 'duel' ? gameLeftRef.current : gameRef.current;
     if (!localGame) return;
 
     const speed = sliderSpeed / 3.6;
@@ -1407,7 +2445,7 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
 
   // Sync controlMode changes to the active game instance
   useEffect(() => {
-    const localGame = mode === 'duel' ? (role === 'host' ? gameLeftRef.current : gameRightRef.current) : gameRef.current;
+    const localGame = mode === 'duel' ? gameLeftRef.current : gameRef.current;
     if (localGame) {
       localGame.setControlMode(controlMode);
     }
@@ -1436,13 +2474,70 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
           socketRef.current.emit('haptic-trigger', { type: value });
         }
 
+        if (event === 'shot-result') {
+          sendToOpponent('shot-result', {
+            ballIndex: currentBallIndexRef.current,
+            launchVelocity: value.launchVelocity,
+            launchPosition: value.launchPosition,
+            spin: value.spin,
+            loft: value.loft,
+            power: value.power,
+            playerId: role,
+            timestamp: Date.now()
+          });
+        }
+
         if (event === 'ball-stopped') {
+          const lastRuns = gameL.runsLog[gameL.runsLog.length - 1];
+          const isWicket = lastRuns === 'W';
+          const outcomeRuns = isWicket ? -5 : (typeof lastRuns === 'number' ? lastRuns : 0);
+
+          let outcomeType = 'DOT';
+          if (isWicket) {
+            outcomeType = 'WICKET';
+          } else if (lastRuns === 6) {
+            outcomeType = 'SIX';
+          } else if (lastRuns === 4) {
+            outcomeType = 'FOUR';
+          } else if (typeof lastRuns === 'number' && lastRuns > 0) {
+            outcomeType = 'RUN';
+          } else {
+            outcomeType = 'DOT';
+          }
+
+          const dismissalType = isWicket ? (gameL.lastDismissalType || null) : null;
+          const catchFielderId = (isWicket && dismissalType === 'caught' && gameL.catchingFielder) ? gameL.catchingFielder.name : null;
+          const catchPosition = (isWicket && dismissalType === 'caught' && gameL.catchingFielder) ? {
+            x: gameL.catchingFielder.position.x,
+            y: gameL.catchingFielder.position.y,
+            z: gameL.catchingFielder.position.z
+          } : null;
+
+          console.log(
+            "[OUTCOME SOURCE]",
+            {
+              isReplica: gameL.isReplica,
+              runs: outcomeRuns,
+              wicket: isWicket,
+              outcomeType,
+              dismissalType,
+              catchFielderId,
+              catchPosition
+            }
+          );
+
           socketRef.current.emit('duel-ball-outcome', {
-            role: role, // use actual role ('host' or 'guest')
-            runs: gameL.runsLog[gameL.runsLog.length - 1],
-            wicketsCount: gameL.runsLog[gameL.runsLog.length - 1] === 'W' ? 1 : 0,
-            ballIndex: currentBallIndex,
-            outcomeMsg: gameL.gameStatus
+            roomCode,
+            role: role,
+            runs: outcomeRuns,
+            wicket: isWicket,
+            wicketsCount: isWicket ? 1 : 0,
+            ballIndex: currentBallIndexRef.current,
+            outcomeMsg: gameL.gameStatus,
+            outcomeType,
+            dismissalType,
+            catchFielderId,
+            catchPosition
           });
         }
       }, mode);
@@ -1454,12 +2549,12 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
       gameL.battingAssistStrength = battingAssistStrength;
       gameLeftRef.current = gameL;
 
-      // Start 30hz bat-state transmission: send local bat quaternion to server
+      // Start 30hz bat-state transmission: send local bat quaternion to opponent
       if (batStateIntervalRef.current) clearInterval(batStateIntervalRef.current);
       batStateIntervalRef.current = setInterval(() => {
-        const state = gameL.getBatState();
-        if (state && socketRef.current?.connected) {
-          socketRef.current.emit('bat-state-update', state);
+        const state = gameL.getBatState(currentBallIndexRef.current);
+        if (state) {
+          sendToOpponent('bat-state-update', state);
         }
       }, 33); // ~30 hz
     }
@@ -1504,9 +2599,7 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
         }
         e.preventDefault();
         if (mode === 'duel') {
-          if (role === 'host' && duelState === 'playing') {
-            socketRef.current.emit('duel-trigger-bowl');
-          }
+          // Do nothing - automatic progression
         } else {
           triggerBowlSingle();
         }
@@ -1522,7 +2615,7 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
     const handleMouseMove = (e) => {
       if (controlMode !== 'mouse') return;
       if (mode === 'calibration') return;
-      const localGame = mode === 'duel' ? (role === 'host' ? gameLeftRef.current : gameRightRef.current) : gameRef.current;
+      const localGame = mode === 'duel' ? gameLeftRef.current : gameRef.current;
       if (!localGame) return;
 
       const rect = localGame.renderer.domElement.getBoundingClientRect();
@@ -1587,7 +2680,7 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
       ctx.fillRect(cx - 2, cy - (15.0 * scale) - 2, 4, 4); // Bowler's stumps
       ctx.fillRect(cx - 2, cy + (7.0 * scale) - 2, 4, 4);  // Striker's stumps
 
-      const activeGame = mode === 'duel' ? (role === 'host' ? gameLeftRef.current : gameRightRef.current) : gameRef.current;
+      const activeGame = mode === 'duel' ? gameLeftRef.current : gameRef.current;
 
       if (activeGame && activeGame.fielders) {
         ctx.fillStyle = '#7c5cf0'; // Fielder dots
@@ -1624,6 +2717,21 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
   }, [status, mode, duelState]);
 
   const startCountdown = () => {
+    // Reset visual states immediately on both games when countdown begins
+    if (gameLeftRef.current) {
+      gameLeftRef.current.prepareForNewBall();
+    }
+    if (gameRightRef.current) {
+      gameRightRef.current.prepareForNewBall();
+    }
+
+    // Clear feedback overlays and status text immediately
+    setHostFeedback('');
+    setGuestFeedback('');
+    setWicketDetails(null);
+    setStatusMsg('');
+    setHitSpeed('');
+
     setCountdown(3);
     const interval = setInterval(() => {
       setCountdown(prev => {
@@ -1697,49 +2805,16 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
 
       // Use prepared parameters and offsets
       const rng = preparedBallRef.current || { rngX: 0.5, rngY: 0.5, rngSpin: 0.5, lineOffset: 0, lengthOffset: 0, speedOffset: 0 };
-      const { rngX, rngY, rngSpin, lineOffset, lengthOffset } = rng;
+      const calculated = calculateDeliveryParams(speedKmH, lengthParam, lineParam, movementParam, rng);
 
-      const speed = speedKmH / 3.6; // Speed state already includes speedOffset
-
-      let targetX = 0;
-      if (lineParam === 'outside-off') targetX = 0.25 + rngX * 0.11;
-      else if (lineParam === 'off') targetX = 0.11 + rngX * 0.11;
-      else if (lineParam === 'middle') targetX = -0.05 + rngX * 0.1;
-      else if (lineParam === 'leg') targetX = -0.15 - rngX * 0.15;
-      else if (lineParam === 'outside-leg') targetX = -0.35 - rngX * 0.15;
-      targetX += lineOffset;
-
-      let targetY = 0.65;
-      if (lengthParam === 'yorker') targetY = 0.15 + rngY * 0.1;
-      else if (lengthParam === 'full') targetY = 0.4 + rngY * 0.15;
-      else if (lengthParam === 'good') targetY = 0.75 + rngY * 0.15;
-      else if (lengthParam === 'short') targetY = 1.25 + rngY * 0.15;
-      else if (lengthParam === 'bouncer') targetY = 1.65 + rngY * 0.25;
-      targetY += lengthOffset;
-
-      let spinType = 'none';
-      let spinVal = 0;
-      if (movementParam === 'inswing') {
-        spinType = 'swing';
-        spinVal = -0.7 - rngSpin * 0.6;
-      } else if (movementParam === 'outswing') {
-        spinType = 'swing';
-        spinVal = 0.7 + rngSpin * 0.6;
-      } else if (movementParam === 'seam-off') {
-        spinType = 'seam-off';
-        spinVal = -0.35 - rngSpin * 0.25;
-      } else if (movementParam === 'seam-leg') {
-        spinType = 'seam-leg';
-        spinVal = 0.35 + rngSpin * 0.25;
-      } else if (movementParam === 'off-spin') {
-        spinType = 'off-spin';
-        spinVal = -0.65 - rngSpin * 0.45;
-      } else if (movementParam === 'leg-spin') {
-        spinType = 'leg-spin';
-        spinVal = 0.65 + rngSpin * 0.45;
-      }
-
-      gameRef.current.bowl(speed, targetY, targetX, spinType, spinVal, lengthParam);
+      gameRef.current.bowl(
+        calculated.speed,
+        calculated.targetY,
+        calculated.targetX,
+        calculated.spinType,
+        calculated.spinVal,
+        calculated.lengthParam
+      );
     }
   };
 
@@ -1749,72 +2824,47 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
     }
     setHitSpeed('');
     
-    const overIndex = Math.floor(currentBallIndex / 6);
-    const ballIndex = currentBallIndex % 6;
-    const bowler = getBowlerForOver(overIndex, matchSeed);
-    const ballParams = getBallParams(overIndex, ballIndex, matchSeed, bowler.classKey);
-    
-    const speedKmH = ballParams.speed + ballParams.speedOffset;
-    const lengthParam = ballParams.movement === 'none' ? (ballParams.length === 'bouncer' ? 'good' : ballParams.length) : ballParams.length;
-    const lineParam = ballParams.line;
-    const movementParam = ballParams.movement;
-    
-    const rngX = ballParams.rngVal1;
-    const rngY = ballParams.rngVal2;
-    const rngSpin = ballParams.rngVal3;
+    const delivery = getDeliveryForBall(matchSeed, currentBallIndex);
 
-    const speed = speedKmH / 3.6;
-
-    let targetX = 0;
-    if (lineParam === 'outside-off') targetX = 0.25 + rngX * 0.11;
-    else if (lineParam === 'off') targetX = 0.11 + rngX * 0.11;
-    else if (lineParam === 'middle') targetX = -0.05 + rngX * 0.1;
-    else if (lineParam === 'leg') targetX = -0.15 - rngX * 0.15;
-    else if (lineParam === 'outside-leg') targetX = -0.35 - rngX * 0.15;
-    targetX += ballParams.lineOffset;
-
-    let targetY = 0.65;
-    if (lengthParam === 'yorker') targetY = 0.15 + rngY * 0.1;
-    else if (lengthParam === 'full') targetY = 0.4 + rngY * 0.15;
-    else if (lengthParam === 'good') targetY = 0.75 + rngY * 0.15;
-    else if (lengthParam === 'short') targetY = 1.25 + rngY * 0.15;
-    else if (lengthParam === 'bouncer') targetY = 1.65 + rngY * 0.25;
-    targetY += ballParams.lengthOffset;
-
-    let spinType = 'none';
-    let spinVal = 0;
-    if (movementParam === 'inswing') {
-      spinType = 'swing';
-      spinVal = -0.7 - rngSpin * 0.6;
-    } else if (movementParam === 'outswing') {
-      spinType = 'swing';
-      spinVal = 0.7 + rngSpin * 0.6;
-    } else if (movementParam === 'seam-off') {
-      spinType = 'seam-off';
-      spinVal = -0.35 - rngSpin * 0.25;
-    } else if (movementParam === 'seam-leg') {
-      spinType = 'seam-leg';
-      spinVal = 0.35 + rngSpin * 0.25;
-    } else if (movementParam === 'off-spin') {
-      spinType = 'off-spin';
-      spinVal = -0.65 - rngSpin * 0.45;
-    } else if (movementParam === 'leg-spin') {
-      spinType = 'leg-spin';
-      spinVal = 0.65 + rngSpin * 0.45;
-    }
+    console.log(
+      "[DELIVERY GENERATED]",
+      {
+        ballIndex: currentBallIndex,
+        seed: matchSeed,
+        speed: delivery.speedKmH.toFixed(2),
+        bounce: delivery.lengthParam,
+        spin: delivery.spinType + " (" + delivery.spinVal.toFixed(2) + ")"
+      }
+    );
 
     if (gameLeftRef.current) {
-      gameLeftRef.current.bowl(speed, targetY, targetX, spinType, spinVal, lengthParam);
+      gameLeftRef.current.currentBallIndex = currentBallIndex;
+      gameLeftRef.current.bowl(
+        delivery.speed,
+        delivery.targetY,
+        delivery.targetX,
+        delivery.spinType,
+        delivery.spinVal,
+        delivery.lengthParam
+      );
     }
     if (gameRightRef.current) {
-      gameRightRef.current.bowl(speed, targetY, targetX, spinType, spinVal, lengthParam);
+      gameRightRef.current.currentBallIndex = currentBallIndex;
+      gameRightRef.current.bowl(
+        delivery.speed,
+        delivery.targetY,
+        delivery.targetX,
+        delivery.spinType,
+        delivery.spinVal,
+        delivery.lengthParam
+      );
     }
   };
 
   const resetGame = () => {
     if (mode === 'duel') {
       if (socketRef.current?.connected) {
-        socketRef.current.emit('duel-rematch');
+        socketRef.current.emit('duel-rematch', { roomCode });
       }
       return;
     }
@@ -1901,11 +2951,12 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
   const activeBowler = getActiveBowler();
 
   const prepareNextBall = (nextIndex) => {
-    // Clear previous ball mesh from scene to prevent it from getting stuck on the pitch visually
-    const localGame = mode === 'duel' ? (role === 'host' ? gameLeftRef.current : gameRightRef.current) : gameRef.current;
-    if (localGame && localGame.ball) {
-      localGame.scene.remove(localGame.ball);
-      localGame.ball = null;
+    if (mode === 'duel') {
+      if (gameLeftRef.current) gameLeftRef.current.prepareForNewBall();
+      if (gameRightRef.current) gameRightRef.current.prepareForNewBall();
+    } else {
+      const localGame = gameRef.current;
+      if (localGame) localGame.prepareForNewBall();
     }
 
     if (mode === 'tutorial') {
@@ -1962,31 +3013,22 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
       return;
     }
 
-    if (mode === 'chase' || mode === 'survival') {
-      const overIndex = Math.floor(nextIndex / 6);
-      const ballIndex = nextIndex % 6;
-      const bowler = getBowlerForOver(overIndex, matchSeed);
-      const ballParams = getBallParams(overIndex, ballIndex, matchSeed, bowler?.classKey || 'FAST');
-
-      const speedKmH = ballParams.speed;
-      const speedOffset = ballParams.speedOffset;
-      const lengthParam = ballParams.movement === 'none' ? (ballParams.length === 'bouncer' ? 'good' : ballParams.length) : ballParams.length;
-      const lineParam = ballParams.line;
-      const movementParam = ballParams.movement;
+    if (mode === 'chase' || mode === 'survival' || mode === 'duel') {
+      const delivery = getDeliveryForBall(matchSeed, nextIndex);
 
       preparedBallRef.current = {
-        rngX: ballParams.rngVal1,
-        rngY: ballParams.rngVal2,
-        rngSpin: ballParams.rngVal3,
-        lineOffset: ballParams.lineOffset,
-        lengthOffset: ballParams.lengthOffset,
-        speedOffset: ballParams.speedOffset
+        rngX: delivery.rngX,
+        rngY: delivery.rngY,
+        rngSpin: delivery.rngSpin,
+        lineOffset: delivery.lineOffset,
+        lengthOffset: delivery.lengthOffset,
+        speedOffset: delivery.speedOffset
       };
 
-      setSliderSpeed(Math.round(speedKmH + speedOffset));
-      setDeliveryLength(lengthParam);
-      setDeliveryLine(lineParam);
-      setDeliveryMovement(movementParam);
+      setSliderSpeed(Math.round(delivery.speedKmH));
+      setDeliveryLength(delivery.lengthParam);
+      setDeliveryLine(delivery.lineParam);
+      setDeliveryMovement(delivery.movementParam);
     } else if (isRandomized) {
       const bowler = getActiveBowler();
       if (bowler) {
@@ -2057,6 +3099,12 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
       prepareNextBall(ballsRef.current);
     }
   }, [isRandomized]);
+
+  useEffect(() => {
+    if (mode === 'duel') {
+      prepareNextBall(currentBallIndex);
+    }
+  }, [currentBallIndex, mode]);
 
 
 
@@ -2160,7 +3208,7 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
   const getLeadText = () => {
     const diff = duelScores.host - duelScores.guest;
     if (diff === 0) return 'Scores Tied';
-    return diff > 0 ? `Host +${diff}` : `Guest +${Math.abs(diff)}`;
+    return diff > 0 ? `Player 1 +${diff}` : `Player 2 +${Math.abs(diff)}`;
   };
 
   // Momentum tensions logic
@@ -2181,90 +3229,1064 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
 
   // Determine winner card details
   const getWinnerCard = () => {
+    if (forfeitWinner) {
+      if (forfeitWinner === 'host') {
+        return { text: 'Player 1 Wins by Forfeit!', desc: 'Player 2 disconnected.' };
+      } else {
+        return { text: 'Player 2 Wins by Forfeit!', desc: 'Player 1 disconnected.' };
+      }
+    }
     const p1 = duelScores.host;
     const p2 = duelScores.guest;
-    if (p1 > p2) return { text: 'Host Wins!', desc: `Host ${p1} - ${p2} Guest` };
-    if (p2 > p1) return { text: 'Guest Wins!', desc: `Guest ${p2} - ${p1} Host` };
+    if (p1 > p2) return { text: 'Player 1 Wins!', desc: `Player 1 ${p1} - ${p2} Player 2` };
+    if (p2 > p1) return { text: 'Player 2 Wins!', desc: `Player 2 ${p2} - ${p1} Player 1` };
     return { text: 'Match Drawn', desc: `Both scored ${p1} runs` };
   };
 
   return (
-    <div style={{ position: 'relative', width: '100%', height: '100%', overflow: 'hidden', backgroundColor: 'var(--ink)', color: '#f1f5f9', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
-      
+    <div style={{ position: 'relative', width: '100%', height: '100%', overflow: 'hidden', backgroundColor: 'var(--ink)', color: '#f1f5f9', display: 'flex', flexDirection: 'column' }}>
       {/* 1. Duel Lobby View */}
-      {mode === 'duel' && duelState === 'lobby' && (
-        <div style={{ position: 'absolute', inset: 0, backgroundColor: 'var(--cream)', zIndex: 50, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '2rem', fontFamily: "'Nunito', sans-serif" }}>
-          <div style={{ backgroundColor: '#ffffff', border: '4px solid var(--ink)', borderRadius: '24px', padding: '2.5rem 2rem', boxShadow: '0 12px 0 var(--ink)', maxWidth: '400px', width: '100%', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '1.5rem', boxSizing: 'border-box' }}>
-            <h2 style={{ fontFamily: "'Baloo 2', sans-serif", fontSize: '2.2rem', fontWeight: 900, textTransform: 'uppercase', letterSpacing: '0.05em', margin: 0, color: 'var(--ink)', textAlign: 'center', lineHeight: 1 }}>
-              BATTING DUEL
-            </h2>
+      {mode === 'duel' && duelState === 'lobby' && (() => {
+        const isHost = role === 'host';
+        const allConnected = roomState.slot1.desktopConnected && roomState.slot2.desktopConnected &&
+                             roomState.slot1.phoneConnected && roomState.slot2.phoneConnected;
+        
+        const theme = {
+          cardBg: isDarkMode ? 'rgba(15, 23, 42, 0.8)' : 'var(--cream)',
+          cardColor: isDarkMode ? '#ffffff' : '#0f172a',
+          subBg: isDarkMode ? 'rgba(30, 41, 59, 0.6)' : '#EAE6DC',
+          subBgMuted: isDarkMode ? 'rgba(30, 41, 59, 0.4)' : '#EAE6DC',
+          textPrimary: isDarkMode ? '#ffffff' : '#0f172a',
+          textSecondary: isDarkMode ? '#e2e8f0' : '#334155',
+          textMuted: isDarkMode ? '#94a3b8' : '#64748b',
+          textF8: isDarkMode ? '#f8fafc' : '#1e293b',
+          textShadow: isDarkMode ? '0 2px 4px rgba(0, 0, 0, 0.5)' : 'none',
+          cardShadow: isDarkMode 
+            ? '0 10px 25px -5px rgba(0, 0, 0, 0.5), 0 8px 10px -6px rgba(0, 0, 0, 0.5)' 
+            : '0 10px 25px -5px rgba(15, 23, 42, 0.12), 0 8px 10px -6px rgba(15, 23, 42, 0.12)'
+        };
 
-            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '0.25rem', width: '100%' }}>
-              <span style={{ fontSize: '10px', fontFamily: 'monospace', fontWeight: 'bold', color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.1em' }}>Room Code</span>
-              <div style={{ fontFamily: "'Space Grotesk', sans-serif", fontSize: '2rem', fontWeight: 900, letterSpacing: '0.15em', color: 'var(--coral)', backgroundColor: 'var(--cream)', border: '2.5px solid var(--ink)', borderRadius: '12px', padding: '8px 16px', boxShadow: '0 4px 0 var(--ink)', textAlign: 'center', width: '100%', boxSizing: 'border-box' }}>
-                {roomCode}
-              </div>
-            </div>
+        const localSlotInfo = localSlot === 1 ? roomState.slot1 : roomState.slot2;
+        const opponentSlotInfo = localSlot === 1 ? roomState.slot2 : roomState.slot1;
 
-            {/* Players Status Checklist */}
-            <div style={{ width: '100%', display: 'flex', flexDirection: 'column', gap: '1rem', fontWeight: 'bold', fontSize: '0.85rem', textTransform: 'uppercase', backgroundColor: 'var(--cream)', padding: '1.25rem', border: '3px solid var(--ink)', boxShadow: '0 4px 0 var(--ink)', borderRadius: '12px', boxSizing: 'border-box' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <span style={{ color: 'var(--ink)' }}>Player 1 (Host):</span>
-                <span style={{ color: duelReady.host ? 'var(--green)' : '#94a3b8', fontWeight: 900 }}>
-                  {duelReady.host ? 'READY' : 'WAITING'}
-                </span>
-              </div>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <span style={{ color: 'var(--ink)' }}>Player 2 (Guest):</span>
-                <span style={{ color: duelReady.guest ? 'var(--green)' : '#94a3b8', fontWeight: 900 }}>
-                  {duelReady.guest ? 'READY' : 'WAITING'}
-                </span>
-              </div>
-            </div>
+        let connectionStatusLabel = '';
+        if (!localSlotInfo.phoneConnected) {
+          connectionStatusLabel = 'Waiting for your phone...';
+        } else if (!opponentConnected) {
+          connectionStatusLabel = 'Waiting for opponent...';
+        } else if (!opponentSlotInfo.phoneConnected) {
+          connectionStatusLabel = "Waiting for opponent's phone...";
+        } else if (!roomState.slot1.ready || !roomState.slot2.ready) {
+          connectionStatusLabel = 'Waiting for players to ready up...';
+        } else {
+          connectionStatusLabel = 'All connected and ready!';
+        }
 
-            {/* Local Client Readiness triggers */}
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem', width: '100%' }}>
-              <button
-                onClick={() => {
-                  if (socketRef.current?.connected) {
-                    socketRef.current.emit('duel-ready', { role });
+        const bothReady = roomState.slot1.ready && roomState.slot2.ready;
+
+        return (
+          <div style={{ position: 'absolute', inset: 0, backgroundColor: isDarkMode ? '#020617' : 'var(--cream)', zIndex: 50, display: 'flex', flexDirection: 'column', overflowY: 'auto' }}>
+            <canvas
+              ref={lobbyCanvasRef}
+              style={{
+                position: 'fixed',
+                top: 0,
+                left: 0,
+                width: '100vw',
+                height: '100vh',
+                zIndex: 1,
+                pointerEvents: 'none'
+              }}
+            />
+
+            <div style={{ position: 'relative', zIndex: 5, width: '100%', minHeight: '100vh', display: 'flex', flexDirection: 'column', fontFamily: "'Space Grotesk', sans-serif" }}>
+              <style>{`
+                @keyframes pulse {
+                  0% { opacity: 0.4; transform: scale(1); }
+                  50% { opacity: 1; transform: scale(1.1); }
+                  100% { opacity: 0.4; transform: scale(1); }
+                }
+                
+                .main-layout-container {
+                  display: flex;
+                  justify-content: center;
+                  align-items: center;
+                  width: 100%;
+                  padding: 10px 4% 30px 4%;
+                  box-sizing: border-box;
+                  gap: 32px;
+                  flex: 1;
+                  z-index: 10;
+                  position: relative;
+                  max-width: 1400px;
+                  margin: 0 auto;
+                }
+                
+                .side-panel-card {
+                  width: 320px;
+                  height: 440px;
+                  max-height: calc(100vh - 150px);
+                  background-color: ${theme.cardBg};
+                  backdrop-filter: blur(12px);
+                  color: ${theme.cardColor};
+                  border: none;
+                  padding: 16px;
+                  box-shadow: ${theme.cardShadow};
+                  display: flex;
+                  flex-direction: column;
+                  gap: 12px;
+                  box-sizing: border-box;
+                  z-index: 10;
+                  position: relative;
+                  overflow-y: auto;
+                }
+                
+                .side-panel-card.left {
+                  border-radius: 0px;
+                  overflow-y: hidden;
+                }
+                
+                .side-panel-card.right {
+                  border-radius: 0px;
+                  overflow-y: hidden;
+                }
+                
+                .middle-column-container {
+                  flex: 1;
+                  max-width: 580px;
+                  display: flex;
+                  flex-direction: column;
+                  gap: 20px;
+                  align-items: center;
+                  box-sizing: border-box;
+                  z-index: 10;
+                  position: relative;
+                }
+                
+                @media (min-width: 1280px) {
+                  .side-panel-card.left {
+                    position: fixed;
+                    left: 0;
+                    top: 50%;
+                    transform: translateY(-50%);
+                    border: none;
+                    border-radius: 0px !important;
                   }
-                }}
-                style={{ width: '100%', padding: '16px', color: '#ffffff', fontWeight: 900, fontSize: '1rem', textTransform: 'uppercase', letterSpacing: '0.05em', border: '3px solid var(--ink)', boxShadow: '0 6px 0 var(--ink)', borderRadius: '999px', backgroundColor: 'var(--green)', cursor: 'pointer', fontFamily: "'Baloo 2', sans-serif", transition: 'transform 0.1s, box-shadow 0.1s' }}
-                onMouseEnter={(e) => { e.currentTarget.style.transform = 'translateY(-2px)'; e.currentTarget.style.boxShadow = '0 8px 0 var(--ink)'; }}
-                onMouseLeave={(e) => { e.currentTarget.style.transform = 'none'; e.currentTarget.style.boxShadow = '0 6px 0 var(--ink)'; }}
-                onMouseDown={(e) => { e.currentTarget.style.transform = 'translateY(2px)'; e.currentTarget.style.boxShadow = '0 2px 0 var(--ink)'; }}
-                onMouseUp={(e) => { e.currentTarget.style.transform = 'translateY(-2px)'; e.currentTarget.style.boxShadow = '0 8px 0 var(--ink)'; }}
-              >
-                {duelReady[role] ? 'YOU ARE READY' : 'READY UP'}
-              </button>
+                  .side-panel-card.right {
+                    position: fixed;
+                    right: 0;
+                    top: 50%;
+                    transform: translateY(-50%);
+                    border: none;
+                    border-radius: 0px !important;
+                  }
+                }
+                
+                @media (max-width: 1279px) {
+                  .main-layout-container {
+                    flex-direction: column;
+                    align-items: center;
+                    gap: 32px;
+                    padding: 20px 20px 80px 20px;
+                  }
+                  .side-panel-card {
+                    width: 100%;
+                    max-width: 580px;
+                    height: auto;
+                  }
+                  .middle-column-container {
+                    order: 1;
+                    width: 100%;
+                  }
+                  .side-panel-card.left {
+                    order: 2;
+                  }
+                  .side-panel-card.right {
+                    order: 3;
+                  }
+                }
+              `}</style>
 
-              <button
-                onClick={onBackToMenu}
-                style={{ width: '100%', padding: '12px', color: 'var(--ink)', fontWeight: 900, fontSize: '0.85rem', textTransform: 'uppercase', letterSpacing: '0.05em', border: '3px solid var(--ink)', boxShadow: '0 4px 0 var(--ink)', borderRadius: '999px', backgroundColor: '#ffffff', cursor: 'pointer', fontFamily: "'Baloo 2', sans-serif", transition: 'transform 0.1s, box-shadow 0.1s' }}
-                onMouseEnter={(e) => { e.currentTarget.style.transform = 'translateY(-1px)'; e.currentTarget.style.boxShadow = '0 5px 0 var(--ink)'; }}
-                onMouseLeave={(e) => { e.currentTarget.style.transform = 'none'; e.currentTarget.style.boxShadow = '0 4px 0 var(--ink)'; }}
-                onMouseDown={(e) => { e.currentTarget.style.transform = 'translateY(2px)'; e.currentTarget.style.boxShadow = '0 1px 0 var(--ink)'; }}
-                onMouseUp={(e) => { e.currentTarget.style.transform = 'translateY(-1px)'; e.currentTarget.style.boxShadow = '0 5px 0 var(--ink)'; }}
-              >
-                Leave Lobby
-              </button>
-            </div>
+              {/* HEADER / NAVIGATION BAR */}
+              <header style={{ 
+                width: '100%', 
+                padding: '12px 4%', 
+                boxSizing: 'border-box', 
+                display: 'flex', 
+                flexDirection: 'row', 
+                justifyContent: 'space-between', 
+                alignItems: 'center', 
+                zIndex: 20,
+                position: 'relative',
+                backgroundColor: theme.cardBg,
+                borderBottom: 'none',
+                boxShadow: 'none'
+              }}>
+                <div style={{ display: 'flex', alignItems: 'center' }}>
+                  <h1 style={{
+                    fontSize: '2.4rem',
+                    color: '#ffffff',
+                    margin: 0,
+                    fontWeight: '800',
+                    lineHeight: '1',
+                    textTransform: 'uppercase',
+                    textShadow: theme.textShadow,
+                    transform: 'skewX(-6deg)',
+                    letterSpacing: '0.02em',
+                    display: 'flex',
+                    alignItems: 'baseline',
+                    gap: '8px'
+                  }}>
+                    <span style={{ fontFamily: "'Baloo 2', cursive, sans-serif", fontWeight: '800', color: theme.textPrimary }}>swing</span>
+                    <span style={{ fontFamily: "'Bungee', sans-serif", fontWeight: '900', color: '#ff4d5a' }}>cricket</span>
+                  </h1>
+                </div>
 
-            {/* Pairing Widget inside Lobby */}
-            {!controllerConnected && (
-              <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '0.75rem', paddingTop: '1.25rem', borderTop: '2px dashed rgba(45,36,64,0.15)', width: '100%', marginTop: '0.5rem' }}>
-                <span style={{ fontSize: '10px', fontFamily: 'monospace', fontWeight: 'bold', color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.1em' }}>PAIR CONTROLLER PHONE</span>
-                <div className="swing-qr-glow-frame" style={{ border: '2.5px solid var(--ink)', borderRadius: '12px', backgroundColor: '#000000', padding: '12px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                  <QRCodeCanvas value={pairingUrl} size={120} bgColor="#000000" fgColor="#ffffff" />
+                <div style={{ display: 'flex', alignItems: 'center', gap: '24px' }}>
+                  <a href="#leaderboard" style={{
+                    color: theme.textPrimary,
+                    fontFamily: "'Space Grotesk', sans-serif",
+                    fontWeight: '955',
+                    fontSize: '1.25rem',
+                    textDecoration: 'none',
+                    textTransform: 'uppercase',
+                    letterSpacing: '0.05em',
+                    borderBottom: '2.5px solid transparent',
+                    cursor: 'pointer',
+                    textShadow: theme.textShadow
+                  }}>
+                    Leaderboard
+                  </a>
+                  <a href="#feedback" onClick={(e) => { e.preventDefault(); onOpenFeedback('feature', 'lobby_header'); }} style={{
+                    color: theme.textPrimary,
+                    fontFamily: "'Space Grotesk', sans-serif",
+                    fontWeight: '955',
+                    fontSize: '1.25rem',
+                    textDecoration: 'none',
+                    textTransform: 'uppercase',
+                    letterSpacing: '0.05em',
+                    borderBottom: '2.5px solid transparent',
+                    cursor: 'pointer',
+                    textShadow: theme.textShadow
+                  }}>
+                    Feedback
+                  </a>
+                  <a href="#faq" style={{
+                    color: theme.textPrimary,
+                    fontFamily: "'Space Grotesk', sans-serif",
+                    fontWeight: '955',
+                    fontSize: '1.25rem',
+                    textDecoration: 'none',
+                    textTransform: 'uppercase',
+                    letterSpacing: '0.05em',
+                    borderBottom: '2.5px solid transparent',
+                    cursor: 'pointer',
+                    textShadow: theme.textShadow
+                  }}>
+                    FAQ
+                  </a>
+                  <button 
+                    onClick={() => setIsDarkMode(!isDarkMode)}
+                    style={{
+                      background: 'transparent',
+                      border: 'none',
+                      borderBottom: 'none',
+                      textDecoration: 'none',
+                      color: theme.textPrimary,
+                      cursor: 'pointer',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      padding: '4px',
+                      transition: 'transform 0.2s, color 0.2s',
+                      outline: 'none',
+                      boxShadow: 'none',
+                      marginLeft: '4px'
+                    }}
+                    onMouseEnter={(e) => { e.currentTarget.style.color = '#ff4d5a'; e.currentTarget.style.transform = 'scale(1.15)'; }}
+                    onMouseLeave={(e) => { e.currentTarget.style.color = theme.textPrimary; e.currentTarget.style.transform = 'scale(1)'; }}
+                    title={isDarkMode ? "Switch to Light Mode" : "Switch to Dark Mode"}
+                  >
+                    {isDarkMode ? (
+                      /* Moon Icon */
+                      <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                        <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
+                      </svg>
+                    ) : (
+                      /* Sun Icon */
+                      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                        <circle cx="12" cy="12" r="5" fill="currentColor" />
+                        <line x1="12" y1="1" x2="12" y2="3" />
+                        <line x1="12" y1="21" x2="12" y2="23" />
+                        <line x1="4.22" y1="4.22" x2="5.64" y2="5.64" />
+                        <line x1="18.36" y1="18.36" x2="19.78" y2="19.78" />
+                        <line x1="1" y1="12" x2="3" y2="12" />
+                        <line x1="21" y1="12" x2="23" y2="12" />
+                        <line x1="4.22" y1="19.78" x2="5.64" y2="18.36" />
+                        <line x1="18.36" y1="5.64" x2="19.78" y2="4.22" />
+                      </svg>
+                    )}
+                  </button>
+                </div>
+              </header>
+
+              {/* MAIN LAYOUT WRAPPER */}
+              <div className="main-layout-container">
+                {/* LEFT COLUMN: Pairing & Controls Box (Exact copy paste of home screen side panel) */}
+                <div className="side-panel-card left">
+                  {/* Mouse/Phone tab selector */}
+                  <div style={{ display: 'flex', backgroundColor: theme.subBg, borderRadius: '0px', padding: '4px', overflow: 'hidden' }}>
+                    <button 
+                      onClick={() => {
+                        setControlMode('phone');
+                        socketRef.current?.emit('change-control-mode', { roomCode, slot: localSlot, controlMode: 'phone' });
+                      }}
+                      style={{
+                        flex: 1,
+                        padding: '8px',
+                        backgroundColor: controlMode === 'phone' ? '#ff4d5a' : 'transparent',
+                        color: controlMode === 'phone' ? '#ffffff' : theme.textMuted,
+                        fontWeight: '955',
+                        fontFamily: "'Bungee', sans-serif",
+                        fontSize: '1.1rem',
+                        border: 'none',
+                        borderRadius: '0px',
+                        cursor: 'pointer',
+                        outline: 'none'
+                      }}
+                    >
+                      PHONE
+                    </button>
+                    <button 
+                      onClick={() => {
+                        setControlMode('mouse');
+                        socketRef.current?.emit('change-control-mode', { roomCode, slot: localSlot, controlMode: 'mouse' });
+                      }}
+                      style={{
+                        flex: 1,
+                        padding: '8px',
+                        backgroundColor: controlMode === 'mouse' ? '#ff4d5a' : 'transparent',
+                        color: controlMode === 'mouse' ? '#ffffff' : theme.textMuted,
+                        fontWeight: '955',
+                        fontFamily: "'Bungee', sans-serif",
+                        fontSize: '1.1rem',
+                        border: 'none',
+                        borderRadius: '0px',
+                        cursor: 'pointer',
+                        outline: 'none'
+                      }}
+                    >
+                      MOUSE
+                    </button>
+                  </div>
+
+                  {/* Selector Contents */}
+                  {controlMode === 'phone' ? (
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', flex: 1 }}>
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', alignItems: 'center' }}>
+                        <div style={{ fontSize: '0.85rem', color: theme.textSecondary, fontWeight: '900', textAlign: 'center', lineHeight: '1.2' }}>
+                          Scan the QR code to pair your phone.
+                        </div>
+                        {roomCode && (
+                          <div style={{ textAlign: 'center', margin: '2px 0 0 0' }}>
+                            <div style={{ fontSize: '0.75rem', fontWeight: '955', color: theme.textMuted, textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: '1px' }}>
+                              YOUR ROOM CODE
+                            </div>
+                            <div style={{ fontSize: '1.75rem', fontWeight: '955', color: '#ff4d5a', fontFamily: "'Bungee', sans-serif", letterSpacing: '0.05em', lineHeight: '1' }}>
+                              {roomCode}
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                      
+                      {/* QR Code Frame */}
+                      <div style={{ display: 'flex', justifyContent: 'center', padding: '4px 0', border: 'none' }}>
+                        <div style={{
+                          display: 'flex',
+                          justifyContent: 'center',
+                          alignItems: 'center',
+                          padding: '4px',
+                          backgroundColor: '#ffffff',
+                          width: '130px',
+                          height: '130px',
+                          boxSizing: 'border-box'
+                        }}>
+                          <QRCodeCanvas 
+                            value={pairingUrl || 'https://swing.gg'} 
+                            size={122} 
+                            bgColor="#ffffff" 
+                            fgColor="#000000" 
+                          />
+                        </div>
+                      </div>
+
+                      {/* Copy link widget */}
+                      <div style={{ 
+                        display: 'flex', 
+                        alignItems: 'center', 
+                        justifyContent: 'space-between', 
+                        width: '100%', 
+                        boxSizing: 'border-box',
+                        padding: '4px 0',
+                        borderTop: `1px solid ${theme.textMuted}25`,
+                        marginTop: '2px'
+                      }}>
+                        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', overflow: 'hidden', flex: 1, marginRight: '8px' }}>
+                          <span style={{ fontSize: '0.7rem', fontWeight: '955', color: theme.textMuted, textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+                            Pairing Link
+                          </span>
+                          <span 
+                            style={{ 
+                              fontSize: '0.9rem', 
+                              fontWeight: '955', 
+                              color: theme.textPrimary, 
+                              fontFamily: "'Space Grotesk', sans-serif",
+                              whiteSpace: 'nowrap',
+                              overflow: 'hidden',
+                              textOverflow: 'ellipsis',
+                              maxWidth: '170px',
+                              display: 'inline-block'
+                            }}
+                            title={pairingUrl}
+                          >
+                            {pairingUrl ? pairingUrl.substring(pairingUrl.indexOf('//') + 2) : 'swing.gg'}
+                          </span>
+                        </div>
+                        <button 
+                          onClick={handleCopy}
+                          style={{
+                            backgroundColor: copied ? '#4ecb71' : '#ff4d5a',
+                            color: '#ffffff',
+                            border: 'none',
+                            borderRadius: '0px',
+                            padding: '6px 12px',
+                            fontSize: '0.75rem',
+                            fontWeight: '955',
+                            fontFamily: "'Space Grotesk', sans-serif",
+                            cursor: 'pointer',
+                            whiteSpace: 'nowrap'
+                          }}
+                        >
+                          {copied ? 'COPIED!' : 'COPY'}
+                        </button>
+                      </div>
+
+                      {/* Status indicator at bottom of card */}
+                      <div style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        gap: '10px',
+                        padding: '12px',
+                        borderRadius: '0px',
+                        border: 'none',
+                        backgroundColor: controllerConnected ? '#4ecb71' : '#ffc93c',
+                        color: '#000000',
+                        fontWeight: '955',
+                        fontSize: '1rem',
+                        textTransform: 'uppercase',
+                        marginTop: 'auto',
+                        width: '100%',
+                        boxSizing: 'border-box',
+                        fontFamily: "'Space Grotesk', sans-serif"
+                      }}>
+                        <span style={{
+                          width: '10px',
+                          height: '10px',
+                          borderRadius: '50%',
+                          backgroundColor: controllerConnected ? '#00e676' : '#ffea00',
+                          display: 'inline-block'
+                        }} />
+                        <span>
+                          {controllerConnected ? 'Phone Connected' : 'Waiting for phone'}
+                        </span>
+                      </div>
+                    </div>
+                  ) : (
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', flex: 1 }}>
+                      <div style={{ 
+                        display: 'flex', 
+                        flexDirection: 'column', 
+                        alignItems: 'center', 
+                        gap: '10px', 
+                        padding: '20px 0', 
+                        borderRadius: '0px', 
+                        backgroundColor: 'transparent', 
+                        textAlign: 'center',
+                        flex: 1,
+                        justifyContent: 'center',
+                        border: 'none'
+                      }}>
+                        <span style={{ fontSize: '2.2rem' }}>🖱️</span>
+                        <strong style={{ color: theme.textPrimary, fontSize: '1.25rem', fontFamily: "'Space Grotesk', sans-serif", textTransform: 'uppercase', fontWeight: '955' }}>
+                          Desktop Mouse Mode
+                        </strong>
+                        <p style={{ fontSize: '1rem', color: theme.textSecondary, margin: 0, fontWeight: '900', lineHeight: '1.4' }}>
+                          Play using your mouse. Move your cursor side to side to swing the virtual bat on screen.
+                        </p>
+                      </div>
+                      <div style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        gap: '10px',
+                        padding: '12px',
+                        borderRadius: '0px',
+                        border: 'none',
+                        backgroundColor: '#4ecb71',
+                        color: '#000000',
+                        fontWeight: '955',
+                        fontSize: '1rem',
+                        textTransform: 'uppercase',
+                        marginTop: 'auto',
+                        width: '100%',
+                        boxSizing: 'border-box',
+                        fontFamily: "'Space Grotesk', sans-serif"
+                      }}>
+                        <span style={{
+                          width: '10px',
+                          height: '10px',
+                          borderRadius: '50%',
+                          backgroundColor: '#00e676',
+                          display: 'inline-block'
+                        }} />
+                        <span>
+                          Mouse Controls Ready
+                        </span>
+                      </div>
+                    </div>
+                  )}
+                </div>
+
+                {/* MIDDLE COLUMN: Connections & Action buttons */}
+                <div className="middle-column-container">
+                  {/* DUEL header in big text */}
+                  <h2 style={{ fontFamily: "'Bungee', sans-serif", fontSize: '6.5rem', fontWeight: 900, textTransform: 'uppercase', margin: 0, color: '#ff4d5a', textShadow: theme.textShadow, lineHeight: 1 }}>
+                    DUEL
+                  </h2>
+
+                  {/* Room code below DUEL */}
+                  <div style={{ fontSize: '2.2rem', fontWeight: '955', fontFamily: "'Space Grotesk', sans-serif", color: theme.textSecondary, textTransform: 'uppercase', letterSpacing: '0.05em', marginTop: '10px' }}>
+                    ROOM CODE: <span style={{ color: '#000000', fontFamily: "'Bungee', sans-serif", fontSize: '2.8rem', marginLeft: '6px' }}>{roomCode}</span>
+                  </div>
+
+                  {/* VS box */}
+                  <div style={{
+                    width: '100%',
+                    backgroundColor: theme.cardBg,
+                    backdropFilter: 'blur(12px)',
+                    color: theme.cardColor,
+                    boxShadow: theme.cardShadow,
+                    padding: '32px 24px',
+                    boxSizing: 'border-box',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    alignItems: 'center',
+                    gap: '24px',
+                    marginTop: '10px'
+                  }}>
+                    <div style={{ display: 'flex', width: '100%', alignItems: 'center', justifyContent: 'space-between', gap: '16px' }}>
+                      {/* SLOT 1 (LEFT SIDE OF VS) */}
+                      <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '8px' }}>
+                        <span style={{ 
+                          fontFamily: "'Bungee', sans-serif", 
+                          fontSize: getPlayerNameFontSize((roomState.slot1.playerName || 'GUEST') + (localSlot === 1 ? ' (YOU)' : '')), 
+                          color: '#ff4d5a', 
+                          textAlign: 'center', 
+                          whiteSpace: 'nowrap',
+                          overflow: 'hidden',
+                          textOverflow: 'ellipsis',
+                          maxWidth: '100%',
+                          display: 'block'
+                        }}>
+                          {roomState.slot1.playerName || 'GUEST'}{localSlot === 1 ? ' (YOU)' : ''}
+                        </span>
+                        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '4px' }}>
+                          <span style={{
+                            fontSize: '1.2rem',
+                            fontWeight: '955',
+                            color: (roomState.slot1.controlMode === 'mouse' || roomState.slot1.phoneConnected) ? '#4ecb71' : '#ff4d5a',
+                          }}>
+                            {roomState.slot1.controlMode === 'mouse' ? 'Mouse Connected' : (roomState.slot1.phoneConnected ? 'Phone Connected' : 'Phone Disconnected')}
+                          </span>
+                          
+                          <span style={{
+                            fontSize: '1.2rem',
+                            fontWeight: '955',
+                            color: roomState.slot1.ready ? '#4ecb71' : '#ffc93c',
+                            marginTop: '4px'
+                          }}>
+                            {roomState.slot1.ready ? 'Ready' : 'Not Ready'}
+                          </span>
+                        </div>
+                      </div>
+
+                      {/* VS */}
+                      <div style={{
+                        width: '46px',
+                        height: '46px',
+                        borderRadius: '50%',
+                        backgroundColor: '#ffffff',
+                        border: `3px solid ${theme.textPrimary}`,
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        fontFamily: "'Bungee', sans-serif",
+                        fontSize: '1.1rem',
+                        color: '#0f172a',
+                        fontWeight: '900',
+                        boxShadow: '0 4px 6px rgba(0,0,0,0.1)',
+                        flexShrink: 0
+                      }}>
+                        VS
+                      </div>
+
+                      {/* SLOT 2 (RIGHT SIDE OF VS) */}
+                      <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '8px' }}>
+                        <span style={{ 
+                          fontFamily: "'Bungee', sans-serif", 
+                          fontSize: getPlayerNameFontSize(!opponentConnected ? 'WAITING...' : `${roomState.slot2.playerName || 'GUEST'}${localSlot === 2 ? ' (YOU)' : ''}`), 
+                          color: theme.textPrimary, 
+                          textAlign: 'center', 
+                          whiteSpace: 'nowrap',
+                          overflow: 'hidden',
+                          textOverflow: 'ellipsis',
+                          maxWidth: '100%',
+                          display: 'block'
+                        }}>
+                          {!opponentConnected ? 'WAITING...' : `${roomState.slot2.playerName || 'GUEST'}${localSlot === 2 ? ' (YOU)' : ''}`}
+                        </span>
+                        {!opponentConnected ? (
+                          <span style={{
+                            fontSize: '1.2rem',
+                            fontWeight: '955',
+                            color: theme.textMuted,
+                            animation: 'pulse 2s infinite',
+                            textTransform: 'uppercase',
+                            letterSpacing: '0.05em',
+                            textAlign: 'center'
+                          }}>
+                            WAITING FOR CHALLENGER
+                          </span>
+                        ) : (
+                          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '4px' }}>
+                            <span style={{
+                              fontSize: '1.2rem',
+                              fontWeight: '955',
+                              color: (roomState.slot2.controlMode === 'mouse' || roomState.slot2.phoneConnected) ? '#4ecb71' : '#ff4d5a',
+                            }}>
+                              {roomState.slot2.controlMode === 'mouse' ? 'Mouse Connected' : (roomState.slot2.phoneConnected ? 'Phone Connected' : 'Phone Disconnected')}
+                            </span>
+
+                            <span style={{
+                              fontSize: '1.2rem',
+                              fontWeight: '955',
+                              color: roomState.slot2.ready ? '#4ecb71' : '#ffc93c',
+                              marginTop: '4px'
+                            }}>
+                              {roomState.slot2.ready ? 'Ready' : 'Not Ready'}
+                            </span>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* READY UP button under the VS modal */}
+                  <div style={{ width: '100%', marginTop: '10px' }}>
+                    <button
+                      onClick={() => {
+                        socketRef.current?.emit('duel-ready', { roomCode, role, ready: !localSlotInfo.ready });
+                      }}
+                      style={{
+                        width: '100%',
+                        padding: '16px',
+                        backgroundColor: localSlotInfo.ready ? '#4ecb71' : '#ffc93c',
+                        color: '#000000',
+                        fontWeight: '955',
+                        fontFamily: "'Bungee', sans-serif",
+                        fontSize: '1.2rem',
+                        border: 'none',
+                        cursor: 'pointer',
+                        outline: 'none',
+                        transition: 'transform 0.1s'
+                      }}
+                    >
+                      {localSlotInfo.ready ? 'READY (CLICK TO UNREADY)' : 'READY UP'}
+                    </button>
+                  </div>
+
+                  {/* Dynamic Action / Start bar */}
+                  <div style={{ width: '100%', marginTop: '10px' }}>
+                    {bothReady ? (
+                      isHost ? (
+                        <button
+                          onClick={() => {
+                            if (socketRef.current?.connected) {
+                              socketRef.current.emit('duel-start-trigger', { roomCode });
+                            }
+                          }}
+                          style={{
+                            width: '100%', padding: '18px', color: '#ffffff', fontWeight: 900, fontSize: '1.2rem',
+                            textTransform: 'uppercase', letterSpacing: '0.05em', border: 'none',
+                            backgroundColor: 'var(--green)',
+                            cursor: 'pointer',
+                            fontFamily: "'Bungee', sans-serif", transition: 'transform 0.1s'
+                          }}
+                        >
+                          START MATCH
+                        </button>
+                      ) : (
+                        <div style={{
+                          width: '100%', padding: '18px', color: theme.textPrimary, fontWeight: 900, fontSize: '1.1rem',
+                          textTransform: 'uppercase', letterSpacing: '0.05em', border: `2.5px dashed ${theme.textMuted}50`,
+                          backgroundColor: theme.subBg,
+                          textAlign: 'center',
+                          fontFamily: "'Space Grotesk', sans-serif"
+                        }}>
+                          Waiting for host to start...
+                        </div>
+                      )
+                    ) : (
+                      <div style={{
+                        width: '100%', padding: '18px', color: theme.textMuted, fontWeight: 900, fontSize: '1.1rem',
+                        textTransform: 'uppercase', letterSpacing: '0.05em', border: 'none',
+                        backgroundColor: theme.subBgMuted,
+                        textAlign: 'center',
+                        fontFamily: "'Space Grotesk', sans-serif', monospace",
+                        animation: 'pulse 1.8s infinite'
+                      }}>
+                        {connectionStatusLabel}
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                {/* RIGHT COLUMN: Player Name settings, matchups, and formats */}
+                <div className="side-panel-card right">
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', flex: 1, justifyContent: 'space-between' }}>
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                      {/* Name input - Exactly like home screen */}
+                      <span style={{ fontSize: '0.75rem', fontWeight: '955', color: theme.textMuted, textTransform: 'uppercase', letterSpacing: '0.08em' }}>Player Name</span>
+                      <div style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        backgroundColor: 'rgba(128, 128, 128, 0.08)',
+                        borderRadius: '0px',
+                        padding: '0 12px',
+                        boxSizing: 'border-box',
+                        border: `2px solid ${isDarkMode ? '#ffffff' : '#000000'}`,
+                        marginBottom: '8px'
+                      }}>
+                        <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" style={{ color: isDarkMode ? '#ffffff' : '#000000', opacity: 0.8, marginRight: '4px', flexShrink: 0 }}>
+                          <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
+                          <circle cx="12" cy="7" r="4"></circle>
+                        </svg>
+                        <input 
+                          type="text" 
+                          value={localPlayerName} 
+                          placeholder="GUEST"
+                          onChange={handleNameChange}
+                          maxLength={15}
+                          style={{
+                            flex: 1,
+                            minWidth: '0',
+                            width: '100%',
+                            backgroundColor: 'transparent',
+                            color: isDarkMode ? '#ffffff' : '#000000',
+                            border: 'none',
+                            padding: '12px 6px',
+                            fontSize: '1.2rem',
+                            fontWeight: '955',
+                            fontFamily: "'Space Grotesk', sans-serif",
+                            textTransform: 'uppercase',
+                            outline: 'none',
+                            boxShadow: 'none'
+                          }}
+                        />
+                        <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" style={{ color: isDarkMode ? '#ffffff' : '#000000', marginLeft: '4px', flexShrink: 0, opacity: 0.9 }}>
+                          <path d="M12 20h9"></path>
+                          <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path>
+                        </svg>
+                      </div>
+
+                      {/* Match players info */}
+                      <div style={{
+                        display: 'flex',
+                        flexDirection: 'column',
+                        gap: '6px',
+                        padding: '10px 14px',
+                        backgroundColor: theme.subBg,
+                        border: 'none',
+                        boxSizing: 'border-box'
+                      }}>
+                        <span style={{ fontSize: '0.75rem', fontWeight: '955', color: theme.textMuted, textTransform: 'uppercase', letterSpacing: '0.08em' }}>Lobby Players</span>
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '0.85rem', fontWeight: '900' }}>
+                          <div style={{ display: 'flex', justifyContent: 'space-between', color: theme.textPrimary }}>
+                            <span>Player 1:</span>
+                            <span>{roomState.slot1.playerName || 'GUEST'}{localSlot === 1 ? ' (YOU)' : ''}</span>
+                          </div>
+                          <div style={{ display: 'flex', justifyContent: 'space-between', color: theme.textPrimary }}>
+                            <span>Player 2:</span>
+                            <span>{!opponentConnected ? 'Waiting...' : `${roomState.slot2.playerName || 'GUEST'}${localSlot === 2 ? ' (YOU)' : ''}`}</span>
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* Match settings details with Over Selector */}
+                      <div style={{
+                        display: 'flex',
+                        flexDirection: 'column',
+                        gap: '8px',
+                        padding: '10px 14px',
+                        backgroundColor: theme.subBg,
+                        border: 'none',
+                        boxSizing: 'border-box'
+                      }}>
+                        <span style={{ fontSize: '0.75rem', fontWeight: '955', color: theme.textMuted, textTransform: 'uppercase', letterSpacing: '0.08em' }}>Match settings</span>
+                        
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                          <span style={{ fontSize: '0.8rem', fontWeight: '900', color: theme.textSecondary }}>OVERS:</span>
+                          <div style={{ display: 'flex', gap: '6px' }}>
+                            {['1', '2', '3', '4', '5'].map((o) => {
+                              const isSelected = oversLimit === o;
+                              return (
+                                <button
+                                  key={o}
+                                  onClick={() => handleOversChange(o)}
+                                  disabled={role !== 'host'}
+                                  style={{
+                                    flex: 1,
+                                    padding: '6px 0',
+                                    border: 'none',
+                                    fontFamily: "'Bungee', sans-serif",
+                                    fontSize: '0.9rem',
+                                    fontWeight: '900',
+                                    backgroundColor: isSelected ? '#ff4d5a' : theme.subBgMuted,
+                                    color: isSelected ? '#ffffff' : theme.textMuted,
+                                    cursor: role === 'host' ? 'pointer' : 'not-allowed',
+                                    opacity: role === 'host' ? 1 : 0.6
+                                  }}
+                                >
+                                  {o}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+
+                    <button
+                      onClick={onBackToMenu}
+                      style={{
+                        width: '100%',
+                        padding: '14px',
+                        backgroundColor: '#ff4d5a',
+                        color: '#ffffff',
+                        fontWeight: '955',
+                        fontFamily: "'Bungee', sans-serif",
+                        fontSize: '1rem',
+                        border: 'none',
+                        borderRadius: '0px',
+                        cursor: 'pointer',
+                        outline: 'none',
+                        transition: 'transform 0.1s',
+                        marginTop: 'auto'
+                      }}
+                    >
+                      LEAVE LOBBY
+                    </button>
+                  </div>
                 </div>
               </div>
-            )}
+
+              {/* FOOTER */}
+              <footer style={{
+                width: '100%',
+                padding: '10px 4%',
+                backgroundColor: theme.cardBg,
+                borderTop: 'none',
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                fontFamily: "'Space Grotesk', sans-serif",
+                color: theme.textPrimary,
+                position: 'relative',
+                zIndex: 5,
+                boxSizing: 'border-box',
+                flexWrap: 'wrap',
+                gap: '12px',
+                marginTop: 'auto'
+              }}>
+                {/* Left: Discord & YouTube Links */}
+                <div style={{ display: 'flex', alignItems: 'center', gap: '16px', flex: 1, justifyContent: 'flex-start' }}>
+                  {/* Discord */}
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                    <svg width="18" height="18" viewBox="0 0 127.14 96.36" fill="currentColor" style={{ color: '#5865F2' }}>
+                      <path d="M107.7,8.07A105.15,105.15,0,0,0,77.26,0a77.19,77.19,0,0,0-3.3,6.83A96.67,96.67,0,0,0,53.22,6.83,77.19,77.19,0,0,0,49.88,0,105.15,105.15,0,0,0,19.44,8.07C3.66,31.58-1.86,54.65,1,77.53A105.73,105.73,0,0,0,32,96.36a77.7,77.7,0,0,0,6.63-10.85,68.43,68.43,0,0,1-10.4-5c.87-.64,1.71-1.32,2.51-2a75.46,75.46,0,0,0,72.71,0c.8.7,1.64,1.38,2.51,2a68.43,68.43,0,0,1-10.4,5,77.7,77.7,0,0,0,6.63,10.85,105.73,105.73,0,0,0,31.6-18.83C129.24,49.25,123.07,26.47,107.7,8.07ZM42.45,65.69C36.18,65.69,31,60,31,53S36.18,40.36,42.45,40.36,53.83,46,53.83,53,48.72,65.69,42.45,65.69Zm42.24,0C78.41,65.69,73.24,60,73.24,53S78.41,40.36,84.69,40.36,96.07,46,96.07,53,91,65.69,84.69,65.69Z"/>
+                    </svg>
+                    <a href="https://discord.com/invite/T7D5eVZjyM" target="_blank" rel="noreferrer" style={{ 
+                      color: '#5865F2', 
+                      textDecoration: 'none', 
+                      fontWeight: '955',
+                      fontSize: '1rem',
+                      textTransform: 'uppercase',
+                      borderBottom: '2px solid #5865F2' 
+                    }}>
+                      discord
+                    </a>
+                  </div>
+
+                  {/* YouTube */}
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" style={{ color: '#ef4444' }}>
+                      <path d="M23.498 6.163c-.05-1.963-.586-3.417-1.425-4.526C20.84.383 19.38 0 17.5 0 12 0 6 0 6 0S.77 0 .502 6.163C0 8.083 0 12 0 12s0 3.917.502 5.837C1.002 19.797 1.6 20.89 3.028 21.026c2.482.238 6.234.238 8.973.238s6.491 0 8.973-.238c1.428-.136 2.026-1.23 2.506-2.82.478-1.92.478-5.837.478-5.837s0-3.917-.478-5.837zM9.545 15.568V8.432L15.818 12l-6.273 3.568z"/>
+                    </svg>
+                    <a href="https://youtube.com/shorts/utl7XBQZCWg?feature=share" target="_blank" rel="noreferrer" style={{ 
+                      color: '#ef4444', 
+                      textDecoration: 'none', 
+                      fontWeight: '955',
+                      fontSize: '1rem',
+                      textTransform: 'uppercase',
+                      borderBottom: '2px solid #ef4444' 
+                    }}>
+                      youtube
+                    </a>
+                  </div>
+                </div>
+
+                {/* Center: by swing sports */}
+                <div style={{
+                  fontFamily: "'Baloo 2', cursive, sans-serif",
+                  fontWeight: '955',
+                  fontSize: '1.25rem',
+                  color: theme.textPrimary,
+                  textTransform: 'uppercase',
+                  letterSpacing: '0.05em',
+                  textAlign: 'center',
+                  flex: 1
+                }}>
+                  by swing sports
+                </div>
+
+                {/* Right: privacy, support, contact */}
+                <div style={{ display: 'flex', gap: '16px', flexWrap: 'wrap', flex: 1, justifyContent: 'flex-end' }}>
+                  <a 
+                    href="#privacy" 
+                    onClick={(e) => { e.preventDefault(); setShowPrivacy(true); }} 
+                    style={{ color: theme.textPrimary, textDecoration: 'none', fontWeight: '955', fontSize: '1rem', textTransform: 'uppercase', cursor: 'pointer', borderBottom: '2px solid #ff4d5a' }}
+                  >
+                    privacy
+                  </a>
+                  <a 
+                    href="#feedback" 
+                    onClick={(e) => { e.preventDefault(); onOpenFeedback('bug', 'landing_footer'); }} 
+                    style={{ color: theme.textPrimary, textDecoration: 'none', fontWeight: '955', fontSize: '1rem', textTransform: 'uppercase', cursor: 'pointer', borderBottom: '2px solid #ff4d5a' }}
+                  >
+                    support
+                  </a>
+                  <a href="mailto:swingsportsofficial@gmail.com" style={{ color: theme.textPrimary, textDecoration: 'none', fontWeight: '955', fontSize: '1rem', textTransform: 'uppercase', borderBottom: '2px solid #ff4d5a' }}>
+                    contact
+                  </a>
+                </div>
+              </footer>
+
+              {showPrivacy && (
+                <div style={{
+                  position: 'fixed',
+                  top: 0,
+                  left: 0,
+                  width: '100vw',
+                  height: '100vh',
+                  backgroundColor: 'rgba(15, 23, 42, 0.75)',
+                  backdropFilter: 'blur(8px)',
+                  WebkitBackdropFilter: 'blur(8px)',
+                  zIndex: 9999,
+                  display: 'flex',
+                  flexDirection: 'column',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  padding: '24px',
+                  boxSizing: 'border-box',
+                  overflowY: 'auto'
+                }}>
+                  <div className="pairing-card-left" style={{
+                    maxWidth: '700px',
+                    width: '100%',
+                    backgroundColor: isDarkMode ? '#0f172a' : '#ffffff',
+                    border: 'none',
+                    borderRadius: '0px',
+                    padding: '32px',
+                    boxShadow: theme.cardShadow,
+                    maxHeight: '90vh',
+                    overflowY: 'auto',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: '20px',
+                    position: 'relative'
+                  }}>
+                    <button 
+                      onClick={() => setShowPrivacy(false)}
+                      style={{
+                        alignSelf: 'flex-start',
+                        backgroundColor: '#ff4d5a',
+                        color: '#ffffff',
+                        border: 'none',
+                        borderRadius: '0px',
+                        padding: '8px 20px',
+                        fontFamily: "'Space Grotesk', sans-serif",
+                        fontWeight: '950',
+                        fontSize: '1rem',
+                        textTransform: 'uppercase',
+                        cursor: 'pointer',
+                        boxShadow: 'none',
+                        transition: 'transform 0.1s'
+                      }}
+                    >
+                      ← BACK
+                    </button>
+
+                    <h1 style={{ fontFamily: "'Space Grotesk', sans-serif", fontWeight: '955', fontSize: '2.5rem', margin: '0 0 10px 0', textTransform: 'uppercase', color: theme.textPrimary }}>
+                      PRIVACY POLICY
+                    </h1>
+
+                    <p style={{ fontSize: '1rem', color: theme.textMuted, fontWeight: '900', margin: 0 }}>
+                      Last updated: 15-06-2026
+                    </p>
+
+                    <div style={{
+                      backgroundColor: isDarkMode ? 'rgba(30, 41, 59, 0.4)' : '#EAE6DC',
+                      border: 'none',
+                      borderRadius: '0px',
+                      padding: '16px',
+                      fontSize: '1.05rem',
+                      fontWeight: '900',
+                      lineHeight: '1.5',
+                      color: theme.textPrimary
+                    }}>
+                      <strong>PostHog Analytics Notice:</strong> This website uses PostHog to analyze user interactions, capture gameplay telemetry (like room creation and game outcomes), and help us improve the game. By using this site, you agree to the collection and processing of aggregate data as described here and in the PostHog Privacy Policy.
+                    </div>
+
+                    <div style={{
+                      fontSize: '1.05rem',
+                      fontWeight: '900',
+                      lineHeight: '1.6',
+                      color: theme.textSecondary,
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: '16px'
+                    }}>
+                      <p>Welcome to <strong>Swing Sports Cricket Simulator</strong>. Here is a simple breakdown of how we treat your privacy.</p>
+                      <p>We absolutely do <strong>not</strong> sell your data to anyone. gyroscopic angles are processed live in-memory and relayed directly, they are never saved to a database.</p>
+                    </div>
+                  </div>
+                </div>
+              )}
+            </div>
           </div>
-        </div>
-      )}
-
-
+        );
+      })()}
 
       {/* Disconnection Warning Overlay */}
       {status === 'controller-disconnected' && mode !== 'duel' && (
@@ -2305,7 +4327,7 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
             <button
               onClick={() => {
                 setControlMode('mouse');
-                const localGame = mode === 'duel' ? (role === 'host' ? gameLeftRef.current : gameRightRef.current) : gameRef.current;
+                const localGame = mode === 'duel' ? gameLeftRef.current : gameRef.current;
                 if (localGame) localGame.setControlMode('mouse');
                 setStatus('playing');
                 setStatusMsg('Desktop Mouse control active!');
@@ -2320,7 +4342,7 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
       )}
 
       {/* 2. Main Arena View */}
-      {(status === 'playing' || status === 'controller-disconnected') && duelState === 'playing' && (
+      {(status === 'playing' || status === 'controller-disconnected') && (duelState === 'playing' || duelState === 'finished') && (
         <div className="w-full h-full absolute inset-0 z-0 flex flex-col">
           
           {/* Top-middle Overs Display for Duel Mode */}
@@ -2339,38 +4361,66 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
               {/* LEFT = Local player (always YOU) */}
               <div className="relative flex-1 border-r-4 border-black h-full bg-slate-900">
                 <div ref={gameLeftContainerRef} className="w-full h-full absolute inset-0 z-0" />
-                {/* Local score feedback banner */}
-                {(role === 'host' ? hostFeedback : guestFeedback) && (
-                  <div className="absolute top-1/4 left-1/2 -translate-x-1/2 -translate-y-1/2 z-30 font-black text-6xl uppercase animate-bounce text-yellow-400 drop-shadow-[4px_4px_0px_rgba(0,0,0,1)] font-mono" style={{ fontFamily: "'Baloo 2', sans-serif" }}>
-                    {role === 'host' ? hostFeedback : guestFeedback}
-                  </div>
-                )}
                 <div className="absolute bottom-20 left-4 z-20 bg-emerald-900/90 border-2 border-emerald-400 px-4 py-2 rounded font-black text-xs uppercase text-emerald-300">
                   {playerName} (YOU) — LOCAL
-                </div>
-                {/* Debug toggle button */}
-                {mode === 'duel' && (
-                  <button
-                    onClick={() => setShowDuelDebug(p => !p)}
-                    className="absolute top-3 left-3 z-30 bg-black/70 border border-slate-500 text-slate-300 text-[9px] font-mono px-2 py-1 rounded hover:bg-black"
-                  >
-                    {showDuelDebug ? 'HIDE DBG' : 'DBG'}
-                  </button>
+                {duelLeftFlash && (
+                  <div style={{
+                    position: 'absolute',
+                    top: '25%',
+                    left: '50%',
+                    transform: 'translate(-50%, -50%)',
+                    zIndex: 50,
+                    pointerEvents: 'none',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    alignItems: 'center',
+                    animation: 'pulse 1.2s infinite'
+                  }}>
+                    <div style={{
+                      fontFamily: "'Bungee', sans-serif",
+                      fontSize: duelLeftFlash === 'OUT' ? '6rem' : '7.5rem',
+                      fontWeight: 900,
+                      color: duelLeftFlash === 'OUT' ? '#ff4d5a' : (duelLeftFlash === '6' || duelLeftFlash === '4' ? '#4ecb71' : '#ffffff'),
+                      textShadow: '4px 4px 0px rgba(0,0,0,0.5)',
+                      textAlign: 'center'
+                    }}>
+                      {duelLeftFlash}
+                    </div>
+                  </div>
                 )}
               </div>
-
+ 
               {/* RIGHT = Opponent replica (visual only) */}
               <div className="relative flex-1 h-full bg-slate-900">
                 <div ref={gameRightContainerRef} className="w-full h-full absolute inset-0 z-0" />
-                {/* Opponent score feedback banner */}
-                {(role === 'host' ? guestFeedback : hostFeedback) && (
-                  <div className="absolute top-1/4 left-1/2 -translate-x-1/2 -translate-y-1/2 z-30 font-black text-6xl uppercase animate-bounce text-yellow-400 drop-shadow-[4px_4px_0px_rgba(0,0,0,1)] font-mono" style={{ fontFamily: "'Baloo 2', sans-serif" }}>
-                    {role === 'host' ? guestFeedback : hostFeedback}
-                  </div>
-                )}
                 <div className="absolute bottom-20 right-4 z-20 bg-slate-900/90 border-2 border-slate-500 px-4 py-2 rounded font-black text-xs uppercase text-slate-400">
                   OPPONENT — REPLICA
                 </div>
+                {duelRightFlash && (
+                  <div style={{
+                    position: 'absolute',
+                    top: '25%',
+                    left: '50%',
+                    transform: 'translate(-50%, -50%)',
+                    zIndex: 50,
+                    pointerEvents: 'none',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    alignItems: 'center',
+                    animation: 'pulse 1.2s infinite'
+                  }}>
+                    <div style={{
+                      fontFamily: "'Bungee', sans-serif",
+                      fontSize: duelRightFlash === 'OUT' ? '6rem' : '7.5rem',
+                      fontWeight: 900,
+                      color: duelRightFlash === 'OUT' ? '#ff4d5a' : (duelRightFlash === '6' || duelRightFlash === '4' ? '#4ecb71' : '#ffffff'),
+                      textShadow: '4px 4px 0px rgba(0,0,0,0.5)',
+                      textAlign: 'center'
+                    }}>
+                      {duelRightFlash}
+                    </div>
+                  </div>
+                )}
               </div>
 
               {/* Tension overlay message */}
@@ -2383,7 +4433,7 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
               {/* Sync Countdown indicator */}
               {countdown > 0 && (
                 <div className="absolute inset-0 z-40 bg-black/40 backdrop-blur-xs flex items-center justify-center text-white flex-col gap-4 font-black">
-                  <span className="text-lg tracking-widest text-slate-300 uppercase">BALL {currentBallIndex + 1} RELEASE IN</span>
+                  <span className="text-lg tracking-widest text-slate-300 uppercase">NEXT BALL IN</span>
                   <span className="text-8xl animate-ping" style={{ fontFamily: "'Baloo 2', sans-serif" }}>{countdown}</span>
                 </div>
               )}
@@ -2409,21 +4459,6 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
                     </div>
                     <div className="text-[10px] text-slate-500 font-bold text-center">Ball will pitch automatically when both players are ready</div>
                   </div>
-                </div>
-              )}
-
-              {/* Duel Debug Overlay */}
-              {showDuelDebug && (
-                <div className="absolute top-10 left-3 z-50 bg-black/90 border border-slate-600 text-slate-200 font-mono text-[10px] p-3 rounded min-w-[180px] pointer-events-none" style={{ lineHeight: '1.7' }}>
-                  <div className="text-yellow-400 font-bold mb-1 text-[11px]">LOCAL (YOU)</div>
-                  <div>FPS: <span className="text-green-400">{fps}</span></div>
-                  <div>PACKET RATE: <span className="text-green-400">{packetHz} hz</span></div>
-                  <div>RTT: <span className="text-green-400">{ping} ms</span></div>
-                  <div>WebRTC: <span className="text-green-400">{webrtcPing} ms</span></div>
-                  <div className="text-blue-400 font-bold mt-2 mb-1 text-[11px]">REPLICA (OPPONENT)</div>
-                  <div>NET FPS: <span className="text-blue-300">{replicaNetFps}</span></div>
-                  <div>INTERP DELAY: <span className="text-blue-300">100 ms</span></div>
-                  <div>BUFFER: <span className="text-blue-300">{replicaBufferLength} frames</span></div>
                 </div>
               )}
             </div>
@@ -3006,74 +5041,54 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
             <div className="absolute inset-x-0 bottom-0 z-20 pointer-events-auto p-4 flex items-center justify-between gap-4 w-full" style={{ fontFamily: "'Nunito', sans-serif" }}>
               
               {mode === 'duel' ? (
-                /* DUEL MULTIPLAYER HUD - Split Scorecards */
-                <div className="w-full flex justify-between px-8" style={{ pointerEvents: 'none' }}>
-                  {/* Host Scorecard (Left) */}
-                  <div className="flex items-stretch border-3 border-black shadow-[4px_4px_0px_var(--ink)] overflow-hidden pointer-events-auto" style={{ height: '64px', minWidth: '350px' }}>
-                    <div className="flex items-center justify-center px-4 text-white" style={{ backgroundColor: 'var(--ink)', width: '100px', flexShrink: 0 }}>
-                      <div style={{ fontFamily: "'Baloo 2', sans-serif", fontSize: '1.75rem', fontWeight: 900, lineHeight: 1 }}>
-                        {duelScores.host}<span className="opacity-60 mx-1">/</span>{duelWickets.host}
-                      </div>
+                /* DUEL MULTIPLAYER HUD - Symmetrical Bottom Horizontal Bar */
+                <div className="w-full max-w-4xl mx-auto flex items-center justify-between border-3 border-black shadow-[4px_4px_0px_var(--ink)] overflow-hidden pointer-events-auto" style={{ height: '64px', backgroundColor: 'var(--cream)', color: 'var(--ink)', borderRadius: '12px' }}>
+                  {/* Left Section: YOU */}
+                  <div className="flex-1 flex items-center justify-between px-6" style={{ height: '100%', backgroundColor: 'var(--purple)', color: '#ffffff' }}>
+                    <div style={{ fontFamily: "'Bungee', sans-serif", fontSize: '1.2rem', fontWeight: 900 }}>YOU</div>
+                    <div style={{ display: 'flex', alignItems: 'baseline', gap: '8px' }}>
+                      <span style={{ fontFamily: "'Space Grotesk', sans-serif", fontSize: '1.75rem', fontWeight: 900 }}>
+                        {localSlot === 1 ? duelScores.host : duelScores.guest} / {localSlot === 1 ? duelWickets.host : duelWickets.guest}
+                      </span>
+                      <span className="opacity-75 text-xs">
+                        ({localSlot === 1 ? duelBallsProgress.host : duelBallsProgress.guest})
+                      </span>
                     </div>
-                    <div className="flex-1 flex flex-col justify-between py-2 px-4 text-white text-left border-l-2 border-black" style={{ backgroundColor: '#334155' }}>
-                      <div className="flex items-baseline justify-between h-[28px]">
-                        <div className="text-lg font-black uppercase truncate pr-2" style={{ fontFamily: "'Baloo 2', sans-serif", lineHeight: 1 }}>
-                          HOST
-                        </div>
-                        <div className="text-lg font-black font-mono leading-none" style={{ fontFamily: "'Baloo 2', sans-serif" }}>
-                          {duelScores.host} <span className="text-xs text-slate-400 font-normal">({duelBallsProgress.host})</span>
-                        </div>
-                      </div>
-                      <div className="flex items-center justify-between h-[20px]">
-                        <div className="text-[10px] font-black tracking-wider text-slate-300">
-                          {role === 'host' ? 'YOU (LOCAL)' : 'OPPONENT'}
-                        </div>
-                      </div>
-                    </div>
-                    <div className="flex flex-col justify-between py-2 px-4 text-white text-center border-l-2 border-black" style={{ backgroundColor: 'var(--purple)', minWidth: '80px' }}>
-                      <div className="flex items-baseline justify-center h-[28px]">
-                        <div className="text-lg font-black leading-none" style={{ fontFamily: "'Baloo 2', sans-serif" }}>
-                          {duelBallsProgress.host > 0 ? ((duelScores.host / duelBallsProgress.host) * 6).toFixed(2) : '0.00'}
-                        </div>
-                      </div>
-                      <div className="flex items-center justify-center h-[20px]">
-                        <div className="text-[8px] font-black uppercase tracking-wider" style={{ color: 'var(--sun)' }}>RUN RATE</div>
-                      </div>
+                    <div style={{ fontFamily: "'Space Grotesk', sans-serif", fontSize: '0.85rem', fontWeight: 700, color: 'var(--sun)' }}>
+                      RR: {(localSlot === 1 ? duelBallsProgress.host : duelBallsProgress.guest) > 0 ? (((localSlot === 1 ? duelScores.host : duelScores.guest) / (localSlot === 1 ? duelBallsProgress.host : duelBallsProgress.guest)) * 6).toFixed(2) : '0.00'}
                     </div>
                   </div>
 
-                  {/* Guest Scorecard (Right) */}
-                  <div className="flex items-stretch border-3 border-black shadow-[4px_4px_0px_var(--ink)] overflow-hidden pointer-events-auto" style={{ height: '64px', minWidth: '350px' }}>
-                    <div className="flex items-center justify-center px-4 text-white" style={{ backgroundColor: 'var(--ink)', width: '100px', flexShrink: 0 }}>
-                      <div style={{ fontFamily: "'Baloo 2', sans-serif", fontSize: '1.75rem', fontWeight: 900, lineHeight: 1 }}>
-                        {duelScores.guest}<span className="opacity-60 mx-1">/</span>{duelWickets.guest}
-                      </div>
+                  {/* Middle Section: OVERS Pill */}
+                  <div className="px-6 flex items-center justify-center" style={{ height: '100%', backgroundColor: 'var(--cream)' }}>
+                    <div style={{
+                      backgroundColor: 'var(--ink)',
+                      color: 'var(--cream)',
+                      padding: '6px 16px',
+                      borderRadius: '999px',
+                      fontFamily: "'Bungee', sans-serif",
+                      fontSize: '0.9rem',
+                      fontWeight: 900,
+                      letterSpacing: '0.05em'
+                    }}>
+                      OVERS: {Math.floor(currentBallIndex / 6)}.{currentBallIndex % 6}
                     </div>
-                    <div className="flex-1 flex flex-col justify-between py-2 px-4 text-white text-left border-l-2 border-black" style={{ backgroundColor: '#334155' }}>
-                      <div className="flex items-baseline justify-between h-[28px]">
-                        <div className="text-lg font-black uppercase truncate pr-2" style={{ fontFamily: "'Baloo 2', sans-serif", lineHeight: 1 }}>
-                          GUEST
-                        </div>
-                        <div className="text-lg font-black font-mono leading-none" style={{ fontFamily: "'Baloo 2', sans-serif" }}>
-                          {duelScores.guest} <span className="text-xs text-slate-400 font-normal">({duelBallsProgress.guest})</span>
-                        </div>
-                      </div>
-                      <div className="flex items-center justify-between h-[20px]">
-                        <div className="text-[10px] font-black tracking-wider text-slate-300">
-                          {role === 'guest' ? 'YOU (LOCAL)' : 'OPPONENT'}
-                        </div>
-                      </div>
+                  </div>
+
+                  {/* Right Section: OPPONENT */}
+                  <div className="flex-1 flex items-center justify-between px-6 border-l-2 border-black" style={{ height: '100%', backgroundColor: '#334155', color: '#ffffff' }}>
+                    <div style={{ fontFamily: "'Space Grotesk', sans-serif", fontSize: '0.85rem', fontWeight: 700, color: '#94a3b8' }}>
+                      RR: {(localSlot === 1 ? duelBallsProgress.guest : duelBallsProgress.host) > 0 ? (((localSlot === 1 ? duelScores.guest : duelScores.host) / (localSlot === 1 ? duelBallsProgress.guest : duelBallsProgress.host)) * 6).toFixed(2) : '0.00'}
                     </div>
-                    <div className="flex flex-col justify-between py-2 px-4 text-white text-center border-l-2 border-black" style={{ backgroundColor: 'var(--purple)', minWidth: '80px' }}>
-                      <div className="flex items-baseline justify-center h-[28px]">
-                        <div className="text-lg font-black leading-none" style={{ fontFamily: "'Baloo 2', sans-serif" }}>
-                          {duelBallsProgress.guest > 0 ? ((duelScores.guest / duelBallsProgress.guest) * 6).toFixed(2) : '0.00'}
-                        </div>
-                      </div>
-                      <div className="flex items-center justify-center h-[20px]">
-                        <div className="text-[8px] font-black uppercase tracking-wider" style={{ color: 'var(--sun)' }}>RUN RATE</div>
-                      </div>
+                    <div style={{ display: 'flex', alignItems: 'baseline', gap: '8px' }}>
+                      <span className="opacity-75 text-xs">
+                        ({localSlot === 1 ? duelBallsProgress.guest : duelBallsProgress.host})
+                      </span>
+                      <span style={{ fontFamily: "'Space Grotesk', sans-serif", fontSize: '1.75rem', fontWeight: 900 }}>
+                        {localSlot === 1 ? duelScores.guest : duelScores.host} / {localSlot === 1 ? duelWickets.guest : duelWickets.host}
+                      </span>
                     </div>
+                    <div style={{ fontFamily: "'Bungee', sans-serif", fontSize: '1.2rem', fontWeight: 900 }}>OPPONENT</div>
                   </div>
                 </div>
               ) : (
@@ -3166,50 +5181,266 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
 
 
           {/* DUEL RESULTS SCREEN OVERLAY */}
-          {mode === 'duel' && duelState === 'finished' && (
-            <div className="absolute inset-0 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center z-50 pointer-events-auto p-4">
-              <div className="border-4 border-black p-8 max-w-sm w-full text-center shadow-[8px_8px_0px_var(--ink)] flex flex-col gap-6" style={{ backgroundColor: 'var(--cream)', color: 'var(--ink)', fontFamily: "'Space Grotesk', sans-serif" }}>
-                <div>
-                  <span className="inline-block px-3 py-1 border-2 border-black text-xs font-black uppercase tracking-widest text-white bg-indigo-600">
-                    DUEL COMPLETE
-                  </span>
-                  <h2 className="text-3xl font-black uppercase tracking-tight text-[var(--ink)] mt-3" style={{ fontFamily: "'Baloo 2', sans-serif" }}>
-                    {getWinnerCard().text}
-                  </h2>
-                  <p className="text-sm font-black text-slate-700 mt-1">{getWinnerCard().desc}</p>
-                </div>
-                
-                {/* Score Stats breakdown */}
-                <div className="border-3 border-black p-4 text-left text-xs font-bold flex flex-col gap-3 shadow-[4px_4px_0px_var(--ink)]" style={{ backgroundColor: '#ffffff', color: 'var(--ink)' }}>
-                  <div className="flex justify-between items-center border-b border-black/10 pb-1.5 font-black text-slate-700">
-                    <span>STAT</span>
-                    <span>HOST</span>
-                    <span>GUEST</span>
-                  </div>
-                  <div className="flex justify-between items-center border-b border-black/10 pb-1">
-                    <span className="text-slate-500">Score:</span>
-                    <span className="font-black">{duelScores.host} / {duelWickets.host}</span>
-                    <span className="font-black">{duelScores.guest} / {duelWickets.guest}</span>
-                  </div>
-                  <div className="flex justify-between items-center border-b border-black/10 pb-1">
-                    <span className="text-slate-500">Balls:</span>
-                    <span>{duelBallsProgress.host}</span>
-                    <span>{duelBallsProgress.guest}</span>
-                  </div>
-                  <div className="flex justify-between items-center">
-                    <span className="text-slate-500">Strike Rate:</span>
-                    <span>{duelBallsProgress.host > 0 ? ((duelScores.host / duelBallsProgress.host) * 100).toFixed(1) : '0'}</span>
-                    <span>{duelBallsProgress.guest > 0 ? ((duelScores.guest / duelBallsProgress.guest) * 100).toFixed(1) : '0'}</span>
-                  </div>
-                </div>
+          {mode === 'duel' && duelState === 'finished' && (() => {
+            const isHost = role === 'host';
+            const myScore = isHost ? duelScores.host : duelScores.guest;
+            const myWickets = isHost ? duelWickets.host : duelWickets.guest;
+            const myBalls = isHost ? duelBallsProgress.host : duelBallsProgress.guest;
+            
+            const oppScore = isHost ? duelScores.guest : duelScores.host;
+            const oppWickets = isHost ? duelWickets.guest : duelWickets.host;
+            const oppBalls = isHost ? duelBallsProgress.guest : duelBallsProgress.host;
 
-                <div className="flex flex-col gap-3 mt-2">
-                  <button onClick={resetGame} className="w-full py-3 text-white font-black text-sm uppercase tracking-wider border-3 border-black shadow-[4px_4px_0px_var(--ink)]" style={{ backgroundColor: 'var(--green)' }}>Rematch</button>
-                  <button onClick={onBackToMenu} className="w-full py-3 bg-white hover:bg-slate-100 text-[var(--ink)] font-black text-sm uppercase tracking-wider border-3 border-black shadow-[4px_4px_0px_var(--ink)]">New Duel</button>
+            let winnerBanner = 'DRAW';
+            if (forfeitWinner) {
+              if (forfeitWinner === role) {
+                winnerBanner = 'YOU WIN';
+              } else {
+                winnerBanner = 'YOU LOST';
+              }
+            } else if (duelWinner) {
+              if (duelWinner === 'draw') {
+                winnerBanner = 'DRAW';
+              } else {
+                const winnerRole = (duelWinner === 'slot1') ? 'host' : 'guest';
+                winnerBanner = (winnerRole === role) ? 'YOU WIN' : 'YOU LOST';
+              }
+            } else {
+              if (myScore > oppScore) {
+                winnerBanner = 'YOU WIN';
+              } else if (oppScore > myScore) {
+                winnerBanner = 'YOU LOST';
+              } else {
+                // Tie breaker: fewer wickets wins
+                if (myWickets < oppWickets) {
+                  winnerBanner = 'YOU WIN';
+                } else if (oppWickets < myWickets) {
+                  winnerBanner = 'YOU LOST';
+                } else {
+                  winnerBanner = 'DRAW';
+                }
+              }
+            }
+
+            return (
+              <div className="absolute inset-0 flex items-center justify-center z-[10050] pointer-events-auto p-4" style={{
+                backgroundColor: 'rgba(15, 23, 42, 0.65)',
+                backdropFilter: 'blur(12px)',
+                WebkitBackdropFilter: 'blur(12px)',
+              }}>
+                <div style={{
+                  display: 'flex',
+                  flexDirection: 'column',
+                  border: '14px solid #f7f5f0',
+                  boxShadow: '0 0 0 9999px rgba(0, 0, 0, 0.82), 0 8px 32px rgba(0, 0, 0, 0.45)',
+                  maxHeight: '95vh',
+                  boxSizing: 'border-box',
+                  position: 'relative',
+                  flexShrink: 0,
+                  backgroundColor: '#f7f5f0',
+                  color: 'var(--ink)',
+                  width: '640px',
+                  maxWidth: '100%',
+                }}>
+
+                  {/* MATCH COMPLETE + RESULT HEADER */}
+                  <div style={{
+                    backgroundColor: '#f7f5f0',
+                    padding: '20px 24px 14px 24px',
+                    textAlign: 'center',
+                    borderBottom: '3px solid var(--ink)',
+                  }}>
+                    <div style={{ fontFamily: "'Bungee', sans-serif", fontSize: '0.85rem', color: '#b91c1c', letterSpacing: '0.1em', marginBottom: '4px' }}>
+                      MATCH COMPLETE
+                    </div>
+                    <div style={{
+                      fontFamily: "'Bungee', sans-serif",
+                      fontSize: '3rem',
+                      color: winnerBanner === 'YOU WIN' ? '#16a34a' : (winnerBanner === 'YOU LOST' ? '#b91c1c' : 'var(--ink)'),
+                      lineHeight: 1,
+                    }}>
+                      {winnerBanner}
+                    </div>
+                  </div>
+
+                  {/* TWO-COLUMN SCORECARDS */}
+                  <div style={{ display: 'flex', flexDirection: 'row', flex: 1 }}>
+
+                    {/* — YOU — */}
+                    <div style={{
+                      flex: 1,
+                      backgroundColor: '#f7f5f0',
+                      padding: '24px 20px 20px 20px',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      alignItems: 'center',
+                      gap: '10px',
+                      borderRight: '3px solid var(--ink)',
+                      boxSizing: 'border-box',
+                    }}>
+                      {/* Player name */}
+                      <h2 style={{
+                        fontFamily: "'Bungee', sans-serif",
+                        fontSize: '1.5rem',
+                        color: '#b91c1c',
+                        margin: 0,
+                        textAlign: 'center',
+                        lineHeight: 1.1,
+                        letterSpacing: '0.02em',
+                        wordBreak: 'break-word',
+                      }}>
+                        {isHost ? (roomState.slot1.playerName || 'GUEST') : (roomState.slot2.playerName || 'GUEST')}
+                        <span style={{ fontSize: '0.7rem', color: '#64748b', marginLeft: '6px', fontFamily: "'Space Grotesk', sans-serif", fontWeight: 900 }}>(YOU)</span>
+                      </h2>
+
+                      {/* Score */}
+                      <div style={{ textAlign: 'center' }}>
+                        <div style={{ fontFamily: "'Bungee', sans-serif", fontSize: '3rem', color: 'var(--ink)', lineHeight: 1 }}>
+                          {myScore}/{myWickets}
+                          <span style={{ fontSize: '1.25rem', color: '#64748b', marginLeft: '8px', fontFamily: "'Space Grotesk', sans-serif" }}>({myBalls})</span>
+                        </div>
+                      </div>
+
+                      {/* Stat partition row */}
+                      <div style={{ display: 'flex', flexDirection: 'row', width: '100%', marginTop: '8px' }}>
+                        {[
+                          { label: '4S', value: runsLog.filter(x => x === 4).length },
+                          { label: '6S', value: runsLog.filter(x => x === 6).length },
+                          { label: 'RUN RATE', value: myBalls > 0 ? ((myScore / myBalls) * 6).toFixed(2) : '0.00' },
+                        ].map((col, i, arr) => (
+                          <div key={col.label} style={{
+                            display: 'flex',
+                            flexDirection: 'column',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            flex: 1,
+                            padding: '8px 4px',
+                            borderRight: i < arr.length - 1 ? '2px solid var(--ink)' : 'none',
+                            textAlign: 'center',
+                          }}>
+                            <span style={{ fontFamily: "'Space Grotesk', sans-serif", fontSize: '1.4rem', fontWeight: 900, color: 'var(--ink)', lineHeight: 1.1 }}>
+                              {col.value}
+                            </span>
+                            <span style={{ fontFamily: "'Space Grotesk', sans-serif", fontSize: '0.55rem', fontWeight: 900, textTransform: 'uppercase', color: 'var(--ink)', opacity: 0.7, letterSpacing: '0.04em', marginTop: '2px' }}>
+                              {col.label}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+
+                    {/* — OPPONENT — */}
+                    <div style={{
+                      flex: 1,
+                      backgroundColor: '#ede9e0',
+                      padding: '24px 20px 20px 20px',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      alignItems: 'center',
+                      gap: '10px',
+                      boxSizing: 'border-box',
+                    }}>
+                      {/* Opponent name */}
+                      <h2 style={{
+                        fontFamily: "'Bungee', sans-serif",
+                        fontSize: '1.5rem',
+                        color: '#64748b',
+                        margin: 0,
+                        textAlign: 'center',
+                        lineHeight: 1.1,
+                        letterSpacing: '0.02em',
+                        wordBreak: 'break-word',
+                      }}>
+                        {isHost ? (roomState.slot2.playerName || 'GUEST') : (roomState.slot1.playerName || 'GUEST')}
+                      </h2>
+
+                      {/* Score */}
+                      <div style={{ textAlign: 'center' }}>
+                        <div style={{ fontFamily: "'Bungee', sans-serif", fontSize: '3rem', color: '#475569', lineHeight: 1 }}>
+                          {oppScore}/{oppWickets}
+                          <span style={{ fontSize: '1.25rem', color: '#94a3b8', marginLeft: '8px', fontFamily: "'Space Grotesk', sans-serif" }}>({oppBalls})</span>
+                        </div>
+                      </div>
+
+                      {/* Opponent stat partition row */}
+                      <div style={{ display: 'flex', flexDirection: 'row', width: '100%', marginTop: '8px' }}>
+                        {[
+                          { label: 'RUN RATE', value: oppBalls > 0 ? ((oppScore / oppBalls) * 6).toFixed(2) : '0.00' },
+                          { label: 'S/R', value: oppBalls > 0 ? ((oppScore / oppBalls) * 100).toFixed(1) : '0.0' },
+                        ].map((col, i, arr) => (
+                          <div key={col.label} style={{
+                            display: 'flex',
+                            flexDirection: 'column',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            flex: 1,
+                            padding: '8px 4px',
+                            borderRight: i < arr.length - 1 ? '2px solid #94a3b8' : 'none',
+                            textAlign: 'center',
+                          }}>
+                            <span style={{ fontFamily: "'Space Grotesk', sans-serif", fontSize: '1.4rem', fontWeight: 900, color: '#475569', lineHeight: 1.1 }}>
+                              {col.value}
+                            </span>
+                            <span style={{ fontFamily: "'Space Grotesk', sans-serif", fontSize: '0.55rem', fontWeight: 900, textTransform: 'uppercase', color: '#64748b', opacity: 0.8, letterSpacing: '0.04em', marginTop: '2px' }}>
+                              {col.label}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* BUTTONS */}
+                  <div style={{ display: 'flex', gap: '0px', borderTop: '3px solid var(--ink)' }}>
+                    <button
+                      onClick={() => {
+                        setPlayAgainRequested(true);
+                        socketRef.current?.emit('duel-play-again');
+                      }}
+                      disabled={playAgainRequested}
+                      style={{
+                        flex: 1,
+                        padding: '16px 20px',
+                        backgroundColor: playAgainRequested ? '#cbd5e1' : '#16a34a',
+                        color: '#ffffff',
+                        fontFamily: "'Bungee', sans-serif",
+                        fontWeight: 900,
+                        fontSize: '1.1rem',
+                        border: 'none',
+                        borderRight: '3px solid var(--ink)',
+                        cursor: playAgainRequested ? 'not-allowed' : 'pointer',
+                        boxShadow: 'none',
+                        outline: 'none',
+                      }}
+                    >
+                      {playAgainRequested ? 'WAITING...' : 'PLAY AGAIN'}
+                    </button>
+                    <button
+                      onClick={() => {
+                        socketRef.current?.emit('duel-exit');
+                        onBackToMenu();
+                      }}
+                      style={{
+                        flex: 1,
+                        padding: '16px 20px',
+                        backgroundColor: '#f7f5f0',
+                        color: 'var(--ink)',
+                        fontFamily: "'Bungee', sans-serif",
+                        fontWeight: 900,
+                        fontSize: '1.1rem',
+                        border: 'none',
+                        cursor: 'pointer',
+                        boxShadow: 'none',
+                        outline: 'none',
+                      }}
+                    >
+                      EXIT LOBBY
+                    </button>
+                  </div>
                 </div>
               </div>
-            </div>
-          )}
+            );
+          })()}
 
           {/* CUSTOM TUTORIAL HUD OVERLAYS */}
           {mode === 'tutorial' && (
@@ -3811,7 +6042,7 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
                               key={m}
                               onClick={() => {
                                 setControlMode(m);
-                                const localGame = mode === 'duel' ? (role === 'host' ? gameLeftRef.current : gameRightRef.current) : gameRef.current;
+                                const localGame = mode === 'duel' ? gameLeftRef.current : gameRef.current;
                                 if (localGame) localGame.setControlMode(m);
                                 setStatusMsg(`Input: ${m.toUpperCase()}`);
                               }}

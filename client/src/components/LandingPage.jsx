@@ -12,6 +12,9 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
   const [globalInningsPlayed, setGlobalInningsPlayed] = useState(0);
   const [globalGamesFinished, setGlobalGamesFinished] = useState(0);
   const [showPairModal, setShowPairModal] = useState(false);
+  const [showDuelModal, setShowDuelModal] = useState(false);
+  const [duelModalStep, setDuelModalStep] = useState('menu'); // 'menu' or 'join'
+  const [joinRoomCode, setJoinRoomCode] = useState('');
   const [activeControlMode, setActiveControlMode] = useState('phone'); // 'phone', 'mouse'
   const [activeModeIndex, setActiveModeIndex] = useState(1); // Default to Survival Mode (index 1)
   const canvasRef = useRef(null);
@@ -843,19 +846,33 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
     {
       id: 'duel',
       badge: '03',
-      title: 'MULTIPLAYER DUEL',
-      description: 'Face off against friends online. Coming soon!',
-      config: null,
-      isComingSoon: true,
+      title: 'DUEL',
+      description: 'Face off against friends online in real-time split screen.',
+      config: { mode: 'duel' },
+      isComingSoon: false,
       svg: (
-        <svg viewBox="0 0 400 240" style={{ width: '100%', height: '100%', backgroundColor: theme.lockedBg, display: 'block', borderRadius: '0px' }}>
-          <rect width="400" height="240" fill={theme.lockedBg} rx="0" />
-          <g transform="translate(180, 80) scale(1.3)">
-            <rect x="5" y="12" width="22" height="16" rx="0" fill="none" stroke={theme.textMuted} strokeWidth="3" />
-            <path d="M9,12 V8 a7,7 0 0,1 14,0 v4" fill="none" stroke={theme.textMuted} strokeWidth="3" />
+        <svg viewBox="0 0 400 240" style={{ width: '100%', height: '100%', backgroundColor: '#10b981', display: 'block', borderRadius: '0px' }}>
+          <rect width="400" height="240" fill="#10b981" rx="0" />
+          <line x1="200" y1="0" x2="200" y2="240" stroke="#000000" strokeWidth="4" strokeDasharray="8,8" />
+          <g transform="translate(40, 60)">
+            <rect x="30" y="20" width="12" height="70" fill="#ffedd5" stroke="#000000" strokeWidth="3" rx="2" />
+            <rect x="34" y="-10" width="4" height="30" fill="#f43f5e" stroke="#000000" strokeWidth="3" rx="1" />
+            <circle cx="36" cy="-10" r="4" fill="#000000" />
+            <text x="36" y="110" fill="#ffffff" fontFamily="'Bungee', sans-serif" fontSize="14" fontWeight="900" textAnchor="middle">
+              YOU
+            </text>
           </g>
-          <text x="200" y="170" fill={theme.textMuted} fontFamily="'Space Grotesk', sans-serif" fontWeight="800" fontSize="16" textAnchor="middle">
-            LOCKED
+          <g transform="translate(240, 60)">
+            <rect x="30" y="20" width="12" height="70" fill="#ffedd5" stroke="#000000" strokeWidth="3" rx="2" />
+            <rect x="34" y="-10" width="4" height="30" fill="#8b5cf6" stroke="#000000" strokeWidth="3" rx="1" />
+            <circle cx="36" cy="-10" r="4" fill="#000000" />
+            <text x="36" y="110" fill="#ffffff" fontFamily="'Bungee', sans-serif" fontSize="14" fontWeight="900" textAnchor="middle">
+              FRIEND
+            </text>
+          </g>
+          <circle cx="200" cy="120" r="28" fill="#ffffff" stroke="#000000" strokeWidth="4" />
+          <text x="200" y="126" fill="#ff4d5a" fontFamily="'Bungee', sans-serif" fontSize="18" fontWeight="900" textAnchor="middle">
+            VS
           </text>
         </svg>
       )
@@ -1522,7 +1539,7 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
                         outline: 'none'
                       }}
                     >
-                      {m.id === 'practice' ? 'PRACTICE' : m.id === 'survival' ? 'SURVIVAL' : m.id === 'chase' ? 'CHASE' : 'MULTIPLAYER'}
+                      {m.id === 'practice' ? 'PRACTICE' : m.id === 'survival' ? 'SURVIVAL' : m.id === 'chase' ? 'CHASE' : 'DUEL'}
                     </button>
                   );
                 })}
@@ -1532,11 +1549,17 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
               <button 
                 onClick={() => {
                   if (!modesList[activeModeIndex].isComingSoon) {
-                    const finalControlMode = activeModeIndex === 0 ? 'phone' : activeControlMode;
-                    onPlayNow({
-                      ...modesList[activeModeIndex].config,
-                      controlMode: finalControlMode
-                    });
+                    if (modesList[activeModeIndex].id === 'duel') {
+                      setShowDuelModal(true);
+                      setDuelModalStep('menu');
+                      setJoinRoomCode('');
+                    } else {
+                      const finalControlMode = activeModeIndex === 0 ? 'phone' : activeControlMode;
+                      onPlayNow({
+                        ...modesList[activeModeIndex].config,
+                        controlMode: finalControlMode
+                      });
+                    }
                   }
                 }}
                 disabled={modesList[activeModeIndex].isComingSoon}
@@ -2308,6 +2331,213 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
               )}
             </div>
             </div>
+          </div>
+        </div>
+      )}
+      {/* DUEL MULTIPLAYER MODAL */}
+      {showDuelModal && (
+        <div style={{
+          position: 'fixed',
+          top: 0,
+          left: 0,
+          width: '100vw',
+          height: '100vh',
+          backgroundColor: theme.modalOverlay,
+          backdropFilter: 'blur(8px)',
+          WebkitBackdropFilter: 'blur(8px)',
+          zIndex: 9999,
+          display: 'flex',
+          flexDirection: 'column',
+          alignItems: 'center',
+          justifyContent: 'center',
+          padding: '24px',
+          boxSizing: 'border-box'
+        }}>
+          <div className="pairing-card-left" style={{
+            maxWidth: '600px',
+            width: '100%',
+            backgroundColor: theme.modalBg,
+            border: '1px solid rgba(255, 255, 255, 0.1)',
+            borderRadius: '16px',
+            padding: '32px',
+            boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.3), 0 10px 10px -5px rgba(0, 0, 0, 0.3)',
+            position: 'relative',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: '24px',
+            boxSizing: 'border-box'
+          }}>
+            {/* Close Button */}
+            <button 
+              onClick={() => setShowDuelModal(false)}
+              style={{
+                position: 'absolute',
+                top: '20px',
+                right: '20px',
+                backgroundColor: '#ef4444',
+                color: '#ffffff',
+                border: 'none',
+                width: '32px',
+                height: '32px',
+                borderRadius: '50%',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                fontFamily: 'monospace',
+                fontWeight: 900,
+                fontSize: '1.25rem',
+                cursor: 'pointer',
+                boxShadow: '0 2px 4px rgba(0,0,0,0.2)',
+                zIndex: 10
+              }}
+            >
+              ×
+            </button>
+ 
+            <h1 style={{ fontFamily: "'Bungee', sans-serif", fontSize: '2.2rem', margin: '0 0 10px 0', textTransform: 'uppercase', color: theme.textPrimary, textAlign: 'center' }}>
+              DUEL MODE
+            </h1>
+ 
+            {duelModalStep === 'menu' ? (
+              /* CREATE / JOIN Split Panels */
+              <div style={{ display: 'flex', flexDirection: 'row', width: '100%', minHeight: '260px', border: '1px solid rgba(255, 255, 255, 0.1)', borderRadius: '12px', overflow: 'hidden' }}>
+                {/* Create Panel */}
+                <button 
+                  onClick={() => {
+                    setShowDuelModal(false);
+                    onPlayNow({ mode: 'duel', action: 'create' });
+                  }}
+                  style={{
+                    flex: 1,
+                    display: 'flex',
+                    flexDirection: 'column',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    backgroundColor: '#1e293b',
+                    color: '#ffffff',
+                    fontFamily: "'Bungee', sans-serif",
+                    fontSize: '2.2rem',
+                    border: 'none',
+                    cursor: 'pointer',
+                    transition: 'background-color 0.2s',
+                    borderRight: '1px solid rgba(255, 255, 255, 0.1)',
+                    padding: '24px',
+                    boxSizing: 'border-box'
+                  }}
+                  onMouseEnter={(e) => e.currentTarget.style.backgroundColor = '#4ecb71'}
+                  onMouseLeave={(e) => e.currentTarget.style.backgroundColor = '#1e293b'}
+                >
+                  CREATE
+                  <span style={{ fontSize: '0.8rem', fontFamily: "'Space Grotesk', sans-serif", fontWeight: 'bold', marginTop: '10px', opacity: 0.8, textTransform: 'uppercase', letterSpacing: '0.05em' }}>Start a new lobby</span>
+                </button>
+ 
+                {/* Join Panel */}
+                <button 
+                  onClick={() => {
+                    setDuelModalStep('join');
+                  }}
+                  style={{
+                    flex: 1,
+                    display: 'flex',
+                    flexDirection: 'column',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    backgroundColor: '#1e293b',
+                    color: '#ffffff',
+                    fontFamily: "'Bungee', sans-serif",
+                    fontSize: '2.2rem',
+                    border: 'none',
+                    cursor: 'pointer',
+                    transition: 'background-color 0.2s',
+                    borderLeft: '1px solid rgba(255, 255, 255, 0.1)',
+                    padding: '24px',
+                    boxSizing: 'border-box'
+                  }}
+                  onMouseEnter={(e) => e.currentTarget.style.backgroundColor = '#ff4d5a'}
+                  onMouseLeave={(e) => e.currentTarget.style.backgroundColor = '#1e293b'}
+                >
+                  JOIN
+                  <span style={{ fontSize: '0.8rem', fontFamily: "'Space Grotesk', sans-serif", fontWeight: 'bold', marginTop: '10px', opacity: 0.8, textTransform: 'uppercase', letterSpacing: '0.05em' }}>Enter friend's code</span>
+                </button>
+              </div>
+            ) : (
+              /* Join Code Entry Input */
+              <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '1.5rem', padding: '20px 0' }}>
+                <h2 style={{ fontFamily: "'Space Grotesk', sans-serif", fontWeight: 900, color: theme.textPrimary, margin: 0, textTransform: 'uppercase', fontSize: '1.3rem', letterSpacing: '0.05em' }}>
+                  Enter Lobby Room Code
+                </h2>
+                <input 
+                  type="text" 
+                  maxLength={4}
+                  value={joinRoomCode}
+                  onChange={(e) => setJoinRoomCode(e.target.value.toUpperCase())}
+                  placeholder="1234"
+                  style={{
+                    fontSize: '2.5rem',
+                    fontFamily: "'Space Grotesk', sans-serif",
+                    fontWeight: 900,
+                    letterSpacing: '0.2em',
+                    textAlign: 'center',
+                    width: '240px',
+                    padding: '12px',
+                    border: '1.5px solid rgba(0, 0, 0, 0.15)',
+                    borderRadius: '12px',
+                    backgroundColor: '#ffffff',
+                    color: 'var(--ink)',
+                    boxShadow: 'inset 0 2px 4px rgba(0,0,0,0.06)',
+                    outline: 'none',
+                    textTransform: 'uppercase'
+                  }}
+                  autoFocus
+                />
+                <div style={{ display: 'flex', gap: '1rem', width: '100%', maxWidth: '320px', marginTop: '1rem' }}>
+                  <button 
+                    onClick={() => setDuelModalStep('menu')}
+                    style={{
+                      flex: 1,
+                      padding: '14px',
+                      backgroundColor: '#ffffff',
+                      color: 'var(--ink)',
+                      border: '1px solid rgba(0, 0, 0, 0.15)',
+                      boxShadow: '0 2px 4px rgba(0,0,0,0.05)',
+                      borderRadius: '8px',
+                      fontFamily: "'Bungee', sans-serif",
+                      fontWeight: 900,
+                      cursor: 'pointer',
+                      fontSize: '0.9rem',
+                      letterSpacing: '0.05em',
+                      transition: 'transform 0.1s'
+                    }}
+                  >
+                    BACK
+                  </button>
+                  <button 
+                    disabled={joinRoomCode.length < 4}
+                    onClick={() => {
+                      setShowDuelModal(false);
+                      onPlayNow({ mode: 'duel', action: 'join', roomCode: joinRoomCode });
+                    }}
+                    style={{
+                      flex: 1,
+                      padding: '14px',
+                      backgroundColor: joinRoomCode.length < 4 ? '#cbd5e1' : 'var(--green)',
+                      color: '#ffffff',
+                      border: 'none',
+                      boxShadow: joinRoomCode.length < 4 ? 'none' : '0 2px 4px rgba(0,0,0,0.1)',
+                      borderRadius: '8px',
+                      fontFamily: "'Bungee', sans-serif",
+                      fontWeight: 900,
+                      cursor: joinRoomCode.length < 4 ? 'not-allowed' : 'pointer',
+                      fontSize: '0.9rem',
+                      letterSpacing: '0.05em',
+                      transition: 'transform 0.1s'
+                    }}
+                  >
+                    JOIN
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
         </div>
       )}

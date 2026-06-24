@@ -73,7 +73,7 @@ export const setSocketForLogging = (socket) => {
 
 // Toggle to enable/disable developer debugging logs in the console and socket transmittal.
 // Set to true to re-enable them in the future.
-export const ENABLE_DEBUG_LOGS = false;
+export const ENABLE_DEBUG_LOGS = true;
 
 export const debugLog = (msg, ...args) => {
   if (ENABLE_DEBUG_LOGS) {

@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import { io } from 'socket.io-client';
 import GameScreen from './components/GameScreen';
 import ControllerScreen from './components/ControllerScreen';
@@ -24,7 +24,9 @@ function App() {
     return 'GUEST';
   });
   const [playerRole, setPlayerRole] = useState('host'); // 'host' or 'guest'
+  const [localSlot, setLocalSlot] = useState(1); // 1 or 2
   const [isDarkMode, setIsDarkMode] = useState(true);
+  const [menuInitialMode, setMenuInitialMode] = useState('practice');
   
   // Feedback System States
   const [showFeedbackModal, setShowFeedbackModal] = useState(null); // null, 'feature', or 'bug'
@@ -148,6 +150,16 @@ function App() {
     return () => window.removeEventListener('resize', checkDevice);
   }, []);
 
+  const roomCodeRef = useRef(roomCode);
+  useEffect(() => {
+    roomCodeRef.current = roomCode;
+  }, [roomCode]);
+
+  const playerRoleRef = useRef(playerRole);
+  useEffect(() => {
+    playerRoleRef.current = playerRole;
+  }, [playerRole]);
+
   // Initialize socket at the root level if not mobile
   useEffect(() => {
     if (isMobile) return;
@@ -161,8 +173,31 @@ function App() {
     setSocketForLogging(newSocket);
 
     newSocket.on('connect', () => {
-      // By default, create a room (host). If we join as guest, we will call join-room-desktop later.
-      newSocket.emit('create-room');
+      if (roomCodeRef.current) {
+        console.log(`[DESKTOP_SOCKET] Reconnecting: Rejoining room ${roomCodeRef.current} as ${playerRoleRef.current}`);
+        console.log(
+          "[ROOM TRACE]",
+          {
+            action: "rejoin-room-desktop",
+            roomCode: roomCodeRef.current,
+            localSlot: playerRoleRef.current === 'host' ? 1 : 2,
+            isHost: playerRoleRef.current === 'host'
+          }
+        );
+        newSocket.emit('rejoin-room-desktop', { roomCode: roomCodeRef.current, role: playerRoleRef.current });
+      } else {
+        console.log('[DESKTOP_SOCKET] Connected: Creating new room');
+        console.log(
+          "[ROOM TRACE]",
+          {
+            action: "emit-create-room",
+            roomCode: null,
+            localSlot: null,
+            isHost: null
+          }
+        );
+        newSocket.emit('create-room', { playerName });
+      }
       log('socket_connected', { role: 'desktop' });
     });
 
@@ -170,15 +205,38 @@ function App() {
       debugLog('ROOM CREATED', roomCode, localIp);
       setRoomCode(roomCode);
       setLocalIp(localIp);
+      setLocalSlot(1);
+      console.log(
+        "[ROOM TRACE]",
+        {
+          action: "room-created",
+          roomCode,
+          localSlot: 1,
+          isHost: true
+        }
+      );
       trackEvent('room_created', { roomCode });
       log('room_joined', { roomCode, role: 'host' });
     });
 
-    newSocket.on('joined-desktop-successfully', ({ matchLength }) => {
-      setPlayerRole('guest');
-      setGameModeConfig({ mode: 'duel', role: 'guest', overs: matchLength.toString() });
+    newSocket.on('joined-desktop-successfully', ({ matchLength, slot, role }) => {
+      const assignedRole = role || 'guest';
+      const assignedSlot = slot || 2;
+      setPlayerRole(assignedRole);
+      setLocalSlot(assignedSlot);
+      console.log(
+        "[ROOM TRACE]",
+        {
+          action: "joined-desktop-successfully",
+          roomCode: roomCodeRef.current,
+          localSlot: assignedSlot,
+          isHost: assignedRole === 'host'
+        }
+      );
+      const matchOvers = matchLength ? Math.floor(matchLength / 6) : 1;
+      setGameModeConfig({ mode: 'duel', role: assignedRole, overs: matchOvers.toString() });
       setView('game');
-      log('room_joined', { roomCode, role: 'guest' });
+      log('room_joined', { roomCode, role: assignedRole });
     });
 
     newSocket.on('controller-connected', ({ role }) => {
@@ -190,6 +248,10 @@ function App() {
       setControllerConnected(false);
     });
 
+    newSocket.on('error-msg', (msg) => {
+      alert(`Server Error: ${msg}`);
+    });
+
     return () => {
       newSocket.disconnect();
       setSocketForLogging(null);
@@ -197,15 +259,24 @@ function App() {
   }, [isMobile]);
 
   // Compute pairing URL dynamically based on roomCode and localIp
-  const pairingUrl = roomCode ? (
-    localIp && (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')
-      ? `${window.location.protocol}//${localIp}:${window.location.port}/cricket.html?room=${roomCode}&role=${playerRole}`
-      : `${window.location.origin}/cricket.html?room=${roomCode}&role=${playerRole}`
-  ) : '';
+  const pairingUrl = useMemo(() => {
+    if (!roomCode) return '';
+    if (localIp && (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')) {
+      return `${window.location.protocol}//${localIp}:${window.location.port}/cricket.html?room=${roomCode}`;
+    }
+    return `${window.location.origin}/cricket.html?room=${roomCode}`;
+  }, [roomCode, localIp]);
 
 
   const urlParams = new URLSearchParams(window.location.search);
   const hasRoomParam = urlParams.has('room') || urlParams.has('roomID');
+
+  const handleBackToMenu = useCallback(() => {
+    if (socket) {
+      socket.emit('exit-to-menu');
+    }
+    setView('landing');
+  }, [socket]);
 
   return (
     <div className="w-full h-full flex flex-col justify-center items-center">
@@ -217,8 +288,25 @@ function App() {
             if (config) {
               const savedName = localStorage.getItem('cricket_leaderboard_player_name') || 'GUEST';
               setPlayerName(savedName);
-              setGameModeConfig(config);
-              setView('game');
+              if (config.mode === 'duel') {
+                if (config.action === 'create') {
+                  setLocalSlot(1);
+                  setPlayerRole('host');
+                  setGameModeConfig({ mode: 'duel', role: 'host', overs: '3' });
+                  setView('game');
+                } else if (config.action === 'join') {
+                  setLocalSlot(2);
+                  setPlayerRole('guest');
+                  setRoomCode(config.roomCode);
+                  if (socket && socket.connected) {
+                    console.log("[ROOM TRACE] emit-join-room-desktop from landing page", config.roomCode);
+                    socket.emit('join-room-desktop', { roomCode: config.roomCode, playerName });
+                  }
+                }
+              } else {
+                setGameModeConfig(config);
+                setView('game');
+              }
             } else {
               setView('landing');
             }
@@ -238,6 +326,7 @@ function App() {
           playerRole={playerRole}
           setPlayerRole={setPlayerRole}
           setRoomCode={setRoomCode}
+          initialMode={menuInitialMode}
           onStartGame={(config) => {
             setGameModeConfig(config);
             setView('game');
@@ -258,15 +347,12 @@ function App() {
           initialPairingUrl={pairingUrl}
           initialControllerConnected={controllerConnected}
           gameModeConfig={gameModeConfig}
-          onBackToMenu={() => {
-            if (socket) {
-              socket.emit('exit-to-menu');
-            }
-            setView('landing');
-          }}
+          onBackToMenu={handleBackToMenu}
           playerName={playerName}
           onOpenFeedback={openFeedbackModal}
           isDarkMode={isDarkMode}
+          setIsDarkMode={setIsDarkMode}
+          localSlot={localSlot}
         />
       )}
 

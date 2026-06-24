@@ -3,10 +3,11 @@ import { QRCodeCanvas } from 'qrcode.react';
 import { supabase } from '../lib/supabaseClient';
 import * as THREE from 'three';
 
-function MainMenu({ onStartGame, onBackToConnect, controllerConnected, playerName, setPlayerName, pairingUrl, roomCode, socket, playerRole, setPlayerRole, setRoomCode, onOpenFeedback }) {
-  const [selectedMode, setSelectedMode] = useState('practice'); // 'practice', 'survival'
+function MainMenu({ onStartGame, onBackToConnect, controllerConnected, playerName, setPlayerName, pairingUrl, roomCode, socket, playerRole, setPlayerRole, setRoomCode, onOpenFeedback, initialMode }) {
+  const [selectedMode, setSelectedMode] = useState(initialMode || 'practice'); // 'practice', 'survival', 'duel'
   const [showQr, setShowQr] = useState(false);
   const [hoveredHome, setHoveredHome] = useState(false);
+  const [joinCode, setJoinCode] = useState('');
   
   // Leaderboard States
   const [showLeaderboard, setShowLeaderboard] = useState(false);
@@ -65,7 +66,7 @@ function MainMenu({ onStartGame, onBackToConnect, controllerConnected, playerNam
   const [practiceType, setPracticeType] = useState('unlimited'); // 'unlimited', 'controls', 'config'
 
   const handleLaunch = () => {
-    if (selectedMode === 'chase' || selectedMode === 'duel') return; // disabled
+    if (selectedMode === 'chase') return; // disabled
     
     let config = {
       mode: selectedMode,
@@ -101,6 +102,17 @@ function MainMenu({ onStartGame, onBackToConnect, controllerConnected, playerNam
           borderRadius: '16px',
           overflow: 'visible'
         };
+      } else if (mode === 'duel') {
+        return {
+          backgroundColor: 'rgba(220, 252, 231, 0.85)', // Light green/emerald tint for duel mode
+          backdropFilter: 'blur(10px)',
+          WebkitBackdropFilter: 'blur(10px)',
+          borderColor: 'var(--ink)',
+          boxShadow: '0 8px 0 var(--green)',
+          borderWidth: '3px',
+          borderRadius: '16px',
+          overflow: 'visible'
+        };
       }
     }
     return {
@@ -119,6 +131,7 @@ function MainMenu({ onStartGame, onBackToConnect, controllerConnected, playerNam
     if (selectedMode === mode) {
       if (mode === 'practice') return 'var(--sky)';
       if (mode === 'survival') return 'var(--sun)';
+      if (mode === 'duel') return 'var(--green)';
     }
     return 'var(--ink)';
   };
@@ -126,6 +139,7 @@ function MainMenu({ onStartGame, onBackToConnect, controllerConnected, playerNam
   const getActiveModeColor = () => {
     if (selectedMode === 'practice') return 'var(--sky)';
     if (selectedMode === 'survival') return 'var(--sun)';
+    if (selectedMode === 'duel') return 'var(--green)';
     return 'var(--ink)';
   };
 
@@ -1009,60 +1023,196 @@ function MainMenu({ onStartGame, onBackToConnect, controllerConnected, playerNam
 
               {/* MODE 4: BATTING DUEL */}
               <div 
+                onClick={() => setSelectedMode('duel')}
                 className="menu-mode-card"
-                style={{
-                  borderColor: '#cbd5e1',
-                  boxShadow: '0 8px 0 #cbd5e1',
-                  borderWidth: '3px',
-                  borderRadius: '16px',
-                  backgroundColor: '#f8fafc',
-                  opacity: 0.65,
-                  cursor: 'not-allowed'
-                }}
+                style={getCardStyle('duel')}
+                role="button"
+                tabIndex={0}
               >
                 <div className="menu-mode-title-row">
-                  <span className="menu-mode-title" style={{ color: '#64748b' }}>BATTING DUEL</span>
+                  <span className="menu-mode-title" style={{ color: getThemeColor('duel') }}>BATTING DUEL</span>
                 </div>
-                <p className="menu-mode-desc" style={{ color: '#64748b' }}>
+                <p className="menu-mode-desc">
                   Real-time split screen multiplayer. Both players face the exact same balls. Highest score wins!
                 </p>
-                <span className="menu-mode-indicator" style={{ color: '#94a3b8', fontWeight: '900' }}>
-                  COMING SOON
+                <span className="menu-mode-indicator" style={{ color: getThemeColor('duel') }}>
+                  {selectedMode === 'duel' ? 'ACTIVE' : '1V1 MULTIPLAYER'}
                 </span>
               </div>
 
             </div>
 
-            {/* START GAME — full width */}
-            <button
-              onClick={handleLaunch}
-              className="menu-btn-start"
-              style={{
-                width: '100%',
-                marginTop: '0.75rem',
-                backgroundColor: getActiveModeColor(),
-                color: 'var(--ink)',
-                boxShadow: '0 5px 0 var(--ink)',
-                border: '3px solid var(--ink)',
-                borderRadius: '999px',
-                fontFamily: "'Baloo 2', sans-serif",
-                fontWeight: '800',
-                fontSize: '1.1rem',
-                padding: '14px 24px',
-                cursor: 'pointer',
-                transition: 'transform 0.1s ease, box-shadow 0.1s ease'
-              }}
-              onMouseEnter={(e) => {
-                e.currentTarget.style.transform = 'translateY(-2px)';
-                e.currentTarget.style.boxShadow = '0 7px 0 var(--ink)';
-              }}
-              onMouseLeave={(e) => {
-                e.currentTarget.style.transform = 'none';
-                e.currentTarget.style.boxShadow = '0 5px 0 var(--ink)';
-              }}
-            >
-              START GAME
-            </button>
+            {/* START GAME or LOBBY INTERFACE */}
+            {selectedMode === 'duel' ? (
+              <div
+                style={{
+                  border: '3px solid var(--ink)',
+                  boxShadow: '0 8px 0 var(--ink)',
+                  borderRadius: '16px',
+                  backgroundColor: 'rgba(255, 255, 255, 0.75)',
+                  padding: '1.25rem',
+                  marginTop: '0.75rem',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: '1rem',
+                  fontFamily: "'Space Grotesk', sans-serif"
+                }}
+              >
+                <div style={{ fontWeight: '800', fontSize: '1.1rem', textTransform: 'uppercase', letterSpacing: '0.05em', color: 'var(--ink)' }}>
+                  Multiplayer Duel Setup
+                </div>
+                
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+                  {/* Create Lobby Button */}
+                  <button
+                    onClick={() => {
+                      if (socket && socket.connected) {
+                        socket.emit('duel-init', { roomCode, matchLength: 6 });
+                        onStartGame({ mode: 'duel', role: 'host', overs: '1' });
+                      } else {
+                        alert('Server not connected. Please try again in a few seconds.');
+                      }
+                    }}
+                    style={{
+                      width: '100%',
+                      backgroundColor: '#ffffff',
+                      color: 'var(--ink)',
+                      boxShadow: '0 4px 0 var(--ink)',
+                      border: '3px solid var(--ink)',
+                      borderRadius: '999px',
+                      fontFamily: "'Baloo 2', sans-serif",
+                      fontWeight: '800',
+                      fontSize: '1rem',
+                      padding: '10px 20px',
+                      cursor: 'pointer',
+                      transition: 'transform 0.1s ease, box-shadow 0.1s ease, background-color 0.15s ease'
+                    }}
+                    onMouseEnter={(e) => {
+                      e.currentTarget.style.transform = 'translateY(-2px)';
+                      e.currentTarget.style.boxShadow = '0 6px 0 var(--ink)';
+                      e.currentTarget.style.backgroundColor = '#4ecb71';
+                    }}
+                    onMouseLeave={(e) => {
+                      e.currentTarget.style.transform = 'none';
+                      e.currentTarget.style.boxShadow = '0 4px 0 var(--ink)';
+                      e.currentTarget.style.backgroundColor = '#ffffff';
+                    }}
+                  >
+                    CREATE NEW LOBBY
+                  </button>
+
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.5rem', margin: '0.25rem 0' }}>
+                    <hr style={{ border: 'none', borderTop: '2.5px solid var(--ink)', flexGrow: 1 }} />
+                    <span style={{ fontWeight: '900', fontSize: '0.75rem', color: 'var(--ink)' }}>OR</span>
+                    <hr style={{ border: 'none', borderTop: '2.5px solid var(--ink)', flexGrow: 1 }} />
+                  </div>
+
+                  {/* Join Lobby Form */}
+                  <div style={{ display: 'flex', gap: '0.5rem' }}>
+                    <input
+                      type="text"
+                      value={joinCode}
+                      onChange={(e) => setJoinCode(e.target.value.toUpperCase().slice(0, 6))}
+                      placeholder="ENTER ROOM CODE"
+                      style={{
+                        flexGrow: 1,
+                        border: '3px solid var(--ink)',
+                        borderRadius: '999px',
+                        padding: '10px 16px',
+                        fontSize: '0.9rem',
+                        fontWeight: '800',
+                        fontFamily: "'Space Grotesk', sans-serif",
+                        textAlign: 'center',
+                        backgroundColor: '#ffffff',
+                        color: 'var(--ink)',
+                        outline: 'none',
+                        letterSpacing: '0.1em'
+                      }}
+                    />
+                    <button
+                      onClick={() => {
+                        if (!joinCode || joinCode.length < 4) {
+                          alert('Please enter a valid 4-digit room code.');
+                          return;
+                        }
+                        if (socket && socket.connected) {
+                           setRoomCode(joinCode.toUpperCase());
+                           console.log(
+                             "[ROOM TRACE]",
+                             {
+                               action: "emit-join-room-desktop",
+                               roomCode: joinCode.toUpperCase(),
+                               localSlot: 2,
+                               isHost: false
+                             }
+                           );
+                           socket.emit('join-room-desktop', { roomCode: joinCode.toUpperCase(), playerName });
+                        } else {
+                          alert('Server not connected. Please try again in a few seconds.');
+                        }
+                      }}
+                      style={{
+                        backgroundColor: '#ffffff',
+                        color: 'var(--ink)',
+                        boxShadow: '0 4px 0 var(--ink)',
+                        border: '3px solid var(--ink)',
+                        borderRadius: '999px',
+                        fontFamily: "'Baloo 2', sans-serif",
+                        fontWeight: '800',
+                        fontSize: '1rem',
+                        padding: '10px 24px',
+                        cursor: 'pointer',
+                        transition: 'transform 0.1s ease, box-shadow 0.1s ease, background-color 0.15s ease, color 0.15s ease'
+                      }}
+                      onMouseEnter={(e) => {
+                        e.currentTarget.style.transform = 'translateY(-2px)';
+                        e.currentTarget.style.boxShadow = '0 6px 0 var(--ink)';
+                        e.currentTarget.style.backgroundColor = '#ff4d5a';
+                        e.currentTarget.style.color = '#ffffff';
+                      }}
+                      onMouseLeave={(e) => {
+                        e.currentTarget.style.transform = 'none';
+                        e.currentTarget.style.boxShadow = '0 4px 0 var(--ink)';
+                        e.currentTarget.style.backgroundColor = '#ffffff';
+                        e.currentTarget.style.color = 'var(--ink)';
+                      }}
+                    >
+                      JOIN
+                    </button>
+                  </div>
+                </div>
+              </div>
+            ) : (
+              <button
+                onClick={handleLaunch}
+                className="menu-btn-start"
+                style={{
+                  width: '100%',
+                  marginTop: '0.75rem',
+                  backgroundColor: getActiveModeColor(),
+                  color: 'var(--ink)',
+                  boxShadow: '0 5px 0 var(--ink)',
+                  border: '3px solid var(--ink)',
+                  borderRadius: '999px',
+                  fontFamily: "'Baloo 2', sans-serif",
+                  fontWeight: '800',
+                  fontSize: '1.1rem',
+                  padding: '14px 24px',
+                  cursor: 'pointer',
+                  transition: 'transform 0.1s ease, box-shadow 0.1s ease'
+                }}
+                onMouseEnter={(e) => {
+                  e.currentTarget.style.transform = 'translateY(-2px)';
+                  e.currentTarget.style.boxShadow = '0 7px 0 var(--ink)';
+                }}
+                onMouseLeave={(e) => {
+                  e.currentTarget.style.transform = 'none';
+                  e.currentTarget.style.boxShadow = '0 5px 0 var(--ink)';
+                }}
+              >
+                START GAME
+              </button>
+            )}
 
           </div>
         </div>

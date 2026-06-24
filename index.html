@@ -37,20 +37,21 @@ a:focus-visible,button:focus-visible{outline:3px solid var(--ink);outline-offset
 .skip:focus{top:14px}
 
 /* ============ PRELOADER ============ */
-#loader{position:fixed;inset:0;z-index:500;background:var(--cream);
+#loader{position:fixed;inset:0;z-index:500;background:#0f172a;
   display:flex;flex-direction:column;align-items:center;justify-content:center;gap:30px}
 .loader-balls{display:flex;gap:16px}
-.lball{width:28px;height:28px;border-radius:50%;border:3px solid var(--ink);
-  box-shadow:0 4px 0 var(--ink);animation:juggle .72s ease-in-out infinite}
-.lball:nth-child(1){background:var(--purple)}
-.lball:nth-child(2){background:var(--coral);animation-delay:.14s}
-.lball:nth-child(3){background:var(--sky);animation-delay:.28s}
+.lball{width:28px;height:28px;border-radius:6px;border:3px solid var(--ink);
+  animation:juggle .72s ease-in-out infinite}
+.lball:nth-child(1){background:var(--purple);box-shadow:0 4px 0 var(--ink), 0 0 12px rgba(124, 92, 240, 0.65)}
+.lball:nth-child(2){background:var(--coral);animation-delay:.14s;box-shadow:0 4px 0 var(--ink), 0 0 12px rgba(255, 90, 95, 0.65)}
+.lball:nth-child(3){background:var(--sky);animation-delay:.28s;box-shadow:0 4px 0 var(--ink), 0 0 12px rgba(61, 183, 255, 0.65)}
 @keyframes juggle{
   0%,100%{transform:translateY(0) scale(1.15,.85)}
   40%{transform:translateY(-30px) scale(.92,1.1)}
   70%{transform:translateY(-4px) scale(1,1)}
 }
-.loader-word{display:flex;font-family:'Baloo 2',sans-serif;font-weight:800;font-size:2.2rem;letter-spacing:2px}
+.loader-word{display:flex;font-family:'Baloo 2',sans-serif;font-weight:800;font-size:2.2rem;letter-spacing:2px;color:#fff}
+.loader-word .l4{color:#fff}
 .loader-word span{display:inline-block;animation:letterpop .5s cubic-bezier(.2,1.5,.35,1) both;
   animation-delay:calc(var(--i)*60ms + .1s)}
 @keyframes letterpop{from{opacity:0;transform:translateY(22px) scale(.4) rotate(-8deg)}}

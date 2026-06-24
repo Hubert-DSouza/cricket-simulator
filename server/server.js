@@ -13,12 +13,27 @@ const posthog = new PostHog(process.env.POSTHOG_API_KEY, {
   enableExceptionAutocapture: true,
 });
 
+const fs = require('fs');
+const logFile = path.join(__dirname, '../server_debug.log');
+// Truncate on server start
+try { fs.writeFileSync(logFile, `=== SERVER START ${new Date().toISOString()} ===\n`); } catch(e) {}
+
+const originalLog = console.log;
+const originalWarn = console.warn;
+console.log = (...args) => {
+  originalLog(...args);
+  try { fs.appendFileSync(logFile, `[LOG] ${args.map(a => typeof a === 'object' ? JSON.stringify(a) : String(a)).join(' ')}\n`); } catch(e) {}
+};
+console.warn = (...args) => {
+  originalWarn(...args);
+  try { fs.appendFileSync(logFile, `[WARN] ${args.map(a => typeof a === 'object' ? JSON.stringify(a) : String(a)).join(' ')}\n`); } catch(e) {}
+};
+
 const isProd = process.env.NODE_ENV === 'production';
 const PORT = process.env.PORT || 3001;
 
 // Toggle to enable/disable verbose client-side debug log printing in the server console.
-// Set to true to re-enable in the future.
-const ENABLE_VERBOSE_CLIENT_LOGS = false;
+const ENABLE_VERBOSE_CLIENT_LOGS = true;
 
 // CORS configuration supporting dynamic client origins and development subnets
 const clientUrlEnv = process.env.CLIENT_URL;
@@ -33,10 +48,8 @@ const defaultProdOrigins = [
 
 const corsOptions = {
   origin: (origin, callback) => {
-    // Allow requests with no origin (like mobile apps, curl, etc.)
     if (!origin) return callback(null, true);
     
-    // Check configured environment origins
     if (clientOrigins.some(o => o === origin || o === origin + '/')) {
       return callback(null, true);
     }
@@ -47,7 +60,6 @@ const corsOptions = {
       }
       return callback(null, false);
     } else {
-      // In development, allow localhost, 127.0.0.1, and local private network IPs (e.g. 192.168.x.x, 10.x.x.x, 172.x.x.x)
       const localRegex = /^https?:\/\/(?:localhost|127\.0\.0\.1|192\.168\.\d+\.\d+|10\.\d+\.\d+\.\d+|172\.(?:1[6-9]|2\d|3[0-1])\.\d+\.\d+)(?::\d+)?$/;
       if (localRegex.test(origin)) {
         return callback(null, true);
@@ -64,13 +76,9 @@ app.use(cors(corsOptions));
 let server;
 
 if (isProd) {
-  // Production: Hosting platforms (Render/Railway) handle SSL/HTTPS termination automatically.
-  // We start a standard HTTP server.
   const http = require('http');
   server = http.createServer(app);
 } else {
-  // Local Development: We generate a self-signed SSL certificate to allow phone browsers
-  // to access the DeviceOrientation/Motion sensors (which require a secure context).
   console.log('Generating self-signed SSL certificate for local HTTPS...');
   const attrs = [{ name: 'commonName', value: 'cricket-simulator.local' }];
   const pems = selfsigned.generate(attrs, {
@@ -103,7 +111,6 @@ function getLocalIP() {
     }
     for (const iface of interfaces[name]) {
       if (iface.family === 'IPv4' && !iface.internal) {
-        // Prioritize common home network ranges
         if (iface.address.startsWith('192.168.1.') || iface.address.startsWith('192.168.0.')) {
           return iface.address;
         }
@@ -114,18 +121,100 @@ function getLocalIP() {
   return fallback;
 }
 
-// Bypass local IP detection in production to keep the application portable and avoid container runtime networking side-effects
 const LOCAL_IP = isProd ? null : getLocalIP();
 const io = socketIo(server, {
   cors: corsOptions
 });
 
 // Rooms dictionary to track connections
-// roomCode -> { desktopSocketId, guestDesktopSocketId, mobileSocketId, guestMobileSocketId, ... }
 const rooms = {};
 
+// Helper to broadcast room status to both desktops in a duel
+function broadcastRoomState(roomCode) {
+  const room = rooms[roomCode];
+  console.log(`[SERVER] broadcastRoomState called for roomCode=${roomCode}. Room found: ${!!room}`);
+  if (room) {
+    const state = {
+      matchState: room.matchState,
+      matchLength: room.matchLength,
+      slot1: {
+        desktopConnected: !!room.slot1.desktopSocketId,
+        phoneConnected: room.slot1.controlMode === 'mouse' || !!room.slot1.phoneSocketId,
+        ready: room.slot1.ready,
+        score: room.slot1.score,
+        wickets: room.slot1.wickets,
+        balls: room.slot1.balls,
+        playerName: room.slot1.playerName || 'GUEST',
+        controlMode: room.slot1.controlMode || 'phone'
+      },
+      slot2: {
+        desktopConnected: !!room.slot2.desktopSocketId,
+        phoneConnected: room.slot2.controlMode === 'mouse' || !!room.slot2.phoneSocketId,
+        ready: room.slot2.ready,
+        score: room.slot2.score,
+        wickets: room.slot2.wickets,
+        balls: room.slot2.balls,
+        playerName: room.slot2.playerName || 'GUEST',
+        controlMode: room.slot2.controlMode || 'phone'
+      }
+    };
+    console.log(`[SERVER] Broadcasting room-state to room ${roomCode}:`, state);
+    console.log(
+      "[ROOM STATE SERVER]",
+      roomCode,
+      JSON.stringify(state, null, 2)
+    );
+    io.to(roomCode).emit('room-state', state);
+  }
+}
+
+function getPairedSocket(room, socketId) {
+  if (!room) return null;
+
+  if (socketId === room.slot1.desktopSocketId) {
+    return {
+      slot: 'slot1',
+      sourceType: 'desktop',
+      targetType: 'phone',
+      sourceSocketId: socketId,
+      targetSocketId: room.slot1.phoneSocketId
+    };
+  }
+
+  if (socketId === room.slot1.phoneSocketId) {
+    return {
+      slot: 'slot1',
+      sourceType: 'phone',
+      targetType: 'desktop',
+      sourceSocketId: socketId,
+      targetSocketId: room.slot1.desktopSocketId
+    };
+  }
+
+  if (socketId === room.slot2.desktopSocketId) {
+    return {
+      slot: 'slot2',
+      sourceType: 'desktop',
+      targetType: 'phone',
+      sourceSocketId: socketId,
+      targetSocketId: room.slot2.phoneSocketId
+    };
+  }
+
+  if (socketId === room.slot2.phoneSocketId) {
+    return {
+      slot: 'slot2',
+      sourceType: 'phone',
+      targetType: 'desktop',
+      sourceSocketId: socketId,
+      targetSocketId: room.slot2.desktopSocketId
+    };
+  }
+
+  return null;
+}
+
 // Periodic cleanup task to prune rooms that are inactive (no activity for > 1 hour)
-// This task runs every 15 minutes to prevent memory leaks from abandoned sessions.
 setInterval(() => {
   const now = Date.now();
   const oneHour = 60 * 60 * 1000;
@@ -165,7 +254,9 @@ io.on('connection', (socket) => {
   });
 
   // Create room (Desktop Host)
-  socket.on('create-room', () => {
+  socket.on('create-room', (data = {}) => {
+    let playerName = 'GUEST';
+    if (data && data.playerName) playerName = data.playerName;
     let roomCode;
     do {
       roomCode = Math.floor(1000 + Math.random() * 9000).toString();
@@ -176,27 +267,32 @@ io.on('connection', (socket) => {
       type: 'single',
       matchState: 'lobby',
       lastActivity: Date.now(),
-      matchLength: 18,
+      matchLength: 6,
       matchSeed: Math.random().toString(36).substr(2, 9).toUpperCase(),
       currentBall: 0,
-      players: {
-        playerA: {
-          id: socket.id,
-          name: 'PLAYER A',
-          score: 0,
-          wickets: 0,
-          balls: 0,
-          readyState: false,
-          phoneConnected: false,
-          socketId: socket.id,
-          mobileSocketId: null
-        }
-      }
+      slot1: {
+        desktopSocketId: socket.id,
+        phoneSocketId: null,
+        ready: false,
+        score: 0,
+        wickets: 0,
+        balls: 0,
+        playerName: playerName,
+        controlMode: 'phone'
+      },
+      slot2: {
+        desktopSocketId: null,
+        phoneSocketId: null,
+        ready: false,
+        score: 0,
+        wickets: 0,
+        balls: 0,
+        playerName: 'GUEST',
+        controlMode: 'phone'
+      },
+      outcomes: { slot1: {}, slot2: {} },
+      lastBallOutcomes: { slot1: null, slot2: null }
     };
-
-    // For backwards compatibility with older components
-    rooms[roomCode].desktopSocketId = socket.id;
-    rooms[roomCode].mobileSocketId = null;
 
     socket.join(roomCode);
     socket.emit('room-created', { roomCode, localIp: LOCAL_IP, port: PORT });
@@ -210,19 +306,40 @@ io.on('connection', (socket) => {
 
   // Join room (Mobile)
   socket.on('join-room', (roomCode) => {
-    console.log(`Join room request for: ${roomCode} from mobile ${socket.id}`);
+    console.log(`[SERVER] Mobile Join room request for: ${roomCode} from mobile ${socket.id}`);
     const room = rooms[roomCode];
     if (room) {
       room.lastActivity = Date.now();
       
-      room.players.playerA.mobileSocketId = socket.id;
-      room.players.playerA.phoneConnected = true;
-      room.mobileSocketId = socket.id;
-      
+      console.log(
+        "[PHONE ASSIGNMENT ATTEMPT]",
+        {
+          roomCode,
+          slot1Phone: !!room.slot1.phoneSocketId,
+          slot2Phone: !!room.slot2.phoneSocketId
+        }
+      );
+      // Auto slot assignment
+      let targetSlot = 'slot1';
+      let targetRole = 'playerA';
+      if (room.slot1.phoneSocketId && room.slot1.phoneSocketId !== socket.id) {
+        targetSlot = 'slot2';
+        targetRole = 'playerB';
+      }
+
+      room[targetSlot].phoneSocketId = socket.id;
+      console.log(
+        "[PHONE ASSIGNED]",
+        {
+          roomCode,
+          assignedSlot: targetSlot,
+          socketId: socket.id
+        }
+      );
       socket.join(roomCode);
 
       // Resolve the matched desktop's local IP
-      const desktopSocketId = room.players.playerA.socketId;
+      const desktopSocketId = room[targetSlot].desktopSocketId;
       let desktopIp = 'localhost';
       if (desktopSocketId) {
         const desktopSocket = io.sockets.sockets.get(desktopSocketId);
@@ -236,25 +353,643 @@ io.on('connection', (socket) => {
       }
 
       socket.emit('joined-successfully', { desktopIp });
-      socket.emit('role-changed', { role: 'playerA', roomCode, desktopIp });
+      // Emit role-changed event to phone for backwards compatibility
+      socket.emit('role-changed', { role: targetRole, roomCode, desktopIp });
       posthog.capture({
         distinctId: socket.id,
         event: 'mobile_controller_connected',
-        properties: { room_code: roomCode, role: 'playerA' },
+        properties: { room_code: roomCode, slot: targetSlot },
       });
 
       // Notify desktop
-      if (room.players.playerA.socketId) {
-        io.to(room.players.playerA.socketId).emit('controller-connected', { role: 'playerA' });
+      if (desktopSocketId) {
+        io.to(desktopSocketId).emit('controller-connected', { role: targetRole });
       }
-      console.log(`Mobile ${socket.id} joined room ${roomCode} with desktopIp ${desktopIp}`);
+      console.log(`[SERVER] Mobile ${socket.id} joined room ${roomCode} as ${targetSlot} (${targetRole}) with desktopIp ${desktopIp}`);
+      
+      broadcastRoomState(roomCode);
     } else {
       socket.emit('error-msg', 'Room not found');
-      console.log(`Room not found for mobile: ${roomCode}`);
+      console.log(`[SERVER] Room not found for mobile: ${roomCode}`);
     }
   });
 
+  // Join room (Desktop Guest)
+  socket.on('join-room-desktop', (data) => {
+    let roomCode;
+    let playerName = 'GUEST';
+    if (data && typeof data === 'object') {
+      roomCode = data.roomCode;
+      playerName = data.playerName || 'GUEST';
+    } else {
+      roomCode = data;
+    }
+    console.log(`Desktop Guest join room request for: ${roomCode} from ${socket.id}`);
+    const room = rooms[roomCode];
+    if (room) {
+      if (room.slot2.desktopSocketId && room.slot2.desktopSocketId !== socket.id) {
+        socket.emit('error-msg', 'Lobby is full');
+        return;
+      }
+      room.lastActivity = Date.now();
+      room.slot2.desktopSocketId = socket.id;
+      room.slot2.playerName = playerName;
+      room.slot2.controlMode = 'phone';
+      room.type = 'duel';
+      socket.join(roomCode);
+      socket.emit('joined-desktop-successfully', { matchLength: room.matchLength, slot: 2, role: 'guest' });
+      posthog.capture({
+        distinctId: socket.id,
+        event: 'room_joined_desktop',
+        properties: { room_code: roomCode },
+      });
 
+      const pAId = room.slot1.desktopSocketId;
+      if (pAId) {
+        io.to(pAId).emit('guest-desktop-connected', { guestSocketId: socket.id });
+      }
+
+      // Auto-migrate phone logic from guest's temporary room (if it was paired)
+      let oldRoomCode = null;
+      for (const [code, r] of Object.entries(rooms)) {
+        if (code !== roomCode && r.slot1 && r.slot1.desktopSocketId === socket.id) {
+          oldRoomCode = code;
+          break;
+        }
+      }
+
+      if (oldRoomCode) {
+        const oldRoom = rooms[oldRoomCode];
+        if (oldRoom && oldRoom.slot1.phoneSocketId) {
+          const mobileSocket = io.sockets.sockets.get(oldRoom.slot1.phoneSocketId);
+          if (mobileSocket) {
+            mobileSocket.leave(oldRoomCode);
+            mobileSocket.join(roomCode);
+            room.slot2.phoneSocketId = oldRoom.slot1.phoneSocketId;
+
+            const desktopSocket = io.sockets.sockets.get(room.slot2.desktopSocketId);
+            let desktopIp = 'localhost';
+            if (desktopSocket) {
+              const addr = desktopSocket.handshake.address;
+              desktopIp = addr.includes('::ffff:') ? addr.split('::ffff:')[1] : addr;
+              if (desktopIp === '127.0.0.1' || desktopIp === '::1' || desktopIp === 'localhost') {
+                desktopIp = LOCAL_IP;
+              }
+            }
+
+            mobileSocket.emit('role-changed', { role: 'playerB', roomCode, desktopIp });
+          }
+        }
+        delete rooms[oldRoomCode];
+      }
+
+      broadcastRoomState(roomCode);
+    } else {
+      socket.emit('error-msg', 'Room not found');
+    }
+  });
+
+  // Rejoin room (Desktop)
+  socket.on('rejoin-room-desktop', ({ roomCode, role }) => {
+    const room = rooms[roomCode];
+    if (room) {
+      let slotKey = 'slot1';
+      if (role === 'guest' || role === 'playerB') {
+        slotKey = 'slot2';
+      }
+      room[slotKey].desktopSocketId = socket.id;
+      socket.join(roomCode);
+      socket.emit('joined-desktop-successfully', { matchLength: room.matchLength, slot: slotKey === 'slot1' ? 1 : 2, role: slotKey === 'slot1' ? 'host' : 'guest' });
+      broadcastRoomState(roomCode);
+    }
+  });
+
+  // Update Player Name
+  socket.on('update-name', ({ roomCode, slot, playerName }) => {
+    const room = rooms[roomCode];
+    if (room) {
+      const slotKey = slot === 1 ? 'slot1' : 'slot2';
+      room[slotKey].playerName = playerName;
+      broadcastRoomState(roomCode);
+    }
+  });
+
+  // Change Control Mode
+  socket.on('change-control-mode', ({ roomCode, slot, controlMode }) => {
+    const room = rooms[roomCode];
+    if (room) {
+      const slotKey = slot === 1 ? 'slot1' : 'slot2';
+      room[slotKey].controlMode = controlMode;
+      broadcastRoomState(roomCode);
+    }
+  });
+
+  // Initialize Duel settings
+  socket.on('duel-init', ({ roomCode: clientRoomCode, matchLength }) => {
+    const roomsJoined = Array.from(socket.rooms);
+    const roomCode = clientRoomCode || roomsJoined.find(r => r !== socket.id && rooms[r]);
+    if (roomCode) {
+      const room = rooms[roomCode];
+      if (room) {
+        room.type = 'duel';
+        room.matchLength = matchLength;
+        room.matchSeed = Math.random().toString(36).substr(2, 9).toUpperCase();
+        io.to(roomCode).emit('duel-initialized', { matchLength, matchSeed: room.matchSeed });
+        broadcastRoomState(roomCode);
+      }
+    }
+  });
+
+  // Duel Ready Status
+  socket.on('duel-ready', ({ roomCode: clientRoomCode, role, ready }) => {
+    console.log(`[SERVER] Received duel-ready event: role=${role}, roomCode=${clientRoomCode}, ready=${ready} from socket=${socket.id}`);
+    const roomsJoined = Array.from(socket.rooms);
+    const roomCode = clientRoomCode || roomsJoined.find(r => r !== socket.id && rooms[r]);
+    if (roomCode) {
+      const room = rooms[roomCode];
+      if (room) {
+        const isReady = (ready !== undefined) ? ready : true;
+        let slotKey = 'slot1';
+        if (socket.id === room.slot2.desktopSocketId || role === 'guest' || role === 'playerB') {
+          slotKey = 'slot2';
+        }
+        console.log(
+          "[READY RECEIVED]",
+          {
+            roomCode,
+            slot: slotKey,
+            ready: isReady
+          }
+        );
+        room[slotKey].ready = isReady;
+        console.log(
+          "[READY STORED]",
+          {
+            slot1Ready: room.slot1.ready,
+            slot2Ready: room.slot2.ready
+          }
+        );
+        console.log(`[SERVER] Updated readiness for ${slotKey}: ready=${isReady}. Broadcasting status.`);
+        broadcastRoomState(roomCode);
+      }
+    }
+  });
+
+  // Duel Start Trigger (Host confirms start)
+  socket.on('duel-start-trigger', (data) => {
+    const clientRoomCode = data?.roomCode;
+    const roomsJoined = Array.from(socket.rooms);
+    const roomCode = clientRoomCode || roomsJoined.find(r => r !== socket.id && rooms[r]);
+    if (roomCode) {
+      const room = rooms[roomCode];
+      if (room) {
+        const slot1PhoneValid = room.slot1.controlMode === 'mouse' || room.slot1.phoneSocketId;
+        const slot2PhoneValid = room.slot2.controlMode === 'mouse' || room.slot2.phoneSocketId;
+        const canStart = room.slot1.desktopSocketId && room.slot2.desktopSocketId &&
+                         slot1PhoneValid && slot2PhoneValid &&
+                         room.slot1.ready && room.slot2.ready;
+                         
+        if (canStart) {
+          room.matchState = 'playing';
+          room.outcomes = { slot1: {}, slot2: {} };
+          const deliverySeed = Math.random().toString(36).substr(2, 9).toUpperCase();
+          const startTimestamp = Date.now() + 3500;
+          
+          io.to(roomCode).emit('duel-start', {
+            deliverySeed,
+            startTimestamp,
+            currentBall: 0
+          });
+          broadcastRoomState(roomCode);
+        } else {
+          socket.emit('error-msg', 'Cannot start match: both players and phones must be connected and ready');
+        }
+      }
+    }
+  });
+
+  // Duel Play Again Trigger
+  socket.on('duel-play-again', () => {
+    const roomsJoined = Array.from(socket.rooms);
+    const roomCode = roomsJoined.find(r => r !== socket.id && rooms[r]);
+    if (roomCode) {
+      const room = rooms[roomCode];
+      if (room) {
+        let slotKey = 'slot1';
+        if (socket.id === room.slot2.desktopSocketId) {
+          slotKey = 'slot2';
+        }
+
+        if (slotKey === 'slot1') {
+          room.slot1PlayAgain = true;
+        } else {
+          room.slot2PlayAgain = true;
+        }
+
+        console.log(`[PLAY AGAIN] Slot ${slotKey} clicked Play Again in roomCode=${roomCode}. States: slot1PlayAgain=${room.slot1PlayAgain}, slot2PlayAgain=${room.slot2PlayAgain}`);
+
+        if (room.slot1PlayAgain && room.slot2PlayAgain) {
+          // Reset gameplay scores, wickets, and outcomes
+          room.slot1.score = 0;
+          room.slot1.wickets = 0;
+          room.slot1.balls = 0;
+          room.slot1.ready = true; // Retain ready states
+
+          room.slot2.score = 0;
+          room.slot2.wickets = 0;
+          room.slot2.balls = 0;
+          room.slot2.ready = true; // Retain ready states
+
+          room.outcomes = { slot1: {}, slot2: {} };
+          room.lastBallOutcomes = { slot1: null, slot2: null };
+          room.currentBall = 0;
+          room.matchFinished = false;
+          room.slot1PlayAgain = false;
+          room.slot2PlayAgain = false;
+          room.matchState = 'lobby'; // Return to lobby
+
+          // Generate new seed
+          room.matchSeed = Math.random().toString(36).substr(2, 9).toUpperCase();
+
+          console.log(`[PLAY AGAIN] Both slots ready. Returning to lobby. New seed: ${room.matchSeed}`);
+          io.to(roomCode).emit('duel-return-lobby', { matchSeed: room.matchSeed });
+          broadcastRoomState(roomCode);
+        }
+      }
+    }
+  });
+
+  // Duel Exit Trigger
+  socket.on('duel-exit', () => {
+    const roomsJoined = Array.from(socket.rooms);
+    const roomCode = roomsJoined.find(r => r !== socket.id && rooms[r]);
+    if (roomCode) {
+      const room = rooms[roomCode];
+      if (room) {
+        console.log(`[DUEL EXIT] Socket ${socket.id} requested exit. Notifying opponent.`);
+        
+        // Mark player disconnected in room slots and reset ready status
+        if (socket.id === room.slot1.desktopSocketId) {
+          room.slot1.desktopSocketId = null;
+          room.slot1.ready = false;
+          socket.to(roomCode).emit('opponent-disconnected');
+        } else if (socket.id === room.slot2.desktopSocketId) {
+          room.slot2.desktopSocketId = null;
+          room.slot2.ready = false;
+          socket.to(roomCode).emit('opponent-disconnected');
+        }
+
+        // Only delete the room if both desktops have disconnected/left
+        if (!room.slot1.desktopSocketId && !room.slot2.desktopSocketId) {
+          console.log(`[DUEL EXIT] Both slots disconnected/left. Deleting room: ${roomCode}`);
+          delete rooms[roomCode];
+        } else {
+          broadcastRoomState(roomCode);
+        }
+      }
+    }
+  });
+
+  // Fetch current duel status
+  socket.on('duel-get-status', (clientRoomCode) => {
+    const roomsJoined = Array.from(socket.rooms);
+    const roomCode = clientRoomCode || roomsJoined.find(r => r !== socket.id && rooms[r]);
+    if (roomCode) {
+      broadcastRoomState(roomCode);
+    }
+  });
+
+  // Track score & ball outcome
+  socket.on('duel-ball-outcome', ({ roomCode: clientRoomCode, role, runs, wicketsCount, wicket, ballIndex, outcomeMsg, outcomeType, dismissalType, catchFielderId, catchPosition }) => {
+    const roomsJoined = Array.from(socket.rooms);
+    const roomCode = clientRoomCode || roomsJoined.find(r => r !== socket.id && rooms[r]);
+    if (roomCode) {
+      const room = rooms[roomCode];
+      if (room) {
+        let slotKey = 'slot1';
+        if (socket.id === room.slot2.desktopSocketId || role === 'guest' || role === 'playerB') {
+          slotKey = 'slot2';
+        }
+        
+        const p = room[slotKey];
+        if (!p) return;
+
+        if (!room.outcomes) {
+          room.outcomes = { slot1: {}, slot2: {} };
+        }
+        if (!room.outcomes.slot1) room.outcomes.slot1 = {};
+        if (!room.outcomes.slot2) room.outcomes.slot2 = {};
+
+        if (!room.lastBallOutcomes) {
+          room.lastBallOutcomes = { slot1: null, slot2: null };
+        }
+
+        // Validation: Prevent duplicate submissions and out-of-order packets
+        if (room.outcomes[slotKey][ballIndex] !== undefined || ballIndex !== p.balls) {
+          console.log(`[SERVER] Ignoring duplicate or out-of-order outcome for slotKey=${slotKey}, ballIndex=${ballIndex}. Current balls=${p.balls}`);
+          return;
+        }
+
+        const numericRuns = typeof runs === 'number' ? runs : 0;
+        p.score += numericRuns;
+        
+        let newWickets = 0;
+        if (wicket) {
+          newWickets = 1;
+        } else if (wicketsCount) {
+          newWickets = wicketsCount;
+        }
+        
+        p.wickets += newWickets;
+        if (newWickets > 0) {
+          p.score -= 5 * newWickets;
+        }
+        p.score = Math.max(0, p.score);
+        p.balls = ballIndex + 1;
+
+        room.outcomes[slotKey][ballIndex] = { runs, wicketsCount, outcomeMsg };
+
+        room.lastBallOutcomes[slotKey] = {
+          playerSlot: slotKey,
+          runs,
+          wicket,
+          outcomeType,
+          dismissalType,
+          catchFielderId,
+          catchPosition,
+          ballIndex
+        };
+
+        const scores = {
+          playerA: room.slot1.score,
+          playerB: room.slot2.score,
+          host: room.slot1.score,
+          guest: room.slot2.score
+        };
+        const wickets = {
+          playerA: room.slot1.wickets,
+          playerB: room.slot2.wickets,
+          host: room.slot1.wickets,
+          guest: room.slot2.wickets
+        };
+        const balls = {
+          playerA: room.slot1.balls,
+          playerB: room.slot2.balls,
+          host: room.slot1.balls,
+          guest: room.slot2.balls
+        };
+
+        io.to(roomCode).emit('duel-score-update', {
+          scores,
+          wickets,
+          balls,
+          lastOutcome: { role: slotKey === 'slot1' ? 'playerA' : 'playerB', runs, outcomeMsg },
+          lastBallOutcomes: room.lastBallOutcomes
+        });
+
+        const matchLimit = room.matchLength || 6;
+        if (!room.matchFinished && room.slot1.balls >= matchLimit && room.slot2.balls >= matchLimit) {
+          room.matchFinished = true;
+          let winner = 'draw';
+          if (room.slot1.score > room.slot2.score) {
+            winner = 'slot1';
+          } else if (room.slot2.score > room.slot1.score) {
+            winner = 'slot2';
+          } else {
+            // Tie-breaker: whoever has more wickets should lose! (fewer wickets wins)
+            if (room.slot1.wickets < room.slot2.wickets) {
+              winner = 'slot1';
+            } else if (room.slot2.wickets < room.slot1.wickets) {
+              winner = 'slot2';
+            } else {
+              winner = 'draw';
+            }
+          }
+
+          console.log(`[DUEL END] Match complete in room ${roomCode}. Slot1=${room.slot1.score}/${room.slot1.wickets}, Slot2=${room.slot2.score}/${room.slot2.wickets}. Winner=${winner}`);
+          io.to(roomCode).emit('duel-match-finished', {
+            slot1: {
+              score: room.slot1.score,
+              wickets: room.slot1.wickets
+            },
+            slot2: {
+              score: room.slot2.score,
+              wickets: room.slot2.wickets
+            },
+            winner
+          });
+        }
+
+        if (room.outcomes.slot1[ballIndex] !== undefined && room.outcomes.slot2[ballIndex] !== undefined) {
+          io.to(roomCode).emit('duel-next-ball', { nextBallIndex: ballIndex + 1 });
+        }
+        broadcastRoomState(roomCode);
+      }
+    }
+  });
+
+  // Relay opponent replica state
+  socket.on('bat-state-update', (data) => {
+    const roomsJoined = Array.from(socket.rooms);
+    const roomCode = roomsJoined.find(r => r !== socket.id && rooms[r]);
+    if (roomCode) {
+      socket.to(roomCode).emit('bat-state-update', data);
+    }
+  });
+
+  // Relay shot contact results
+  socket.on('shot-result', (data) => {
+    const roomsJoined = Array.from(socket.rooms);
+    const roomCode = roomsJoined.find(r => r !== socket.id && rooms[r]);
+    if (roomCode) {
+      socket.to(roomCode).emit('shot-result', data);
+    }
+  });
+
+  // Desktop-to-Desktop signaling relay
+  socket.on('desktop-webrtc-signal', (data) => {
+    const roomsJoined = Array.from(socket.rooms);
+    const roomCode = roomsJoined.find(r => r !== socket.id && rooms[r]);
+    if (roomCode) {
+      const room = rooms[roomCode];
+      if (room) {
+        let targetSocketId = null;
+        if (socket.id === room.slot1.desktopSocketId) {
+          targetSocketId = room.slot2.desktopSocketId;
+        } else if (socket.id === room.slot2.desktopSocketId) {
+          targetSocketId = room.slot1.desktopSocketId;
+        }
+        if (targetSocketId) {
+          io.to(targetSocketId).emit('desktop-webrtc-signal', data);
+        }
+      }
+    }
+  });
+
+  // Desktop-to-Desktop fallback data channel relay
+  socket.on('desktop-relay', (data) => {
+    const roomsJoined = Array.from(socket.rooms);
+    const roomCode = roomsJoined.find(r => r !== socket.id && rooms[r]);
+    if (roomCode) {
+      const room = rooms[roomCode];
+      if (room) {
+        let targetSocketId = null;
+        if (socket.id === room.slot1.desktopSocketId) {
+          targetSocketId = room.slot2.desktopSocketId;
+        } else if (socket.id === room.slot2.desktopSocketId) {
+          targetSocketId = room.slot1.desktopSocketId;
+        }
+        if (targetSocketId) {
+          io.to(targetSocketId).emit('desktop-relay', data);
+        }
+      }
+    }
+  });
+
+  // Synchronized duel bowl trigger
+  socket.on('duel-trigger-bowl', () => {
+    const roomsJoined = Array.from(socket.rooms);
+    const roomCode = roomsJoined.find(r => r !== socket.id && rooms[r]);
+    if (roomCode) {
+      const room = rooms[roomCode];
+      if (room && room.type === 'duel') {
+        console.log(`[SERVER] Ignoring duel-trigger-bowl in duel mode room ${roomCode}`);
+        return;
+      }
+      io.to(roomCode).emit('desktop-bowl');
+    }
+  });
+
+  // Rematch request
+  socket.on('duel-rematch', (data) => {
+    const clientRoomCode = data?.roomCode;
+    const roomsJoined = Array.from(socket.rooms);
+    const roomCode = clientRoomCode || roomsJoined.find(r => r !== socket.id && rooms[r]);
+    if (roomCode) {
+      const room = rooms[roomCode];
+      if (room) {
+        room.slot1.score = 0;
+        room.slot1.wickets = 0;
+        room.slot1.balls = 0;
+        room.slot1.ready = true; // Retain ready states
+        
+        room.slot2.score = 0;
+        room.slot2.wickets = 0;
+        room.slot2.balls = 0;
+        room.slot2.ready = true; // Retain ready states
+
+        room.currentBall = 0;
+        room.matchSeed = Math.random().toString(36).substr(2, 9).toUpperCase();
+        room.matchState = 'lobby';
+        room.outcomes = { slot1: {}, slot2: {} };
+
+        io.to(roomCode).emit('duel-reset', { matchSeed: room.matchSeed });
+        broadcastRoomState(roomCode);
+      }
+    }
+  });
+
+  // Next ball ready event
+  socket.on('next-ball-ready', (data) => {
+    const roomsJoined = Array.from(socket.rooms);
+    const roomCode = roomsJoined.find(r => r !== socket.id && rooms[r]);
+    if (roomCode) {
+      const room = rooms[roomCode];
+      if (room) {
+        let mobileId = null;
+        if (socket.id === room.slot1.desktopSocketId) mobileId = room.slot1.phoneSocketId;
+        if (socket.id === room.slot2.desktopSocketId) mobileId = room.slot2.phoneSocketId;
+        if (mobileId) {
+          io.to(mobileId).emit('next-ball-ready', data);
+        }
+      }
+    }
+  });
+
+  // Relay transport mode command
+  socket.on('change-transport', (mode) => {
+    const roomsJoined = Array.from(socket.rooms);
+    const roomCode = roomsJoined.find(r => r !== socket.id && rooms[r]);
+    if (roomCode) {
+      const room = rooms[roomCode];
+      if (room) {
+        let mobileId = null;
+        if (socket.id === room.slot1.desktopSocketId) mobileId = room.slot1.phoneSocketId;
+        if (socket.id === room.slot2.desktopSocketId) mobileId = room.slot2.phoneSocketId;
+        if (mobileId) {
+          io.to(mobileId).emit('change-transport', mode);
+        }
+      }
+    }
+  });
+
+  // Relay view adjustment command
+  socket.on('adjust-view', (direction) => {
+    const roomsJoined = Array.from(socket.rooms);
+    const roomCode = roomsJoined.find(r => r !== socket.id && rooms[r]);
+    if (roomCode) {
+      const room = rooms[roomCode];
+      if (room) {
+        let desktopId = null;
+        if (socket.id === room.slot1.phoneSocketId) desktopId = room.slot1.desktopSocketId;
+        if (socket.id === room.slot2.phoneSocketId) desktopId = room.slot2.desktopSocketId;
+        if (desktopId) {
+          io.to(desktopId).emit('desktop-adjust-view', direction);
+        }
+      }
+    }
+  });
+
+  // Relay direct streaming command
+  socket.on('change-direct-streaming', (enabled) => {
+    const roomsJoined = Array.from(socket.rooms);
+    const roomCode = roomsJoined.find(r => r !== socket.id && rooms[r]);
+    if (roomCode) {
+      const room = rooms[roomCode];
+      if (room) {
+        let mobileId = null;
+        if (socket.id === room.slot1.desktopSocketId) mobileId = room.slot1.phoneSocketId;
+        if (socket.id === room.slot2.desktopSocketId) mobileId = room.slot2.phoneSocketId;
+        if (mobileId) {
+          io.to(mobileId).emit('change-direct-streaming', enabled);
+        }
+      }
+    }
+  });
+
+  // Relay rates report
+  socket.on('rates-report', (rates) => {
+    const roomsJoined = Array.from(socket.rooms);
+    const roomCode = roomsJoined.find(r => r !== socket.id && rooms[r]);
+    if (roomCode) {
+      const room = rooms[roomCode];
+      if (room) {
+        let desktopId = null;
+        if (socket.id === room.slot1.phoneSocketId) desktopId = room.slot1.desktopSocketId;
+        if (socket.id === room.slot2.phoneSocketId) desktopId = room.slot2.desktopSocketId;
+        if (desktopId) {
+          io.to(desktopId).emit('desktop-rates-report', rates);
+        }
+      }
+    }
+  });
+
+  // Relay WebRTC diagnostics
+  socket.on('webrtc-diag', (msg) => {
+    const roomsJoined = Array.from(socket.rooms);
+    const roomCode = roomsJoined.find(r => r !== socket.id && rooms[r]);
+    if (roomCode) {
+      const room = rooms[roomCode];
+      if (room) {
+        let desktopId = null;
+        if (socket.id === room.slot1.phoneSocketId) desktopId = room.slot1.desktopSocketId;
+        if (socket.id === room.slot2.phoneSocketId) desktopId = room.slot2.desktopSocketId;
+        if (desktopId) {
+          io.to(desktopId).emit('webrtc-diag', msg);
+        }
+      }
+    }
+  });
 
   // Relay motion sensor data from Mobile to Desktop
   socket.on('sensor-data', (data) => {
@@ -262,8 +997,29 @@ io.on('connection', (socket) => {
     const roomCode = roomsJoined.find(r => r !== socket.id && rooms[r]);
     if (roomCode) {
       const room = rooms[roomCode];
-      if (room && room.players.playerA.socketId) {
-        io.to(room.players.playerA.socketId).emit('bat-motion', { ...data, playerId: 'playerA' });
+      if (room) {
+        const route = getPairedSocket(room, socket.id);
+        if (route && route.targetSocketId) {
+          console.log(
+            "[PAIR ROUTE]",
+            {
+              slot: route.slot,
+              sourceType: route.sourceType,
+              targetType: route.targetType,
+              sourceSocketId: route.sourceSocketId,
+              targetSocketId: route.targetSocketId
+            }
+          );
+          const playerId = route.slot === 'slot1' ? 'playerA' : 'playerB';
+          console.log(
+            "[PLAYER MAP]",
+            {
+              slot: route.slot,
+              playerId
+            }
+          );
+          io.to(route.targetSocketId).emit('bat-motion', { ...data, playerId });
+        }
       }
     }
   });
@@ -274,8 +1030,29 @@ io.on('connection', (socket) => {
     const roomCode = roomsJoined.find(r => r !== socket.id && rooms[r]);
     if (roomCode) {
       const room = rooms[roomCode];
-      if (room && room.players.playerA.socketId) {
-        io.to(room.players.playerA.socketId).emit('bat-calibrate', { playerId: 'playerA' });
+      if (room) {
+        const route = getPairedSocket(room, socket.id);
+        if (route && route.targetSocketId) {
+          console.log(
+            "[PAIR ROUTE]",
+            {
+              slot: route.slot,
+              sourceType: route.sourceType,
+              targetType: route.targetType,
+              sourceSocketId: route.sourceSocketId,
+              targetSocketId: route.targetSocketId
+            }
+          );
+          const playerId = route.slot === 'slot1' ? 'playerA' : 'playerB';
+          console.log(
+            "[PLAYER MAP]",
+            {
+              slot: route.slot,
+              playerId
+            }
+          );
+          io.to(route.targetSocketId).emit('bat-calibrate', { playerId });
+        }
       }
     }
   });
@@ -284,19 +1061,25 @@ io.on('connection', (socket) => {
   socket.on('request-calibration', () => {
     console.log(`[SERVER] received request-calibration from socket ${socket.id}`);
     const roomsJoined = Array.from(socket.rooms);
-    console.log(`[SERVER] socket rooms:`, roomsJoined);
     const roomCode = roomsJoined.find(r => r !== socket.id && rooms[r]);
-    console.log(`[SERVER] identified room code:`, roomCode);
     if (roomCode) {
       const room = rooms[roomCode];
-      if (room && room.players.playerA.socketId) {
-        console.log(`[SERVER] relaying show-calibration-qr to desktop socket: ${room.players.playerA.socketId}`);
-        io.to(room.players.playerA.socketId).emit('show-calibration-qr');
-      } else {
-        console.warn(`[SERVER] room or playerA socketId not found. Room exists: ${!!room}, playerA: ${room ? !!room.players.playerA : false}`);
+      if (room) {
+        const route = getPairedSocket(room, socket.id);
+        if (route && route.targetSocketId) {
+          console.log(
+            "[PAIR ROUTE]",
+            {
+              slot: route.slot,
+              sourceType: route.sourceType,
+              targetType: route.targetType,
+              sourceSocketId: route.sourceSocketId,
+              targetSocketId: route.targetSocketId
+            }
+          );
+          io.to(route.targetSocketId).emit('show-calibration-qr');
+        }
       }
-    } else {
-      console.warn(`[SERVER] no active game room found for socket ${socket.id} to request calibration`);
     }
   });
 
@@ -306,9 +1089,12 @@ io.on('connection', (socket) => {
     const roomCode = roomsJoined.find(r => r !== socket.id && rooms[r]);
     if (roomCode) {
       const room = rooms[roomCode];
-      if (room && socket.id === room.players.playerA.mobileSocketId && room.players.playerA.socketId) {
-        io.to(room.players.playerA.socketId).emit('desktop-bowl');
-        // Acknowledge the mobile client that the bowl was received
+      if (room && room.type === 'duel') {
+        console.log(`[SERVER] Ignoring trigger-bowl in duel mode room ${roomCode}`);
+        return;
+      }
+      if (room && socket.id === room.slot1.phoneSocketId && room.slot1.desktopSocketId) {
+        io.to(room.slot1.desktopSocketId).emit('desktop-bowl');
         socket.emit('bowl-accepted');
       }
     }
@@ -320,8 +1106,8 @@ io.on('connection', (socket) => {
     const roomCode = roomsJoined.find(r => r !== socket.id && rooms[r]);
     if (roomCode) {
       const room = rooms[roomCode];
-      if (room && room.players.playerA.socketId) {
-        io.to(room.players.playerA.socketId).emit('desktop-startrunup');
+      if (room && room.slot1.desktopSocketId) {
+        io.to(room.slot1.desktopSocketId).emit('desktop-startrunup');
       }
     }
   });
@@ -332,8 +1118,21 @@ io.on('connection', (socket) => {
     const roomCode = roomsJoined.find(r => r !== socket.id && rooms[r]);
     if (roomCode) {
       const room = rooms[roomCode];
-      if (room && room.players.playerA.socketId) {
-        io.to(room.players.playerA.socketId).emit('sensor-ping', { timestamp, mobileSocketId: socket.id });
+      if (room) {
+        const route = getPairedSocket(room, socket.id);
+        if (route && route.targetSocketId) {
+          console.log(
+            "[PAIR ROUTE]",
+            {
+              slot: route.slot,
+              sourceType: route.sourceType,
+              targetType: route.targetType,
+              sourceSocketId: route.sourceSocketId,
+              targetSocketId: route.targetSocketId
+            }
+          );
+          io.to(route.targetSocketId).emit('sensor-ping', { timestamp, mobileSocketId: socket.id });
+        }
       }
     }
   });
@@ -349,8 +1148,21 @@ io.on('connection', (socket) => {
     const roomCode = roomsJoined.find(r => r !== socket.id && rooms[r]);
     if (roomCode) {
       const room = rooms[roomCode];
-      if (room && room.players.playerA.socketId) {
-        io.to(room.players.playerA.socketId).emit('latency-report', latency);
+      if (room) {
+        const route = getPairedSocket(room, socket.id);
+        if (route && route.targetSocketId) {
+          console.log(
+            "[PAIR ROUTE]",
+            {
+              slot: route.slot,
+              sourceType: route.sourceType,
+              targetType: route.targetType,
+              sourceSocketId: route.sourceSocketId,
+              targetSocketId: route.targetSocketId
+            }
+          );
+          io.to(route.targetSocketId).emit('latency-report', latency);
+        }
       }
     }
   });
@@ -361,8 +1173,8 @@ io.on('connection', (socket) => {
     const roomCode = roomsJoined.find(r => r !== socket.id && rooms[r]);
     if (roomCode) {
       const room = rooms[roomCode];
-      if (room && room.players.playerA.mobileSocketId) {
-        io.to(room.players.playerA.mobileSocketId).emit('haptic-trigger', data);
+      if (room && room.slot1.phoneSocketId) {
+        io.to(room.slot1.phoneSocketId).emit('haptic-trigger', data);
       }
     }
   });
@@ -371,70 +1183,23 @@ io.on('connection', (socket) => {
   socket.on('webrtc-signal', (data) => {
     const roomsJoined = Array.from(socket.rooms);
     const roomCode = roomsJoined.find(r => r !== socket.id && rooms[r]);
-    console.log(`Server webrtc-signal from ${socket.id} in room ${roomCode || 'unknown'}. Has SDP: ${!!data.sdp}, Has Candidate: ${!!data.candidate}`);
     if (roomCode) {
       const room = rooms[roomCode];
       if (room) {
-        const targetSocketId = socket.id === room.players.playerA.socketId 
-          ? room.players.playerA.mobileSocketId 
-          : room.players.playerA.socketId;
-        
-        if (targetSocketId) {
-          io.to(targetSocketId).emit('webrtc-signal', data);
-        } else {
-          console.warn(`  Warning: WebRTC signal target socket ID not found for room ${roomCode}`);
+        const route = getPairedSocket(room, socket.id);
+        if (route && route.targetSocketId) {
+          console.log(
+            "[PAIR ROUTE]",
+            {
+              slot: route.slot,
+              sourceType: route.sourceType,
+              targetType: route.targetType,
+              sourceSocketId: route.sourceSocketId,
+              targetSocketId: route.targetSocketId
+            }
+          );
+          io.to(route.targetSocketId).emit('webrtc-signal', data);
         }
-      }
-    } else {
-      console.warn(`  Warning: Socket ${socket.id} sent webrtc-signal but is not associated with any active room`);
-    }
-  });
-
-  // Relay next ball ready event from Desktop to Mobile
-  socket.on('next-ball-ready', (data) => {
-    const roomsJoined = Array.from(socket.rooms);
-    const roomCode = roomsJoined.find(r => r !== socket.id && rooms[r]);
-    if (roomCode) {
-      const room = rooms[roomCode];
-      if (room && room.players.playerA.mobileSocketId) {
-        io.to(room.players.playerA.mobileSocketId).emit('next-ball-ready', data);
-      }
-    }
-  });
-
-  // Relay transport mode change command from Desktop to Mobile
-  socket.on('change-transport', (mode) => {
-    const roomsJoined = Array.from(socket.rooms);
-    const roomCode = roomsJoined.find(r => r !== socket.id && rooms[r]);
-    console.log(`Server change-transport from ${socket.id} to ${mode} in room ${roomCode || 'unknown'}`);
-    if (roomCode) {
-      const room = rooms[roomCode];
-      if (room && room.players.playerA.mobileSocketId) {
-        io.to(room.players.playerA.mobileSocketId).emit('change-transport', mode);
-      }
-    }
-  });
-
-  // Relay view adjustment command from Mobile to Desktop
-  socket.on('adjust-view', (direction) => {
-    const roomsJoined = Array.from(socket.rooms);
-    const roomCode = roomsJoined.find(r => r !== socket.id && rooms[r]);
-    if (roomCode) {
-      const room = rooms[roomCode];
-      if (room && room.players.playerA.socketId) {
-        io.to(room.players.playerA.socketId).emit('desktop-adjust-view', direction);
-      }
-    }
-  });
-
-  // Relay direct streaming mode change command from Desktop to Mobile
-  socket.on('change-direct-streaming', (enabled) => {
-    const roomsJoined = Array.from(socket.rooms);
-    const roomCode = roomsJoined.find(r => r !== socket.id && rooms[r]);
-    if (roomCode) {
-      const room = rooms[roomCode];
-      if (room && room.players.playerA.mobileSocketId) {
-        io.to(room.players.playerA.mobileSocketId).emit('change-direct-streaming', enabled);
       }
     }
   });
@@ -445,20 +1210,8 @@ io.on('connection', (socket) => {
     const roomCode = roomsJoined.find(r => r !== socket.id && rooms[r]);
     if (roomCode) {
       const room = rooms[roomCode];
-      if (room && room.players.playerA.mobileSocketId) {
-        io.to(room.players.playerA.mobileSocketId).emit('game-over', data);
-      }
-    }
-  });
-
-  // Relay mobile-play-again from Mobile to Desktop
-  socket.on('mobile-play-again', () => {
-    const roomsJoined = Array.from(socket.rooms);
-    const roomCode = roomsJoined.find(r => r !== socket.id && rooms[r]);
-    if (roomCode) {
-      const room = rooms[roomCode];
-      if (room && room.players.playerA.socketId) {
-        io.to(room.players.playerA.socketId).emit('mobile-play-again');
+      if (room && room.slot1.phoneSocketId) {
+        io.to(room.slot1.phoneSocketId).emit('game-over', data);
       }
     }
   });
@@ -469,62 +1222,92 @@ io.on('connection', (socket) => {
     const roomCode = roomsJoined.find(r => r !== socket.id && rooms[r]);
     if (roomCode) {
       const room = rooms[roomCode];
-      if (room && room.players.playerA.mobileSocketId) {
-        io.to(room.players.playerA.mobileSocketId).emit('exit-to-menu');
+      if (room && room.slot1.phoneSocketId) {
+        io.to(room.slot1.phoneSocketId).emit('exit-to-menu');
       }
     }
   });
 
-  // Relay rates report from Mobile to Desktop
-  socket.on('rates-report', (rates) => {
-    const roomsJoined = Array.from(socket.rooms);
-    const roomCode = roomsJoined.find(r => r !== socket.id && rooms[r]);
-    if (roomCode) {
-      const room = rooms[roomCode];
-      if (room && room.players.playerA.socketId) {
-        io.to(room.players.playerA.socketId).emit('desktop-rates-report', rates);
-      }
-    }
-  });
-
-  // Relay WebRTC diagnostics from Mobile to Desktop
-  socket.on('webrtc-diag', (msg) => {
-    const roomsJoined = Array.from(socket.rooms);
-    const roomCode = roomsJoined.find(r => r !== socket.id && rooms[r]);
-    if (roomCode) {
-      const room = rooms[roomCode];
-      if (room && room.players.playerA.socketId) {
-        io.to(room.players.playerA.socketId).emit('webrtc-diag', msg);
-      }
-    }
-  });
-
-  socket.on('disconnecting', () => {
-    // Notify corresponding client of disconnect
+  socket.on('disconnecting', (reason) => {
     const roomsJoined = Array.from(socket.rooms);
     roomsJoined.forEach(roomCode => {
       const room = rooms[roomCode];
       if (room) {
-        if (socket.id === room.players.playerA.socketId) {
-          // Player A Desktop disconnected: end the room
-          if (room.players.playerA.mobileSocketId) {
-            io.to(room.players.playerA.mobileSocketId).emit('desktop-disconnected');
+        if (room.type === 'duel') {
+          if (socket.id === room.slot1.desktopSocketId) {
+            console.log(`[SERVER DISCONNECTING] Desktop Slot 1 disconnected. roomCode=${roomCode} socketId=${socket.id} reason=${reason} timestamp=${Date.now()}`);
+            room.slot1.desktopSocketId = null;
+            room.slot1.ready = false;
+            if (room.slot2.desktopSocketId) {
+              io.to(room.slot2.desktopSocketId).emit('opponent-disconnected');
+            }
+            if (room.slot1.phoneSocketId) {
+              io.to(room.slot1.phoneSocketId).emit('desktop-disconnected');
+            }
+            if (room.slot2.phoneSocketId) {
+              io.to(room.slot2.phoneSocketId).emit('desktop-disconnected');
+            }
+            if (!room.slot1.desktopSocketId && !room.slot2.desktopSocketId) {
+              console.log(`[SERVER DISCONNECTING] Both desktops disconnected. Deleting room: ${roomCode}`);
+              delete rooms[roomCode];
+            } else {
+              broadcastRoomState(roomCode);
+            }
+          } else if (socket.id === room.slot2.desktopSocketId) {
+            console.log(`[SERVER DISCONNECTING] Desktop Slot 2 disconnected. roomCode=${roomCode} socketId=${socket.id} reason=${reason} timestamp=${Date.now()}`);
+            room.slot2.desktopSocketId = null;
+            room.slot2.ready = false;
+            if (room.slot1.desktopSocketId) {
+              io.to(room.slot1.desktopSocketId).emit('opponent-disconnected');
+            }
+            if (room.slot1.phoneSocketId) {
+              io.to(room.slot1.phoneSocketId).emit('desktop-disconnected');
+            }
+            if (room.slot2.phoneSocketId) {
+              io.to(room.slot2.phoneSocketId).emit('desktop-disconnected');
+            }
+            if (!room.slot1.desktopSocketId && !room.slot2.desktopSocketId) {
+              console.log(`[SERVER DISCONNECTING] Both desktops disconnected. Deleting room: ${roomCode}`);
+              delete rooms[roomCode];
+            } else {
+              broadcastRoomState(roomCode);
+            }
+          } else if (socket.id === room.slot1.phoneSocketId) {
+            console.log(`[SERVER DISCONNECTING] Phone Slot 1 disconnected. roomCode=${roomCode} socketId=${socket.id} reason=${reason} timestamp=${Date.now()}`);
+            if (room.slot1.desktopSocketId) {
+              io.to(room.slot1.desktopSocketId).emit('controller-disconnected', { role: 'playerA' });
+            }
+            room.slot1.phoneSocketId = null;
+            broadcastRoomState(roomCode);
+          } else if (socket.id === room.slot2.phoneSocketId) {
+            console.log(`[SERVER DISCONNECTING] Phone Slot 2 disconnected. roomCode=${roomCode} socketId=${socket.id} reason=${reason} timestamp=${Date.now()}`);
+            if (room.slot2.desktopSocketId) {
+              io.to(room.slot2.desktopSocketId).emit('controller-disconnected', { role: 'playerB' });
+            }
+            room.slot2.phoneSocketId = null;
+            broadcastRoomState(roomCode);
           }
-          delete rooms[roomCode];
-        } else if (socket.id === room.players.playerA.mobileSocketId) {
-          // Player A Mobile controller disconnected
-          if (room.players.playerA.socketId) {
-            io.to(room.players.playerA.socketId).emit('controller-disconnected', { role: 'playerA' });
+        } else {
+          if (socket.id === room.slot1.desktopSocketId) {
+            console.log(`[SERVER DISCONNECTING] Single Desktop Slot 1 disconnected. roomCode=${roomCode} socketId=${socket.id} reason=${reason} timestamp=${Date.now()}`);
+            if (room.slot1.phoneSocketId) {
+              io.to(room.slot1.phoneSocketId).emit('desktop-disconnected');
+            }
+            delete rooms[roomCode];
+          } else if (socket.id === room.slot1.phoneSocketId) {
+            console.log(`[SERVER DISCONNECTING] Single Phone Slot 1 disconnected. roomCode=${roomCode} socketId=${socket.id} reason=${reason} timestamp=${Date.now()}`);
+            if (room.slot1.desktopSocketId) {
+              io.to(room.slot1.desktopSocketId).emit('controller-disconnected', { role: 'playerA' });
+            }
+            room.slot1.phoneSocketId = null;
           }
-          room.players.playerA.mobileSocketId = null;
-          room.players.playerA.phoneConnected = false;
         }
       }
     });
   });
 
-  socket.on('disconnect', () => {
-    console.log(`Socket disconnected: ${socket.id}`);
+  socket.on('disconnect', (reason) => {
+    console.log(`Socket disconnected: ${socket.id} reason: ${reason} timestamp: ${Date.now()}`);
   });
 });
 
