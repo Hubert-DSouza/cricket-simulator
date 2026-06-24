@@ -4363,6 +4363,7 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
                 <div ref={gameLeftContainerRef} className="w-full h-full absolute inset-0 z-0" />
                 <div className="absolute bottom-20 left-4 z-20 bg-emerald-900/90 border-2 border-emerald-400 px-4 py-2 rounded font-black text-xs uppercase text-emerald-300">
                   {playerName} (YOU) — LOCAL
+                </div>
                 {duelLeftFlash && (
                   <div style={{
                     position: 'absolute',
