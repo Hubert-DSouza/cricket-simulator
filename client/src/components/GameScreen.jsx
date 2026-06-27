@@ -269,18 +269,10 @@ const getDeliveryForBall = (seed, ballIndex) => {
 };
 
 function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl, initialControllerConnected, gameModeConfig, onBackToMenu, playerName, onOpenFeedback, isDarkMode, setIsDarkMode, localSlot = 1 }) {
-  console.log("[DESKTOP_GAMESCREEN] Mounting. initialRoomCode:", initialRoomCode, "initialPairingUrl:", initialPairingUrl, "localSlot:", localSlot);
-  console.count(
-    "[GAMESCREEN MOUNT COUNT]"
-  );
-  console.log(
-    "[GAMESCREEN PROPS]",
-    {
-      roomCode: initialRoomCode,
-      localSlot,
-      pairingUrl: initialPairingUrl
-    }
-  );
+  // Muted component mount and props logging to prevent console spam
+  // console.log("[DESKTOP_GAMESCREEN] Mounting. initialRoomCode:", initialRoomCode, "initialPairingUrl:", initialPairingUrl, "localSlot:", localSlot);
+  // console.count("[GAMESCREEN MOUNT COUNT]");
+  // console.log("[GAMESCREEN PROPS]", { roomCode: initialRoomCode, localSlot, pairingUrl: initialPairingUrl });
   const getPlayerNameFontSize = (name) => {
     if (!name) return '2.2rem';
     if (name.length <= 8) return '2.2rem';
@@ -357,6 +349,67 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
   const [statusMsg, setStatusMsg] = useState('Pitch a ball to start!');
   const [hitSpeed, setHitSpeed] = useState('');
   const [runsLog, setRunsLog] = useState([]);
+  const [assistEnabled, setAssistEnabled] = useState(true);
+
+  const toggleAssist = () => {
+    setAssistEnabled(prev => {
+      const next = !prev;
+      if (gameRef.current && gameRef.current.batFeelConfig) {
+        gameRef.current.batFeelConfig.assistEnabled = next;
+      }
+      if (gameLeftRef.current && gameLeftRef.current.batFeelConfig) {
+        gameLeftRef.current.batFeelConfig.assistEnabled = next;
+      }
+      return next;
+    });
+  };
+
+  const [pipelineConfig, setPipelineConfig] = useState({
+    rawQuaternion: false,
+    targetBuffer: false,
+    rotationSmoothing: true,
+    adaptiveRotationSmoothing: false,
+    visualPrediction: false,
+    stanceTranslation: true,
+    positionSmoothing: true,
+    followThrough: true
+  });
+
+  const [pipelineTimings, setPipelineTimings] = useState({
+    rawQuaternion: 0,
+    targetBuffer: 0,
+    rotationSmoothing: 0,
+    adaptiveRotationSmoothing: 0,
+    visualPrediction: 0,
+    stanceTranslation: 0,
+    positionSmoothing: 0,
+    followThrough: 0
+  });
+
+  const togglePipelineStage = (name) => {
+    setPipelineConfig(prev => {
+      const next = { ...prev, [name]: !prev[name] };
+      const updateInstance = (gameInstance) => {
+        if (gameInstance && gameInstance.visualPipelineConfig) {
+          gameInstance.visualPipelineConfig[name] = next[name];
+          console.log(`[BAT PIPELINE UPDATE] ${name} -> ${next[name]}`);
+        }
+      };
+      updateInstance(gameRef.current);
+      updateInstance(gameLeftRef.current);
+      return next;
+    });
+  };
+
+  useEffect(() => {
+    const interval = setInterval(() => {
+      const activeGame = mode === 'duel' ? gameLeftRef.current : gameRef.current;
+      if (activeGame && activeGame.pipelineExecutionTimes) {
+        setPipelineTimings({ ...activeGame.pipelineExecutionTimes });
+      }
+    }, 200);
+    return () => clearInterval(interval);
+  }, [mode]);
 
   // Leaderboard States
   const [leaderboardStatus, setLeaderboardStatus] = useState('idle'); // 'idle', 'submitting', 'submitted', 'error'
@@ -1417,6 +1470,8 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
   useEffect(() => {
     if (!socket) return;
     socketRef.current = socket;
+    window.__debugSocket = socket;
+    window.__debugRoomInfo = { role, localSlot, roomCode, mode };
     setSocketForLogging(socket);
     updateDebugState('socket', 'Connected ✅');
 
@@ -1458,10 +1513,19 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
           if (data.type === 'webrtc-pong') {
             const rtt = Date.now() - data.timestamp;
             setWebrtcPing(rtt);
+            window.__debugLatestRTT = rtt;
           } else if (data.qx !== undefined) {
             packetCountRef.current++;
+            window.__debugReceivedCount = (window.__debugReceivedCount || 0) + 1;
+            window.__debugLatestPhoneSensorHz = data.phoneSensorHz;
+            window.__debugLatestPhoneSentHz = data.phoneSentHz;
+            window.__debugLatestPhoneQuat = { x: data.qx, y: data.qy, z: data.qz, w: data.qw };
+            window.__debugLatestPhoneTimestamp = data.timestamp;
+            window.__debugLastReceivedPacketTime = Date.now();
+            window.__debugTransportMode = 'webrtc';
+
             if (packetCountRef.current % 100 === 0) {
-              console.log("Desktop received WebRTC Quat:", data.qx.toFixed(3), data.qy.toFixed(3), data.qz.toFixed(3), data.qw.toFixed(3));
+              // Muted WebRTC Quat log
             }
             if (data.calibrate) {
               handleCalibrateSuccess(data);
@@ -1470,8 +1534,8 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
               const localGame = mode === 'duel' ? gameLeftRef.current : gameRef.current;
               if (localGame) {
                 const phoneQ = new THREE.Quaternion(data.qx, data.qy, data.qz, data.qw);
-                console.log('[ORIENTATION][WebRTC-qx] game.controlMode=' + localGame.controlMode, { qx: data.qx?.toFixed(4), qy: data.qy?.toFixed(4), qz: data.qz?.toFixed(4), qw: data.qw?.toFixed(4) });
-                localGame.updateOrientationQ(phoneQ);
+                // Muted bat controlMode log
+                localGame.updateOrientationQ(phoneQ, data.timestamp);
               } else {
                 console.warn('[ORIENTATION][WebRTC-qx] localGame is NULL. mode=' + mode);
               }
@@ -1511,12 +1575,14 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
         iceServers: [{ urls: 'stun:stun.l.google.com:19302' }]
       });
       peerConnectionRef.current = pc;
+      window.__debugPeerConnection = pc;
 
       const dc = pc.createDataChannel('controller-input', {
         ordered: false,
         maxRetransmits: 0
       });
       dataChannelRef.current = dc;
+      window.__debugDataChannel = dc;
       setupDataChannel(dc);
 
       pc.onicecandidate = (event) => {
@@ -1579,6 +1645,7 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
         iceServers: [{ urls: 'stun:stun.l.google.com:19302' }]
       });
       desktopPeerConnectionRef.current = pc;
+      window.__debugDesktopPeerConnection = pc;
 
       const setupDesktopDataChannel = (dc) => {
         dc.onopen = () => {
@@ -1619,11 +1686,13 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
           maxRetransmits: 0
         });
         desktopDataChannelRef.current = dc;
+        window.__debugDesktopDataChannel = dc;
         setupDesktopDataChannel(dc);
       } else {
         pc.ondatachannel = (event) => {
           const dc = event.channel;
           desktopDataChannelRef.current = dc;
+          window.__debugDesktopDataChannel = dc;
           setupDesktopDataChannel(dc);
         };
       }
@@ -1776,6 +1845,14 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
       );
       setRoomState(newRoomState);
       if (newRoomState) {
+        window.__debugRoomInfo = {
+          role,
+          localSlot,
+          roomCode,
+          matchSeed: newRoomState.matchSeed,
+          currentBall: newRoomState.currentBall,
+          mode
+        };
         const localSlotInfo = localSlot === 1 ? newRoomState.slot1 : newRoomState.slot2;
         const opponentSlotInfo = localSlot === 1 ? newRoomState.slot2 : newRoomState.slot1;
         setOpponentConnected(!!opponentSlotInfo.desktopConnected);
@@ -2090,11 +2167,7 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
         }
       );
       packetCountRef.current++;
-      console.count("[DESKTOP PHONE PACKET RECEIVED]");
-      console.log(
-        "[DESKTOP PHONE DATA]",
-        data
-      );
+      // Muted phone packet count and data log
       
       // Process calibration immediately via socket.io even if transport mode is webrtc
       if (data.calibrate) {
@@ -2102,25 +2175,33 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
         handleCalibrateSuccess(data);
       }
 
+      if (data.qx !== undefined) {
+        window.__debugReceivedCount = (window.__debugReceivedCount || 0) + 1;
+        window.__debugLatestPhoneSensorHz = data.phoneSensorHz;
+        window.__debugLatestPhoneSentHz = data.phoneSentHz;
+        window.__debugLatestPhoneQuat = { x: data.qx, y: data.qy, z: data.qz, w: data.qw };
+        window.__debugLatestPhoneTimestamp = data.timestamp;
+        window.__debugLastReceivedPacketTime = Date.now();
+        window.__debugTransportMode = 'socketio';
+      }
+
       if (transportModeRef.current === 'socketio') {
         if (data.qx !== undefined) {
           if (packetCountRef.current % 100 === 0) {
-            console.log("Desktop received socketio bat-motion Quat:", data.qx.toFixed(3), data.qy.toFixed(3), data.qz.toFixed(3), data.qw.toFixed(3));
+            // Muted socketio Quat log
           }
           const phoneQ = new THREE.Quaternion(data.qx, data.qy, data.qz, data.qw);
           if (mode === 'duel') {
             const localPlayerId = role === 'host' ? 'playerA' : 'playerB';
             const targetGame = data.playerId === localPlayerId ? gameLeftRef.current : null;
             if (targetGame) {
-              console.count("[BAT ORIENTATION UPDATE]");
-              console.log("[BAT UPDATE INPUT]", phoneQ);
-              targetGame.updateOrientationQ(phoneQ);
+              // Muted bat orientation update log
+              targetGame.updateOrientationQ(phoneQ, data.timestamp);
             }
           } else {
             if (gameRef.current) {
-              console.count("[BAT ORIENTATION UPDATE]");
-              console.log("[BAT UPDATE INPUT]", phoneQ);
-              gameRef.current.updateOrientationQ(phoneQ);
+              // Muted bat orientation update log
+              gameRef.current.updateOrientationQ(phoneQ, data.timestamp);
             }
           }
         } else {
@@ -2129,14 +2210,12 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
             const localPlayerId = role === 'host' ? 'playerA' : 'playerB';
             const targetGame = data.playerId === localPlayerId ? gameLeftRef.current : null;
             if (targetGame) {
-              console.count("[BAT ORIENTATION UPDATE]");
-              console.log("[BAT UPDATE INPUT]", { alpha: data.alpha, beta: data.beta, gamma: data.gamma });
+              // Muted bat orientation update log
               targetGame.updateOrientation(data.alpha, data.beta, data.gamma);
             }
           } else {
             if (gameRef.current) {
-              console.count("[BAT ORIENTATION UPDATE]");
-              console.log("[BAT UPDATE INPUT]", { alpha: data.alpha, beta: data.beta, gamma: data.gamma });
+              // Muted bat orientation update log
               gameRef.current.updateOrientation(data.alpha, data.beta, data.gamma);
             }
           }
@@ -2417,6 +2496,12 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
       game.showHitPath = showHitPath;
       game.battingAssistEnabled = battingAssistEnabled;
       game.battingAssistStrength = battingAssistStrength;
+      if (game.batFeelConfig) {
+        game.batFeelConfig.assistEnabled = assistEnabled;
+      }
+      if (game.visualPipelineConfig) {
+        Object.assign(game.visualPipelineConfig, pipelineConfig);
+      }
       if (game.camera) {
         game.camera.fov = fov;
         game.camera.updateProjectionMatrix();
@@ -2547,6 +2632,12 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
       gameL.showHitPath = showHitPath;
       gameL.battingAssistEnabled = battingAssistEnabled;
       gameL.battingAssistStrength = battingAssistStrength;
+      if (gameL.batFeelConfig) {
+        gameL.batFeelConfig.assistEnabled = assistEnabled;
+      }
+      if (gameL.visualPipelineConfig) {
+        Object.assign(gameL.visualPipelineConfig, pipelineConfig);
+      }
       gameLeftRef.current = gameL;
 
       // Start 30hz bat-state transmission: send local bat quaternion to opponent
@@ -3282,7 +3373,8 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
           connectionStatusLabel = 'All connected and ready!';
         }
 
-        const bothReady = roomState.slot1.ready && roomState.slot2.ready;
+        // TEMPORARY FOR TESTING: allow starting the match without both phones/players ready
+        const bothReady = true; // roomState.slot1.ready && roomState.slot2.ready;
 
         return (
           <div style={{ position: 'absolute', inset: 0, backgroundColor: isDarkMode ? '#020617' : 'var(--cream)', zIndex: 50, display: 'flex', flexDirection: 'column', overflowY: 'auto' }}>
@@ -5819,9 +5911,110 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
           {(status === 'playing' || status === 'controller-disconnected') && duelState === 'playing' && mode !== 'calibration' && (
             <>
               {/* Settings and Calibration Guide Trigger Buttons (Top Left) */}
-              <div style={{ position: 'fixed', top: '24px', left: '24px', zIndex: isGameOver ? 40 : 10000, display: 'flex', gap: '8px' }}>
-                <button onClick={() => setShowSettings(true)} className="settings-trigger-btn">SETTINGS</button>
-                <button onClick={() => setShowGuide(true)} className="settings-trigger-btn">CALIBRATION GUIDE</button>
+              <div style={{ position: 'fixed', top: '24px', left: '24px', zIndex: isGameOver ? 40 : 10000, display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                <div style={{ display: 'flex', gap: '8px' }}>
+                  <button onClick={() => setShowSettings(true)} className="settings-trigger-btn">SETTINGS</button>
+                  <button onClick={() => setShowGuide(true)} className="settings-trigger-btn">CALIBRATION GUIDE</button>
+                </div>
+                <button
+                  onClick={toggleAssist}
+                  className="settings-trigger-btn"
+                  style={{
+                    backgroundColor: assistEnabled ? '#10b981' : '#ef4444',
+                    width: 'fit-content'
+                  }}
+                >
+                  ASSIST: {assistEnabled ? 'ENABLED' : 'DISABLED'}
+                </button>
+
+                {/* Visual Bat Pipeline Isolation Controller */}
+                <div style={{
+                  backgroundColor: 'rgba(15, 23, 42, 0.85)',
+                  backdropFilter: 'blur(8px)',
+                  border: '1px solid rgba(255, 255, 255, 0.1)',
+                  borderRadius: '12px',
+                  padding: '12px 16px',
+                  color: '#f8fafc',
+                  width: '240px',
+                  fontFamily: 'monospace',
+                  fontSize: '11px',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: '8px',
+                  boxShadow: '0 4px 20px rgba(0, 0, 0, 0.4)'
+                }}>
+                  <div style={{ fontWeight: 'bold', color: '#f59e0b', textTransform: 'uppercase', letterSpacing: '0.05em', borderBottom: '1px solid rgba(255, 255, 255, 0.15)', paddingBottom: '4px' }}>
+                    Visual Bat Pipeline
+                  </div>
+
+                  <div style={{ fontWeight: 'bold', color: '#94a3b8', marginTop: '2px' }}>INPUT PIPELINE</div>
+                  
+                  <label style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', cursor: 'pointer' }}>
+                    <span style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                      <input type="checkbox" checked={pipelineConfig.rawQuaternion} onChange={() => togglePipelineStage('rawQuaternion')} />
+                      Raw Quaternion
+                    </span>
+                    <span style={{ color: '#10b981' }}>{pipelineTimings.rawQuaternion.toFixed(2)} ms</span>
+                  </label>
+
+                  <label style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', cursor: 'pointer', opacity: pipelineConfig.rawQuaternion ? 0.4 : 1 }}>
+                    <span style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                      <input type="checkbox" disabled={pipelineConfig.rawQuaternion} checked={!pipelineConfig.rawQuaternion && pipelineConfig.targetBuffer} onChange={() => togglePipelineStage('targetBuffer')} />
+                      Target Buffer
+                    </span>
+                    <span style={{ color: '#3b82f6' }}>{pipelineTimings.targetBuffer.toFixed(2)} ms</span>
+                  </label>
+
+                  <label style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', cursor: 'pointer', opacity: pipelineConfig.rawQuaternion ? 0.4 : 1 }}>
+                    <span style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                      <input type="checkbox" disabled={pipelineConfig.rawQuaternion} checked={!pipelineConfig.rawQuaternion && pipelineConfig.rotationSmoothing} onChange={() => togglePipelineStage('rotationSmoothing')} />
+                      Rotation Smoothing
+                    </span>
+                    <span style={{ color: '#3b82f6' }}>{pipelineTimings.rotationSmoothing.toFixed(2)} ms</span>
+                  </label>
+
+                  <label style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', cursor: 'pointer', opacity: pipelineConfig.rawQuaternion ? 0.4 : 1 }}>
+                    <span style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                      <input type="checkbox" disabled={pipelineConfig.rawQuaternion} checked={!pipelineConfig.rawQuaternion && pipelineConfig.adaptiveRotationSmoothing} onChange={() => togglePipelineStage('adaptiveRotationSmoothing')} />
+                      Adaptive Smoothing
+                    </span>
+                    <span style={{ color: '#3b82f6' }}>{pipelineTimings.adaptiveRotationSmoothing.toFixed(2)} ms</span>
+                  </label>
+
+                  <label style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', cursor: 'pointer', opacity: pipelineConfig.rawQuaternion ? 0.4 : 1 }}>
+                    <span style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                      <input type="checkbox" disabled={pipelineConfig.rawQuaternion} checked={!pipelineConfig.rawQuaternion && pipelineConfig.visualPrediction} onChange={() => togglePipelineStage('visualPrediction')} />
+                      Visual Prediction
+                    </span>
+                    <span style={{ color: '#3b82f6' }}>{pipelineTimings.visualPrediction.toFixed(2)} ms</span>
+                  </label>
+
+                  <div style={{ fontWeight: 'bold', color: '#94a3b8', marginTop: '6px' }}>POSITION PIPELINE</div>
+
+                  <label style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', cursor: 'pointer' }}>
+                    <span style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                      <input type="checkbox" checked={pipelineConfig.stanceTranslation} onChange={() => togglePipelineStage('stanceTranslation')} />
+                      Stance Translation
+                    </span>
+                    <span style={{ color: '#a855f7' }}>{pipelineTimings.stanceTranslation.toFixed(2)} ms</span>
+                  </label>
+
+                  <label style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', cursor: 'pointer' }}>
+                    <span style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                      <input type="checkbox" checked={pipelineConfig.positionSmoothing} onChange={() => togglePipelineStage('positionSmoothing')} />
+                      Position Smoothing
+                    </span>
+                    <span style={{ color: '#a855f7' }}>{pipelineTimings.positionSmoothing.toFixed(2)} ms</span>
+                  </label>
+
+                  <label style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', cursor: 'pointer', opacity: !pipelineConfig.stanceTranslation ? 0.4 : 1 }}>
+                    <span style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                      <input type="checkbox" disabled={!pipelineConfig.stanceTranslation} checked={pipelineConfig.stanceTranslation && pipelineConfig.followThrough} onChange={() => togglePipelineStage('followThrough')} />
+                      Follow Through
+                    </span>
+                    <span style={{ color: '#a855f7' }}>{pipelineTimings.followThrough.toFixed(2)} ms</span>
+                  </label>
+                </div>
               </div>
 
               {/* Field Map Radar (Top Right) */}

@@ -8,6 +8,46 @@ export class CricketGame {
     this.onGameEvent = onGameEvent;
     this.gameMode = gameMode;
 
+    // Bat Feel & Contact Assistance Configuration
+    this.batFeelConfig = {
+      assistEnabled: true,
+      assistRadius: 0.15, // 15 cm maximum search range
+      maxAssistStrength: 0.15, // 15% maximum nudge
+      assistThreshold: 0.70, // Minimum Contact Score to qualify for assistance
+      maxPhysicalAssistCap: 0.03, // 3 cm hard physical assist cap
+      idealContactPoint: new THREE.Vector3(0, -0.75, 0), // Sweet spot coordinate
+      contactWeights: {
+        distance: 0.35,
+        swing: 0.30,
+        direction: 0.20,
+        batFace: 0.15
+      }
+    };
+
+    // Visual Bat Pipeline Configuration & Execution Timers
+    this.visualPipelineConfig = {
+      rawQuaternion: false,
+      targetBuffer: false,
+      rotationSmoothing: true,
+      adaptiveRotationSmoothing: false,
+      visualPrediction: false,
+      visualPredictionMs: 6,
+      stanceTranslation: true,
+      positionSmoothing: true,
+      followThrough: true
+    };
+
+    this.pipelineExecutionTimes = {
+      rawQuaternion: 0,
+      targetBuffer: 0,
+      rotationSmoothing: 0,
+      adaptiveRotationSmoothing: 0,
+      visualPrediction: 0,
+      stanceTranslation: 0,
+      positionSmoothing: 0,
+      followThrough: 0
+    };
+
     this.width = container.clientWidth || window.innerWidth;
     this.height = container.clientHeight || window.innerHeight;
 
@@ -196,6 +236,84 @@ export class CricketGame {
     window.addEventListener('resize', this.onResize.bind(this));
 
     this.clock = new THREE.Clock();
+
+    // EXPOSE GAME INSTANCE AND INSTRUMENT WRAPPERS
+    window.__activeGame = this;
+
+    // Expose bat pipeline testing controls
+    window.__batPipeline = {
+      enableStage: (name, enabled) => {
+        if (name in this.visualPipelineConfig) {
+          this.visualPipelineConfig[name] = enabled;
+          console.log(`[BAT PIPELINE UPDATE] ${name} -> ${enabled}`);
+          console.log("Current Configuration:", JSON.stringify(this.visualPipelineConfig, null, 2));
+        }
+      },
+      enableRawMode: (enabled) => {
+        this.visualPipelineConfig.rawQuaternion = enabled;
+        console.log(`[BAT PIPELINE RAW MODE] -> ${enabled}`);
+      },
+      reset: () => {
+        this.visualPipelineConfig = {
+          rawQuaternion: false,
+          targetBuffer: false,
+          rotationSmoothing: true,
+          adaptiveRotationSmoothing: false,
+          visualPrediction: false,
+          visualPredictionMs: 6,
+          stanceTranslation: true,
+          positionSmoothing: true,
+          followThrough: true
+        };
+        console.log("[BAT PIPELINE RESET] Restored default pipeline.");
+      },
+      getConfig: () => this.visualPipelineConfig,
+      getTimings: () => this.pipelineExecutionTimes
+    };
+
+    if (this.renderer) {
+      const originalRender = this.renderer.render.bind(this.renderer);
+      this.renderer.render = (scene, camera) => {
+        const start = performance.now();
+
+        let restoredQ = null;
+        let pTimeStart = performance.now();
+        if (!this.isReplica && this.visualPipelineConfig.visualPrediction && this.batGroup) {
+          // Visual Prediction is visual only, so we save the original quaternion, apply lookahead, and restore it.
+          restoredQ = this.batGroup.quaternion.clone();
+
+          // Calculate lookahead angular velocity using the difference between targetQ and batGroup.quaternion
+          const lookaheadSec = (this.visualPipelineConfig.visualPredictionMs || 6) / 1000;
+          const factor = Math.min(1.0, lookaheadSec / 0.035); // Capped scale
+          const predictedQ = this.batGroup.quaternion.clone().slerp(this.targetQ, factor);
+          this.batGroup.quaternion.copy(predictedQ);
+        }
+        this.pipelineExecutionTimes.visualPrediction = performance.now() - pTimeStart;
+
+        originalRender(scene, camera);
+
+        if (restoredQ && this.batGroup) {
+          this.batGroup.quaternion.copy(restoredQ);
+        }
+
+        this.lastRenderTime = performance.now() - start;
+      };
+    }
+
+    const originalAnimate = this.animate.bind(this);
+    this.animate = () => {
+      const frameStart = performance.now();
+      if (this.lastFrameTime) {
+        this.totalFrameTime = frameStart - this.lastFrameTime;
+      }
+      this.lastFrameTime = frameStart;
+
+      originalAnimate();
+
+      const frameEnd = performance.now();
+      this.lastUpdateTime = (frameEnd - frameStart) - (this.lastRenderTime || 0);
+    };
+
     this.animate();
   }
 
@@ -1950,17 +2068,10 @@ export class CricketGame {
     if (ballIndex !== undefined) {
       this.currentBallIndex = ballIndex;
     }
-    console.log(
-      "[BALL OWNER]",
-      {
-        isReplica: this.isReplica,
-        ballIndex: this.currentBallIndex !== undefined ? this.currentBallIndex : null,
-        event: 'applyOpponentShot'
-      }
-    );
+    /* Muted [BALL OWNER] log */
 
     if (!this.ball) return;
-    console.log(`[RECONSTRUCT] Applying shot hit by player: ${playerId} at timestamp ${timestamp}`);
+    // console.log(`[RECONSTRUCT] Applying shot hit by player: ${playerId} at timestamp ${timestamp}`);
     this.collisionDetected = true;
     this.playSound('hit');
 
@@ -2037,7 +2148,12 @@ export class CricketGame {
     debugLog(`Calibrated with relative Quaternion (vertically inverted). Anchor set.`);
   }
 
-  updateOrientationQ(phoneQ) {
+  updateOrientationQ(phoneQ, packetTimestamp) {
+    if (packetTimestamp) {
+      this.latestPacketTimestamp = packetTimestamp;
+    }
+    this.appliedCount = (this.appliedCount || 0) + 1;
+
     if (!this._orientQDbgCount) this._orientQDbgCount = 0;
     this._orientQDbgCount++;
     if (this._orientQDbgCount <= 5 || this._orientQDbgCount % 300 === 0) {
@@ -2101,6 +2217,11 @@ export class CricketGame {
 
   bowl(speedParam, targetYParam, targetXParam, spinTypeParam = 'none', spinValParam = 0, lengthParam = 'random') {
     if (this.ballInFlight) return;
+
+    // Reset flags for new delivery
+    this.currentDeliveryEval = null;
+    this.planeCrossedLogged = false;
+    this.statsRecorded = false;
 
     // If run-up was pre-started by the countdown signal, store params and let the
     // animation finish naturally (it will call realBowl on completion).
@@ -2583,47 +2704,190 @@ export class CricketGame {
     this.updateJumbotron();
   }
 
-  checkCollisions() {
+  checkCollisions(dt) {
     if (this.isReplica) return;
     if (!this.ball || !this.ballInFlight || this.collisionDetected) return;
 
     const pPrev = this.batGroup.worldToLocal(this.prevBallPos.clone());
     const pCurr = this.batGroup.worldToLocal(this.ball.position.clone());
     
-    const xHalf = 0.105; // Slightly wider for the bigger bat (0.0625 half-width) with reasonable leniency
-    const yMin = -1.25; // Adjusted down for the longer bat blade (blade tip at -1.08)
-    const yMax = 0.12; // Adjusted up for the longer handle
-    const zHalf = 0.17; // Slightly thicker bat
+    // Audited Collision Volume (matches visible blade closely with ~1.5 cm tolerance margin)
+    const xHalf = 0.078;  // Visual blade width is 0.125, half-width is 0.0625
+    const yMin = -1.15;   // Visual blade tip is -1.08
+    const yMax = -0.28;   // Visual blade top is -0.32
+    const zHalf = 0.045;  // Visual blade thickness is 0.048, half-thickness is 0.024
 
     const isPrevInside = Math.abs(pPrev.x) < xHalf && pPrev.y > yMin && pPrev.y < yMax && Math.abs(pPrev.z) < zHalf;
     const isCurrInside = Math.abs(pCurr.x) < xHalf && pCurr.y > yMin && pCurr.y < yMax && Math.abs(pCurr.z) < zHalf;
 
     let isPlaneCrossing = false;
     let pInt = null;
+    let appliedAssist = false;
+    let assistWeight = 0;
+    let physicalAssistCm = 0;
+    let contactScore = 0;
+    let scoresBreakdown = { distance: 0, swing: 0, direction: 0, batFace: 0 };
+    let intersectT = 1.0;
 
     if ((pPrev.z >= 0 && pCurr.z <= 0) || (pPrev.z <= 0 && pCurr.z >= 0)) {
       const denom = pPrev.z - pCurr.z;
       if (Math.abs(denom) > 0.0001) {
-        const t = pPrev.z / denom;
-        if (t >= 0 && t <= 1) {
-          pInt = pPrev.clone().lerp(pCurr, t);
-          if (Math.abs(pInt.x) < xHalf && pInt.y > yMin && pInt.y < yMax) {
+        intersectT = pPrev.z / denom;
+        if (intersectT >= 0 && intersectT <= 1) {
+          pInt = pPrev.clone().lerp(pCurr, intersectT);
+          
+          // 1. Check visual collision
+          const withinX = Math.abs(pInt.x) < xHalf;
+          const withinY = pInt.y > yMin && pInt.y < yMax;
+          if (withinX && withinY) {
             isPlaneCrossing = true;
+          }
+          
+          // 2. Compute ContactScore always when crossing plane
+          const cfg = this.batFeelConfig;
+          const ideal = cfg.idealContactPoint;
+          
+          // A. Distance Score
+          const dist = Math.sqrt(pInt.x * pInt.x + (pInt.y - ideal.y) * (pInt.y - ideal.y));
+          const distanceScore = Math.max(0, Math.min(1.0, 1.0 - (dist / cfg.assistRadius)));
+          scoresBreakdown.distance = distanceScore;
+          
+          // B. Swing Commitment Score
+          let effectiveSwingSpeed = this.swingSpeed;
+          if (this.controlMode === 'mouse') {
+            effectiveSwingSpeed = this.swingSpeed * 0.78;
+          }
+          const swingScore = Math.max(0, Math.min(1.0, (effectiveSwingSpeed - 1.2) / 2.8));
+          scoresBreakdown.swing = swingScore;
+          
+          // C. Direction Score
+          const batNormal = new THREE.Vector3(0, 0, -1).applyQuaternion(this.batGroup.quaternion).normalize();
+          const incomingVel = this.ballVelocity.clone();
+          if (incomingVel.dot(batNormal) > 0) {
+            batNormal.negate();
+          }
+          const ballVelNorm = this.ballVelocity.clone().normalize();
+          const directionScore = Math.max(0, -ballVelNorm.dot(batNormal));
+          scoresBreakdown.direction = directionScore;
+          
+          // D. Bat Face Score
+          const batFaceScore = Math.max(0, Math.min(1.0, 1.0 - Math.abs(batNormal.x)));
+          scoresBreakdown.batFace = batFaceScore;
+          
+          // Weighted final score
+          const w = cfg.contactWeights;
+          contactScore = w.distance * distanceScore + w.swing * swingScore + w.direction * directionScore + w.batFace * batFaceScore;
+          
+          // 3. Near-Miss Assist Check: if we missed visually, but assist is enabled and qualifies
+          if (!isPlaneCrossing && cfg.assistEnabled && contactScore >= cfg.assistThreshold) {
+            isPlaneCrossing = true;
+            appliedAssist = true;
           }
         }
       }
     }
 
+    // If plane crossing occurred but was below threshold, log it as a miss
+    if (pInt && !isPlaneCrossing && !this.collisionDetected && !this.planeCrossedLogged) {
+      this.planeCrossedLogged = true;
+      console.log(`%c[CONTACT EVALUATION] Miss %c\nDistance Score: ${scoresBreakdown.distance.toFixed(2)}\nSwing Commitment: ${scoresBreakdown.swing.toFixed(2)}\nDirection: ${scoresBreakdown.direction.toFixed(2)}\nBat Face: ${scoresBreakdown.batFace.toFixed(2)}\nFinal Contact Score: ${contactScore.toFixed(2)}\nReason: Below threshold`, "color: #ef4444; font-weight: bold;", "color: inherit;");
+      
+      this.recordGameplayStats({
+        contactScore,
+        assistWeight: 0,
+        physicalAssistCm: 0,
+        swingSpeed: this.swingSpeed,
+        batFaceScore: scoresBreakdown.batFace,
+        directionScore: scoresBreakdown.direction,
+        distanceScore: scoresBreakdown.distance,
+        runs: 0,
+        wicket: true,
+        timingMessage: 'Missed'
+      });
+    }
+
     if (isPrevInside || isCurrInside || isPlaneCrossing) {
-      console.log(
-        "[BALL OWNER]",
-        {
-          isReplica: this.isReplica,
-          ballIndex: this.currentBallIndex !== undefined ? this.currentBallIndex : null,
-          event: 'collision'
+      let ballLocal = isPlaneCrossing ? pInt : pCurr;
+      const actualBallLocal = ballLocal.clone();
+      
+      const cfg = this.batFeelConfig;
+      
+      // Fallback scores if not calculated (e.g., direct inside hit without plane crossing)
+      if (contactScore === 0) {
+        const ideal = cfg.idealContactPoint;
+        const dist = Math.sqrt(ballLocal.x * ballLocal.x + (ballLocal.y - ideal.y) * (ballLocal.y - ideal.y));
+        const distanceScore = Math.max(0, Math.min(1.0, 1.0 - (dist / cfg.assistRadius)));
+        scoresBreakdown.distance = distanceScore;
+
+        let effectiveSwingSpeed = this.swingSpeed;
+        if (this.controlMode === 'mouse') {
+          effectiveSwingSpeed = this.swingSpeed * 0.78;
         }
-      );
-      const ballLocal = isPlaneCrossing ? pInt : pCurr;
+        const swingScore = Math.max(0, Math.min(1.0, (effectiveSwingSpeed - 1.2) / 2.8));
+        scoresBreakdown.swing = swingScore;
+
+        const batNormal = new THREE.Vector3(0, 0, -1).applyQuaternion(this.batGroup.quaternion).normalize();
+        if (this.ballVelocity.dot(batNormal) > 0) {
+          batNormal.negate();
+        }
+        const ballVelNorm = this.ballVelocity.clone().normalize();
+        const directionScore = Math.max(0, -ballVelNorm.dot(batNormal));
+        scoresBreakdown.direction = directionScore;
+
+        const batFaceScore = Math.max(0, Math.min(1.0, 1.0 - Math.abs(batNormal.x)));
+        scoresBreakdown.batFace = batFaceScore;
+
+        const w = cfg.contactWeights;
+        contactScore = w.distance * distanceScore + w.swing * swingScore + w.direction * directionScore + w.batFace * batFaceScore;
+      }
+
+      // Apply nudge/assist if enabled and qualifies
+      let adjustedBallLocal = ballLocal.clone();
+      if (cfg.assistEnabled && contactScore >= cfg.assistThreshold) {
+        assistWeight = (contactScore - cfg.assistThreshold) / (1.0 - cfg.assistThreshold);
+        
+        const ideal = cfg.idealContactPoint;
+        const nudge = new THREE.Vector3().subVectors(ideal, ballLocal).multiplyScalar(assistWeight * cfg.maxAssistStrength);
+        
+        const cap = cfg.maxPhysicalAssistCap;
+        if (nudge.length() > cap) {
+          nudge.setLength(cap);
+        }
+        
+        physicalAssistCm = Math.round(nudge.length() * 100 * 10) / 10;
+        adjustedBallLocal.add(nudge);
+      }
+
+      // Console logging
+      if (appliedAssist) {
+        console.log(`%c[CONTACT EVALUATION] Assisted Hit %c\nDistance Score: ${scoresBreakdown.distance.toFixed(2)}\nSwing Commitment: ${scoresBreakdown.swing.toFixed(2)}\nDirection: ${scoresBreakdown.direction.toFixed(2)}\nBat Face: ${scoresBreakdown.batFace.toFixed(2)}\nFinal Contact Score: ${contactScore.toFixed(2)}\nAssist: ${Math.round(assistWeight * 100)}%\nPhysical Nudge: ${physicalAssistCm} cm`, "color: #10b981; font-weight: bold;", "color: inherit;");
+      } else if (cfg.assistEnabled && assistWeight > 0) {
+        console.log(`%c[CONTACT EVALUATION] Direct Hit (Assisted) %c\nDistance Score: ${scoresBreakdown.distance.toFixed(2)}\nSwing Commitment: ${scoresBreakdown.swing.toFixed(2)}\nDirection: ${scoresBreakdown.direction.toFixed(2)}\nBat Face: ${scoresBreakdown.batFace.toFixed(2)}\nFinal Contact Score: ${contactScore.toFixed(2)}\nAssist: ${Math.round(assistWeight * 100)}%\nPhysical Nudge: ${physicalAssistCm} cm`, "color: #3b82f6; font-weight: bold;", "color: inherit;");
+      } else {
+        const reason = !cfg.assistEnabled ? "Assist disabled" : "Below threshold";
+        console.log(`%c[CONTACT EVALUATION] Direct Hit (No Assist) %c\nReason: ${reason}\nDistance Score: ${scoresBreakdown.distance.toFixed(2)}\nSwing Commitment: ${scoresBreakdown.swing.toFixed(2)}\nDirection: ${scoresBreakdown.direction.toFixed(2)}\nBat Face: ${scoresBreakdown.batFace.toFixed(2)}\nFinal Contact Score: ${contactScore.toFixed(2)}`, "color: #f59e0b; font-weight: bold;", "color: inherit;");
+      }
+
+      // Spawn colored debug visual meshes
+      if (cfg.assistEnabled && assistWeight > 0) {
+        this.spawnContactDebugMeshes(actualBallLocal, adjustedBallLocal, assistWeight);
+      }
+
+      // Pre-populate stats payload (will be finalized when the ball stops)
+      this.currentDeliveryEval = {
+        contactScore,
+        assistWeight,
+        physicalAssistCm,
+        swingSpeed: this.swingSpeed,
+        batFaceScore: scoresBreakdown.batFace,
+        directionScore: scoresBreakdown.direction,
+        distanceScore: scoresBreakdown.distance
+      };
+
+      // Set evaluated coordinate
+      ballLocal = adjustedBallLocal;
+
+      /* Muted [BALL OWNER] log */
       
       this.collisionDetected = true;
       this.playSound('hit');
@@ -2649,6 +2913,12 @@ export class CricketGame {
       if (incomingVel.dot(batNormal) > 0) {
         batNormal.negate();
       }
+
+      // Snap ball world position to exact contact point (offset by normal to prevent penetration)
+      const hitWorldPos = this.batGroup.localToWorld(ballLocal.clone());
+      this.ball.position.copy(hitWorldPos);
+      const ballRadius = 0.048;
+      this.ball.position.addScaledVector(batNormal, ballRadius);
       
       const loftFactor = Math.max(-0.2, Math.min(1.2, batNormal.y * 2.5));
 
@@ -2868,6 +3138,13 @@ export class CricketGame {
 
       this.ballVelocity.copy(finalVel);
       
+      // Swept Collision Resolution: Integrate remaining frame time
+      const remainingFraction = 1.0 - intersectT;
+      const remainingDt = Math.max(0, dt * remainingFraction);
+      if (remainingDt > 0.0001) {
+        this.ball.position.addScaledVector(this.ballVelocity, remainingDt);
+      }
+
       // Store launch parameters for replay reconstruction
       this.lastLaunchVelocity = finalVel.clone();
       this.lastLaunchPosition = this.ball.position.clone();
@@ -2904,14 +3181,7 @@ export class CricketGame {
 
   calculateRuns() {
     if (this.isReplica) return;
-    console.log(
-      "[BALL OWNER]",
-      {
-        isReplica: this.isReplica,
-        ballIndex: this.currentBallIndex !== undefined ? this.currentBallIndex : null,
-        event: 'score'
-      }
-    );
+    /* Muted [BALL OWNER] log */
 
     const dX = this.ball.position.x;
     const dZ = this.ball.position.z - 4.0;
@@ -3126,11 +3396,42 @@ export class CricketGame {
     if (this.isReplica) {
       this._applyReplicaInterpolation();
     } else {
-      // 1. Two-stage interpolation buffer: rawTargetQ → targetQ → batGroup
-      // Stage 1: intermediate buffer nearly instantly follows raw sensor (absorbs packet bursts only, not full smoothing)
-      this.targetQ.slerp(this.rawTargetQ, 1 - Math.exp(-40 * dt));
-      // Stage 2: visual bat chases the intermediate buffer — provides smooth frame-to-frame motion
-      this.batGroup.quaternion.slerp(this.targetQ, 1 - Math.exp(-28 * dt));
+      let t0 = performance.now();
+      const cfg = this.visualPipelineConfig;
+
+      if (cfg.rawQuaternion) {
+        // Raw Mode: copy rawTargetQ directly, bypass all other rotation/smoothing/prediction
+        this.batGroup.quaternion.copy(this.rawTargetQ);
+        this.pipelineExecutionTimes.rawQuaternion = performance.now() - t0;
+        this.pipelineExecutionTimes.targetBuffer = 0;
+        this.pipelineExecutionTimes.rotationSmoothing = 0;
+        this.pipelineExecutionTimes.adaptiveRotationSmoothing = 0;
+      } else {
+        this.pipelineExecutionTimes.rawQuaternion = 0;
+
+        // Stage 1: Target Buffer
+        let tBufferStart = performance.now();
+        if (cfg.targetBuffer) {
+          this.targetQ.slerp(this.rawTargetQ, 1 - Math.exp(-40 * dt));
+        } else {
+          this.targetQ.copy(this.rawTargetQ);
+        }
+        this.pipelineExecutionTimes.targetBuffer = performance.now() - tBufferStart;
+
+        // Stage 2: Rotation Smoothing / Adaptive Rotation Smoothing
+        let tSmoothingStart = performance.now();
+        if (cfg.rotationSmoothing) {
+          this.batGroup.quaternion.slerp(this.targetQ, 1 - Math.exp(-28 * dt));
+        } else if (cfg.adaptiveRotationSmoothing) {
+          // Placeholder for future adaptive rotation smoothing research
+          // Keep it identical to targetQ copy for now (0.0 ms impact)
+          this.batGroup.quaternion.copy(this.targetQ);
+        } else {
+          this.batGroup.quaternion.copy(this.targetQ);
+        }
+        this.pipelineExecutionTimes.rotationSmoothing = cfg.rotationSmoothing ? (performance.now() - tSmoothingStart) : 0;
+        this.pipelineExecutionTimes.adaptiveRotationSmoothing = cfg.adaptiveRotationSmoothing ? (performance.now() - tSmoothingStart) : 0;
+      }
     }
 
     // 2. Calculate swing speed based on the change in the bat's actual quaternion
@@ -3147,27 +3448,48 @@ export class CricketGame {
     const deltaX = -this.targetEuler.x;
     const deltaZ = this.targetEuler.z - this.baseRotation.z;
 
-    // Dynamic stance shifting: velocity-based reach for off-side cover drives (max 12cm reach on fast swings)
+    const cfg = this.visualPipelineConfig;
+
+    // Base Stance Positions
     let targetPosX = 0.0;
-    if (this.swingSpeed > 2.5 && deltaZ > 0) {
-      const reachFactor = Math.min(1.0, (this.swingSpeed - 2.5) / 5.0);
-      targetPosX = reachFactor * 0.12;
-    }
-    // Lift the bat Y position slightly on swing to prevent clipping
-    let targetPosY = 1.15 + (deltaX * 0.03); 
-    let targetPosZ = 9.40 - (deltaX * 0.12); // Stepping forward down the pitch (forward stride)
+    let targetPosY = 1.15;
+    let targetPosZ = 9.40;
 
-    if (this.swingSpeed > 3.2) {
-      const swingPower = Math.min(1.0, (this.swingSpeed - 3.2) / 8.0);
-      targetPosZ -= swingPower * 0.35;
-      targetPosY += swingPower * 0.10; // Lift up slightly on high speed swings to clear grass
+    // Stance Translation
+    let tStanceStart = performance.now();
+    if (cfg.stanceTranslation) {
+      // Dynamic reach
+      if (this.swingSpeed > 2.5 && deltaZ > 0) {
+        const reachFactor = Math.min(1.0, (this.swingSpeed - 2.5) / 5.0);
+        targetPosX = reachFactor * 0.12;
+      }
+      targetPosY += (deltaX * 0.03);
+      targetPosZ -= (deltaX * 0.12);
     }
+    this.pipelineExecutionTimes.stanceTranslation = cfg.stanceTranslation ? (performance.now() - tStanceStart) : 0;
 
-    // Smoothly interpolate position using the same frame-rate independent tight rate (28/s)
-    const posLerpFactor = 1 - Math.exp(-28 * dt);
-    this.batGroup.position.x += (targetPosX - this.batGroup.position.x) * posLerpFactor;
-    this.batGroup.position.y += (targetPosY - this.batGroup.position.y) * posLerpFactor;
-    this.batGroup.position.z += (targetPosZ - this.batGroup.position.z) * posLerpFactor;
+    // Follow Through
+    let tFollowStart = performance.now();
+    if (cfg.stanceTranslation && cfg.followThrough) { // followThrough requires stanceTranslation
+      if (this.swingSpeed > 3.2) {
+        const swingPower = Math.min(1.0, (this.swingSpeed - 3.2) / 8.0);
+        targetPosZ -= swingPower * 0.35;
+        targetPosY += swingPower * 0.10;
+      }
+    }
+    this.pipelineExecutionTimes.followThrough = cfg.followThrough ? (performance.now() - tFollowStart) : 0;
+
+    // Position Smoothing
+    let tSmoothingPosStart = performance.now();
+    if (cfg.positionSmoothing) {
+      const posLerpFactor = 1 - Math.exp(-28 * dt);
+      this.batGroup.position.x += (targetPosX - this.batGroup.position.x) * posLerpFactor;
+      this.batGroup.position.y += (targetPosY - this.batGroup.position.y) * posLerpFactor;
+      this.batGroup.position.z += (targetPosZ - this.batGroup.position.z) * posLerpFactor;
+    } else {
+      this.batGroup.position.set(targetPosX, targetPosY, targetPosZ);
+    }
+    this.pipelineExecutionTimes.positionSmoothing = cfg.positionSmoothing ? (performance.now() - tSmoothingPosStart) : 0;
 
     // Prevent clipping into the ground dynamically
     const batTipY = new THREE.Vector3(0, -0.95, 0).applyQuaternion(this.batGroup.quaternion).add(this.batGroup.position).y;
@@ -3322,14 +3644,7 @@ export class CricketGame {
         if (this.pitchMarker) this.pitchMarker.visible = false;
 
         if (!this.isReplica) {
-          console.log(
-            "[BALL OWNER]",
-            {
-              isReplica: this.isReplica,
-              ballIndex: this.currentBallIndex !== undefined ? this.currentBallIndex : null,
-              event: 'score'
-            }
-          );
+          /* Muted [BALL OWNER] log */
           if (this.collisionDetected) {
             // Calculate runs based on final position
             const dX = this.ball.position.x;
@@ -3371,19 +3686,12 @@ export class CricketGame {
       let ballDt = dt;
       this.currentAssistMultiplier = 1.0;
 
-      // 1. Apply swing physics (continuous lateral curve) before bounce
-      if (this.spinType === 'swing' && !this.ballHasBounced) {
-        this.ballVelocity.x += this.spinVal * ballDt;
-      }
-
-      this.ballVelocity.y -= this.currentBallGravity * ballDt;
-      this.ballVelocity.multiplyScalar(1 - 0.12 * ballDt);
       if (!this.prevBallPos) {
         this.prevBallPos = new THREE.Vector3();
       }
       this.prevBallPos.copy(this.ball.position);
 
-      this.ball.position.addScaledVector(this.ballVelocity, ballDt);
+      this.integrateBallPhysics(this.ball.position, this.ballVelocity, ballDt, false);
 
       // Rotate the ball in flight to make the seam spin dynamically
       this.ball.rotation.x += 15 * ballDt; // forward roll
@@ -3501,15 +3809,7 @@ export class CricketGame {
                 return;
               }
             }
-            this.ball.position.y = ballRadius;
-            const t2 = (8.84 - this.ball.position.z) / this.ballVelocity.z;
-            if (t2 > 0.05) {
-              const targetVy = (this.targetY - ballRadius + 0.5 * this.gravity * t2 * t2) / t2;
-              this.ballVelocity.y = Math.min(5.5, targetVy);
-            } else {
-              this.ballVelocity.y = -this.ballVelocity.y * this.pitchBounceRestitution;
-            }
-            this.ballVelocity.z *= 0.95; 
+            this.handleBallBounce(this.ball.position, this.ballVelocity, this.targetY, this.pitchMarker ? this.pitchMarker.position.z : 2.5, false);
             this.ballHasBounced = true;
             const bounceDist = this.ball.position.distanceTo(new THREE.Vector3(0, 0.048, 8.84));
             const bounceVol = Math.max(0.05, Math.min(1.0, 1.0 - bounceDist / 35.0));
@@ -3518,11 +3818,6 @@ export class CricketGame {
             // Restore normal gravity after bounce to ensure the ball carries smoothly and doesn't double-bounce
             this.currentBallGravity = this.gravity;
 
-            // Apply Spin break (leg-spin / off-spin / seam-off / seam-leg deviation) on bounce
-            if (this.spinType === 'leg-spin' || this.spinType === 'off-spin' || this.spinType === 'seam-off' || this.spinType === 'seam-leg') {
-              this.ballVelocity.x += this.spinVal;
-              this.spinType = 'none'; // Only apply once
-            }
             if (this.pitchMarker) {
               this.pitchMarker.visible = false;
             }
@@ -3542,7 +3837,7 @@ export class CricketGame {
       }
 
       if (!this.isReplica) {
-        this.checkCollisions();
+        this.checkCollisions(dt);
 
         if (this.collisionDetected) {
           let wasCaught = false;
@@ -3571,20 +3866,8 @@ export class CricketGame {
               if (canCatch) {
                 this.ballInFlight = false;
                 this.gameStatus = 'wicket';
-                console.log(
-                  "[BALL OWNER]",
-                  {
-                    isReplica: this.isReplica,
-                    ballIndex: this.currentBallIndex !== undefined ? this.currentBallIndex : null,
-                    event: 'wicket'
-                  }
-                );
-                console.log(
-                  "[WICKET SOURCE]",
-                  {
-                    isReplica: this.isReplica
-                  }
-                );
+                /* Muted [BALL OWNER] log */
+                /* Muted [WICKET SOURCE] log */
                 this.ledMat.color.set('#ef4444');
                 this.playSound('wickets');
                 this.onGameEvent('haptic', 'wicket');
@@ -3655,20 +3938,8 @@ export class CricketGame {
           if (hitStumps) {
             this.ballInFlight = false;
             this.gameStatus = 'wicket';
-            console.log(
-              "[BALL OWNER]",
-              {
-                isReplica: this.isReplica,
-                ballIndex: this.currentBallIndex !== undefined ? this.currentBallIndex : null,
-                event: 'wicket'
-              }
-            );
-            console.log(
-              "[WICKET SOURCE]",
-              {
-                isReplica: this.isReplica
-              }
-            );
+            /* Muted [BALL OWNER] log */
+            /* Muted [WICKET SOURCE] log */
             this.ledMat.color.set('#ef4444');
             this.playSound('wicket');
             this.onGameEvent('haptic', 'wicket');
@@ -3796,14 +4067,20 @@ export class CricketGame {
     // Screen shake status is updated in the final camera positioning block at the end of animate()
 
     if (wasBallInFlight && !this.ballInFlight) {
-      console.log(
-        "[BALL OWNER]",
-        {
-          isReplica: this.isReplica,
-          ballIndex: this.currentBallIndex !== undefined ? this.currentBallIndex : null,
-          event: 'ball-stopped'
-        }
-      );
+      // Determine final runs and wicket outcome when the ball stops
+      const lastOutcome = this.runsLog.length > 0 ? this.runsLog[this.runsLog.length - 1] : 0;
+      const runs = typeof lastOutcome === 'number' ? lastOutcome : 0;
+      const wicket = lastOutcome === 'W' || this.wicketType !== 'none';
+
+      if (this.currentDeliveryEval) {
+        this.currentDeliveryEval.runs = runs;
+        this.currentDeliveryEval.wicket = wicket;
+        this.currentDeliveryEval.timingMessage = this.currentDeliveryEval.timingMessage || this.gameStatus || 'Played';
+        this.recordGameplayStats(this.currentDeliveryEval);
+        this.currentDeliveryEval = null;
+      }
+
+      /* Muted [BALL OWNER] log */
       this.showHawkEyePaths();
       if (this.onGameEvent) {
         this.onGameEvent('ball-stopped');
@@ -3944,14 +4221,7 @@ export class CricketGame {
           // Only the absolute closest fielder (nearestFielder) fields the ball to prevent double fielding
           const distXZToBall = f.position.distanceTo(new THREE.Vector3(this.ball.position.x, f.position.y, this.ball.position.z));
           if (!this.isReplica && f === nearestFielder && distXZToBall < 0.8 && this.ball.position.y < 1.5 && this.ballState === 'delivered' && this.postStrikeBounced) {
-            console.log(
-              "[BALL OWNER]",
-              {
-                isReplica: this.isReplica,
-                ballIndex: this.currentBallIndex !== undefined ? this.currentBallIndex : null,
-                event: 'score'
-              }
-            );
+            /* Muted [BALL OWNER] log */
             this.ballState = 'snapped-to-fielder';
             this.retrievingFielder = f;
             this.fielderRetrieveTimer = 0.0;
@@ -4261,6 +4531,9 @@ export class CricketGame {
   predictTrajectory(speed, targetY, targetX, spinType, spinVal, length) {
     if (this.ballInFlight) return;
 
+    this._previewSpinType = spinType;
+    this._previewSpinVal = spinVal;
+
     if (this.previewPathMesh) {
       this.scene.remove(this.previewPathMesh);
       this.previewPathMesh = null;
@@ -4309,12 +4582,8 @@ export class CricketGame {
       const ballRadius = 0.048;
 
       for (let i = 0; i < 500; i++) {
-        if (spinType === 'swing') {
-          simVel.x += currentSpinVal * simDt;
-        }
-        simVel.y -= this.gravity * simDt;
-        simVel.multiplyScalar(1 - 0.12 * simDt);
-        simPos.addScaledVector(simVel, simDt);
+        this._previewHasBounced = simHasBounced;
+        this.integrateBallPhysics(simPos, simVel, simDt, true);
 
         if (simPos.y <= ballRadius && simVel.y < 0) {
           const onPitch = Math.abs(simPos.x) < 1.5 && Math.abs(simPos.z) < 11;
@@ -4328,13 +4597,8 @@ export class CricketGame {
               break;
             }
           }
-          simPos.y = ballRadius;
-          simVel.y = -simVel.y * this.pitchBounceRestitution;
-          simVel.z *= 0.95; // Higher pitch friction
+          this.handleBallBounce(simPos, simVel, targetY, bounceZ, true);
           simHasBounced = true;
-          if (spinType === 'leg-spin' || spinType === 'off-spin') {
-            simVel.x += currentSpinVal;
-          }
         }
         if (simPos.z > 11.5) {
           break;
@@ -4365,28 +4629,12 @@ export class CricketGame {
     for (let i = 0; i < 500; i++) {
       points.push(pos.clone());
 
-      if (spinType === 'swing' && !hasBounced) {
-        vel.x += currentSpinVal * dt;
-      }
-      vel.y -= this.gravity * dt;
-      vel.multiplyScalar(1 - 0.12 * dt);
-      pos.addScaledVector(vel, dt);
+      this._previewHasBounced = hasBounced;
+      this.integrateBallPhysics(pos, vel, dt, true);
 
       if (pos.y <= ballRadius && vel.y < 0) {
-        pos.y = ballRadius;
-        const t2 = (8.84 - pos.z) / vel.z;
-        if (t2 > 0.05) {
-          const targetVy = (targetY - ballRadius + 0.5 * this.gravity * t2 * t2) / t2;
-          vel.y = Math.min(5.5, targetVy);
-        } else {
-          vel.y = -vel.y * this.pitchBounceRestitution;
-        }
-        vel.z *= 0.95; 
+        this.handleBallBounce(pos, vel, targetY, bounceZ, true);
         hasBounced = true;
-
-        if (spinType === 'leg-spin' || spinType === 'off-spin') {
-          vel.x += currentSpinVal;
-        }
       }
 
       if (pos.z > 11.5) {
@@ -4406,6 +4654,121 @@ export class CricketGame {
       });
       this.previewPathMesh = new THREE.Mesh(tubeGeo, tubeMat);
       this.scene.add(this.previewPathMesh);
+    }
+  }
+
+  spawnContactDebugMeshes(actualLocalPos, adjustedLocalPos, assistWeight) {
+    const actualWorld = this.batGroup.localToWorld(actualLocalPos.clone());
+    const adjustedWorld = this.batGroup.localToWorld(adjustedLocalPos.clone());
+
+    const greenGeo = new THREE.SphereGeometry(0.04, 8, 8);
+    const greenMat = new THREE.MeshBasicMaterial({ color: 0x00ff00, depthTest: false, transparent: true, opacity: 0.8 });
+    const greenMesh = new THREE.Mesh(greenGeo, greenMat);
+    greenMesh.position.copy(actualWorld);
+    this.scene.add(greenMesh);
+
+    const blueGeo = new THREE.SphereGeometry(0.04, 8, 8);
+    const blueMat = new THREE.MeshBasicMaterial({ color: 0x0000ff, depthTest: false, transparent: true, opacity: 0.8 });
+    const blueMesh = new THREE.Mesh(blueGeo, blueMat);
+    blueMesh.position.copy(adjustedWorld);
+    this.scene.add(blueMesh);
+
+    let lineColor = 0x10b981; // Green (tiny assist)
+    if (assistWeight >= 0.7) {
+      lineColor = 0xef4444; // Red (large assist)
+    } else if (assistWeight >= 0.3) {
+      lineColor = 0xf59e0b; // Yellow (medium assist)
+    }
+
+    const lineMaterial = new THREE.LineBasicMaterial({ color: lineColor, depthTest: false, transparent: true, opacity: 0.8 });
+    const points = [actualWorld, adjustedWorld];
+    const lineGeometry = new THREE.BufferGeometry().setFromPoints(points);
+    const line = new THREE.Line(lineGeometry, lineMaterial);
+    this.scene.add(line);
+
+    setTimeout(() => {
+      this.scene.remove(greenMesh);
+      this.scene.remove(blueMesh);
+      this.scene.remove(line);
+      greenGeo.dispose();
+      greenMat.dispose();
+      blueGeo.dispose();
+      blueMat.dispose();
+      lineGeometry.dispose();
+      lineMaterial.dispose();
+    }, 2500);
+  }
+
+  recordGameplayStats(extraData) {
+    if (this.statsRecorded) return;
+    this.statsRecorded = true;
+
+    if (typeof window === 'undefined') return;
+    if (!window.__gameplayDebugStats) {
+      window.__gameplayDebugStats = [];
+    }
+
+    const stat = {
+      timestamp: new Date().toISOString(),
+      ballType: this.currentSpinType || 'none',
+      line: this.currentLine || 'normal',
+      length: this.currentLength || 'good',
+      
+      contactScore: extraData.contactScore,
+      assistWeight: extraData.assistWeight,
+      physicalAssistCm: extraData.physicalAssistCm,
+      
+      swingSpeed: extraData.swingSpeed,
+      batFaceScore: extraData.batFaceScore,
+      directionScore: extraData.directionScore,
+      distanceScore: extraData.distanceScore,
+      
+      runs: extraData.runs !== undefined ? extraData.runs : 0,
+      wicket: extraData.wicket !== undefined ? extraData.wicket : false,
+      timingMessage: extraData.timingMessage || 'Dot Ball'
+    };
+
+    window.__gameplayDebugStats.push(stat);
+  }
+
+  integrateBallPhysics(position, velocity, dt, isPreview = false) {
+    const sType = isPreview ? this._previewSpinType : this.spinType;
+    const sVal = isPreview ? this._previewSpinVal : this.spinVal;
+    const hasBounced = isPreview ? this._previewHasBounced : this.ballHasBounced;
+
+    // Apply swing physics (continuous lateral curve) before bounce
+    if (sType === 'swing' && !hasBounced) {
+      velocity.x += sVal * dt;
+    }
+
+    const gravityVal = isPreview ? this.gravity : this.currentBallGravity;
+    velocity.y -= gravityVal * dt;
+    velocity.multiplyScalar(1 - 0.12 * dt);
+    position.addScaledVector(velocity, dt);
+  }
+
+  handleBallBounce(position, velocity, targetY, targetZ, isPreview = false) {
+    const ballRadius = 0.048;
+    position.y = ballRadius;
+
+    // Use target-oriented bounce calculation to match crease height targets perfectly
+    const t2 = (8.84 - position.z) / velocity.z;
+    if (t2 > 0.05) {
+      const targetVy = (targetY - ballRadius + 0.5 * this.gravity * t2 * t2) / t2;
+      velocity.y = Math.min(5.5, targetVy);
+    } else {
+      velocity.y = -velocity.y * this.pitchBounceRestitution;
+    }
+    velocity.z *= 0.95;
+
+    // Apply spin break on bounce
+    const sType = isPreview ? this._previewSpinType : this.spinType;
+    const sVal = isPreview ? this._previewSpinVal : this.spinVal;
+    if (sType === 'leg-spin' || sType === 'off-spin' || sType === 'seam-off' || sType === 'seam-leg') {
+      velocity.x += sVal;
+      if (!isPreview) {
+        this.spinType = 'none'; // Clear spin after applying once for live ball
+      }
     }
   }
 

@@ -3,6 +3,12 @@ import { io } from 'socket.io-client';
 import { Smartphone, RefreshCw, Compass, ShieldAlert, Wifi, WifiOff, Play, ChevronLeft, ChevronRight, Camera } from 'lucide-react';
 import { log, setSocketForLogging, updateDebugState, debugLog } from '../utils/logger';
 import * as THREE from 'three';
+
+// Module-level reusable THREE objects to avoid allocating memory on every sensor event
+const reusableEuler = new THREE.Euler();
+const reusableQuaternion = new THREE.Quaternion();
+const degToRad = Math.PI / 180;
+
 function ControllerScreen({ initialRoomCode }) {
   const [isDarkMode, setIsDarkMode] = useState(() => {
     return localStorage.getItem('controller_theme_dark') !== 'false';
@@ -47,7 +53,19 @@ function ControllerScreen({ initialRoomCode }) {
   const [isCalibrated, setIsCalibrated] = useState(false);
 
   const socketRef = useRef(null);
-  const sensorDataRef = useRef({ alpha: 0, beta: 0, gamma: 0, acceleration: { x: 0, y: 0, z: 0 } });
+  const sensorDataRef = useRef({
+    alpha: 0,
+    beta: 0,
+    gamma: 0,
+    acceleration: { x: 0, y: 0, z: 0 },
+    _lastRaw: { x: 0, y: 0, z: 0 },
+    _hasLastRaw: false,
+    qx: 0,
+    qy: 0,
+    qz: 0,
+    qw: 1,
+    calibrate: false
+  });
   const animFrameRef = useRef(null);
   const hasLoggedDataSentRef = useRef(false);
   const calibrateTimeoutRef = useRef(null);
@@ -92,6 +110,7 @@ function ControllerScreen({ initialRoomCode }) {
   const transportModeRef = useRef('webrtc');
   useEffect(() => {
     transportModeRef.current = transportMode;
+    window.__debugTransportMode = transportMode;
   }, [transportMode]);
 
   const [directSensorStreaming, setDirectSensorStreaming] = useState(false);
@@ -100,14 +119,40 @@ function ControllerScreen({ initialRoomCode }) {
     directSensorStreamingRef.current = directSensorStreaming;
   }, [directSensorStreaming]);
 
+  // Throttled 10Hz React state update to refresh UI orientation numbers without dragging down the hot path
+  useEffect(() => {
+    if (sensorState !== 'active') return;
+    const uiInterval = setInterval(() => {
+      setOrientationData({
+        alpha: Math.round(sensorDataRef.current.alpha),
+        beta: Math.round(sensorDataRef.current.beta),
+        gamma: Math.round(sensorDataRef.current.gamma)
+      });
+    }, 100);
+    return () => clearInterval(uiInterval);
+  }, [sensorState]);
+
   const sensorEventCountRef = useRef(0);
   const packetSendCountRef = useRef(0);
   const lastSendTimeRef = useRef(0);
 
+  // Diagnostic Hz trackers
+  const lastRateTimeRef = useRef(performance.now());
+  const phoneSensorHzRef = useRef(0);
+  const phoneSentHzRef = useRef(0);
+  const tempSensorEventsRef = useRef(0);
+  const tempSentPacketsRef = useRef(0);
+
   const roleRef = useRef(initialRole);
   useEffect(() => {
     roleRef.current = role;
-  }, [role]);
+    window.__debugRoomInfo = {
+      role: role,
+      localSlot: role === 'host' || role === 'playerA' ? 1 : 2,
+      roomCode: roomCode,
+      mode: 'duel'
+    };
+  }, [role, roomCode]);
 
   const startAutoCountdown = () => {
     // Don't start a new countdown if one is already running
@@ -217,6 +262,7 @@ function ControllerScreen({ initialRoomCode }) {
     // Listen for pong from desktop
     socket.on('sensor-pong', (timestamp) => {
       const pingTime = Date.now() - timestamp;
+      window.__debugLatestRTT = pingTime;
       socket.emit('latency-report', pingTime);
     });
 
@@ -242,6 +288,7 @@ function ControllerScreen({ initialRoomCode }) {
             iceServers: [{ urls: 'stun:stun.l.google.com:19302' }]
           });
           peerConnectionRef.current = pc;
+          window.__debugPeerConnection = pc;
 
           pc.onconnectionstatechange = () => {
             if (pc.connectionState === 'connected') {
@@ -264,6 +311,7 @@ function ControllerScreen({ initialRoomCode }) {
             sendDiag('DC Recv');
             const dc = event.channel;
             dataChannelRef.current = dc;
+            window.__debugDataChannel = dc;
 
             dc.onopen = () => {
               debugLog('Mobile DataChannel is open');
@@ -573,9 +621,22 @@ function ControllerScreen({ initialRoomCode }) {
   };
 
   const sendSensorPacket = () => {
+    tempSentPacketsRef.current++;
+    const now = performance.now();
+    const dt = now - lastRateTimeRef.current;
+    if (dt >= 1000) {
+      phoneSensorHzRef.current = Math.round((tempSensorEventsRef.current * 1000) / dt);
+      phoneSentHzRef.current = Math.round((tempSentPacketsRef.current * 1000) / dt);
+      tempSensorEventsRef.current = 0;
+      tempSentPacketsRef.current = 0;
+      lastRateTimeRef.current = now;
+    }
+
     const payload = {
       ...sensorDataRef.current,
-      timestamp: Date.now()
+      timestamp: Date.now(),
+      phoneSensorHz: phoneSensorHzRef.current,
+      phoneSentHz: phoneSentHzRef.current
     };
 
     if (!hasLoggedDataSentRef.current) {
@@ -583,14 +644,18 @@ function ControllerScreen({ initialRoomCode }) {
       hasLoggedDataSentRef.current = true;
     }
 
-    console.count("[PHONE SENSOR PACKET SENT]");
-    console.log(
-      "[PHONE SENSOR SAMPLE]",
-      {
-        slot: roleRef.current,
-        roomCode: roomCode
-      }
-    );
+    // Populate window global debug variables
+    window.__debugLatestPhoneSensorHz = phoneSensorHzRef.current;
+    window.__debugLatestPhoneSentHz = phoneSentHzRef.current;
+    window.__debugLatestPhoneQuat = {
+      x: sensorDataRef.current.qx || 0,
+      y: sensorDataRef.current.qy || 0,
+      z: sensorDataRef.current.qz || 0,
+      w: sensorDataRef.current.qw || 1
+    };
+    window.__debugLatestPhoneTimestamp = payload.timestamp;
+    window.__debugLastReceivedPacketTime = Date.now();
+
     packetSendCountRef.current++;
 
     if (transportModeRef.current === 'webrtc' && dataChannelRef.current && dataChannelRef.current.readyState === 'open') {
@@ -618,31 +683,26 @@ function ControllerScreen({ initialRoomCode }) {
     window.addEventListener('deviceorientation', (e) => {
       if (e.alpha !== null && e.beta !== null && e.gamma !== null) {
         sensorEventCountRef.current++;
+        tempSensorEventsRef.current++;
 
-        sensorDataRef.current.alpha = e.alpha;
-        sensorDataRef.current.beta = e.beta;
-        sensorDataRef.current.gamma = e.gamma;
+        const sData = sensorDataRef.current;
+        sData.alpha = e.alpha;
+        sData.beta = e.beta;
+        sData.gamma = e.gamma;
 
-        // Calculate Quaternion
-        const rad = Math.PI / 180;
-        const euler = new THREE.Euler(e.beta * rad, e.alpha * rad, -e.gamma * rad, 'YXZ');
-        const quat = new THREE.Quaternion().setFromEuler(euler);
-        sensorDataRef.current.qx = quat.x;
-        sensorDataRef.current.qy = quat.y;
-        sensorDataRef.current.qz = quat.z;
-        sensorDataRef.current.qw = quat.w;
+        // Calculate Quaternion using module-level pre-allocated objects
+        reusableEuler.set(e.beta * degToRad, e.alpha * degToRad, -e.gamma * degToRad, 'YXZ');
+        reusableQuaternion.setFromEuler(reusableEuler);
+        
+        sData.qx = reusableQuaternion.x;
+        sData.qy = reusableQuaternion.y;
+        sData.qz = reusableQuaternion.z;
+        sData.qw = reusableQuaternion.w;
         
         if (sensorEventCountRef.current % 100 === 0) {
-          console.log("Phone orientation quaternion:", quat.x.toFixed(3), quat.y.toFixed(3), quat.z.toFixed(3), quat.w.toFixed(3));
+          // Muted verbose orientation logging
         }
         
-        // For UI feedback
-        setOrientationData({
-          alpha: Math.round(e.alpha),
-          beta: Math.round(e.beta),
-          gamma: Math.round(e.gamma)
-        });
-
         // Auto-calibration removed – sensor history no longer tracked
 
         // Direct sensor streaming path with 8ms rate limiter (~120Hz limit)
@@ -657,25 +717,30 @@ function ControllerScreen({ initialRoomCode }) {
     });
 
     window.addEventListener('devicemotion', (e) => {
-      let ax = 0, ay = 0, az = 0;
+      const sData = sensorDataRef.current;
       if (e.acceleration && (e.acceleration.x !== null || e.acceleration.y !== null)) {
-        ax = e.acceleration.x || 0;
-        ay = e.acceleration.y || 0;
-        az = e.acceleration.z || 0;
+        sData.acceleration.x = e.acceleration.x || 0;
+        sData.acceleration.y = e.acceleration.y || 0;
+        sData.acceleration.z = e.acceleration.z || 0;
       } else if (e.accelerationIncludingGravity) {
         const currX = e.accelerationIncludingGravity.x || 0;
         const currY = e.accelerationIncludingGravity.y || 0;
         const currZ = e.accelerationIncludingGravity.z || 0;
         
-        if (sensorDataRef.current._lastRaw) {
-          // Scale raw difference to approximate linear acceleration spikes
-          ax = (currX - sensorDataRef.current._lastRaw.x) * 5;
-          ay = (currY - sensorDataRef.current._lastRaw.y) * 5;
-          az = (currZ - sensorDataRef.current._lastRaw.z) * 5;
+        if (sData._hasLastRaw) {
+          sData.acceleration.x = (currX - sData._lastRaw.x) * 5;
+          sData.acceleration.y = (currY - sData._lastRaw.y) * 5;
+          sData.acceleration.z = (currZ - sData._lastRaw.z) * 5;
+        } else {
+          sData.acceleration.x = 0;
+          sData.acceleration.y = 0;
+          sData.acceleration.z = 0;
         }
-        sensorDataRef.current._lastRaw = { x: currX, y: currY, z: currZ };
+        sData._lastRaw.x = currX;
+        sData._lastRaw.y = currY;
+        sData._lastRaw.z = currZ;
+        sData._hasLastRaw = true;
       }
-      sensorDataRef.current.acceleration = { x: ax, y: ay, z: az };
     });
 
     // Start 60Hz streaming loop (rAF) - only transmits if direct streaming is disabled

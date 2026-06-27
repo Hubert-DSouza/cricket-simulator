@@ -33,7 +33,8 @@ const isProd = process.env.NODE_ENV === 'production';
 const PORT = process.env.PORT || 3001;
 
 // Toggle to enable/disable verbose client-side debug log printing in the server console.
-const ENABLE_VERBOSE_CLIENT_LOGS = true;
+const ENABLE_VERBOSE_CLIENT_LOGS = false;
+const ENABLE_VERBOSE_LOGS = false;
 
 // CORS configuration supporting dynamic client origins and development subnets
 const clientUrlEnv = process.env.CLIENT_URL;
@@ -158,12 +159,14 @@ function broadcastRoomState(roomCode) {
         controlMode: room.slot2.controlMode || 'phone'
       }
     };
-    console.log(`[SERVER] Broadcasting room-state to room ${roomCode}:`, state);
-    console.log(
-      "[ROOM STATE SERVER]",
-      roomCode,
-      JSON.stringify(state, null, 2)
-    );
+    if (ENABLE_VERBOSE_LOGS) {
+      console.log(`[SERVER] broadcastRoomState called for roomCode=${roomCode}. Room found: ${!!room}`);
+      console.log(
+        "[ROOM STATE SERVER]",
+        roomCode,
+        JSON.stringify(state, null, 2)
+      );
+    }
     io.to(roomCode).emit('room-state', state);
   }
 }
@@ -311,14 +314,16 @@ io.on('connection', (socket) => {
     if (room) {
       room.lastActivity = Date.now();
       
-      console.log(
-        "[PHONE ASSIGNMENT ATTEMPT]",
-        {
-          roomCode,
-          slot1Phone: !!room.slot1.phoneSocketId,
-          slot2Phone: !!room.slot2.phoneSocketId
-        }
-      );
+      if (ENABLE_VERBOSE_LOGS) {
+        console.log(
+          "[PHONE ASSIGNMENT ATTEMPT]",
+          {
+            roomCode,
+            slot1Phone: !!room.slot1.phoneSocketId,
+            slot2Phone: !!room.slot2.phoneSocketId
+          }
+        );
+      }
       // Auto slot assignment
       let targetSlot = 'slot1';
       let targetRole = 'playerA';
@@ -328,14 +333,16 @@ io.on('connection', (socket) => {
       }
 
       room[targetSlot].phoneSocketId = socket.id;
-      console.log(
-        "[PHONE ASSIGNED]",
-        {
-          roomCode,
-          assignedSlot: targetSlot,
-          socketId: socket.id
-        }
-      );
+      if (ENABLE_VERBOSE_LOGS) {
+        console.log(
+          "[PHONE ASSIGNED]",
+          {
+            roomCode,
+            assignedSlot: targetSlot,
+            socketId: socket.id
+          }
+        );
+      }
       socket.join(roomCode);
 
       // Resolve the matched desktop's local IP
@@ -502,7 +509,9 @@ io.on('connection', (socket) => {
 
   // Duel Ready Status
   socket.on('duel-ready', ({ roomCode: clientRoomCode, role, ready }) => {
-    console.log(`[SERVER] Received duel-ready event: role=${role}, roomCode=${clientRoomCode}, ready=${ready} from socket=${socket.id}`);
+    if (ENABLE_VERBOSE_LOGS) {
+      console.log(`[SERVER] Received duel-ready event: role=${role}, roomCode=${clientRoomCode}, ready=${ready} from socket=${socket.id}`);
+    }
     const roomsJoined = Array.from(socket.rooms);
     const roomCode = clientRoomCode || roomsJoined.find(r => r !== socket.id && rooms[r]);
     if (roomCode) {
@@ -513,23 +522,27 @@ io.on('connection', (socket) => {
         if (socket.id === room.slot2.desktopSocketId || role === 'guest' || role === 'playerB') {
           slotKey = 'slot2';
         }
-        console.log(
-          "[READY RECEIVED]",
-          {
-            roomCode,
-            slot: slotKey,
-            ready: isReady
-          }
-        );
+        if (ENABLE_VERBOSE_LOGS) {
+          console.log(
+            "[READY RECEIVED]",
+            {
+              roomCode,
+              slot: slotKey,
+              ready: isReady
+            }
+          );
+        }
         room[slotKey].ready = isReady;
-        console.log(
-          "[READY STORED]",
-          {
-            slot1Ready: room.slot1.ready,
-            slot2Ready: room.slot2.ready
-          }
-        );
-        console.log(`[SERVER] Updated readiness for ${slotKey}: ready=${isReady}. Broadcasting status.`);
+        if (ENABLE_VERBOSE_LOGS) {
+          console.log(
+            "[READY STORED]",
+            {
+              slot1Ready: room.slot1.ready,
+              slot2Ready: room.slot2.ready
+            }
+          );
+          console.log(`[SERVER] Updated readiness for ${slotKey}: ready=${isReady}. Broadcasting status.`);
+        }
         broadcastRoomState(roomCode);
       }
     }
@@ -545,9 +558,8 @@ io.on('connection', (socket) => {
       if (room) {
         const slot1PhoneValid = room.slot1.controlMode === 'mouse' || room.slot1.phoneSocketId;
         const slot2PhoneValid = room.slot2.controlMode === 'mouse' || room.slot2.phoneSocketId;
-        const canStart = room.slot1.desktopSocketId && room.slot2.desktopSocketId &&
-                         slot1PhoneValid && slot2PhoneValid &&
-                         room.slot1.ready && room.slot2.ready;
+        // TEMPORARY FOR TESTING: allow match to start without both phones/players ready
+        const canStart = true;
                          
         if (canStart) {
           room.matchState = 'playing';
@@ -1000,24 +1012,7 @@ io.on('connection', (socket) => {
       if (room) {
         const route = getPairedSocket(room, socket.id);
         if (route && route.targetSocketId) {
-          console.log(
-            "[PAIR ROUTE]",
-            {
-              slot: route.slot,
-              sourceType: route.sourceType,
-              targetType: route.targetType,
-              sourceSocketId: route.sourceSocketId,
-              targetSocketId: route.targetSocketId
-            }
-          );
           const playerId = route.slot === 'slot1' ? 'playerA' : 'playerB';
-          console.log(
-            "[PLAYER MAP]",
-            {
-              slot: route.slot,
-              playerId
-            }
-          );
           io.to(route.targetSocketId).emit('bat-motion', { ...data, playerId });
         }
       }
@@ -1033,24 +1028,7 @@ io.on('connection', (socket) => {
       if (room) {
         const route = getPairedSocket(room, socket.id);
         if (route && route.targetSocketId) {
-          console.log(
-            "[PAIR ROUTE]",
-            {
-              slot: route.slot,
-              sourceType: route.sourceType,
-              targetType: route.targetType,
-              sourceSocketId: route.sourceSocketId,
-              targetSocketId: route.targetSocketId
-            }
-          );
           const playerId = route.slot === 'slot1' ? 'playerA' : 'playerB';
-          console.log(
-            "[PLAYER MAP]",
-            {
-              slot: route.slot,
-              playerId
-            }
-          );
           io.to(route.targetSocketId).emit('bat-calibrate', { playerId });
         }
       }
@@ -1059,7 +1037,9 @@ io.on('connection', (socket) => {
 
   // Relay calibration request to show QR code on desktop
   socket.on('request-calibration', () => {
-    console.log(`[SERVER] received request-calibration from socket ${socket.id}`);
+    if (ENABLE_VERBOSE_LOGS) {
+      console.log(`[SERVER] received request-calibration from socket ${socket.id}`);
+    }
     const roomsJoined = Array.from(socket.rooms);
     const roomCode = roomsJoined.find(r => r !== socket.id && rooms[r]);
     if (roomCode) {
@@ -1067,16 +1047,18 @@ io.on('connection', (socket) => {
       if (room) {
         const route = getPairedSocket(room, socket.id);
         if (route && route.targetSocketId) {
-          console.log(
-            "[PAIR ROUTE]",
-            {
-              slot: route.slot,
-              sourceType: route.sourceType,
-              targetType: route.targetType,
-              sourceSocketId: route.sourceSocketId,
-              targetSocketId: route.targetSocketId
-            }
-          );
+          if (ENABLE_VERBOSE_LOGS) {
+            console.log(
+              "[PAIR ROUTE]",
+              {
+                slot: route.slot,
+                sourceType: route.sourceType,
+                targetType: route.targetType,
+                sourceSocketId: route.sourceSocketId,
+                targetSocketId: route.targetSocketId
+              }
+            );
+          }
           io.to(route.targetSocketId).emit('show-calibration-qr');
         }
       }
@@ -1121,16 +1103,6 @@ io.on('connection', (socket) => {
       if (room) {
         const route = getPairedSocket(room, socket.id);
         if (route && route.targetSocketId) {
-          console.log(
-            "[PAIR ROUTE]",
-            {
-              slot: route.slot,
-              sourceType: route.sourceType,
-              targetType: route.targetType,
-              sourceSocketId: route.sourceSocketId,
-              targetSocketId: route.targetSocketId
-            }
-          );
           io.to(route.targetSocketId).emit('sensor-ping', { timestamp, mobileSocketId: socket.id });
         }
       }
@@ -1151,16 +1123,6 @@ io.on('connection', (socket) => {
       if (room) {
         const route = getPairedSocket(room, socket.id);
         if (route && route.targetSocketId) {
-          console.log(
-            "[PAIR ROUTE]",
-            {
-              slot: route.slot,
-              sourceType: route.sourceType,
-              targetType: route.targetType,
-              sourceSocketId: route.sourceSocketId,
-              targetSocketId: route.targetSocketId
-            }
-          );
           io.to(route.targetSocketId).emit('latency-report', latency);
         }
       }
@@ -1188,16 +1150,6 @@ io.on('connection', (socket) => {
       if (room) {
         const route = getPairedSocket(room, socket.id);
         if (route && route.targetSocketId) {
-          console.log(
-            "[PAIR ROUTE]",
-            {
-              slot: route.slot,
-              sourceType: route.sourceType,
-              targetType: route.targetType,
-              sourceSocketId: route.sourceSocketId,
-              targetSocketId: route.targetSocketId
-            }
-          );
           io.to(route.targetSocketId).emit('webrtc-signal', data);
         }
       }

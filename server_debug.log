@@ -1,156 +1,82 @@
-=== SERVER START 2026-06-24T13:42:30.881Z ===
+=== SERVER START 2026-06-27T08:49:49.964Z ===
 [LOG] Generating self-signed SSL certificate for local HTTPS...
-[LOG] Socket connected: q2cBKGWkHuzyuqpcAAC-
-[LOG] [CLIENT] {"type":"socket_connect","browser":{"ua":"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/149.0.0.0 Safari/537.36 Edg/149.0.0.0","platform":"Win32","width":1302,"height":732},"timestamp":"2026-06-24T13:43:28.437Z"}
-[LOG] [CLIENT] {"type":"page_loaded","isMobile":false,"browser":{"ua":"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/149.0.0.0 Safari/537.36 Edg/149.0.0.0","platform":"Win32","width":1302,"height":732},"timestamp":"2026-06-24T13:43:28.210Z"}
-[LOG] [CLIENT] {"type":"page_loaded","isMobile":false,"browser":{"ua":"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/149.0.0.0 Safari/537.36 Edg/149.0.0.0","platform":"Win32","width":1302,"height":732},"timestamp":"2026-06-24T13:43:28.362Z"}
-[LOG] Room created: 4314 by desktop q2cBKGWkHuzyuqpcAAC-
-[LOG] [CLIENT] {"type":"socket_connected","role":"desktop","browser":{"ua":"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/149.0.0.0 Safari/537.36 Edg/149.0.0.0","platform":"Win32","width":1302,"height":732},"timestamp":"2026-06-24T13:43:28.439Z"}
-[LOG] [CLIENT] {"type":"room_joined","roomCode":"4314","role":"host","browser":{"ua":"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/149.0.0.0 Safari/537.36 Edg/149.0.0.0","platform":"Win32","width":1302,"height":732},"timestamp":"2026-06-24T13:43:28.570Z"}
-[LOG] [SERVER] broadcastRoomState called for roomCode=4314. Room found: true
-[LOG] [SERVER] Broadcasting room-state to room 4314: {"matchState":"lobby","matchLength":18,"slot1":{"desktopConnected":true,"phoneConnected":false,"ready":false,"score":0,"wickets":0,"balls":0,"playerName":"GUEST"},"slot2":{"desktopConnected":false,"phoneConnected":false,"ready":false,"score":0,"wickets":0,"balls":0,"playerName":"GUEST"}}
-[LOG] [ROOM STATE SERVER] 4314 {
-  "matchState": "lobby",
-  "matchLength": 18,
-  "slot1": {
-    "desktopConnected": true,
-    "phoneConnected": false,
-    "ready": false,
-    "score": 0,
-    "wickets": 0,
-    "balls": 0,
-    "playerName": "GUEST"
-  },
-  "slot2": {
-    "desktopConnected": false,
-    "phoneConnected": false,
-    "ready": false,
-    "score": 0,
-    "wickets": 0,
-    "balls": 0,
-    "playerName": "GUEST"
-  }
-}
-[LOG] [SERVER] broadcastRoomState called for roomCode=4314. Room found: true
-[LOG] [SERVER] Broadcasting room-state to room 4314: {"matchState":"lobby","matchLength":18,"slot1":{"desktopConnected":true,"phoneConnected":false,"ready":false,"score":0,"wickets":0,"balls":0,"playerName":"GUEST"},"slot2":{"desktopConnected":false,"phoneConnected":false,"ready":false,"score":0,"wickets":0,"balls":0,"playerName":"GUEST"}}
-[LOG] [ROOM STATE SERVER] 4314 {
-  "matchState": "lobby",
-  "matchLength": 18,
-  "slot1": {
-    "desktopConnected": true,
-    "phoneConnected": false,
-    "ready": false,
-    "score": 0,
-    "wickets": 0,
-    "balls": 0,
-    "playerName": "GUEST"
-  },
-  "slot2": {
-    "desktopConnected": false,
-    "phoneConnected": false,
-    "ready": false,
-    "score": 0,
-    "wickets": 0,
-    "balls": 0,
-    "playerName": "GUEST"
-  }
-}
-[LOG] [SERVER] broadcastRoomState called for roomCode=4314. Room found: true
-[LOG] [SERVER] Broadcasting room-state to room 4314: {"matchState":"lobby","matchLength":18,"slot1":{"desktopConnected":true,"phoneConnected":false,"ready":false,"score":0,"wickets":0,"balls":0,"playerName":"GUEST"},"slot2":{"desktopConnected":false,"phoneConnected":false,"ready":false,"score":0,"wickets":0,"balls":0,"playerName":"GUEST"}}
-[LOG] [ROOM STATE SERVER] 4314 {
-  "matchState": "lobby",
-  "matchLength": 18,
-  "slot1": {
-    "desktopConnected": true,
-    "phoneConnected": false,
-    "ready": false,
-    "score": 0,
-    "wickets": 0,
-    "balls": 0,
-    "playerName": "GUEST"
-  },
-  "slot2": {
-    "desktopConnected": false,
-    "phoneConnected": false,
-    "ready": false,
-    "score": 0,
-    "wickets": 0,
-    "balls": 0,
-    "playerName": "GUEST"
-  }
-}
-[LOG] [SERVER] broadcastRoomState called for roomCode=4314. Room found: true
-[LOG] [SERVER] Broadcasting room-state to room 4314: {"matchState":"lobby","matchLength":18,"slot1":{"desktopConnected":true,"phoneConnected":false,"ready":false,"score":0,"wickets":0,"balls":0,"playerName":"GUEST"},"slot2":{"desktopConnected":false,"phoneConnected":false,"ready":false,"score":0,"wickets":0,"balls":0,"playerName":"GUEST"}}
-[LOG] [ROOM STATE SERVER] 4314 {
-  "matchState": "lobby",
-  "matchLength": 18,
-  "slot1": {
-    "desktopConnected": true,
-    "phoneConnected": false,
-    "ready": false,
-    "score": 0,
-    "wickets": 0,
-    "balls": 0,
-    "playerName": "GUEST"
-  },
-  "slot2": {
-    "desktopConnected": false,
-    "phoneConnected": false,
-    "ready": false,
-    "score": 0,
-    "wickets": 0,
-    "balls": 0,
-    "playerName": "GUEST"
-  }
-}
-[LOG] [SERVER] broadcastRoomState called for roomCode=4314. Room found: true
-[LOG] [SERVER] Broadcasting room-state to room 4314: {"matchState":"lobby","matchLength":18,"slot1":{"desktopConnected":true,"phoneConnected":false,"ready":false,"score":0,"wickets":0,"balls":0,"playerName":"GUEST"},"slot2":{"desktopConnected":false,"phoneConnected":false,"ready":false,"score":0,"wickets":0,"balls":0,"playerName":"GUEST"}}
-[LOG] [ROOM STATE SERVER] 4314 {
-  "matchState": "lobby",
-  "matchLength": 18,
-  "slot1": {
-    "desktopConnected": true,
-    "phoneConnected": false,
-    "ready": false,
-    "score": 0,
-    "wickets": 0,
-    "balls": 0,
-    "playerName": "GUEST"
-  },
-  "slot2": {
-    "desktopConnected": false,
-    "phoneConnected": false,
-    "ready": false,
-    "score": 0,
-    "wickets": 0,
-    "balls": 0,
-    "playerName": "GUEST"
-  }
-}
-[LOG] [SERVER] broadcastRoomState called for roomCode=4314. Room found: true
-[LOG] [SERVER] Broadcasting room-state to room 4314: {"matchState":"lobby","matchLength":18,"slot1":{"desktopConnected":true,"phoneConnected":false,"ready":false,"score":0,"wickets":0,"balls":0,"playerName":"GUEST"},"slot2":{"desktopConnected":false,"phoneConnected":false,"ready":false,"score":0,"wickets":0,"balls":0,"playerName":"GUEST"}}
-[LOG] [ROOM STATE SERVER] 4314 {
-  "matchState": "lobby",
-  "matchLength": 18,
-  "slot1": {
-    "desktopConnected": true,
-    "phoneConnected": false,
-    "ready": false,
-    "score": 0,
-    "wickets": 0,
-    "balls": 0,
-    "playerName": "GUEST"
-  },
-  "slot2": {
-    "desktopConnected": false,
-    "phoneConnected": false,
-    "ready": false,
-    "score": 0,
-    "wickets": 0,
-    "balls": 0,
-    "playerName": "GUEST"
-  }
-}
-[LOG] [SERVER DISCONNECTING] Desktop Slot 1 disconnected. roomCode=4314 socketId=q2cBKGWkHuzyuqpcAAC- reason=transport close timestamp=1782308620995
-[LOG] [SERVER DISCONNECTING] Both desktops disconnected. Deleting room: 4314
-[LOG] Socket disconnected: q2cBKGWkHuzyuqpcAAC- reason: transport close timestamp: 1782308620997
+[LOG] -----------------------------------------------------
+[LOG] Socket.IO Server running in development mode
+[LOG] Server URL: https://192.168.1.6:3001
+[LOG] Health check: https://192.168.1.6:3001/health
+[LOG] -----------------------------------------------------
+[LOG] Socket connected: 9IaBVmtF6tlswSXSAAAB
+[LOG] Socket connected: qBkU24hRh4_YcSRUAAAE
+[LOG] Room created: 2164 by desktop qBkU24hRh4_YcSRUAAAE
+[LOG] Socket connected: k7iFyC281HGz_CPkAAAH
+[LOG] Socket disconnected: k7iFyC281HGz_CPkAAAH reason: transport close timestamp: 1782550228019
+[LOG] Socket connected: sMit98JoA5NtkLhAAAAK
+[LOG] [SERVER] Mobile Join room request for: 2972 from mobile sMit98JoA5NtkLhAAAAK
+[LOG] [SERVER] Room not found for mobile: 2972
+[LOG] Socket disconnected: sMit98JoA5NtkLhAAAAK reason: client namespace disconnect timestamp: 1782550228154
+[LOG] [SERVER DISCONNECTING] Single Desktop Slot 1 disconnected. roomCode=2164 socketId=qBkU24hRh4_YcSRUAAAE reason=ping timeout timestamp=1782550817070
+[LOG] Socket disconnected: qBkU24hRh4_YcSRUAAAE reason: ping timeout timestamp: 1782550817071
+[LOG] Socket connected: h_7TFyctSZ_bxADoAAAM
+[LOG] Socket disconnected: h_7TFyctSZ_bxADoAAAM reason: transport close timestamp: 1782550877837
+[LOG] Socket connected: G7zkCqFoeLJ989j5AAAQ
+[LOG] Room created: 7514 by desktop G7zkCqFoeLJ989j5AAAQ
+[LOG] Socket connected: ukuYRig-td1SgL_SAAAT
+[LOG] Socket connected: 8OVQuwZJBihwsbPFAAAW
+[LOG] Socket disconnected: 8OVQuwZJBihwsbPFAAAW reason: transport close timestamp: 1782550894616
+[LOG] Socket connected: x6vOO1xUOLjOOinsAAAZ
+[LOG] [SERVER] Mobile Join room request for: 2972 from mobile x6vOO1xUOLjOOinsAAAZ
+[LOG] [SERVER] Room not found for mobile: 2972
+[LOG] Socket disconnected: x6vOO1xUOLjOOinsAAAZ reason: client namespace disconnect timestamp: 1782550894725
+[LOG] Socket connected: yT3m_tPPIipgMbJdAAAb
+[LOG] [SERVER] Mobile Join room request for: 7514 from mobile yT3m_tPPIipgMbJdAAAb
+[LOG] [SERVER] Mobile yT3m_tPPIipgMbJdAAAb joined room 7514 as slot1 (playerA) with desktopIp 192.168.1.6
+[LOG] [SERVER] broadcastRoomState called for roomCode=7514. Room found: true
+[LOG] Socket disconnected: ukuYRig-td1SgL_SAAAT reason: ping timeout timestamp: 1782550930751
+[LOG] [SERVER DISCONNECTING] Single Desktop Slot 1 disconnected. roomCode=7514 socketId=G7zkCqFoeLJ989j5AAAQ reason=transport close timestamp=1782550961532
+[LOG] Socket disconnected: G7zkCqFoeLJ989j5AAAQ reason: transport close timestamp: 1782550961534
+[LOG] Socket disconnected: yT3m_tPPIipgMbJdAAAb reason: client namespace disconnect timestamp: 1782550961541
+[LOG] Socket connected: Mumm_pSohZlKPOOTAAAe
+[LOG] Room created: 7957 by desktop Mumm_pSohZlKPOOTAAAe
+[LOG] [SERVER DISCONNECTING] Single Desktop Slot 1 disconnected. roomCode=7957 socketId=Mumm_pSohZlKPOOTAAAe reason=ping timeout timestamp=1782551307491
+[LOG] Socket disconnected: Mumm_pSohZlKPOOTAAAe reason: ping timeout timestamp: 1782551307492
+[LOG] Socket connected: d1cmLOh7DAZX92LKAAAg
+[LOG] Socket disconnected: d1cmLOh7DAZX92LKAAAg reason: transport close timestamp: 1782553479762
+[LOG] Socket connected: TDWgabvbFDGQLLW_AAAj
+[LOG] Room created: 5873 by desktop TDWgabvbFDGQLLW_AAAj
+[LOG] Socket connected: fF53tlZaMyM4EVhUAAAl
+[LOG] [SERVER] Mobile Join room request for: 5873 from mobile fF53tlZaMyM4EVhUAAAl
+[LOG] [SERVER] Mobile fF53tlZaMyM4EVhUAAAl joined room 5873 as slot1 (playerA) with desktopIp 192.168.1.6
+[LOG] [SERVER] broadcastRoomState called for roomCode=5873. Room found: true
+[LOG] [SERVER DISCONNECTING] Single Desktop Slot 1 disconnected. roomCode=5873 socketId=TDWgabvbFDGQLLW_AAAj reason=transport close timestamp=1782553657290
+[LOG] Socket disconnected: TDWgabvbFDGQLLW_AAAj reason: transport close timestamp: 1782553657292
+[LOG] Socket disconnected: fF53tlZaMyM4EVhUAAAl reason: client namespace disconnect timestamp: 1782553657313
+[LOG] Socket connected: PG2niioUKApPuVrlAAAo
+[LOG] Room created: 6455 by desktop PG2niioUKApPuVrlAAAo
+[LOG] Socket connected: dVUsPVUftWKmENqzAAAt
+[LOG] [SERVER] Mobile Join room request for: 2972 from mobile dVUsPVUftWKmENqzAAAt
+[LOG] [SERVER] Room not found for mobile: 2972
+[LOG] Socket disconnected: dVUsPVUftWKmENqzAAAt reason: client namespace disconnect timestamp: 1782553667963
+[LOG] Socket connected: s6tjpY7sfQZQwHDAAAAv
+[LOG] [SERVER] Mobile Join room request for: 6455 from mobile s6tjpY7sfQZQwHDAAAAv
+[LOG] [SERVER] Mobile s6tjpY7sfQZQwHDAAAAv joined room 6455 as slot1 (playerA) with desktopIp 192.168.1.6
+[LOG] [SERVER] broadcastRoomState called for roomCode=6455. Room found: true
+[LOG] [SERVER DISCONNECTING] Single Phone Slot 1 disconnected. roomCode=6455 socketId=s6tjpY7sfQZQwHDAAAAv reason=transport close timestamp=1782553752857
+[LOG] Socket disconnected: s6tjpY7sfQZQwHDAAAAv reason: transport close timestamp: 1782553752859
+[LOG] [SERVER DISCONNECTING] Single Desktop Slot 1 disconnected. roomCode=6455 socketId=PG2niioUKApPuVrlAAAo reason=transport close timestamp=1782553755510
+[LOG] Socket disconnected: PG2niioUKApPuVrlAAAo reason: transport close timestamp: 1782553755511
+[LOG] Socket connected: UzfPSgDwUdi0nbWCAAAy
+[LOG] Room created: 4751 by desktop UzfPSgDwUdi0nbWCAAAy
+[LOG] Socket connected: o7JNOqs3HhRzsIVgAAA3
+[LOG] [SERVER] Mobile Join room request for: 2972 from mobile o7JNOqs3HhRzsIVgAAA3
+[LOG] [SERVER] Room not found for mobile: 2972
+[LOG] Socket disconnected: o7JNOqs3HhRzsIVgAAA3 reason: client namespace disconnect timestamp: 1782553763658
+[LOG] Socket connected: -hmWUF9YFdF2wl7fAAA5
+[LOG] [SERVER] Mobile Join room request for: 2972 from mobile -hmWUF9YFdF2wl7fAAA5
+[LOG] [SERVER] Room not found for mobile: 2972
+[LOG] Socket disconnected: -hmWUF9YFdF2wl7fAAA5 reason: client namespace disconnect timestamp: 1782553770279
+[LOG] Socket connected: ZxslAvi3vcugOGu8AAA7
+[LOG] [SERVER] Mobile Join room request for: 4751 from mobile ZxslAvi3vcugOGu8AAA7
+[LOG] [SERVER] Mobile ZxslAvi3vcugOGu8AAA7 joined room 4751 as slot1 (playerA) with desktopIp 192.168.1.6
+[LOG] [SERVER] broadcastRoomState called for roomCode=4751. Room found: true
+[LOG] [SERVER DISCONNECTING] Single Phone Slot 1 disconnected. roomCode=4751 socketId=ZxslAvi3vcugOGu8AAA7 reason=ping timeout timestamp=1782554130809
+[LOG] Socket disconnected: ZxslAvi3vcugOGu8AAA7 reason: ping timeout timestamp: 1782554130811

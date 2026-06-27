@@ -1,382 +1,494 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Terminal, X, Copy, RefreshCw, AlertTriangle, ShieldCheck } from 'lucide-react';
-import { log } from '../utils/logger';
 
 function DebugOverlay() {
-  const [isOpen, setIsOpen] = useState(false);
-  const [debugState, setDebugState] = useState({
-    socket: 'Disconnected ❌',
-    gyroscope: 'Not Requested ❔',
-    webrtc: 'Disconnected ❌',
-    ua: typeof navigator !== 'undefined' ? navigator.userAgent : 'Unknown',
+  const [isVisible, setIsVisible] = useState(() => {
+    if (typeof window === 'undefined') return false;
+    const mobileRegex = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i;
+    return mobileRegex.test(navigator.userAgent) || window.innerWidth < 768;
   });
-  const [logs, setLogs] = useState([]);
-  const [fps, setFps] = useState(0);
-  const [copied, setCopied] = useState(false);
+  
+  // Local telemetry states
+  const [metrics, setMetrics] = useState({
+    fps: 0,
+    frameTime: 0,
+    renderTime: 0,
+    updateTime: 0,
+    
+    sensorHz: 0,
+    sensorAge: 0,
+    orientationType: 'N/A',
+    latestQuat: 'N/A',
+    
+    transport: 'N/A',
+    webrtcChannelState: 'N/A',
+    iceCandidateType: 'N/A',
+    rtt: 0,
+    jitter: 0,
+    packetsSentSec: 0,
+    packetsReceivedSec: 0,
+    packetLoss: 0,
+    
+    sentHz: 0,
+    receivedHz: 0,
+    appliedHz: 0,
+    motionDelay: 0,
+    
+    webrtcConnectionState: 'N/A',
+    webrtcIceState: 'N/A',
+    webrtcDataChannelState: 'N/A',
+    webrtcBufferedAmount: 0,
+    webrtcTransportMode: 'N/A',
+    
+    role: 'N/A',
+    slot: 'N/A',
+    roomCode: 'N/A',
+    matchSeed: 'N/A',
+    currentBall: 'N/A',
+    gameMode: 'N/A',
+    isReplica: false,
+    
+    batSpeed: 'N/A',
+    ballSpeed: 'N/A',
+    ping: 0,
+    
+    drawCalls: 0,
+    triangles: 0,
+    textures: 0,
+    geometries: 0,
+    
+    usedHeap: 'N/A',
+    totalHeap: 'N/A',
+    
+    bottleneck: 'System Healthy',
+    bottleneckDesc: 'All subsystems operating normally.',
+    bottleneckColor: '🟢'
+  });
 
-  const fpsRef = useRef(0);
-  const frameCountRef = useRef(0);
-  const lastFpsTimeRef = useRef(performance.now());
-  const rafIdRef = useRef(null);
+  // Rates tracking refs
+  const lastTimeRef = useRef(performance.now());
+  const lastReceivedCountRef = useRef(0);
+  const lastAppliedCountRef = useRef(0);
 
-  // Determine if debug parameter is active
-  const isDebugMode = typeof window !== 'undefined' && 
-    new URLSearchParams(window.location.search).get('debug') === '1';
-
-  // Listen for updates from the logging utility
+  // Toggle Visibility with Ctrl + Shift + D
   useEffect(() => {
-    if (!isDebugMode) return;
-
-    // Set initial values
-    if (window.__debugState) {
-      setDebugState({ ...window.__debugState });
-    }
-    if (window.__debugLogs) {
-      setLogs([...window.__debugLogs].reverse()); // Show newest logs first
-    }
-
-    const handleStateUpdate = () => {
-      if (window.__debugState) {
-        setDebugState({ ...window.__debugState });
+    const handleKeyDown = (e) => {
+      if (e.ctrlKey && e.shiftKey && e.key.toLowerCase() === 'd') {
+        e.preventDefault();
+        setIsVisible(prev => !prev);
       }
     };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, []);
 
-    const handleLogsUpdate = () => {
-      if (window.__debugLogs) {
-        setLogs([...window.__debugLogs].reverse());
-      }
-    };
-
-    window.addEventListener('debug-state-update', handleStateUpdate);
-    window.addEventListener('debug-logs-update', handleLogsUpdate);
-
-    return () => {
-      window.removeEventListener('debug-state-update', handleStateUpdate);
-      window.removeEventListener('debug-logs-update', handleLogsUpdate);
-    };
-  }, [isDebugMode]);
-
-  // Live FPS counter
+  // Poll Metrics Loop
   useEffect(() => {
-    if (!isDebugMode) return;
+    console.log("[DEBUG OVERLAY] useEffect triggered. isVisible =", isVisible);
+    if (!isVisible) return;
 
-    const measureFps = () => {
-      frameCountRef.current++;
-      const now = performance.now();
-      const elapsed = now - lastFpsTimeRef.current;
+    console.log("[DEBUG OVERLAY] Polling loop interval starting.");
+    const interval = setInterval(async () => {
+      try {
+        const now = performance.now();
+        const dt = (now - lastTimeRef.current) / 1000;
+        lastTimeRef.current = now;
 
-      if (elapsed >= 1000) {
-        const calculatedFps = Math.round((frameCountRef.current * 1000) / elapsed);
-        setFps(calculatedFps);
-        frameCountRef.current = 0;
-        lastFpsTimeRef.current = now;
-        
-        // Expose FPS globally
-        if (window.__debugState) {
-          window.__debugState.fps = calculatedFps;
+        const activeGame = window.__activeGame;
+        const roomInfo = window.__debugRoomInfo;
+        const pc = window.__debugPeerConnection;
+        const dc = window.__debugDataChannel;
+
+        // 1. Performance Metrics
+        let fps = 0;
+        let frameTime = 0;
+        let renderTime = 0;
+        let updateTime = 0;
+
+        if (activeGame) {
+          fps = activeGame.totalFrameTime ? Math.round(1000 / activeGame.totalFrameTime) : 0;
+          frameTime = activeGame.totalFrameTime || 0;
+          renderTime = activeGame.lastRenderTime || 0;
+          updateTime = activeGame.lastUpdateTime || 0;
         }
-      }
-      rafIdRef.current = requestAnimationFrame(measureFps);
-    };
 
-    rafIdRef.current = requestAnimationFrame(measureFps);
+        // 2. Received & Applied Rates
+        const isControllerSide = !activeGame;
+        const receivedCount = window.__debugReceivedCount || 0;
+        const receivedHz = isControllerSide ? 'N/A' : Math.round((receivedCount - lastReceivedCountRef.current) / dt);
+        lastReceivedCountRef.current = receivedCount;
+
+        const appliedCount = activeGame?.appliedCount || 0;
+        const appliedHz = isControllerSide ? 'N/A' : Math.round((appliedCount - lastAppliedCountRef.current) / dt);
+        lastAppliedCountRef.current = appliedCount;
+
+        // 3. Sensor info
+        const phoneSensorHz = window.__debugLatestPhoneSensorHz || 0;
+        const phoneSentHz = window.__debugLatestPhoneSentHz || 0;
+        const sensorAge = window.__debugLastReceivedPacketTime ? Date.now() - window.__debugLastReceivedPacketTime : 9999;
+        
+        const q = window.__debugLatestPhoneQuat;
+        const latestQuat = (q && typeof q.x === 'number' && typeof q.y === 'number' && typeof q.z === 'number' && typeof q.w === 'number') 
+          ? `${q.x.toFixed(2)},${q.y.toFixed(2)},${q.z.toFixed(2)},${q.w.toFixed(2)}` 
+          : 'N/A';
+        const orientationType = screen.orientation?.type || 'N/A';
+
+        // 4. WebRTC Connection & Stats
+        let webrtcConnectionState = pc ? pc.connectionState : 'N/A';
+        let webrtcIceState = pc ? pc.iceConnectionState : 'N/A';
+        let webrtcDataChannelState = dc ? dc.readyState : 'N/A';
+        let webrtcChannelState = webrtcDataChannelState;
+        let webrtcBufferedAmount = dc ? dc.bufferedAmount : 0;
+        let webrtcTransportMode = window.__debugTransportMode || 'N/A';
+
+        let iceCandidateType = 'N/A';
+        let rtt = window.__debugLatestRTT || 0;
+        let jitter = 0;
+
+        if (pc) {
+          try {
+            const stats = await pc.getStats();
+            stats.forEach(report => {
+              if (report.type === 'local-candidate' && report.candidateType) {
+                iceCandidateType = report.candidateType;
+              }
+              if (report.type === 'inbound-rtp' && report.jitter) {
+                jitter = report.jitter * 1000;
+              }
+            });
+          } catch (e) {
+            console.warn("[DEBUG OVERLAY] Error fetching WebRTC stats:", e);
+          }
+        }
+
+        // 5. Packet Loss & End-to-End Latency
+        const packetLoss = isControllerSide ? 'N/A' : (phoneSentHz > 0 ? Math.max(0, Math.min(100, Math.round(((phoneSentHz - receivedHz) / phoneSentHz) * 100))) : 0);
+        const motionDelay = window.__debugLatestPhoneTimestamp ? Date.now() - window.__debugLatestPhoneTimestamp : 0;
+
+        // 6. Multiplayer info
+        const role = roomInfo?.role || 'N/A';
+        const slot = roomInfo?.localSlot ? `slot${roomInfo.localSlot}` : 'N/A';
+        const roomCode = roomInfo?.roomCode || 'N/A';
+        const matchSeed = roomInfo?.matchSeed || 'N/A';
+        const currentBall = roomInfo?.currentBall !== undefined ? roomInfo.currentBall : 'N/A';
+        const gameMode = roomInfo?.mode || 'N/A';
+        const isReplica = activeGame?.isReplica || false;
+
+        // 7. Gameplay metrics
+        const batSpeed = activeGame?.swingSpeed ? (activeGame.swingSpeed * 3.6).toFixed(1) + ' km/h' : 'N/A';
+        const ballSpeed = activeGame?.ballVelocity ? (activeGame.ballVelocity.length() * 3.6).toFixed(1) + ' km/h' : 'N/A';
+
+        // 8. Three.js info
+        let drawCalls = 0, triangles = 0, textures = 0, geometries = 0;
+        if (activeGame?.renderer?.info) {
+          drawCalls = activeGame.renderer.info.render.calls;
+          triangles = activeGame.renderer.info.render.triangles;
+          textures = activeGame.renderer.info.memory.textures;
+          geometries = activeGame.renderer.info.memory.geometries;
+        }
+
+        // 9. Memory
+        const usedHeap = window.performance?.memory ? Math.round(window.performance.memory.usedJSHeapSize / 1024 / 1024) + ' MB' : 'N/A';
+        const totalHeap = window.performance?.memory ? Math.round(window.performance.memory.totalJSHeapSize / 1024 / 1024) + ' MB' : 'N/A';
+
+        // 10. Automated Diagnostics Bottlenecks
+        let bottleneck = 'System Healthy';
+        let bottleneckDesc = 'All subsystems operating normally.';
+        let bottleneckColor = '🟢';
+
+        if (isControllerSide) {
+          if (webrtcTransportMode !== 'webrtc' && gameMode === 'duel') {
+            bottleneck = 'WebRTC Not Active';
+            bottleneckDesc = 'Currently using Socket.IO fallback.';
+            bottleneckColor = '🔴';
+          } else if (phoneSensorHz > 0 && phoneSensorHz < 60) {
+            bottleneck = 'Phone Sensor Bottleneck';
+            bottleneckDesc = `Device only producing ${phoneSensorHz}Hz.`;
+            bottleneckColor = '🔴';
+          }
+        } else {
+          if (webrtcTransportMode !== 'webrtc' && gameMode === 'duel') {
+            bottleneck = 'WebRTC Not Active';
+            bottleneckDesc = 'Currently using Socket.IO fallback.';
+            bottleneckColor = '🔴';
+          } else if (phoneSensorHz > 0 && phoneSensorHz < 60) {
+            bottleneck = 'Phone Sensor Bottleneck';
+            bottleneckDesc = `Device only producing ${phoneSensorHz}Hz.`;
+            bottleneckColor = '🔴';
+          } else if (packetLoss > 3) {
+            bottleneck = 'Packet Loss Detected';
+            bottleneckDesc = 'Network dropping motion packets.';
+            bottleneckColor = '🔴';
+          } else if (receivedHz > 0 && (receivedHz - appliedHz) > receivedHz * 0.3) {
+            bottleneck = 'Renderer Bottleneck';
+            bottleneckDesc = 'Renderer cannot keep up with incoming updates.';
+            bottleneckColor = '🔴';
+          } else if (frameTime > 25) {
+            bottleneck = 'PC Performance Limited';
+            bottleneckDesc = 'Frame time exceeds target.';
+            bottleneckColor = '🔴';
+          } else if (receivedHz > 60 && (receivedHz - appliedHz) > receivedHz * 0.1) {
+            bottleneck = 'Heavy Motion Filtering';
+            bottleneckDesc = 'Incoming updates are healthy but application rate is low.';
+            bottleneckColor = '🟡';
+          }
+        }
+
+        setMetrics({
+          fps,
+          frameTime,
+          renderTime,
+          updateTime,
+          sensorHz: phoneSensorHz,
+          sensorAge,
+          orientationType,
+          latestQuat,
+          transport: webrtcTransportMode === 'webrtc' ? 'WebRTC' : (webrtcTransportMode === 'socketio' ? 'Socket.IO' : 'N/A'),
+          webrtcChannelState,
+          iceCandidateType,
+          rtt,
+          jitter,
+          packetsSentSec: phoneSentHz,
+          packetsReceivedSec: receivedHz,
+          packetLoss,
+          sentHz: phoneSentHz,
+          receivedHz,
+          appliedHz,
+          motionDelay,
+          webrtcConnectionState,
+          webrtcIceState,
+          webrtcDataChannelState,
+          webrtcBufferedAmount,
+          webrtcTransportMode,
+          role,
+          slot,
+          roomCode,
+          matchSeed,
+          currentBall,
+          gameMode,
+          isReplica,
+          batSpeed,
+          ballSpeed,
+          ping: rtt,
+          drawCalls,
+          triangles,
+          textures,
+          geometries,
+          usedHeap,
+          totalHeap,
+          bottleneck,
+          bottleneckDesc,
+          bottleneckColor
+        });
+      } catch (err) {
+        console.error("[DEBUG OVERLAY] Error in polling loop:", err);
+      }
+    }, 250);
 
     return () => {
-      if (rafIdRef.current) cancelAnimationFrame(rafIdRef.current);
+      console.log("[DEBUG OVERLAY] Polling loop interval cleared.");
+      clearInterval(interval);
     };
-  }, [isDebugMode]);
+  }, [isVisible]);
 
-  if (!isDebugMode) return null;
+  if (!isVisible) return null;
 
-  const handleCopyDiagnostics = () => {
-    const diagnosticText = `
-=== SWING SPORTS CRICKET DIAGNOSTICS ===
-Timestamp: ${new Date().toISOString()}
-Socket Status: ${debugState.socket}
-Gyroscope Status: ${debugState.gyroscope}
-WebRTC Status: ${debugState.webrtc}
-Device User Agent: ${debugState.ua}
-Platform: ${typeof navigator !== 'undefined' ? navigator.platform : 'Unknown'}
-Screen Dimensions: ${typeof window !== 'undefined' ? `${screen.width}x${screen.height} (inner: ${window.innerWidth}x${window.innerHeight})` : 'Unknown'}
-FPS Rate: ${fps}
-
---- RECENT LOG MILESTONES ---
-${logs.map(l => `[${new Date(l.timestamp).toLocaleTimeString()}] ${l.type} - ${JSON.stringify(l)}`).join('\n')}
-========================================
-`.trim();
-
-    navigator.clipboard.writeText(diagnosticText)
-      .then(() => {
-        setCopied(true);
-        setTimeout(() => setCopied(false), 2000);
-      })
-      .catch(err => {
-        console.error('Failed to copy diagnostics text:', err);
-      });
+  // Helper function to return Status Icon based on metrics thresholds
+  const getStatusIcon = (type, val) => {
+    switch (type) {
+      case 'fps':
+        return val >= 60 ? '🟢' : val >= 45 ? '🟡' : '🔴';
+      case 'frameTime':
+        return val < 17 ? '🟢' : val <= 25 ? '🟡' : '🔴';
+      case 'sensorHz':
+        return val >= 90 ? '🟢' : val >= 60 ? '🟡' : '🔴';
+      case 'sensorAge':
+        return val < 15 ? '🟢' : val <= 40 ? '🟡' : '🔴';
+      case 'rtt':
+        return val < 30 ? '🟢' : val <= 60 ? '🟡' : '🔴';
+      case 'jitter':
+        return val < 5 ? '🟢' : val <= 15 ? '🟡' : '🔴';
+      case 'packetLoss':
+        return val === 0 ? '🟢' : val <= 3 ? '🟡' : '🔴';
+      case 'motionDelay':
+        return val < 30 ? '🟢' : val <= 50 ? '🟡' : '🔴';
+      case 'appliedRate':
+        if (metrics.sensorHz === 0) return '⚪';
+        const diff = Math.abs(metrics.appliedHz - metrics.sensorHz);
+        const percentDiff = (diff / metrics.sensorHz) * 100;
+        return percentDiff < 10 ? '🟢' : percentDiff <= 30 ? '🟡' : '🔴';
+      default:
+    }
   };
 
-  const triggerTestError = () => {
-    log('test_error_trigger', { comment: 'User triggered simulation error' });
-    // Intentionally call a non-existent function to trigger window.onerror
-    setTimeout(() => {
-      window.__triggerNonExistentFunction();
-    }, 50);
-  };
-
-  const getStatusStyle = (statusText) => {
-    const lower = String(statusText).toLowerCase();
-    if (lower.includes('connected') || lower.includes('granted') || lower.includes('✅')) {
-      return { backgroundColor: 'var(--green)', color: '#ffffff' };
-    }
-    if (lower.includes('connecting') || lower.includes('🟡')) {
-      return { backgroundColor: 'var(--sun)', color: 'var(--ink)' };
-    }
-    if (lower.includes('denied') || lower.includes('failed') || lower.includes('error') || lower.includes('❌')) {
-      return { backgroundColor: 'var(--coral)', color: '#ffffff' };
-    }
-    return { backgroundColor: '#e2e8f0', color: '#64748b' }; // grey fallback
-  };
+  const isMobileDevice = typeof window !== 'undefined' && (
+    /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent) ||
+    window.innerWidth < 768
+  );
+  if (isMobileDevice) {
+    return (
+      <div style={{
+        position: 'fixed',
+        top: '10px',
+        right: '10px',
+        zIndex: 10000,
+        backgroundColor: 'rgba(0, 0, 0, 0.85)',
+        color: '#ffffff',
+        fontFamily: 'monospace',
+        fontSize: '11px',
+        padding: '12px',
+        width: '260px',
+        border: '1px solid #444',
+        borderRadius: '4px',
+        boxShadow: '0 0 10px rgba(0,0,0,0.5)',
+        lineHeight: '1.4'
+      }}>
+        <div style={{ fontWeight: 'bold', color: '#ffcc00', marginBottom: '8px', textAlign: 'center' }}>PHONE CONTROLLER TELEMETRY</div>
+        <div style={{ borderBottom: '1px solid #444', paddingBottom: '4px', marginBottom: '4px' }}>
+          DeviceOrientation events/sec: {metrics.sensorHz}
+        </div>
+        <div style={{ color: '#ffcc00', textAlign: 'center', margin: '2px 0' }}>↓</div>
+        <div style={{ borderBottom: '1px solid #444', paddingBottom: '4px', marginBottom: '4px' }}>
+          Packets sent/sec: {metrics.sentHz}
+        </div>
+        <div style={{ color: '#ffcc00', textAlign: 'center', margin: '2px 0' }}>↓</div>
+        <div style={{ borderBottom: '1px solid #444', paddingBottom: '4px', marginBottom: '4px' }}>
+          Packets received/sec: {metrics.receivedHz}
+        </div>
+        <div style={{ color: '#ffcc00', textAlign: 'center', margin: '2px 0' }}>↓</div>
+        <div>
+          Bat applied/sec: {metrics.appliedHz}
+        </div>
+      </div>
+    );
+  }
 
   return (
-    <div style={{ position: 'fixed', bottom: '20px', right: '20px', zIndex: 9999, fontFamily: "'Space Grotesk', sans-serif" }}>
-      {/* Toggle Badge */}
-      {!isOpen ? (
-        <button
-          onClick={() => setIsOpen(true)}
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: '8px',
-            backgroundColor: 'var(--sun)',
-            color: 'var(--ink)',
-            border: '3px solid var(--ink)',
-            borderRadius: '12px',
-            padding: '10px 16px',
-            fontWeight: 900,
-            fontSize: '0.9rem',
-            cursor: 'pointer',
-            boxShadow: '4px 4px 0px var(--ink)',
-            transition: 'all 0.1s ease',
-          }}
-          onMouseEnter={(e) => {
-            e.currentTarget.style.transform = 'translateY(-2px)';
-            e.currentTarget.style.boxShadow = '5px 5px 0px var(--ink)';
-          }}
-          onMouseLeave={(e) => {
-            e.currentTarget.style.transform = 'none';
-            e.currentTarget.style.boxShadow = '4px 4px 0px var(--ink)';
-          }}
-        >
-          <Terminal size={18} />
-          <span>DEBUG HUD ({fps} FPS)</span>
-        </button>
-      ) : (
-        /* Expanded Diagnostics Panel */
-        <div
-          style={{
-            width: '350px',
-            maxWidth: '90vw',
-            backgroundColor: '#ffffff',
-            border: '3px solid var(--ink)',
-            boxShadow: '6px 6px 0px var(--ink)',
-            padding: '20px',
-            borderRadius: '16px',
-            display: 'flex',
-            flexDirection: 'column',
-            gap: '16px',
-            boxSizing: 'border-box',
-          }}
-        >
-          {/* Header */}
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '3px solid var(--ink)', paddingBottom: '10px' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <Terminal size={20} style={{ color: 'var(--purple)' }} />
-              <h3 style={{ margin: 0, fontFamily: "'Baloo 2', sans-serif", fontSize: '1.25rem', fontWeight: 900, textTransform: 'uppercase', color: 'var(--ink)' }}>
-                DIAGNOSTICS HUD
-              </h3>
-            </div>
-            <button
-              onClick={() => setIsOpen(false)}
-              style={{
-                background: 'none',
-                border: 'none',
-                cursor: 'pointer',
-                color: 'var(--ink)',
-                display: 'flex',
-                alignItems: 'center',
-                padding: '4px',
-              }}
-            >
-              <X size={20} />
-            </button>
-          </div>
+    <div style={{
+      position: 'fixed',
+      top: '10px',
+      right: '10px',
+      zIndex: 10000,
+      display: 'flex',
+      gap: '10px',
+      alignItems: 'flex-start'
+    }}>
+      <div style={{
+        backgroundColor: 'rgba(0, 0, 0, 0.85)',
+        color: '#ffffff',
+        fontFamily: 'monospace',
+        fontSize: '11px',
+        padding: '12px',
+        width: '320px',
+        maxHeight: '95vh',
+        overflowY: 'auto',
+        border: '1px solid #444',
+        borderRadius: '4px',
+        boxShadow: '0 0 10px rgba(0,0,0,0.5)',
+        lineHeight: '1.4'
+      }}>
+        <div>==============================</div>
+      <div style={{ fontWeight: 'bold', textAlign: 'center' }}>SWING SPORTS DEBUG</div>
+      <div>==============================</div>
 
-          {/* Indicators Grid */}
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.85rem', fontWeight: 700 }}>
-              <span style={{ color: '#475569' }}>Socket Connection:</span>
-              <span style={{
-                padding: '4px 10px',
-                borderRadius: '8px',
-                border: '2px solid var(--ink)',
-                fontSize: '0.75rem',
-                fontWeight: 900,
-                textTransform: 'uppercase',
-                ...getStatusStyle(debugState.socket)
-              }}>
-                {debugState.socket}
-              </span>
-            </div>
+      <div style={{ marginTop: '6px', fontWeight: 'bold', color: '#ffcc00' }}>PERFORMANCE</div>
+      <div>{getStatusIcon('fps', metrics.fps)} FPS             {metrics.fps}</div>
+      <div>{getStatusIcon('frameTime', metrics.frameTime)} Frame Time      {metrics.frameTime.toFixed(1)}ms</div>
+      <div>⚪ Render Time      {metrics.renderTime.toFixed(1)}ms</div>
+      <div>⚪ Update Time      {metrics.updateTime.toFixed(1)}ms</div>
 
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.85rem', fontWeight: 700 }}>
-              <span style={{ color: '#475569' }}>Gyroscope Permission:</span>
-              <span style={{
-                padding: '4px 10px',
-                borderRadius: '8px',
-                border: '2px solid var(--ink)',
-                fontSize: '0.75rem',
-                fontWeight: 900,
-                textTransform: 'uppercase',
-                ...getStatusStyle(debugState.gyroscope)
-              }}>
-                {debugState.gyroscope}
-              </span>
-            </div>
+      <div style={{ marginTop: '6px', fontWeight: 'bold', color: '#ffcc00' }}>NETWORK</div>
+      <div>⚪ Transport        {metrics.transport}</div>
+      <div>⚪ ICE Candidate    {metrics.iceCandidateType}</div>
+      <div>{getStatusIcon('rtt', metrics.rtt)} RTT             {metrics.rtt}ms</div>
+      <div>{getStatusIcon('jitter', metrics.jitter)} Jitter          {metrics.jitter.toFixed(1)}ms</div>
+      <div>⚪ Packets Sent/s   {metrics.packetsSentSec}</div>
+      <div>⚪ Packets Recv/s   {metrics.packetsReceivedSec}</div>
+      <div>{getStatusIcon('packetLoss', metrics.packetLoss)} Packet Loss     {metrics.packetLoss}%</div>
 
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.85rem', fontWeight: 700 }}>
-              <span style={{ color: '#475569' }}>WebRTC Channel:</span>
-              <span style={{
-                padding: '4px 10px',
-                borderRadius: '8px',
-                border: '2px solid var(--ink)',
-                fontSize: '0.75rem',
-                fontWeight: 900,
-                textTransform: 'uppercase',
-                ...getStatusStyle(debugState.webrtc)
-              }}>
-                {debugState.webrtc}
-              </span>
-            </div>
+      <div style={{ marginTop: '6px', fontWeight: 'bold', color: '#ffcc00' }}>SENSORS</div>
+      <div>{getStatusIcon('sensorHz', metrics.sensorHz)} Sensor Hz       {metrics.sensorHz}</div>
+      <div>{getStatusIcon('sensorAge', metrics.sensorAge)} Packet Age       {metrics.sensorAge}ms</div>
+      <div>⚪ Orientation      {metrics.orientationType.substring(0, 16)}</div>
+      <div style={{ fontSize: '10px' }}>⚪ Quaternion       {metrics.latestQuat}</div>
 
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.85rem', fontWeight: 700 }}>
-              <span style={{ color: '#475569' }}>Performance Rate:</span>
-              <span style={{
-                padding: '4px 10px',
-                borderRadius: '8px',
-                border: '2px solid var(--ink)',
-                fontSize: '0.75rem',
-                fontWeight: 900,
-                backgroundColor: 'var(--cream)',
-                color: 'var(--ink)'
-              }}>
-                {fps} FPS
-              </span>
-            </div>
-          </div>
+      <div style={{ marginTop: '6px', fontWeight: 'bold', color: '#ffcc00' }}>MOTION PIPELINE</div>
+      <div>⚪ Sensor Hz        {metrics.sensorHz}</div>
+      <div>⚪ Sent Hz          {metrics.sentHz}</div>
+      <div>⚪ Received Hz      {metrics.receivedHz}</div>
+      <div>{getStatusIcon('appliedRate')} Applied Hz       {metrics.appliedHz}</div>
+      <div>{getStatusIcon('motionDelay', metrics.motionDelay)} Motion Delay     {metrics.motionDelay}ms</div>
 
-          {/* User Agent Block */}
-          <div style={{ backgroundColor: '#f8fafc', border: '2px solid var(--ink)', padding: '10px', fontSize: '0.75rem', borderRadius: '8px' }}>
-            <div style={{ fontWeight: 800, color: 'var(--ink)', marginBottom: '4px', textTransform: 'uppercase' }}>User Agent & Display:</div>
-            <div style={{ fontFamily: 'monospace', wordBreak: 'break-all', color: '#475569', lineHeight: '1.2' }}>
-              {debugState.ua}
-            </div>
-            <div style={{ marginTop: '6px', fontWeight: 800, color: 'var(--ink)' }}>
-              Screen: <span style={{ fontFamily: 'monospace', color: '#475569' }}>{screen.width}x{screen.height}</span>
-            </div>
-          </div>
+      <div style={{ marginTop: '6px', fontWeight: 'bold', color: '#ffcc00' }}>WEBRTC</div>
+      <div>⚪ Connection       {metrics.webrtcConnectionState}</div>
+      <div>⚪ ICE State        {metrics.webrtcIceState}</div>
+      <div>⚪ DataChannel      {metrics.webrtcDataChannelState}</div>
+      <div>⚪ BufferedAmount   {metrics.webrtcBufferedAmount} B</div>
 
-          {/* Live Log History */}
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.85rem', fontWeight: 800 }}>
-              <span style={{ color: 'var(--ink)' }}>LIVE EVENT MILESTONES:</span>
-              <span style={{ fontSize: '0.75rem', color: '#64748b' }}>({logs.length} logged)</span>
-            </div>
-            <div
-              style={{
-                height: '140px',
-                overflowY: 'auto',
-                border: '2px solid var(--ink)',
-                borderRadius: '8px',
-                padding: '8px',
-                backgroundColor: '#0f172a',
-                fontFamily: 'monospace',
-                fontSize: '0.7rem',
-                display: 'flex',
-                flexDirection: 'column',
-                gap: '4px',
-              }}
-            >
-              {logs.length === 0 ? (
-                <div style={{ color: '#64748b', fontStyle: 'italic', textAlign: 'center', marginTop: '40px' }}>No events recorded yet.</div>
-              ) : (
-                logs.map((log, index) => (
-                  <div key={index} style={{ borderBottom: '1px solid #1e293b', paddingBottom: '3px', color: log.type.includes('error') || log.type.includes('rejection') ? 'var(--coral)' : '#e2e8f0' }}>
-                    <span style={{ color: '#64748b' }}>[{new Date(log.timestamp).toLocaleTimeString()}]</span>{' '}
-                    <span style={{ fontWeight: 'bold' }}>{log.type}</span>
-                    {log.message && <span style={{ color: '#3db7ff' }}>: {log.message}</span>}
-                    {log.reason && <span style={{ color: '#3db7ff' }}>: {log.reason}</span>}
-                  </div>
-                ))
-              )}
-            </div>
-          </div>
+      <div style={{ marginTop: '6px', fontWeight: 'bold', color: '#ffcc00' }}>MULTIPLAYER</div>
+      <div>⚪ Role             {metrics.role}</div>
+      <div>⚪ Slot             {metrics.slot}</div>
+      <div>⚪ Room Code        {metrics.roomCode}</div>
+      <div>⚪ Match Seed       {metrics.matchSeed}</div>
+      <div>⚪ Current Ball     {metrics.currentBall}</div>
+      <div>⚪ Game Mode        {metrics.gameMode}</div>
+      <div>⚪ Replica          {metrics.isReplica ? 'YES' : 'NO'}</div>
 
-          {/* Controls Footer */}
-          <div style={{ display: 'grid', gridTemplateColumns: '1.2fr 0.8fr', gap: '8px', marginTop: '4px' }}>
-            <button
-              onClick={handleCopyDiagnostics}
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                gap: '6px',
-                backgroundColor: copied ? 'var(--green)' : 'var(--purple)',
-                color: '#ffffff',
-                border: '2px solid var(--ink)',
-                borderRadius: '10px',
-                padding: '10px 8px',
-                fontWeight: 900,
-                fontSize: '0.8rem',
-                cursor: 'pointer',
-                boxShadow: '2px 2px 0px var(--ink)',
-                textTransform: 'uppercase',
-                transition: 'all 0.1s ease',
-              }}
-              onMouseDown={(e) => { e.currentTarget.style.transform = 'translate(1px, 1px)'; e.currentTarget.style.boxShadow = '1px 1px 0px var(--ink)'; }}
-              onMouseUp={(e) => { e.currentTarget.style.transform = 'none'; e.currentTarget.style.boxShadow = '2px 2px 0px var(--ink)'; }}
-            >
-              <Copy size={14} />
-              <span>{copied ? 'Copied! ✅' : 'Copy Diagnostics'}</span>
-            </button>
+      <div style={{ marginTop: '6px', fontWeight: 'bold', color: '#ffcc00' }}>GAME</div>
+      <div>⚪ Bat Speed        {metrics.batSpeed}</div>
+      <div>⚪ Ball Speed       {metrics.ballSpeed}</div>
+      <div>{getStatusIcon('rtt', metrics.ping)} Current Ping     {metrics.ping}ms</div>
 
-            <button
-              onClick={triggerTestError}
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                gap: '6px',
-                backgroundColor: '#f1f5f9',
-                color: 'var(--coral)',
-                border: '2px solid var(--ink)',
-                borderRadius: '10px',
-                padding: '10px 8px',
-                fontWeight: 900,
-                fontSize: '0.8rem',
-                cursor: 'pointer',
-                boxShadow: '2px 2px 0px var(--ink)',
-                textTransform: 'uppercase',
-                transition: 'all 0.1s ease',
-              }}
-              onMouseDown={(e) => { e.currentTarget.style.transform = 'translate(1px, 1px)'; e.currentTarget.style.boxShadow = '1px 1px 0px var(--ink)'; }}
-              onMouseUp={(e) => { e.currentTarget.style.transform = 'none'; e.currentTarget.style.boxShadow = '2px 2px 0px var(--ink)'; }}
-            >
-              <AlertTriangle size={14} />
-              <span>Sim Error</span>
-            </button>
-          </div>
+      <div style={{ marginTop: '6px', fontWeight: 'bold', color: '#ffcc00' }}>THREE.JS</div>
+      <div>⚪ Draw Calls       {metrics.drawCalls}</div>
+      <div>⚪ Triangles        {metrics.triangles}</div>
+      <div>⚪ Textures         {metrics.textures}</div>
+      <div>⚪ Geometries       {metrics.geometries}</div>
+
+      <div style={{ marginTop: '6px', fontWeight: 'bold', color: '#ffcc00' }}>MEMORY</div>
+      <div>⚪ Used JS Heap     {metrics.usedHeap}</div>
+      <div>⚪ Total JS Heap    {metrics.totalHeap}</div>
+
+      <div style={{ marginTop: '10px' }}>==============================</div>
+      <div style={{ fontWeight: 'bold', color: '#ffcc00' }}>SYSTEM STATUS</div>
+      <div>
+        {metrics.bottleneckColor} {metrics.bottleneck}
+      </div>
+      <div style={{ fontSize: '10px', color: '#ccc', fontStyle: 'italic', marginTop: '2px' }}>
+        {metrics.bottleneckDesc}
+      </div>
+      <div>==============================</div>
+      </div>
+
+      {/* Side-by-side minimalist phone controller telemetry panel */}
+      <div style={{
+        backgroundColor: 'rgba(0, 0, 0, 0.85)',
+        color: '#ffffff',
+        fontFamily: 'monospace',
+        fontSize: '11px',
+        padding: '12px',
+        width: '260px',
+        border: '1px solid #444',
+        borderRadius: '4px',
+        boxShadow: '0 0 10px rgba(0,0,0,0.5)',
+        lineHeight: '1.4'
+      }}>
+        <div style={{ fontWeight: 'bold', color: '#ffcc00', marginBottom: '8px', textAlign: 'center' }}>PHONE CONTROLLER TELEMETRY</div>
+        <div style={{ borderBottom: '1px solid #444', paddingBottom: '4px', marginBottom: '4px' }}>
+          DeviceOrientation events/sec: {metrics.sensorHz}
         </div>
-      )}
+        <div style={{ color: '#ffcc00', textAlign: 'center', margin: '2px 0' }}>↓</div>
+        <div style={{ borderBottom: '1px solid #444', paddingBottom: '4px', marginBottom: '4px' }}>
+          Packets sent/sec: {metrics.sentHz}
+        </div>
+        <div style={{ color: '#ffcc00', textAlign: 'center', margin: '2px 0' }}>↓</div>
+        <div style={{ borderBottom: '1px solid #444', paddingBottom: '4px', marginBottom: '4px' }}>
+          Packets received/sec: {metrics.receivedHz}
+        </div>
+        <div style={{ color: '#ffcc00', textAlign: 'center', margin: '2px 0' }}>↓</div>
+        <div>
+          Bat applied/sec: {metrics.appliedHz}
+        </div>
+      </div>
     </div>
   );
 }
