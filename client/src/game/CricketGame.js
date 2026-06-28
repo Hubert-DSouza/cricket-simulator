@@ -10,12 +10,12 @@ export class CricketGame {
 
     // Bat Feel & Contact Assistance Configuration
     this.batFeelConfig = {
-      assistEnabled: true,
+      assistEnabled: false,
       assistRadius: 0.15, // 15 cm maximum search range
-      maxAssistStrength: 0.15, // 15% maximum nudge
-      assistThreshold: 0.70, // Minimum Contact Score to qualify for assistance
-      maxPhysicalAssistCap: 0.03, // 3 cm hard physical assist cap
-      idealContactPoint: new THREE.Vector3(0, -0.75, 0), // Sweet spot coordinate
+      maxAssistStrength: 0.0, // Disable nudge displacement
+      assistThreshold: 1.0, // Require perfect score to prevent accidental assistance
+      maxPhysicalAssistCap: 0.0, // Disable physical cap
+      idealContactPoint: new THREE.Vector3(0, -0.59, 0), // Sweet spot coordinate
       contactWeights: {
         distance: 0.35,
         swing: 0.30,
@@ -24,18 +24,44 @@ export class CricketGame {
       }
     };
 
+    // Reaction Window Compensation Configuration
+    this.reactionWindowCompensationConfig = {
+      enabled: false,
+      startDistance: 2.75, // meters before the frozen sweet spot Z
+      endDistance: 0.0,
+      maxCorrection: 0.15, // max ±15% correction
+      minTargetTime: 0.30, // seconds
+      maxTargetTime: 0.36  // seconds
+    };
+
     // Visual Bat Pipeline Configuration & Execution Timers
     this.visualPipelineConfig = {
-      rawQuaternion: false,
       targetBuffer: false,
-      rotationSmoothing: true,
-      adaptiveRotationSmoothing: false,
-      visualPrediction: false,
-      visualPredictionMs: 6,
       stanceTranslation: true,
       positionSmoothing: true,
       followThrough: true
     };
+
+    this.handReachConfig = {
+      enabled: true,
+      sideReach: 0.18,
+      forwardReach: 0.22,
+      responseCurve: 1.25,
+      workspaceWidth: 0.22,
+      workspaceDepth: 0.26,
+      workspaceCurve: 1.35,
+      stretchStrength: 0.12
+    };
+
+    this.smoothedSideOffset = 0.0;
+    this.smoothedForwardOffset = 0.0;
+
+    if (typeof window !== 'undefined') {
+      window.__handReachConfig = this.handReachConfig;
+      window.__kinematicsTuner = {
+        workspace: this.handReachConfig
+      };
+    }
 
     this.pipelineExecutionTimes = {
       rawQuaternion: 0,
@@ -67,11 +93,12 @@ export class CricketGame {
     this.postStrikeBounced = false;
     this.postStrikeBouncedThisFrame = false;
     this.collisionDetected = false;
-    this.gravity = 14.0;
+    this.gravity = 11.0;
     this.currentBallGravity = this.gravity;
-    this.groundFriction = 0.993; // Decreased friction to allow further rolling
-    this.pitchBounceRestitution = 0.75;
-    this.grassBounceRestitution = 0.45;
+    this.groundFriction = 0.985;
+    this.pitchBounceRestitution = 0.82;
+    this.grassBounceRestitution = 0.40;
+    this.swingSpeedMultiplier = 1.155;
     
     // Quaternion-based calibration anchor
     this.phoneQCalib = new THREE.Quaternion();
@@ -90,10 +117,47 @@ export class CricketGame {
     this.targetEuler = new THREE.Euler(0, 0, 0, 'YXZ');
     this.swingSpeed = 0;
 
+    // Realistic Arm Swing Arc Configuration
+    this.armArcConfig = {
+      enabled: true,
+      armLength: 0.55,
+      strength: 0.8,
+      smoothing: 20.0,
+      lateralScale: 1.0,
+      verticalScale: 0.8,
+      forwardScale: 1.1,
+      maxReach: 0.30,
+      showDebugVisuals: false // Set to true to draw the debug helpers
+    };
+
+    // Cached pre-allocated vectors for arm arc calculations
+    this._armRest = new THREE.Vector3();
+    this._armCurrent = new THREE.Vector3();
+    this._armTranslation = new THREE.Vector3();
+    this._localY = new THREE.Vector3(0, 1, 0);
+    this._rotatedY = new THREE.Vector3();
+    this._qSwing = new THREE.Quaternion();
+    this._swingCenter = new THREE.Vector3();
+    this.smoothedArmTranslation = new THREE.Vector3();
+
+    // Math Object Pool
+    this._tmpVec1 = new THREE.Vector3();
+    this._tmpVec2 = new THREE.Vector3();
+    this._tmpVec3 = new THREE.Vector3();
+    this._tmpVec4 = new THREE.Vector3();
+    this._tmpQuat1 = new THREE.Quaternion();
+    this._tmpQuat2 = new THREE.Quaternion();
+    this._tmpMat4 = new THREE.Matrix4();
+    this._tmpEuler = new THREE.Euler();
+    this._tmpBox = new THREE.Box3();
+    this._tmpSphere = new THREE.Sphere();
+
     // Hawk-Eye tracking and pre-bowl preview properties
     this.deliveryPathPoints = [];
     this.hitPathPoints = [];
-    this.previewPathMesh = null;
+    this._trajectoryPoints = Array.from({ length: 500 }, () => new THREE.Vector3());
+    this.preBounceLine = null;
+    this.postBounceLines = [];
     this.hawkEyeMeshes = [];
     this.cameraLookOffsetX = 0;
     this.cameraLookTarget = new THREE.Vector3(0, 0.1, 4.0);
@@ -110,9 +174,15 @@ export class CricketGame {
     // Keyboard state
     this.keys = {};
 
-    this.swingSpeedMultiplier = 1.155;
-
     this.audioCtx = null;
+
+    // Collision counters and debugging config
+    this.missCounter = 0;
+    this.hitCounter = 0;
+    this.collisionDebugConfig = {
+      enabled: false,
+      freezeOnImpact: false
+    };
 
     this.wicketType = null;
     this.lastDismissalType = null;
@@ -149,37 +219,69 @@ export class CricketGame {
     this.scene = new THREE.Scene();
     const isPractice = this.gameMode === 'practice';
     const isCalibration = this.gameMode === 'calibration';
-    const bgColor = isCalibration ? '#f1f5f9' : (isPractice ? '#e2e8f0' : '#bae6fd');
+    const bgColor = isCalibration ? '#f1f5f9' : (isPractice ? '#e2e8f0' : '#a3cfff'); // Bright pops of cyan/sky blue
     this.scene.background = new THREE.Color(bgColor);
-    this.scene.fog = new THREE.FogExp2(bgColor, isCalibration ? 0.015 : (isPractice ? 0.012 : 0.008));
+    this.scene.fog = new THREE.FogExp2(bgColor, isCalibration ? 0.015 : (isPractice ? 0.012 : 0.011)); // Saturated fog density for realistic stadium depth haze
 
     this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, preserveDrawingBuffer: true });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2)); // Cap DPR — prevents 2×/3× overdraw on HiDPI displays
     this.renderer.setSize(this.width, this.height);
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFShadowMap; // PCFSoft is ~2× more expensive; PCF is visually indistinguishable at gameplay distance
+    this.renderer.shadowMap.autoUpdate = false; // Only update shadows on-demand
+    this.renderer.shadowMap.needsUpdate = true; // Initial shadow render
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.05;
+    this.renderer.toneMappingExposure = 0.9; // Calibrated Exposure to match player settings
     this.container.appendChild(this.renderer.domElement);
 
-    this.camera = new THREE.PerspectiveCamera(65, this.width / this.height, 0.1, 150);
+    // Pre-allocate trajectory preview line meshes (zero allocations at runtime)
+    const preBounceGeo = new THREE.BufferGeometry();
+    const prePositions = new Float32Array(500 * 3); // Max 500 points
+    preBounceGeo.setAttribute('position', new THREE.BufferAttribute(prePositions, 3));
+    const preMat = new THREE.LineBasicMaterial({
+      color: '#2563eb',
+      transparent: true,
+      opacity: 0.55
+    });
+    this.preBounceLine = new THREE.Line(preBounceGeo, preMat);
+    this.preBounceLine.visible = false;
+    this.scene.add(this.preBounceLine);
+
+    this.postBounceLines = [];
+    for (let s = 0; s < 8; s++) {
+      const segGeo = new THREE.BufferGeometry();
+      const segPositions = new Float32Array(150 * 3); // Max 150 points per segment
+      segGeo.setAttribute('position', new THREE.BufferAttribute(segPositions, 3));
+      const opacity = 0.55 * (1.0 - (s + 0.5) / 8);
+      const segMat = new THREE.LineBasicMaterial({
+        color: '#2563eb',
+        transparent: true,
+        opacity: opacity
+      });
+      const segLine = new THREE.Line(segGeo, segMat);
+      segLine.visible = false;
+      this.scene.add(segLine);
+      this.postBounceLines.push(segLine);
+    }
+
+    this.camera = new THREE.PerspectiveCamera(70, this.width / this.height, 0.1, 150);
     if (isCalibration) {
       this.cameraBasePos = new THREE.Vector3(0, 1.15, 1.5);
       this.camera.position.copy(this.cameraBasePos);
       this.camera.lookAt(0, 1.15, 0);
     } else {
-      this.cameraBasePos = new THREE.Vector3(0, 1.45, 12.2); // Matches photo angle: low camera, behind striker stumps looking down
+      this.cameraBasePos = new THREE.Vector3(0.10, 1.55, 12.2); // Matches photo angle: low camera, behind striker stumps looking down
       this.camera.position.copy(this.cameraBasePos);
       this.camera.lookAt(0, 0.45, 2.0);
     }
 
     // Lighting — Minecraft Shader Style (Golden hour warm sun / cool blue shadows)
-    const skyColor = isCalibration ? '#ffffff' : (isPractice ? '#cbd5e1' : '#a5f3fc'); // clear blue sky color
-    const groundColor = isCalibration ? '#cbd5e1' : (isPractice ? '#334155' : '#1e3a1e'); // grass green/dark ground bounce
-    const hemiLight = new THREE.HemisphereLight(skyColor, groundColor, isCalibration ? 0.85 : (isPractice ? 1.0 : 0.65));
+    const skyColor = isCalibration ? '#ffffff' : (isPractice ? '#cbd5e1' : '#bae6fd'); // Saturated cyan sky blue for clean blue shadows
+    const groundColor = isCalibration ? '#cbd5e1' : (isPractice ? '#334155' : '#15803d'); // Saturated turf green bounce
+    const hemiLight = new THREE.HemisphereLight(skyColor, groundColor, isCalibration ? 0.85 : (isPractice ? 1.0 : 1.2)); // Calibrated Ambient Intensity to 1.2
     this.scene.add(hemiLight);
-
-    const sunLight = new THREE.DirectionalLight('#ffedd5', isCalibration ? 2.0 : (isPractice ? 1.6 : 2.4));
+ 
+    const sunLight = new THREE.DirectionalLight('#fff5ea', isCalibration ? 2.0 : (isPractice ? 1.6 : 2.0)); // Calibrated Sun Color (#fff5ea) and Sun Intensity (2.0)
     if (isCalibration) {
       sunLight.position.set(5, 10, 5);
     } else {
@@ -249,18 +351,9 @@ export class CricketGame {
           console.log("Current Configuration:", JSON.stringify(this.visualPipelineConfig, null, 2));
         }
       },
-      enableRawMode: (enabled) => {
-        this.visualPipelineConfig.rawQuaternion = enabled;
-        console.log(`[BAT PIPELINE RAW MODE] -> ${enabled}`);
-      },
       reset: () => {
         this.visualPipelineConfig = {
-          rawQuaternion: false,
           targetBuffer: false,
-          rotationSmoothing: true,
-          adaptiveRotationSmoothing: false,
-          visualPrediction: false,
-          visualPredictionMs: 6,
           stanceTranslation: true,
           positionSmoothing: true,
           followThrough: true
@@ -269,49 +362,6 @@ export class CricketGame {
       },
       getConfig: () => this.visualPipelineConfig,
       getTimings: () => this.pipelineExecutionTimes
-    };
-
-    if (this.renderer) {
-      const originalRender = this.renderer.render.bind(this.renderer);
-      this.renderer.render = (scene, camera) => {
-        const start = performance.now();
-
-        let restoredQ = null;
-        let pTimeStart = performance.now();
-        if (!this.isReplica && this.visualPipelineConfig.visualPrediction && this.batGroup) {
-          // Visual Prediction is visual only, so we save the original quaternion, apply lookahead, and restore it.
-          restoredQ = this.batGroup.quaternion.clone();
-
-          // Calculate lookahead angular velocity using the difference between targetQ and batGroup.quaternion
-          const lookaheadSec = (this.visualPipelineConfig.visualPredictionMs || 6) / 1000;
-          const factor = Math.min(1.0, lookaheadSec / 0.035); // Capped scale
-          const predictedQ = this.batGroup.quaternion.clone().slerp(this.targetQ, factor);
-          this.batGroup.quaternion.copy(predictedQ);
-        }
-        this.pipelineExecutionTimes.visualPrediction = performance.now() - pTimeStart;
-
-        originalRender(scene, camera);
-
-        if (restoredQ && this.batGroup) {
-          this.batGroup.quaternion.copy(restoredQ);
-        }
-
-        this.lastRenderTime = performance.now() - start;
-      };
-    }
-
-    const originalAnimate = this.animate.bind(this);
-    this.animate = () => {
-      const frameStart = performance.now();
-      if (this.lastFrameTime) {
-        this.totalFrameTime = frameStart - this.lastFrameTime;
-      }
-      this.lastFrameTime = frameStart;
-
-      originalAnimate();
-
-      const frameEnd = performance.now();
-      this.lastUpdateTime = (frameEnd - frameStart) - (this.lastRenderTime || 0);
     };
 
     this.animate();
@@ -347,11 +397,11 @@ export class CricketGame {
     const gCtx = grassCanvas.getContext('2d');
     
     // Fill base green field
-    gCtx.fillStyle = '#22543d'; // Dark forest green
+    gCtx.fillStyle = '#1b5e20'; // Vivid saturated dark forest green
     gCtx.fillRect(0, 0, 1024, 1024);
     
     // Draw alternating vertical lawn cuts (mower stripes)
-    gCtx.fillStyle = '#2f7a4d'; // Lighter green mower stripe
+    gCtx.fillStyle = '#2e7d32'; // Saturated mid-green mower stripe
     const stripeWidth = 64;
     for (let i = 0; i < 1024; i += stripeWidth * 2) {
       gCtx.fillRect(i, 0, stripeWidth, 1024);
@@ -387,6 +437,8 @@ export class CricketGame {
     grass.rotation.x = -Math.PI / 2;
     grass.position.set(0, 0, 4.0);
     grass.receiveShadow = true;
+    grass.matrixAutoUpdate = false;
+    grass.updateMatrix();
     if (this.gameMode !== 'practice') {
       this.scene.add(grass);
     }
@@ -455,6 +507,8 @@ export class CricketGame {
     this.pitch.rotation.x = -Math.PI / 2;
     this.pitch.position.set(0, 0.003, 0);
     this.pitch.receiveShadow = true;
+    this.pitch.matrixAutoUpdate = false;
+    this.pitch.updateMatrix();
     this.scene.add(this.pitch);
 
     // Visual Pitch Marker for ball landing prediction
@@ -489,10 +543,12 @@ export class CricketGame {
       stump.position.set(xPos, stumpHeight / 2, 11.01);
       stump.castShadow = true;
       stump.receiveShadow = true;
+      stump.matrixAutoUpdate = false;
+      stump.updateMatrix();
       this.wickets.add(stump);
       this.stumps.push(stump);
     });
-
+ 
     const bailLength = 0.11;
     const bailRadius = 0.008;
     const bailGeo = new THREE.CylinderGeometry(bailRadius, bailRadius, bailLength, 8);
@@ -501,35 +557,46 @@ export class CricketGame {
     this.bail1.rotation.z = Math.PI / 2;
     this.bail1.position.set(-0.05, stumpHeight + bailRadius, 11.01);
     this.bail1.castShadow = true;
+    this.bail1.matrixAutoUpdate = false;
+    this.bail1.updateMatrix();
     this.wickets.add(this.bail1);
-
+ 
     this.bail2 = new THREE.Mesh(bailGeo, woodenMat);
     this.bail2.rotation.z = Math.PI / 2;
     this.bail2.position.set(0.05, stumpHeight + bailRadius, 11.01);
     this.bail2.castShadow = true;
+    this.bail2.matrixAutoUpdate = false;
+    this.bail2.updateMatrix();
     this.wickets.add(this.bail2);
-
+ 
     // 2. Bowler's End Wickets (at Z = -11.01)
     positionsX.forEach((xPos) => {
       const stump = new THREE.Mesh(stumpGeo, woodenMat);
       stump.position.set(xPos, stumpHeight / 2, -11.01);
       stump.castShadow = true;
       stump.receiveShadow = true;
+      stump.matrixAutoUpdate = false;
+      stump.updateMatrix();
       this.wickets.add(stump);
     });
-
+ 
     const bowlerBail1 = new THREE.Mesh(bailGeo, woodenMat);
     bowlerBail1.rotation.z = Math.PI / 2;
     bowlerBail1.position.set(-0.05, stumpHeight + bailRadius, -11.01);
     bowlerBail1.castShadow = true;
+    bowlerBail1.matrixAutoUpdate = false;
+    bowlerBail1.updateMatrix();
     this.wickets.add(bowlerBail1);
-
+ 
     const bowlerBail2 = new THREE.Mesh(bailGeo, woodenMat);
     bowlerBail2.rotation.z = Math.PI / 2;
     bowlerBail2.position.set(0.05, stumpHeight + bailRadius, -11.01);
     bowlerBail2.castShadow = true;
+    bowlerBail2.matrixAutoUpdate = false;
+    bowlerBail2.updateMatrix();
     this.wickets.add(bowlerBail2);
-
+ 
+    this.wickets.frustumCulled = false;
     this.scene.add(this.wickets);
 
     this.bailsFlying = false;
@@ -691,8 +758,8 @@ export class CricketGame {
 
   createBat() {
     this.batGroup = new THREE.Group();
-    // Position the bat group pivot higher (Y=1.15) to clear the ground
-    this.batGroup.position.set(0.0, 1.15, 8.84);
+    // Position the bat group pivot (Y=1.12) to allow tip to touch the ground
+    this.batGroup.position.set(0.0, 1.12, 8.84);
     // Make the bat 5% smaller
     this.batGroup.scale.set(0.95, 0.95, 0.95);
 
@@ -752,37 +819,173 @@ export class CricketGame {
       metalness: 0.02
     });
 
-    // 3. Handle Mesh (Slightly longer & thicker)
-    const handleGeo = new THREE.CylinderGeometry(0.0175, 0.0175, 0.32, 16);
+    // 3. Handle Mesh (Slightly shorter & thinner)
+    const handleGeo = new THREE.CylinderGeometry(0.013, 0.013, 0.26, 16);
     const handle = new THREE.Mesh(handleGeo, handleMat);
-    handle.position.y = -0.16;
-    handle.castShadow = true;
+    handle.position.y = -0.03;
+    handle.castShadow = false;
     this.batGroup.add(handle);
 
-    // 4. Handle Grip Top Cap (Scaled up to match grip diameter)
-    const capGeo = new THREE.CylinderGeometry(0.021, 0.0175, 0.02, 16);
+    // 4. Handle Grip Top Cap (Aligned & thinner)
+    const capGeo = new THREE.CylinderGeometry(0.016, 0.013, 0.02, 16);
     const cap = new THREE.Mesh(capGeo, handleMat);
-    cap.position.y = 0.0;
+    cap.position.y = 0.10;
     this.batGroup.add(cap);
 
-    // 5. Black Rubber Collar at handle base (joint to blade top)
-    const collarGeo = new THREE.CylinderGeometry(0.020, 0.020, 0.04, 16);
+    // 5. Black Rubber Collar at handle base (joint to blade top - thinner)
+    const collarGeo = new THREE.CylinderGeometry(0.015, 0.015, 0.04, 16);
     const collarMat = new THREE.MeshStandardMaterial({ color: '#090909', roughness: 0.9 });
     const collar = new THREE.Mesh(collarGeo, collarMat);
-    collar.position.y = -0.34;
-    collar.castShadow = true;
+    collar.position.y = -0.18;
+    collar.castShadow = false;
     this.batGroup.add(collar);
 
     // 6. Main Blade (Clean Cuboid) - Flat faces, straight connection at the top (Slightly longer & wider)
     const faceGeo = new THREE.BoxGeometry(0.125, 0.76, 0.048);
     const face = new THREE.Mesh(faceGeo, woodMat);
-    face.position.set(0, -0.70, 0.0);
-    face.castShadow = true;
-    face.receiveShadow = true;
+    face.position.set(0, -0.54, 0.0);
+    face.castShadow = false;
+    face.receiveShadow = false;
     this.batGroup.add(face);
 
     this.scene.add(this.batGroup);
+    this.batGroup.frustumCulled = false;
     this.bat = face;
+ 
+    // 7. Dynamic 2D Fake Shadow Plane (soft radial gradient stretched to oval with feathered edges)
+    const shadowCanvas = document.createElement('canvas');
+    shadowCanvas.width = 128;
+    shadowCanvas.height = 128; // Square canvas to map linear/radial stretching
+    const shCtx = shadowCanvas.getContext('2d');
+     
+    // Draw perfect circular radial gradient from center (64, 64)
+    const grad = shCtx.createRadialGradient(64, 64, 4, 64, 64, 60);
+    grad.addColorStop(0, 'rgba(11, 27, 17, 0.7)'); // Dark center core
+    grad.addColorStop(0.4, 'rgba(11, 27, 17, 0.35)');
+    grad.addColorStop(0.8, 'rgba(11, 27, 17, 0.1)');
+    grad.addColorStop(1, 'rgba(11, 27, 17, 0.0)'); // Fully transparent edges
+    shCtx.fillStyle = grad;
+    shCtx.fillRect(0, 0, 128, 128);
+ 
+    const shadowTex = new THREE.CanvasTexture(shadowCanvas);
+    shadowTex.needsUpdate = true;
+    const shadowGeo = new THREE.PlaneGeometry(0.22, 0.95); // Elongated geometry stretches the circle into a beautiful oval shadow
+    const shadowMat = new THREE.MeshBasicMaterial({
+      map: shadowTex,
+      transparent: true,
+      opacity: 0.3, // Subtle base opacity
+      depthWrite: false
+    });
+    this.batShadow = new THREE.Mesh(shadowGeo, shadowMat);
+    this.batShadow.rotation.x = -Math.PI / 2;
+    this.scene.add(this.batShadow);
+
+    // Diagnostic visual helpers
+    const pivotGeo = new THREE.SphereGeometry(0.04, 16, 16);
+    const pivotMat = new THREE.MeshBasicMaterial({ color: 0x00ffff, depthTest: false, transparent: true, opacity: 0.9 });
+    this.pivotVisual = new THREE.Mesh(pivotGeo, pivotMat);
+    this.pivotVisual.renderOrder = 9999;
+    this.pivotVisual.visible = this.armArcConfig.showDebugVisuals;
+    this.scene.add(this.pivotVisual);
+
+    const sweetGeo = new THREE.SphereGeometry(0.04, 16, 16);
+    const sweetMat = new THREE.MeshBasicMaterial({ color: 0xff3300, depthTest: false, transparent: true, opacity: 0.9 });
+    this.sweetSpotVisual = new THREE.Mesh(sweetGeo, sweetMat);
+    this.sweetSpotVisual.renderOrder = 9999;
+    this.sweetSpotVisual.visible = this.armArcConfig.showDebugVisuals;
+    this.scene.add(this.sweetSpotVisual);
+
+    // Extra visual debug helpers for the arm swing arc
+    const debugSphereGeo = new THREE.SphereGeometry(0.04, 16, 16);
+    
+    // Cyan sphere = virtual shoulder / swing center
+    const shoulderMat = new THREE.MeshBasicMaterial({ color: 0x00ffff, depthTest: false, transparent: true, opacity: 0.9 });
+    this.debugShoulderVisual = new THREE.Mesh(debugSphereGeo, shoulderMat);
+    this.debugShoulderVisual.renderOrder = 9999;
+    this.debugShoulderVisual.visible = this.armArcConfig.showDebugVisuals;
+    this.scene.add(this.debugShoulderVisual);
+
+    // Yellow sphere = hand anchor (base stance)
+    const anchorMat = new THREE.MeshBasicMaterial({ color: 0xffff00, depthTest: false, transparent: true, opacity: 0.9 });
+    this.debugAnchorVisual = new THREE.Mesh(debugSphereGeo, anchorMat);
+    this.debugAnchorVisual.renderOrder = 9999;
+    this.debugAnchorVisual.visible = this.armArcConfig.showDebugVisuals;
+    this.scene.add(this.debugAnchorVisual);
+
+    // Orange sphere = final hand position
+    const handMat = new THREE.MeshBasicMaterial({ color: 0xff9900, depthTest: false, transparent: true, opacity: 0.9 });
+    this.debugHandVisual = new THREE.Mesh(debugSphereGeo, handMat);
+    this.debugHandVisual.renderOrder = 9999;
+    this.debugHandVisual.visible = this.armArcConfig.showDebugVisuals;
+    this.scene.add(this.debugHandVisual);
+
+    // White line = arm linking shoulder to final hand
+    const armLineGeo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]);
+    const armLineMat = new THREE.LineBasicMaterial({ color: 0xffffff, linewidth: 2, depthTest: false });
+    this.debugArmLine = new THREE.Line(armLineGeo, armLineMat);
+    this.debugArmLine.renderOrder = 9999;
+    this.debugArmLine.visible = this.armArcConfig.showDebugVisuals;
+    this.scene.add(this.debugArmLine);
+
+    // Dynamic Trail Line
+    this.sweetSpotHistory = [];
+    this.maxTrailPoints = 120;
+    
+    const trailPositions = new Float32Array(this.maxTrailPoints * 3);
+    const trailGeo = new THREE.BufferGeometry();
+    trailGeo.setAttribute('position', new THREE.BufferAttribute(trailPositions, 3));
+    
+    const trailMat = new THREE.LineBasicMaterial({
+      color: 0xffcc00,
+      linewidth: 3,
+      transparent: true,
+      opacity: 0.8,
+      depthTest: false
+    });
+    this.sweetSpotTrailLine = new THREE.Line(trailGeo, trailMat);
+    this.sweetSpotTrailLine.renderOrder = 9998;
+    this.sweetSpotTrailLine.visible = this.armArcConfig.showDebugVisuals;
+    this.scene.add(this.sweetSpotTrailLine);
+
+    // ── Bat Collision Skeleton Wireframe ──
+    const batColGeo = new THREE.BoxGeometry(0.185, 0.85, 0.07); // matches updated OBB dimensions
+    const batColEdges = new THREE.EdgesGeometry(batColGeo);
+    const batColMat = new THREE.LineBasicMaterial({ color: 0x00ff00, linewidth: 2, depthTest: false });
+    this.batCollisionSkeleton = new THREE.LineSegments(batColEdges, batColMat);
+    this.batCollisionSkeleton.position.set(0, -0.525, 0); // matches updated OBB center
+    this.batCollisionSkeleton.renderOrder = 9999;
+    this.batCollisionSkeleton.visible = this.armArcConfig.showDebugVisuals;
+    this.batGroup.add(this.batCollisionSkeleton);
+
+    // ── Ball Swept Path Debug Line ──
+    const sweptPathGeo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]);
+    const sweptPathMat = new THREE.LineBasicMaterial({ color: 0xffeb3b, linewidth: 2, depthTest: false });
+    this.ballSweptPathLine = new THREE.Line(sweptPathGeo, sweptPathMat);
+    this.ballSweptPathLine.renderOrder = 9999;
+    this.ballSweptPathLine.visible = false;
+    this.scene.add(this.ballSweptPathLine);
+
+    // ── Contact Debug Vectors (Normal, Incoming, Outgoing) ──
+    this.contactPointMesh = new THREE.Mesh(
+      new THREE.SphereGeometry(0.048, 8, 8),
+      new THREE.MeshBasicMaterial({ color: 0x10b981, depthTest: false }) // green
+    );
+    this.contactPointMesh.renderOrder = 9999;
+    this.contactPointMesh.visible = false;
+    this.scene.add(this.contactPointMesh);
+
+    // Arrow helpers for normal, incoming, outgoing velocities
+    this.normalArrow = new THREE.ArrowHelper(new THREE.Vector3(0, 0, 1), new THREE.Vector3(), 0.5, 0x3b82f6, 0.1, 0.05); // blue
+    this.incomingArrow = new THREE.ArrowHelper(new THREE.Vector3(0, 0, 1), new THREE.Vector3(), 0.5, 0xffeb3b, 0.1, 0.05); // yellow
+    this.outgoingArrow = new THREE.ArrowHelper(new THREE.Vector3(0, 0, 1), new THREE.Vector3(), 0.5, 0xa855f7, 0.1, 0.05); // purple
+    
+    this.normalArrow.visible = false;
+    this.incomingArrow.visible = false;
+    this.outgoingArrow.visible = false;
+    
+    this.scene.add(this.normalArrow);
+    this.scene.add(this.incomingArrow);
+    this.scene.add(this.outgoingArrow);
   }
 
   createCalibrationScene() {
@@ -935,94 +1138,239 @@ export class CricketGame {
   }
 
   createStadium() {
-    // 1. Stand banner textures
-    const canvas = document.createElement('canvas');
-    canvas.width = 1024;
-    canvas.height = 256;
-    const ctx = canvas.getContext('2d');
-
-    // Concrete stands background (gradient to look 3D and deep)
-    const standGrad = ctx.createLinearGradient(0, 0, 0, canvas.height);
-    standGrad.addColorStop(0, '#0f172a'); // dark top
-    standGrad.addColorStop(0.3, '#1e293b'); // dark steel
-    standGrad.addColorStop(0.7, '#334155'); // concrete gray
-    standGrad.addColorStop(1, '#475569'); // base
-    ctx.fillStyle = standGrad;
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
-
-    // Draw rows of crowd seats with concrete dividers
-    const rows = 12;
-    const cols = 128;
-    const colors = ['#3b82f6', '#ef4444', '#10b981', '#f59e0b', '#ec4899', '#f8fafc', '#64748b', '#8b5cf6', '#06b6d4'];
-    for (let r = 0; r < rows; r++) {
-      const y = 30 + r * 18;
+    // Helper to programmatically generate detailed crowd rows with empty seat slots (prevents "wall of dots" look)
+    const createTierTexture = (seatColors, harsherShadow = false) => {
+      const canvas = document.createElement('canvas');
+      canvas.width = 1024; // Compact texture size for high fidelity memory performance
+      canvas.height = 256;
+      const ctx = canvas.getContext('2d');
+ 
+      // Concrete stands background (gradient to look 3D and deep)
+      const standGrad = ctx.createLinearGradient(0, 0, 0, canvas.height);
+      standGrad.addColorStop(0, '#0f172a'); // dark top
+      standGrad.addColorStop(0.35, '#1e293b'); // dark steel
+      standGrad.addColorStop(0.75, '#334155'); // concrete gray
+      standGrad.addColorStop(1, '#475569'); // base
+      ctx.fillStyle = standGrad;
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+ 
+      // Draw rows of crowd seats with concrete dividers
+      const rows = 10;
+      const cols = 64; // Proportional column count to prevent horizontal stretching
+      const seatWidth = canvas.width / cols;
       
-      // Horizontal concrete stand shelf
-      ctx.fillStyle = '#0f172a';
-      ctx.fillRect(0, y, canvas.width, 3);
-
-      for (let c = 0; c < cols; c++) {
-        // Leave some random empty seats for realism (90% capacity)
-        if (Math.random() > 0.90) continue;
-
-        const x = c * (canvas.width / cols) + (Math.random() - 0.5) * 3;
-        
-        // Spectator Body (Shirt)
-        ctx.fillStyle = colors[Math.floor(Math.random() * colors.length)];
-        ctx.fillRect(x - 3, y - 6, 6, 6);
-        
-        // Head
-        ctx.fillStyle = Math.random() > 0.5 ? '#fbcfe8' : '#fed7aa'; // Skin tones
-        ctx.beginPath();
-        ctx.arc(x, y - 9, 2, 0, Math.PI * 2);
-        ctx.fill();
-        
-        // Hair or Cap
-        ctx.fillStyle = Math.random() > 0.4 ? '#1e293b' : '#b45309';
-        ctx.beginPath();
-        ctx.arc(x, y - 10, 1.8, Math.PI, 0); // top half
-        ctx.fill();
+      // 4 bays per texture tile (results in 32 staircases around the stadium with 8x repeat)
+      const numBays = 4;
+      const bayWidth = canvas.width / numBays;
+      
+      // Determine unified clean color scheme for shirt colors per tier (prevents confetti noise)
+      let shirtColors;
+      if (seatColors[0] === '#cbd5e1') { // Lower grey/white tier
+        shirtColors = ['#94a3b8', '#475569', '#cbd5e1', '#ffffff', '#64748b'];
+      } else { // Upper tier (blue/yellow elements)
+        shirtColors = ['#1d4ed8', '#3b82f6', '#eab308', '#ffffff', '#2563eb', '#f59e0b'];
       }
+      
+      for (let r = 0; r < rows; r++) {
+        const y = 25 + r * 22;
+        
+        // Horizontal concrete stand shelf
+        ctx.fillStyle = '#0f172a';
+        ctx.fillRect(0, y, canvas.width, 4);
+ 
+        for (let c = 0; c < cols; c++) {
+          const x = c * seatWidth;
+          
+          // Check if this falls inside a vertical concrete staircase walkway
+          const xInBay = x % bayWidth;
+          if (xInBay < 14) {
+            // Draw concrete staircase step indicators
+            ctx.fillStyle = '#334155';
+            ctx.fillRect(x, y - 6, seatWidth, 6);
+            ctx.fillStyle = '#475569';
+            ctx.fillRect(x + 1, y - 3, seatWidth - 2, 2); // Stair tread lines
+            continue;
+          }
+          
+          // Draw empty seat structure first (backrest and brackets)
+          ctx.fillStyle = seatColors[Math.floor(Math.random() * seatColors.length)];
+          ctx.fillRect(x + 1, y - 5, seatWidth - 2, 5); // seat back
+          ctx.fillStyle = '#111827';
+          ctx.fillRect(x + 2, y, seatWidth - 4, 2); // support frame
+ 
+          // Place spectator based on capacity (lowered to 0.35 for much cleaner, less crowded look)
+          if (Math.random() < 0.35) {
+            const spectatorX = x + seatWidth / 2 + (Math.random() - 0.5) * 2;
+            
+            // Spectator Body (Shirt)
+            ctx.fillStyle = shirtColors[Math.floor(Math.random() * shirtColors.length)];
+            ctx.fillRect(spectatorX - 4, y - 7, 8, 7);
+            
+            // Head
+            ctx.fillStyle = Math.random() > 0.5 ? '#fbcfe8' : '#fed7aa'; // Skin tones
+            ctx.beginPath();
+            ctx.arc(spectatorX, y - 10, 2.5, 0, Math.PI * 2);
+            ctx.fill();
+            
+            // Hair or Cap
+            ctx.fillStyle = Math.random() > 0.4 ? '#1e293b' : '#b45309';
+            ctx.beginPath();
+            ctx.arc(spectatorX, y - 11, 2.2, Math.PI, 0); // top half
+            ctx.fill();
+          }
+        }
+      }
+ 
+      // Prebake soft drop shadow at the top (cast by the ad rings/canopy above)
+      const topShadow = ctx.createLinearGradient(0, 0, 0, 60);
+      if (harsherShadow) {
+        topShadow.addColorStop(0, 'rgba(0, 0, 0, 0.94)'); // Harsher shadow on the tier below!
+        topShadow.addColorStop(0.3, 'rgba(0, 0, 0, 0.75)');
+        topShadow.addColorStop(1, 'rgba(0, 0, 0, 0.0)');
+      } else {
+        topShadow.addColorStop(0, 'rgba(0, 0, 0, 0.72)');
+        topShadow.addColorStop(1, 'rgba(0, 0, 0, 0.0)');
+      }
+      ctx.fillStyle = topShadow;
+      ctx.fillRect(0, 0, canvas.width, 60);
+ 
+      // Prebake soft ambient occlusion shadow at the bottom of each tier
+      const bottomShadow = ctx.createLinearGradient(0, canvas.height - 35, 0, canvas.height);
+      bottomShadow.addColorStop(0, 'rgba(0, 0, 0, 0.0)');
+      bottomShadow.addColorStop(1, 'rgba(0, 0, 0, 0.52)');
+      ctx.fillStyle = bottomShadow;
+      ctx.fillRect(0, canvas.height - 35, canvas.width, 35);
+ 
+      const texture = new THREE.CanvasTexture(canvas);
+      texture.wrapS = THREE.RepeatWrapping;
+      texture.repeat.set(8, 1); // Repeat 8 times around the stadium for perfect aspect ratio without stretch
+      return texture;
+    };
+ 
+    // Instantiate unique textures for each stand tier
+    const t1Texture = createTierTexture(['#ef4444', '#3b82f6', '#10b981', '#f59e0b', '#cbd5e1'], true); // Colorful jerseys for the lower tier crowd
+    const t2Texture = createTierTexture(['#2563eb', '#1d4ed8', '#eab308', '#f59e0b', '#4f46e5'], false); // Blue & Yellow upper tier
+ 
+    const t1Mat = new THREE.MeshStandardMaterial({ map: t1Texture, side: THREE.DoubleSide, roughness: 0.8, metalness: 0.1 });
+    const t2Mat = new THREE.MeshStandardMaterial({ map: t2Texture, side: THREE.DoubleSide, roughness: 0.8, metalness: 0.1, color: '#cccccc' }); // Brightened slightly to let crowd colors pop, while retaining depth shade
+ 
+    // 1.3 Stadium Boundary Advertising Boards (at boundary distance of 34.9m)
+    const boardCanvas = document.createElement('canvas');
+    boardCanvas.width = 512;
+    boardCanvas.height = 64;
+    const bCtx = boardCanvas.getContext('2d');
+    
+    // Draw repeating colorful neon sponsor LED ribbon blocks (Vibrant blue, green, and yellow text)
+    const adColors = ['#1e1b4b', '#0f172a', '#111827']; // Dark neon backgrounds
+    const textColors = ['#22c55e', '#3b82f6', '#eab308']; // Neon green, blue, yellow
+    const boardSlogans = ['SWING SPORTS', 'PLAY NOW', '★ 6 RUNS! ★'];
+    const blockWidth = 512 / 3;
+    for (let j = 0; j < 3; j++) {
+      bCtx.fillStyle = adColors[j];
+      bCtx.fillRect(j * blockWidth, 0, blockWidth, 64);
+      
+      // Neon glowing border
+      bCtx.strokeStyle = textColors[j];
+      bCtx.lineWidth = 2;
+      bCtx.strokeRect(j * blockWidth + 2, 2, blockWidth - 4, 60);
+      
+      bCtx.fillStyle = textColors[j];
+      bCtx.font = 'bold 20px monospace';
+      bCtx.textAlign = 'center';
+      bCtx.textBaseline = 'middle';
+      bCtx.fillText(boardSlogans[j], j * blockWidth + blockWidth / 2, 32);
     }
-
-    const texture = new THREE.CanvasTexture(canvas);
-    texture.wrapS = THREE.RepeatWrapping;
-    texture.repeat.set(6, 1);
-
-    // Concrete stadium cylinder
-    const stadiumGeo = new THREE.CylinderGeometry(45, 45, 12, 64, 1, true);
-    const stadiumMat = new THREE.MeshStandardMaterial({
-      map: texture,
+ 
+    // Prebake a soft drop shadow at the bottom of the ad board to anchor it onto the stands below
+    const boardShadow = bCtx.createLinearGradient(0, 52, 0, 64);
+    boardShadow.addColorStop(0, 'rgba(0, 0, 0, 0.0)');
+    boardShadow.addColorStop(1, 'rgba(0, 0, 0, 0.55)');
+    bCtx.fillStyle = boardShadow;
+    bCtx.fillRect(0, 52, 512, 12);
+    
+    const boardTex = new THREE.CanvasTexture(boardCanvas);
+    boardTex.wrapS = THREE.RepeatWrapping;
+    boardTex.repeat.set(16, 1); // Repeat around the circumference
+    this.boardTex = boardTex; // Expose on class for scrolling animation
+    
+    const boardGeo = new THREE.CylinderGeometry(34.9, 34.9, 0.4, 64, 1, true);
+    const boardMat = new THREE.MeshStandardMaterial({ map: boardTex, side: THREE.DoubleSide, roughness: 0.7 });
+    const boardMesh = new THREE.Mesh(boardGeo, boardMat);
+    boardMesh.position.set(0, 0.2, 4.0);
+    boardMesh.matrixAutoUpdate = false;
+    boardMesh.updateMatrix();
+    this.scene.add(boardMesh);
+ 
+    // Two-Tiered Spectator Stands (extremely lightweight, shared geometry/material)
+    const standsGroup = new THREE.Group();
+ 
+    // Tier 1 (Lower - Y: 0 to 6)
+    const t1Geo = new THREE.CylinderGeometry(39.0, 35.0, 6.0, 64, 1, true);
+    const t1 = new THREE.Mesh(t1Geo, t1Mat);
+    t1.position.set(0, 3.0, 0); 
+    t1.matrixAutoUpdate = false;
+    t1.updateMatrix();
+    standsGroup.add(t1);
+ 
+    // Intermediate Ad Ring 1 (between Tier 1 and Tier 2)
+    const r1Geo = new THREE.CylinderGeometry(39.02, 39.02, 0.6, 64, 1, true);
+    const r1 = new THREE.Mesh(r1Geo, boardMat);
+    r1.position.set(0, 6.2, 0);
+    r1.matrixAutoUpdate = false;
+    r1.updateMatrix();
+    standsGroup.add(r1);
+ 
+    // Tier 2 (Upper - Y: 6.5 to 12.5)
+    const t2Geo = new THREE.CylinderGeometry(46.0, 41.0, 6.0, 64, 1, true);
+    const t2 = new THREE.Mesh(t2Geo, t2Mat);
+    t2.position.set(0, 9.5, 0); 
+    t2.matrixAutoUpdate = false;
+    t2.updateMatrix();
+    standsGroup.add(t2);
+ 
+    standsGroup.position.set(0, 0, 4.0);
+    standsGroup.matrixAutoUpdate = false;
+    standsGroup.updateMatrix();
+    this.scene.add(standsGroup);
+ 
+    // 1.2 Flat Circular Concrete Canopy Ring over the stands (Y = 12.5, extended width)
+    const canopyGeo = new THREE.RingGeometry(42.5, 48.0, 64);
+    const canopyMat = new THREE.MeshStandardMaterial({
+      color: '#e2e8f0', // Modern clean concrete/white canopy
       side: THREE.DoubleSide,
-      roughness: 0.8,
-      metalness: 0.1
+      roughness: 0.6
     });
-    const stadium = new THREE.Mesh(stadiumGeo, stadiumMat);
-    stadium.position.set(0, 6.0, 4.0);
-    this.scene.add(stadium);
-
-    // 1.2 Circular Roof Ring structure on top of the stands
-    const roofGeo = new THREE.TorusGeometry(45, 1.0, 8, 64);
-    const roofMat = new THREE.MeshStandardMaterial({ color: '#1e293b', roughness: 0.6 });
+    const canopy = new THREE.Mesh(canopyGeo, canopyMat);
+    canopy.rotation.x = Math.PI / 2;
+    canopy.position.set(0, 12.5, 4.0);
+    canopy.matrixAutoUpdate = false;
+    canopy.updateMatrix();
+    this.scene.add(canopy);
+ 
+    // Outer structural roof trim beam (aligned to outer edge of wider canopy)
+    const roofGeo = new THREE.TorusGeometry(46.3, 0.3, 8, 64);
+    const roofMat = new THREE.MeshStandardMaterial({ color: '#94a3b8', roughness: 0.5 });
     const roof = new THREE.Mesh(roofGeo, roofMat);
     roof.rotation.x = Math.PI / 2;
-    roof.position.set(0, 12.0, 4.0);
+    roof.position.set(0, 12.55, 4.0);
+    roof.matrixAutoUpdate = false;
+    roof.updateMatrix();
     this.scene.add(roof);
-
+ 
     // Hanging sponsor/fan banners from the roof torus (adds vibrant professional tournament vibe)
     const slogans = ['★ GO SIX! ★', '★ BOUNDARY! ★', '★ POWERPLAY ★', '★ CRICKET SIM ★', '★ CHASE MODE ★', '★ SURVIVAL ★'];
     for (let i = 0; i < slogans.length; i++) {
       const bAngle = (i / slogans.length) * Math.PI * 2;
-      const br = 44.8;
+      const br = 45.8;
       const bx = br * Math.sin(bAngle);
       const bz = 4.0 + br * Math.cos(bAngle);
-
+ 
       const bannerGeo = new THREE.PlaneGeometry(6, 2.5);
       const bCanvas = document.createElement('canvas');
       bCanvas.width = 256;
       bCanvas.height = 128;
       const bCtx = bCanvas.getContext('2d');
-
+ 
       // Wacky colorful gradients
       const bGrad = bCtx.createLinearGradient(0, 0, 256, 128);
       if (i % 3 === 0) {
@@ -1037,12 +1385,12 @@ export class CricketGame {
       }
       bCtx.fillStyle = bGrad;
       bCtx.fillRect(0, 0, 256, 128);
-
+ 
       // Fancy neon border
       bCtx.strokeStyle = '#ffffff';
       bCtx.lineWidth = 6;
       bCtx.strokeRect(4, 4, 248, 120);
-
+ 
       // Text
       bCtx.fillStyle = '#ffffff';
       bCtx.font = 'bold 26px sans-serif';
@@ -1051,7 +1399,7 @@ export class CricketGame {
       bCtx.shadowColor = 'rgba(0,0,0,0.5)';
       bCtx.shadowBlur = 4;
       bCtx.fillText(slogans[i], 128, 64);
-
+ 
       const bTex = new THREE.CanvasTexture(bCanvas);
       const bMat = new THREE.MeshStandardMaterial({
         map: bTex,
@@ -1059,43 +1407,29 @@ export class CricketGame {
         roughness: 0.5
       });
       const banner = new THREE.Mesh(bannerGeo, bMat);
-      banner.position.set(bx, 10.5, bz);
-      banner.lookAt(0, 10.5, 4.0); // face towards center
+      banner.position.set(bx, 11.0, bz);
+      banner.lookAt(0, 11.0, 4.0); // face towards center
+      banner.matrixAutoUpdate = false;
+      banner.updateMatrix();
       this.scene.add(banner);
     }
-
-    // 1.3 Stadium Boundary Advertising Boards (at boundary distance of 24m)
-    const boardCanvas = document.createElement('canvas');
-    boardCanvas.width = 512;
-    boardCanvas.height = 64;
-    const bCtx = boardCanvas.getContext('2d');
-    bCtx.fillStyle = '#0f172a'; // Navy board
-    bCtx.fillRect(0, 0, 512, 64);
-    
-    // Draw neon neobrutalist borders & branding
-    bCtx.strokeStyle = '#f59e0b';
-    bCtx.lineWidth = 4;
-    bCtx.strokeRect(0, 0, 512, 64);
-    bCtx.fillStyle = '#ffffff';
-    bCtx.font = 'bold 22px sans-serif';
-    bCtx.textAlign = 'center';
-    bCtx.fillText('★ CRICKET SIMULATOR ★', 256, 38);
-    
-    const boardTex = new THREE.CanvasTexture(boardCanvas);
-    boardTex.wrapS = THREE.RepeatWrapping;
-    boardTex.repeat.set(16, 1); // Repeat around the circumference
-    
-    const boardGeo = new THREE.CylinderGeometry(34.9, 34.9, 0.4, 64, 1, true);
-    const boardMat = new THREE.MeshStandardMaterial({ map: boardTex, side: THREE.DoubleSide, roughness: 0.7 });
-    const boardMesh = new THREE.Mesh(boardGeo, boardMat);
-    boardMesh.position.set(0, 0.2, 4.0);
-    this.scene.add(boardMesh);
-
+ 
     // 1.4 Giant Floodlight Towers at 4 corners
     const towerGroup = new THREE.Group();
     const angles = [Math.PI / 4, 3 * Math.PI / 4, -Math.PI / 4, -3 * Math.PI / 4];
+    
+    // Pre-allocate instanced mesh for bulbs (80 instances total across 4 towers)
+    const bulbGeo = new THREE.SphereGeometry(0.15, 8, 8);
+    const bulbMat = new THREE.MeshBasicMaterial({ color: '#fffbeb' });
+    const instancedBulbs = new THREE.InstancedMesh(bulbGeo, bulbMat, 80);
+    instancedBulbs.matrixAutoUpdate = false;
+    
+    let bulbIdx = 0;
+    const tempMatrix = new THREE.Matrix4();
+    const tempObject = new THREE.Object3D();
+
     angles.forEach((angle) => {
-      const r = 46.5;
+      const r = 52.5; // Pushed outside stands (stands top is 50.0m)
       const lx = r * Math.sin(angle);
       const lz = 4.0 + r * Math.cos(angle);
       
@@ -1104,6 +1438,8 @@ export class CricketGame {
       const poleMat = new THREE.MeshStandardMaterial({ color: '#475569', metalness: 0.6, roughness: 0.3 });
       const pole = new THREE.Mesh(poleGeo, poleMat);
       pole.position.set(lx, 11, lz);
+      pole.matrixAutoUpdate = false;
+      pole.updateMatrix();
       towerGroup.add(pole);
       
       // Light Head Grid
@@ -1112,19 +1448,24 @@ export class CricketGame {
       const head = new THREE.Mesh(headGeo, headMat);
       head.position.set(lx, 22, lz);
       head.lookAt(0, 1.5, 4.0);
+      head.updateMatrix();
+      head.matrixAutoUpdate = false;
+      towerGroup.add(head);
       
-      // Array of small glowing bulb points
-      const bulbGeo = new THREE.SphereGeometry(0.15, 8, 8);
-      const bulbMat = new THREE.MeshBasicMaterial({ color: '#fffbeb' }); // Warm white glow
-      for (let xOff = -1.0; xOff <= 1.0; xOff += 0.5) {
-        for (let yOff = -0.6; yOff <= 0.6; yOff += 0.4) {
-          const bulb = new THREE.Mesh(bulbGeo, bulbMat);
-          bulb.position.set(xOff, yOff, 0.22);
-          head.add(bulb);
+      // Compute world matrices for each bulb in this head's grid (using robust integer steps to avoid float drift)
+      for (let col = 0; col < 5; col++) {
+        const xOff = -1.0 + col * 0.5;
+        for (let row = 0; row < 4; row++) {
+          const yOff = -0.6 + row * 0.4;
+          tempObject.position.set(xOff, yOff, 0.22);
+          tempObject.updateMatrix();
+          
+          // Multiply head's matrix with bulb's local matrix to get world matrix
+          tempMatrix.multiplyMatrices(head.matrix, tempObject.matrix);
+          instancedBulbs.setMatrixAt(bulbIdx++, tempMatrix);
         }
       }
-      towerGroup.add(head);
-
+ 
       // Volumetric light beam pointing from the floodlights down to the ground
       const beamGeo = new THREE.CylinderGeometry(0.5, 12, 28, 16, 1, true);
       const beamMat = new THREE.MeshBasicMaterial({
@@ -1139,32 +1480,44 @@ export class CricketGame {
       beam.position.set(lx, 21.5, lz);
       beam.lookAt(0, 0.2, 4.0);
       beam.rotateX(Math.PI / 2);
+      beam.matrixAutoUpdate = false;
+      beam.updateMatrix();
       towerGroup.add(beam);
     });
-    this.scene.add(towerGroup);
 
+    instancedBulbs.instanceMatrix.needsUpdate = true;
+    towerGroup.add(instancedBulbs);
+
+    towerGroup.matrixAutoUpdate = false;
+    towerGroup.updateMatrix();
+    this.scene.add(towerGroup);
+ 
     // 2. Large Centered background Sponsor LED Video Screen (Stadium Jumbotron)
     this.screenCanvas = document.createElement('canvas');
     this.screenCanvas.width = 512;
     this.screenCanvas.height = 256;
     this.sCtx = this.screenCanvas.getContext('2d');
     this.screenTex = new THREE.CanvasTexture(this.screenCanvas);
-
+ 
     // Initial draw of the jumbotron
     this.updateJumbotron();
-
+ 
     const screenGeo = new THREE.BoxGeometry(16, 7.5, 0.4);
     const screenMat = new THREE.MeshBasicMaterial({ map: this.screenTex });
     const screenMesh = new THREE.Mesh(screenGeo, screenMat);
-    // Positioned in the middle background, facing the camera/batsman
-    screenMesh.position.set(0, 7.2, -35.0);
+    // Positioned inside the stadium, centered in front of the lower stand
+    screenMesh.position.set(0, 8.0, -32.5);
+    screenMesh.matrixAutoUpdate = false;
+    screenMesh.updateMatrix();
     this.scene.add(screenMesh);
-
+ 
     // Concrete support pillar for the LED board
-    const pillarGeo = new THREE.CylinderGeometry(0.5, 0.5, 4, 8);
+    const pillarGeo = new THREE.CylinderGeometry(0.5, 0.5, 5, 8);
     const pillarMat = new THREE.MeshStandardMaterial({ color: '#718096', roughness: 0.7 });
     const pillar = new THREE.Mesh(pillarGeo, pillarMat);
-    pillar.position.set(0, 2, -35.0);
+    pillar.position.set(0, 2.5, -32.5);
+    pillar.matrixAutoUpdate = false;
+    pillar.updateMatrix();
     this.scene.add(pillar);
   }
 
@@ -1174,6 +1527,7 @@ export class CricketGame {
     if (this.onGameEvent) {
       this.onGameEvent('runs-log', this.runsLog);
     }
+    
     // Revert special effects (6, 4, W) back to normal scoreboard after 2 seconds
     if (value === 6 || value === 4 || value === 'W') {
       if (this.jumbotronTimeout) {
@@ -1509,7 +1863,7 @@ export class CricketGame {
         initialPosition: initialPos,
         position: fielderGroup.position,
         state: 'idle',
-        speed: 4.2,
+        speed: 2.2, // Slower fielders
         radius: 0.6,
         animationTime: Math.random() * 100,
         wanderTarget: null,
@@ -1528,7 +1882,7 @@ export class CricketGame {
         initialPosition: new THREE.Vector3(0, 0, -11.8),
         position: this.bowlerGroup.position,
         state: 'idle',
-        speed: 4.2,
+        speed: 2.2, // Slower bowler fielding
         radius: 0.6,
         animationTime: Math.random() * 100,
         wanderTarget: null,
@@ -1569,7 +1923,6 @@ export class CricketGame {
     cloudConfigs.forEach((cfg) => {
       const cloudGroup = new THREE.Group();
       
-      // Base layer
       const baseGeo = new THREE.BoxGeometry(cfg.scaleX, 1.6, cfg.scaleZ);
       const base = new THREE.Mesh(baseGeo, cloudMat);
       base.castShadow = true;
@@ -1601,6 +1954,36 @@ export class CricketGame {
         initialX: cfg.x
       });
     });
+ 
+    // 3. Sky Dome with Beautiful Gradient and Sun Direction Glow
+    const skyGeo = new THREE.SphereGeometry(80, 32, 16, 0, Math.PI * 2, 0, Math.PI / 2);
+    const skyCanvas = document.createElement('canvas');
+    skyCanvas.width = 512;
+    skyCanvas.height = 256;
+    const sCtx = skyCanvas.getContext('2d');
+    
+    // Draw sky gradient (Deep blue to light cyan haze at bottom)
+    const skyGrad = sCtx.createLinearGradient(0, 0, 0, 256);
+    skyGrad.addColorStop(0, '#0284c7'); // Deep sky blue at top
+    skyGrad.addColorStop(0.65, '#bae6fd'); // Light sky blue
+    skyGrad.addColorStop(1, '#a3cfff'); // Haze color matching fog
+    sCtx.fillStyle = skyGrad;
+    sCtx.fillRect(0, 0, 512, 256);
+    
+    // Soft sun glow (placed in direction of Voxel Sun: X: 41.6, Z: 16.0)
+    const sunGrad = sCtx.createRadialGradient(285, 180, 5, 285, 180, 100);
+    sunGrad.addColorStop(0, 'rgba(255, 253, 230, 0.55)');
+    sunGrad.addColorStop(1, 'rgba(255, 253, 230, 0.0)');
+    sCtx.fillStyle = sunGrad;
+    sCtx.fillRect(0, 0, 512, 256);
+    
+    const skyTex = new THREE.CanvasTexture(skyCanvas);
+    const skyMat = new THREE.MeshBasicMaterial({ map: skyTex, side: THREE.BackSide });
+    const skyMesh = new THREE.Mesh(skyGeo, skyMat);
+    skyMesh.position.set(0, -2, 4.0); // Offset slightly below ground
+    skyMesh.matrixAutoUpdate = false;
+    skyMesh.updateMatrix();
+    this.scene.add(skyMesh);
   }
 
   createBallMaterial() {
@@ -1643,10 +2026,10 @@ export class CricketGame {
     
     const ballTex = new THREE.CanvasTexture(ballCanvas);
     this.ballMaterial = new THREE.MeshStandardMaterial({
-      color: '#ef4444',
+      color: '#ff2222', // More vibrant red leather
       map: ballTex,
-      roughness: 0.18, // polished shiny leather finish
-      metalness: 0.08
+      roughness: 0.08, // Polish finish for sharper highlights
+      metalness: 0.15  // Increased specular highlight reflectivity
     });
     // Pre-create ball geometry once to avoid per-delivery vertex buffer re-allocation
     this.ballGeo = new THREE.SphereGeometry(0.048, 16, 16);
@@ -1927,6 +2310,26 @@ export class CricketGame {
 
     window.addEventListener('keydown', (e) => {
       this.keys[e.code] = true;
+
+      // Debug hooks to toggle arm swing arc settings at runtime:
+      // Ctrl + Alt + A toggles visual helpers
+      if (e.ctrlKey && e.altKey && e.key.toLowerCase() === 'a') {
+        if (this.armArcConfig) {
+          this.armArcConfig.showDebugVisuals = !this.armArcConfig.showDebugVisuals;
+          console.log(`[ARM ARC] showDebugVisuals set to: ${this.armArcConfig.showDebugVisuals}`);
+          if (this.debugShoulderVisual) this.debugShoulderVisual.visible = this.armArcConfig.showDebugVisuals;
+          if (this.debugAnchorVisual) this.debugAnchorVisual.visible = this.armArcConfig.showDebugVisuals;
+          if (this.debugHandVisual) this.debugHandVisual.visible = this.armArcConfig.showDebugVisuals;
+          if (this.debugArmLine) this.debugArmLine.visible = this.armArcConfig.showDebugVisuals;
+        }
+      }
+      // Ctrl + Alt + Z toggles the arm arc physics translation itself
+      if (e.ctrlKey && e.altKey && e.key.toLowerCase() === 'z') {
+        if (this.armArcConfig) {
+          this.armArcConfig.enabled = !this.armArcConfig.enabled;
+          console.log(`[ARM ARC] enabled set to: ${this.armArcConfig.enabled}`);
+        }
+      }
     });
 
     window.addEventListener('keyup', (e) => {
@@ -2038,7 +2441,7 @@ export class CricketGame {
       if (prev.px !== undefined && next.px !== undefined) {
         targetP.set(prev.px, prev.py, prev.pz).lerp(new THREE.Vector3(next.px, next.py, next.pz), clampedT);
       } else {
-        targetP.set(0.0, 1.15, 8.84);
+        targetP.set(0.0, 1.18, 8.84);
       }
     } else if (prev) {
       this._replicaQ0.set(prev.qx, prev.qy, prev.qz, prev.qw);
@@ -2046,7 +2449,7 @@ export class CricketGame {
       if (prev.px !== undefined) {
         targetP.set(prev.px, prev.py, prev.pz);
       } else {
-        targetP.set(0.0, 1.15, 8.84);
+        targetP.set(0.0, 1.18, 8.84);
       }
     } else {
       this._replicaQ0.set(buf[0].qx, buf[0].qy, buf[0].qz, buf[0].qw);
@@ -2054,7 +2457,7 @@ export class CricketGame {
       if (buf[0].px !== undefined) {
         targetP.set(buf[0].px, buf[0].py, buf[0].pz);
       } else {
-        targetP.set(0.0, 1.15, 8.84);
+        targetP.set(0.0, 1.18, 8.84);
       }
     }
 
@@ -2154,11 +2557,7 @@ export class CricketGame {
     }
     this.appliedCount = (this.appliedCount || 0) + 1;
 
-    if (!this._orientQDbgCount) this._orientQDbgCount = 0;
-    this._orientQDbgCount++;
-    if (this._orientQDbgCount <= 5 || this._orientQDbgCount % 300 === 0) {
-      console.log('[ORIENTATION][updateOrientationQ] entry', { controlMode: this.controlMode, qx: phoneQ?.x?.toFixed(4), qy: phoneQ?.y?.toFixed(4), qz: phoneQ?.z?.toFixed(4), qw: phoneQ?.w?.toFixed(4), isNaNCheck: phoneQ ? (isNaN(phoneQ.x) || isNaN(phoneQ.y) || isNaN(phoneQ.z) || isNaN(phoneQ.w)) : 'null phoneQ' });
-    }
+
     if (this.controlMode !== 'phone') {
       console.warn('[ORIENTATION][updateOrientationQ] BLOCKED — controlMode is not phone, it is:', this.controlMode);
       return;
@@ -2184,7 +2583,7 @@ export class CricketGame {
     const L_local = this.phoneQCalib.clone().invert().multiply(phoneQ);
 
     if (!isNaN(L_local.x) && !isNaN(L_local.y) && !isNaN(L_local.z) && !isNaN(L_local.w)) {
-      // 2. Align to bat's coordinate system:
+      // Align to bat's coordinate system:
       // Phone local X (pitch) -> Bat local X (pitch)
       // Phone local Z (twist/roll) -> Bat local Y (twist)
       // Phone local Y (yaw/swing) -> Bat local Z (yaw/swing, negated to preserve direction)
@@ -2192,10 +2591,10 @@ export class CricketGame {
       const y_aligned = L_local.z;
       const z_aligned = -L_local.y;
 
-      // 3. Store raw sensor quaternion — intermediate buffer (targetQ) will chase it in animate()
+      // Store raw sensor quaternion — intermediate buffer (targetQ) will chase it in animate()
       this.rawTargetQ.set(x_aligned, y_aligned, z_aligned, L_local.w).normalize();
 
-      // 4. Update targetEuler for positional stance shifting (reads rawTargetQ so position tracks raw sensor)
+      // Update targetEuler for positional stance shifting (reads rawTargetQ so position tracks raw sensor)
       this.targetEuler.setFromQuaternion(this.rawTargetQ, 'YXZ');
     }
   }
@@ -2220,6 +2619,7 @@ export class CricketGame {
 
     // Reset flags for new delivery
     this.currentDeliveryEval = null;
+    this.sweetSpotHistory = [];
     this.planeCrossedLogged = false;
     this.statsRecorded = false;
 
@@ -2252,11 +2652,45 @@ export class CricketGame {
   realBowl(speedParam, targetYParam, targetXParam, spinTypeParam = 'none', spinValParam = 0, lengthParam = 'random') {
     if (this.ballInFlight) return;
 
-    // Clear preview path mesh
-    if (this.previewPathMesh) {
-      this.scene.remove(this.previewPathMesh);
-      this.previewPathMesh = null;
+    // Reset collision state and compile delivery description
+    this.planeCrossedLogged = false;
+    this.worldContactNormal = null;
+    this.worldContactPoint = null;
+
+    // Freeze sweet spot world Z position on release
+    if (this.batGroup && this.batFeelConfig) {
+      const sweetSpotWorld = this.batGroup.localToWorld(this.batFeelConfig.idealContactPoint.clone());
+      this.reactionTargetZ = sweetSpotWorld.z;
+    } else {
+      this.reactionTargetZ = 9.40; // fallback
     }
+
+    this.compEntryVz = null;
+    this.compExitVz = null;
+    this.compSimulatedTime = 0.0;
+    this.compOriginalSimulatedTime = 0.0;
+    this.compMaxAdjustment = 1.0;
+
+    let lineStr = "Middle stump";
+    if (targetXParam > 0.45) lineStr = "Wide outside off";
+    else if (targetXParam > 0.15) lineStr = "Outside off";
+    else if (targetXParam < -0.45) lineStr = "Wide down leg";
+    else if (targetXParam < -0.15) lineStr = "Leg stump";
+    
+    this.currentDeliveryLine = `${lineStr} (${Math.round(speedParam)} km/h)`;
+
+    // Hide old contact debug visuals
+    if (this.contactPointMesh) this.contactPointMesh.visible = false;
+    if (this.normalArrow) this.normalArrow.visible = false;
+    if (this.incomingArrow) this.incomingArrow.visible = false;
+    if (this.outgoingArrow) this.outgoingArrow.visible = false;
+    if (this.ballSweptPathLine) this.ballSweptPathLine.visible = false;
+
+    // Unfreeze ball
+    this.ballFrozen = false;
+
+    // Clear preview path mesh and segments
+    this.clearPreviewPath();
 
     // Clear previous Hawk-Eye meshes
     if (this.hawkEyeMeshes) {
@@ -2317,15 +2751,41 @@ export class CricketGame {
       if (this.bowlerShoulderPivot) this.bowlerShoulderPivot.rotation.x = Math.PI * 0.8;
     }
 
-    if (this.ball) {
-      this.scene.remove(this.ball);
-    }
+    this.removeBall();
 
     // Reuse pre-created geometry (avoids per-delivery vertex buffer allocation)
     this.ball = new THREE.Mesh(this.ballGeo, this.ballMaterial);
+    this.ball.frustumCulled = false;
+    
+    // Add wireframe sphere helper for ball hitbox if debug is enabled
+    if (this.collisionDebugConfig && this.collisionDebugConfig.enabled) {
+      const ballColGeo = new THREE.SphereGeometry(0.048, 8, 8);
+      const ballColEdges = new THREE.EdgesGeometry(ballColGeo);
+      const ballColMat = new THREE.LineBasicMaterial({ color: 0x00ffff, linewidth: 1.5, depthTest: false });
+      const ballColSkeleton = new THREE.LineSegments(ballColEdges, ballColMat);
+      ballColSkeleton.renderOrder = 9999;
+      this.ball.add(ballColSkeleton);
+    }
+
     this.ball.position.set(0, 2.0, -11.2); // Released from top of realistic tripod machine
-    this.ball.castShadow = true;
+    this.ball.castShadow = false; // Disable sun/offset shadow casting on the ball
     this.scene.add(this.ball);
+
+    // Initialize contact shadow mesh directly beneath the ball
+    if (!this.ballShadow) {
+      const shadowGeo = new THREE.RingGeometry(0, 0.08, 32);
+      const shadowMat = new THREE.MeshBasicMaterial({
+        color: 0x050505,
+        transparent: true,
+        opacity: 0.0,
+        depthWrite: false
+      });
+      this.ballShadow = new THREE.Mesh(shadowGeo, shadowMat);
+      this.ballShadow.rotation.x = -Math.PI / 2;
+    }
+    this.ballShadow.position.set(0, 0.005, -11.2);
+    this.ballShadow.material.opacity = 0;
+    this.scene.add(this.ballShadow);
 
     // Seed the delivery path points with the initial position
     this.deliveryPathPoints.push(this.ball.position.clone());
@@ -2340,6 +2800,7 @@ export class CricketGame {
     let spinVal = spinValParam;
     let length = lengthParam;
 
+    const ballRadius = 0.048;
     let attempts = 0;
     let isValid = false;
     let vx = 0, vy = 0, vz = 0;
@@ -2363,7 +2824,7 @@ export class CricketGame {
 
       vz = speed;
       const t1 = (bounceZ - (-11.2)) / speed;
-      vy = (-1.964 + 0.5 * this.gravity * t1 * t1) / t1;
+      vy = (-(2.0 - ballRadius) + 0.5 * this.gravity * t1 * t1) / t1;
 
       let ax = 0;
       if (spinType === 'swing') {
@@ -2377,15 +2838,12 @@ export class CricketGame {
       let simHasBounced = false;
       let simDead = false;
       const simDt = 0.01;
-      const ballRadius = 0.048;
 
       for (let i = 0; i < 500; i++) {
-        if (spinType === 'swing') {
-          simVel.x += spinVal * simDt;
-        }
-        simVel.y -= this.gravity * simDt;
-        simVel.multiplyScalar(1 - 0.12 * simDt);
-        simPos.addScaledVector(simVel, simDt);
+        this._previewSpinType = spinType;
+        this._previewSpinVal = spinVal;
+        this._previewHasBounced = simHasBounced;
+        this.integrateBallPhysics(simPos, simVel, simDt, true);
 
         if (simPos.y <= ballRadius && simVel.y < 0) {
           const onPitch = Math.abs(simPos.x) < 1.5 && Math.abs(simPos.z) < 11;
@@ -2401,14 +2859,8 @@ export class CricketGame {
             }
           }
 
-          simPos.y = ballRadius;
-          simVel.y = -simVel.y * this.pitchBounceRestitution;
-          simVel.z *= 0.95; // Higher pitch friction
+          this.handleBallBounce(simPos, simVel, targetY, bounceZ, true);
           simHasBounced = true;
-
-          if (spinType === 'leg-spin' || spinType === 'off-spin' || spinType === 'seam-off' || spinType === 'seam-leg') {
-            simVel.x += spinVal;
-          }
         }
 
         if (simPos.z > 11.5) {
@@ -2467,7 +2919,7 @@ export class CricketGame {
     }
 
     // Regenerate preview trajectory with the final resolved parameters so it stays visible during flight
-    this.predictTrajectory(speed, targetY, targetX, spinType, spinVal, length);
+    this.predictTrajectory(vx, vy, vz, targetY, bounceZ);
 
     this.ballInFlight = true;
     this.ballFlightTime = 0;
@@ -2481,8 +2933,12 @@ export class CricketGame {
     this.bailsFlying = false;
     this.bail1.position.set(-0.05, 0.718, 11.01);
     this.bail1.rotation.set(0, 0, Math.PI / 2);
+    this.bail1.matrixAutoUpdate = false;
+    this.bail1.updateMatrix();
     this.bail2.position.set(0.05, 0.718, 11.01);
     this.bail2.rotation.set(0, 0, Math.PI / 2);
+    this.bail2.matrixAutoUpdate = false;
+    this.bail2.updateMatrix();
 
     this.balls += 1;
     this.onGameEvent('balls', this.balls);
@@ -2576,8 +3032,12 @@ export class CricketGame {
     if (this.bail1 && this.bail2) {
       this.bail1.position.set(-0.05, 0.718, 11.01);
       this.bail1.rotation.set(0, 0, Math.PI / 2);
+      this.bail1.matrixAutoUpdate = false;
+      this.bail1.updateMatrix();
       this.bail2.position.set(0.05, 0.718, 11.01);
       this.bail2.rotation.set(0, 0, Math.PI / 2);
+      this.bail2.matrixAutoUpdate = false;
+      this.bail2.updateMatrix();
     }
 
     // Reset fielders to initial positions
@@ -2606,10 +3066,7 @@ export class CricketGame {
       if (this.bowlerShoulderPivot) this.bowlerShoulderPivot.rotation.x = Math.PI * 0.8;
     }
 
-    if (this.ball) {
-      this.scene.remove(this.ball);
-      this.ball = null;
-    }
+    this.removeBall();
 
     if (this.pitchMarker) {
       this.pitchMarker.visible = false;
@@ -2704,187 +3161,245 @@ export class CricketGame {
     this.updateJumbotron();
   }
 
+  _isValidVector3(v) {
+    return v && !isNaN(v.x) && !isNaN(v.y) && !isNaN(v.z);
+  }
+
+  _safeSetArrowDirection(arrow, dir) {
+    if (!arrow || !dir || isNaN(dir.x) || isNaN(dir.y) || isNaN(dir.z)) return;
+    const len = dir.length();
+    if (len > 0.0001) {
+      const normalizedDir = dir.clone().divideScalar(len);
+      arrow.setDirection(normalizedDir);
+    }
+  }
+
+  _getDistanceToBatLocal(P) {
+    const xHalf = 0.0925; // Rendered blade half-width is 0.0625 + 30mm tolerance (wider hitbox)
+    const yMin = -0.95;   // Extended tip slightly lower
+    const yMax = -0.10;   // Extended shoulder slightly higher
+    const zHalf = 0.035;  // Slightly thicker (from 0.029 to 0.035) for better contact reliability
+
+    // Closest point on the AABB to P
+    const cx = Math.max(-xHalf, Math.min(xHalf, P.x));
+    const cy = Math.max(yMin, Math.min(yMax, P.y));
+    const cz = Math.max(-zHalf, Math.min(zHalf, P.z));
+
+    const dx = P.x - cx;
+    const dy = P.y - cy;
+    const dz = P.z - cz;
+
+    return {
+      distance: Math.sqrt(dx * dx + dy * dy + dz * dz),
+      closestLocal: new THREE.Vector3(cx, cy, cz)
+    };
+  }
+
   checkCollisions(dt) {
     if (this.isReplica) return;
     if (!this.ball || !this.ballInFlight || this.collisionDetected) return;
 
     const pPrev = this.batGroup.worldToLocal(this.prevBallPos.clone());
     const pCurr = this.batGroup.worldToLocal(this.ball.position.clone());
-    
-    // Audited Collision Volume (matches visible blade closely with ~1.5 cm tolerance margin)
-    const xHalf = 0.078;  // Visual blade width is 0.125, half-width is 0.0625
-    const yMin = -1.15;   // Visual blade tip is -1.08
-    const yMax = -0.28;   // Visual blade top is -0.32
-    const zHalf = 0.045;  // Visual blade thickness is 0.048, half-thickness is 0.024
+    const rBall = 0.048; // ball radius
 
-    const isPrevInside = Math.abs(pPrev.x) < xHalf && pPrev.y > yMin && pPrev.y < yMax && Math.abs(pPrev.z) < zHalf;
-    const isCurrInside = Math.abs(pCurr.x) < xHalf && pCurr.y > yMin && pCurr.y < yMax && Math.abs(pCurr.z) < zHalf;
+    // Update ball swept line helper geometry if debug mode is active
+    if (this.collisionDebugConfig && this.collisionDebugConfig.enabled) {
+      this.ballSweptPathLine.geometry.setFromPoints([this.prevBallPos.clone(), this.ball.position.clone()]);
+      this.ballSweptPathLine.visible = true;
+    }
 
-    let isPlaneCrossing = false;
-    let pInt = null;
-    let appliedAssist = false;
-    let assistWeight = 0;
-    let physicalAssistCm = 0;
-    let contactScore = 0;
-    let scoresBreakdown = { distance: 0, swing: 0, direction: 0, batFace: 0 };
+    // 1. Calculate minimum distance to sweet spot (local (0, -0.59, 0)) along the swept path
+    const Q = this.batFeelConfig.idealContactPoint;
+    const D = pCurr.clone().sub(pPrev);
+    const lenSq = D.lengthSq();
+    let tIdeal = 0.0;
+    if (lenSq > 0.0001) {
+      tIdeal = Math.max(0.0, Math.min(1.0, Q.clone().sub(pPrev).dot(D) / lenSq));
+    }
+    const closestPointOnSegment = pPrev.clone().lerp(pCurr, tIdeal);
+    const minDistanceToSweetSpot = closestPointOnSegment.distanceTo(Q);
+
+    // 2. Calculate minimum distance from the ball trajectory to the OBB collision volume
+    let minDistanceToOBB = Infinity;
+    for (let step = 0; step <= 20; step++) {
+      const t = step / 20;
+      const p = pPrev.clone().lerp(pCurr, t);
+      const dist = this._getDistanceToBatLocal(p).distance;
+      if (dist < minDistanceToOBB) {
+        minDistanceToOBB = dist;
+      }
+    }
+
+    // 3. Continuous Collision Detection (CCD) bisection search
+    let hitDetected = false;
     let intersectT = 1.0;
+    let localContactPoint = null;
+    let localContactNormal = null;
 
+    const numSamples = 11;
+    for (let i = 0; i < numSamples; i++) {
+      const t = i / (numSamples - 1);
+      const p = pPrev.clone().lerp(pCurr, t);
+      const res = this._getDistanceToBatLocal(p);
+      if (res.distance <= rBall) {
+        hitDetected = true;
+        
+        // Find exact TOI using bisection search
+        let tMin = 0.0;
+        let tMax = t;
+        for (let step = 0; step < 12; step++) {
+          const tMid = (tMin + tMax) * 0.5;
+          const pMid = pPrev.clone().lerp(pCurr, tMid);
+          const resMid = this._getDistanceToBatLocal(pMid);
+          if (resMid.distance <= rBall) {
+            tMax = tMid;
+          } else {
+            tMin = tMid;
+          }
+        }
+        intersectT = tMax;
+        const pMid = pPrev.clone().lerp(pCurr, intersectT);
+        const resMid = this._getDistanceToBatLocal(pMid);
+        localContactPoint = resMid.closestLocal.clone();
+        const normalDir = pMid.clone().sub(localContactPoint);
+        const normalDirLen = normalDir.length();
+        if (normalDirLen > 0.0001) {
+          localContactNormal = normalDir.divideScalar(normalDirLen);
+        } else {
+          localContactNormal = new THREE.Vector3(0, 0, 1);
+        }
+        break;
+      }
+    }
+
+    // 4. Log Rejection / Miss on Z-plane crossing
+    let planeCrossed = false;
+    let pInt = null;
     if ((pPrev.z >= 0 && pCurr.z <= 0) || (pPrev.z <= 0 && pCurr.z >= 0)) {
       const denom = pPrev.z - pCurr.z;
       if (Math.abs(denom) > 0.0001) {
-        intersectT = pPrev.z / denom;
-        if (intersectT >= 0 && intersectT <= 1) {
-          pInt = pPrev.clone().lerp(pCurr, intersectT);
-          
-          // 1. Check visual collision
-          const withinX = Math.abs(pInt.x) < xHalf;
-          const withinY = pInt.y > yMin && pInt.y < yMax;
-          if (withinX && withinY) {
-            isPlaneCrossing = true;
-          }
-          
-          // 2. Compute ContactScore always when crossing plane
-          const cfg = this.batFeelConfig;
-          const ideal = cfg.idealContactPoint;
-          
-          // A. Distance Score
-          const dist = Math.sqrt(pInt.x * pInt.x + (pInt.y - ideal.y) * (pInt.y - ideal.y));
-          const distanceScore = Math.max(0, Math.min(1.0, 1.0 - (dist / cfg.assistRadius)));
-          scoresBreakdown.distance = distanceScore;
-          
-          // B. Swing Commitment Score
-          let effectiveSwingSpeed = this.swingSpeed;
-          if (this.controlMode === 'mouse') {
-            effectiveSwingSpeed = this.swingSpeed * 0.78;
-          }
-          const swingScore = Math.max(0, Math.min(1.0, (effectiveSwingSpeed - 1.2) / 2.8));
-          scoresBreakdown.swing = swingScore;
-          
-          // C. Direction Score
-          const batNormal = new THREE.Vector3(0, 0, -1).applyQuaternion(this.batGroup.quaternion).normalize();
-          const incomingVel = this.ballVelocity.clone();
-          if (incomingVel.dot(batNormal) > 0) {
-            batNormal.negate();
-          }
-          const ballVelNorm = this.ballVelocity.clone().normalize();
-          const directionScore = Math.max(0, -ballVelNorm.dot(batNormal));
-          scoresBreakdown.direction = directionScore;
-          
-          // D. Bat Face Score
-          const batFaceScore = Math.max(0, Math.min(1.0, 1.0 - Math.abs(batNormal.x)));
-          scoresBreakdown.batFace = batFaceScore;
-          
-          // Weighted final score
-          const w = cfg.contactWeights;
-          contactScore = w.distance * distanceScore + w.swing * swingScore + w.direction * directionScore + w.batFace * batFaceScore;
-          
-          // 3. Near-Miss Assist Check: if we missed visually, but assist is enabled and qualifies
-          if (!isPlaneCrossing && cfg.assistEnabled && contactScore >= cfg.assistThreshold) {
-            isPlaneCrossing = true;
-            appliedAssist = true;
-          }
+        const tPlane = pPrev.z / denom;
+        if (tPlane >= 0 && tPlane <= 1) {
+          pInt = pPrev.clone().lerp(pCurr, tPlane);
+          planeCrossed = true;
         }
       }
     }
 
-    // If plane crossing occurred but was below threshold, log it as a miss
-    if (pInt && !isPlaneCrossing && !this.collisionDetected && !this.planeCrossedLogged) {
+    if (planeCrossed && !hitDetected && !this.collisionDetected && !this.planeCrossedLogged) {
       this.planeCrossedLogged = true;
-      console.log(`%c[CONTACT EVALUATION] Miss %c\nDistance Score: ${scoresBreakdown.distance.toFixed(2)}\nSwing Commitment: ${scoresBreakdown.swing.toFixed(2)}\nDirection: ${scoresBreakdown.direction.toFixed(2)}\nBat Face: ${scoresBreakdown.batFace.toFixed(2)}\nFinal Contact Score: ${contactScore.toFixed(2)}\nReason: Below threshold`, "color: #ef4444; font-weight: bold;", "color: inherit;");
+      this.missCounter = (this.missCounter || 0) + 1;
       
+      const euler = new THREE.Euler().setFromQuaternion(this.batGroup.quaternion, 'YXZ');
+      const faceAngleDeg = Math.round(euler.y * 180 / Math.PI);
+      const batNormal = new THREE.Vector3(0, 0, -1).applyQuaternion(this.batGroup.quaternion).normalize();
+
+      console.log(`%c=== MISS #${this.missCounter} ===`, "color: #ef4444; font-weight: bold; font-size: 11px;");
+      console.log(`Minimum distance ball -> sweet spot: ${(minDistanceToSweetSpot * 100).toFixed(1)} cm`);
+      console.log(`Minimum distance ball -> collision volume: ${(minDistanceToOBB * 100).toFixed(1)} cm`);
+      console.log(`Swing speed: ${this.swingSpeed.toFixed(2)}`);
+      console.log(`Face angle: ${faceAngleDeg}°`);
+      console.log(`Bat normal: (${batNormal.x.toFixed(3)}, ${batNormal.y.toFixed(3)}, ${batNormal.z.toFixed(3)})`);
+      console.log(`Delivery: ${this.currentDeliveryLine || 'Practice delivery'}`);
+      console.log(`Reason: Outside collision bounds`);
+      console.log("=====================");
+
       this.recordGameplayStats({
-        contactScore,
+        contactScore: 0,
         assistWeight: 0,
         physicalAssistCm: 0,
         swingSpeed: this.swingSpeed,
-        batFaceScore: scoresBreakdown.batFace,
-        directionScore: scoresBreakdown.direction,
-        distanceScore: scoresBreakdown.distance,
+        batFaceScore: 0,
+        directionScore: 0,
+        distanceScore: 0,
         runs: 0,
         wicket: true,
         timingMessage: 'Missed'
       });
     }
 
-    if (isPrevInside || isCurrInside || isPlaneCrossing) {
-      let ballLocal = isPlaneCrossing ? pInt : pCurr;
-      const actualBallLocal = ballLocal.clone();
-      
-      const cfg = this.batFeelConfig;
-      
-      // Fallback scores if not calculated (e.g., direct inside hit without plane crossing)
-      if (contactScore === 0) {
-        const ideal = cfg.idealContactPoint;
-        const dist = Math.sqrt(ballLocal.x * ballLocal.x + (ballLocal.y - ideal.y) * (ballLocal.y - ideal.y));
-        const distanceScore = Math.max(0, Math.min(1.0, 1.0 - (dist / cfg.assistRadius)));
-        scoresBreakdown.distance = distanceScore;
+    // 5. Strike Physics Resolution
+    let isPrevInside = false;
+    let isCurrInside = false;
+    let isPlaneCrossing = false;
 
-        let effectiveSwingSpeed = this.swingSpeed;
-        if (this.controlMode === 'mouse') {
-          effectiveSwingSpeed = this.swingSpeed * 0.78;
-        }
-        const swingScore = Math.max(0, Math.min(1.0, (effectiveSwingSpeed - 1.2) / 2.8));
-        scoresBreakdown.swing = swingScore;
+    if (hitDetected) {
+      isPlaneCrossing = true;
 
-        const batNormal = new THREE.Vector3(0, 0, -1).applyQuaternion(this.batGroup.quaternion).normalize();
-        if (this.ballVelocity.dot(batNormal) > 0) {
-          batNormal.negate();
-        }
-        const ballVelNorm = this.ballVelocity.clone().normalize();
-        const directionScore = Math.max(0, -ballVelNorm.dot(batNormal));
-        scoresBreakdown.direction = directionScore;
-
-        const batFaceScore = Math.max(0, Math.min(1.0, 1.0 - Math.abs(batNormal.x)));
-        scoresBreakdown.batFace = batFaceScore;
-
-        const w = cfg.contactWeights;
-        contactScore = w.distance * distanceScore + w.swing * swingScore + w.direction * directionScore + w.batFace * batFaceScore;
+      // Transform normal and point to world coordinates
+      const rawWorldNormal = localContactNormal.clone().applyQuaternion(this.batGroup.quaternion).normalize();
+      if (rawWorldNormal.dot(this.ballVelocity) > 0) {
+        rawWorldNormal.negate();
       }
+      const rawWorldPoint = this.batGroup.localToWorld(localContactPoint.clone());
 
-      // Apply nudge/assist if enabled and qualifies
-      let adjustedBallLocal = ballLocal.clone();
-      if (cfg.assistEnabled && contactScore >= cfg.assistThreshold) {
-        assistWeight = (contactScore - cfg.assistThreshold) / (1.0 - cfg.assistThreshold);
-        
-        const ideal = cfg.idealContactPoint;
-        const nudge = new THREE.Vector3().subVectors(ideal, ballLocal).multiplyScalar(assistWeight * cfg.maxAssistStrength);
-        
-        const cap = cfg.maxPhysicalAssistCap;
-        if (nudge.length() > cap) {
-          nudge.setLength(cap);
-        }
-        
-        physicalAssistCm = Math.round(nudge.length() * 100 * 10) / 10;
-        adjustedBallLocal.add(nudge);
-      }
-
-      // Console logging
-      if (appliedAssist) {
-        console.log(`%c[CONTACT EVALUATION] Assisted Hit %c\nDistance Score: ${scoresBreakdown.distance.toFixed(2)}\nSwing Commitment: ${scoresBreakdown.swing.toFixed(2)}\nDirection: ${scoresBreakdown.direction.toFixed(2)}\nBat Face: ${scoresBreakdown.batFace.toFixed(2)}\nFinal Contact Score: ${contactScore.toFixed(2)}\nAssist: ${Math.round(assistWeight * 100)}%\nPhysical Nudge: ${physicalAssistCm} cm`, "color: #10b981; font-weight: bold;", "color: inherit;");
-      } else if (cfg.assistEnabled && assistWeight > 0) {
-        console.log(`%c[CONTACT EVALUATION] Direct Hit (Assisted) %c\nDistance Score: ${scoresBreakdown.distance.toFixed(2)}\nSwing Commitment: ${scoresBreakdown.swing.toFixed(2)}\nDirection: ${scoresBreakdown.direction.toFixed(2)}\nBat Face: ${scoresBreakdown.batFace.toFixed(2)}\nFinal Contact Score: ${contactScore.toFixed(2)}\nAssist: ${Math.round(assistWeight * 100)}%\nPhysical Nudge: ${physicalAssistCm} cm`, "color: #3b82f6; font-weight: bold;", "color: inherit;");
+      if (this._isValidVector3(rawWorldNormal) && this._isValidVector3(rawWorldPoint)) {
+        this.worldContactNormal = rawWorldNormal;
+        this.worldContactPoint = rawWorldPoint;
       } else {
-        const reason = !cfg.assistEnabled ? "Assist disabled" : "Below threshold";
-        console.log(`%c[CONTACT EVALUATION] Direct Hit (No Assist) %c\nReason: ${reason}\nDistance Score: ${scoresBreakdown.distance.toFixed(2)}\nSwing Commitment: ${scoresBreakdown.swing.toFixed(2)}\nDirection: ${scoresBreakdown.direction.toFixed(2)}\nBat Face: ${scoresBreakdown.batFace.toFixed(2)}\nFinal Contact Score: ${contactScore.toFixed(2)}`, "color: #f59e0b; font-weight: bold;", "color: inherit;");
+        this.worldContactNormal = new THREE.Vector3(0, 0, -1).applyQuaternion(this.batGroup.quaternion).normalize();
+        if (this.worldContactNormal.dot(this.ballVelocity) > 0) {
+          this.worldContactNormal.negate();
+        }
+        this.worldContactPoint = this.batGroup.localToWorld(new THREE.Vector3(0, -0.54, 0)); // fallback to center
       }
 
-      // Spawn colored debug visual meshes
-      if (cfg.assistEnabled && assistWeight > 0) {
-        this.spawnContactDebugMeshes(actualBallLocal, adjustedBallLocal, assistWeight);
+      let ballLocal = localContactPoint;
+      const actualBallLocal = ballLocal.clone();
+      const cfg = this.batFeelConfig;
+
+      // Calculate connection metrics
+      const ideal = cfg.idealContactPoint;
+      const dist = Math.sqrt(ballLocal.x * ballLocal.x + (ballLocal.y - ideal.y) * (ballLocal.y - ideal.y));
+      const distanceScore = Math.max(0, Math.min(1.0, 1.0 - (dist / cfg.assistRadius)));
+      const scoresBreakdown = { distance: distanceScore, swing: 0, direction: 0, batFace: 0 };
+
+      let effectiveSwingSpeed = this.swingSpeed;
+      if (this.controlMode === 'mouse') {
+        effectiveSwingSpeed = this.swingSpeed * 0.78;
       }
+      const swingScore = Math.max(0, Math.min(1.0, (effectiveSwingSpeed - 1.2) / 2.8));
+      scoresBreakdown.swing = swingScore;
+
+      const ballVelNorm = this.ballVelocity.clone().normalize();
+      const directionScore = Math.max(0, -ballVelNorm.dot(this.worldContactNormal));
+      scoresBreakdown.direction = directionScore;
+
+      const batFaceScore = Math.max(0, Math.min(1.0, 1.0 - Math.abs(this.worldContactNormal.x)));
+      scoresBreakdown.batFace = batFaceScore;
+
+      const w = cfg.contactWeights;
+      const contactScore = w.distance * distanceScore + w.swing * swingScore + w.direction * directionScore + w.batFace * batFaceScore;
+      let assistWeight = 0;
+      let physicalAssistCm = 0;
+
+      // Disable assist/nudge displacement cleanly
+      let adjustedBallLocal = ballLocal.clone();
+
+      this.hitCounter = (this.hitCounter || 0) + 1;
+      const euler = new THREE.Euler().setFromQuaternion(this.batGroup.quaternion, 'YXZ');
+      const faceAngleDeg = Math.round(euler.y * 180 / Math.PI);
+
+      console.log(`%c=== HIT #${this.hitCounter} ===`, "color: #10b981; font-weight: bold; font-size: 11px;");
+      console.log(`Contact Point (local): (${localContactPoint.x.toFixed(3)}, ${localContactPoint.y.toFixed(3)}, ${localContactPoint.z.toFixed(3)})`);
+      console.log(`Contact Normal (world): (${this.worldContactNormal.x.toFixed(3)}, ${this.worldContactNormal.y.toFixed(3)}, ${this.worldContactNormal.z.toFixed(3)})`);
+      console.log(`Swing speed: ${this.swingSpeed.toFixed(2)}`);
+      console.log(`Face angle: ${faceAngleDeg}°`);
+      console.log(`Delivery: ${this.currentDeliveryLine || 'Practice delivery'}`);
+      console.log("====================");
 
       // Pre-populate stats payload (will be finalized when the ball stops)
       this.currentDeliveryEval = {
         contactScore,
-        assistWeight,
-        physicalAssistCm,
+        assistWeight: 0,
+        physicalAssistCm: 0,
         swingSpeed: this.swingSpeed,
         batFaceScore: scoresBreakdown.batFace,
         directionScore: scoresBreakdown.direction,
         distanceScore: scoresBreakdown.distance
       };
 
-      // Set evaluated coordinate
       ballLocal = adjustedBallLocal;
 
       /* Muted [BALL OWNER] log */
@@ -2893,20 +3408,14 @@ export class CricketGame {
       this.playSound('hit');
       this.onGameEvent('haptic', 'hit');
       
-      if (this.previewPathMesh) {
-        this.scene.remove(this.previewPathMesh);
-        this.previewPathMesh = null;
-      }
+      this.clearPreviewPath();
       
       this.currentBallGravity = this.gravity; // Restore standard gravity after hit
       this.hitPathPoints.push(this.ball.position.clone());
 
-      let effectiveSwingSpeed = this.swingSpeed;
-      if (this.controlMode === 'mouse') {
-        effectiveSwingSpeed = this.swingSpeed * 0.78;
-      }
 
-      const batNormal = new THREE.Vector3(0, 0, -1).applyQuaternion(this.batGroup.quaternion).normalize();
+
+      const batNormal = this.worldContactNormal || new THREE.Vector3(0, 0, -1).applyQuaternion(this.batGroup.quaternion).normalize();
       const incomingVel = this.ballVelocity.clone();
       
       // Ensure the bat normal points against the incoming ball velocity for symmetrical front/back faces
@@ -2936,8 +3445,8 @@ export class CricketGame {
       let timingMsg = 'Decent Connection';
       
       const isEdge = distX > 0.0625; // Edge zone near sides of visual blade (width 0.125, half-width 0.0625)
-      const isTop = distY > -0.40; // Handle or top/shoulder of the blade (above -0.40)
-      const isSweetSpot = !isEdge && (distY <= -0.62 && distY >= -0.88) && distX < 0.041;
+      const isTop = distY > -0.24; // Handle or top/shoulder of the blade (above -0.24)
+      const isSweetSpot = !isEdge && (distY <= -0.46 && distY >= -0.72) && distX < 0.041;
 
       if (isEdge) {
         hitZone = 'edge';
@@ -2951,14 +3460,14 @@ export class CricketGame {
         timingMsg = Math.random() > 0.5 ? 'Thick Edge!' : 'Thin Edge!';
       } else if (isTop) {
         hitZone = 'top';
-        const topFactor = Math.max(0, Math.min(1.0, (distY - (-0.60)) / ((-0.15) - (-0.60)))); // 0.0 to 1.0
+        const topFactor = Math.max(0, Math.min(1.0, (distY - (-0.44)) / ((0.01) - (-0.44)))); // 0.0 to 1.0
         connectionQuality = 0.4 + 0.2 * topFactor;
         powerScale = 0.50; // top of the blade has 50% power
         timingMsg = 'Off the Toe/Top';
       } else if (isSweetSpot) {
         hitZone = 'sweet';
         const xFactor = Math.max(0, 1.0 - (distX / 0.20));
-        const yDistFromSweetCenter = Math.abs(distY - (-0.75)); // center of sweet spot is at y=-0.75
+        const yDistFromSweetCenter = Math.abs(distY - (-0.59)); // center of sweet spot is at y=-0.59
         const yFactor = Math.max(0, 1.0 - (yDistFromSweetCenter / 0.40));
         connectionQuality = 0.9 + 0.1 * (xFactor * yFactor);
         
@@ -2970,7 +3479,7 @@ export class CricketGame {
       } else {
         // Standard decent hit
         const xFactor = Math.max(0, 1.0 - (distX / 0.25));
-        const distYFromCenter = Math.abs(distY - (-0.75));
+        const distYFromCenter = Math.abs(distY - (-0.59));
         const yFactor = Math.max(0, 1.0 - (distYFromCenter / 0.60));
         connectionQuality = 0.6 + 0.3 * (xFactor * yFactor);
         powerScale = 0.90;
@@ -3017,126 +3526,210 @@ export class CricketGame {
       const isWellSwung = effectiveSwingSpeed >= 4.75;
       const isMediumSwing = effectiveSwingSpeed >= 2.4 && effectiveSwingSpeed < 4.75;
       const isVeryWellSwung = effectiveSwingSpeed >= 5.9;
-      const isSuperSweet = hitZone === 'sweet' && distX < 0.032 && distY <= -0.56 && distY >= -0.74;
-      const isPerfectMiddle = hitZone === 'sweet' && distX < 0.022 && distY <= -0.59 && distY >= -0.71;
+      const isSuperSweet = hitZone === 'sweet' && distX < 0.032 && distY <= -0.40 && distY >= -0.58;
+      const isPerfectMiddle = hitZone === 'sweet' && distX < 0.022 && distY <= -0.43 && distY >= -0.55;
       
       const isSix = (isVeryWellSwung && isSuperSweet) || (isPerfectMiddle && effectiveSwingSpeed >= 3.5) || (isWellSwung && hitZone === 'sweet');
 
-      if (isSix) {
-        // For the Sixes, we let the ball fly organically (no hardcoded velocity/height overrides!)
-        if (isVeryWellSwung && isSuperSweet) {
-          timingMsg = 'MONSTER SIX! Out of the park!';
-        } else if (isPerfectMiddle && effectiveSwingSpeed >= 2.7) {
-          timingMsg = 'Perfectly Middled! SIX!';
-        } else {
-          timingMsg = 'Sweet Spot! SIX!';
+      if (hitZone === 'edge') {
+        const edgeSide = ballLocal.x > 0 ? 1.0 : -1.0;
+        const batSide = new THREE.Vector3(1, 0, 0).applyQuaternion(this.batGroup.quaternion).normalize();
+        
+        // Determine edge thickness (distX ranges from 0.054 to 0.12)
+        // Near 0.054 is thick, near 0.12 is thin
+        const edgeThickness = Math.max(0.0, Math.min(1.0, (0.12 - distX) / 0.066)); 
+        
+        // Soft or hard swing impact
+        const swingImpact = Math.max(0.1, Math.min(1.5, effectiveSwingSpeed / 4.0));
+        
+        // Local contact normal of the edge (blend of batNormal and batSide)
+        const sideBlend = 0.15 + (1.0 - edgeThickness) * 0.45; // 0.15 (thick) to 0.60 (thin)
+        const edgeNormal = new THREE.Vector3()
+          .addScaledVector(batNormal, 1.0 - sideBlend)
+          .addScaledVector(batSide, edgeSide * sideBlend)
+          .normalize();
+        
+        // Deflection logic for Caught Behind edges
+        const stationaryFactor = Math.max(0.0, 1.0 - (effectiveSwingSpeed / 3.0));
+        const deflectionWeight = stationaryFactor * (1.0 - edgeThickness * 0.5); 
+        
+        // 1. Standard Reflection (pushing the ball away, used heavily if swinging actively)
+        const reflected = incomingVel.clone().reflect(edgeNormal).multiplyScalar(0.30);
+        const pushEfficiency = 0.15 + edgeThickness * 0.45; 
+        const edgeSwingPush = edgeNormal.clone().multiplyScalar(swingPushSpeed * pushEfficiency * (1.0 - deflectionWeight));
+        const standardVel = reflected.add(edgeSwingPush);
+        standardVel.y += (0.4 + edgeThickness * 1.2) * swingImpact * Math.max(0.1, 1.0 + loftFactor);
+        
+        // 2. Deflection (glancing off the edge, maintaining forward momentum to the keeper)
+        const deflectionVel = incomingVel.clone();
+        deflectionVel.x += edgeSide * 3.0 * (1.0 - edgeThickness); // Mild lateral deflection
+        deflectionVel.y += 1.5 + (1.0 - edgeThickness) * 2.0; // Slight upward bounce so the keeper can catch it
+        deflectionVel.z *= 0.85; // Continues backwards towards the keeper
+        
+        // Blend standard reflection and deflection
+        finalVel.copy(standardVel).lerp(deflectionVel, deflectionWeight);
+        
+        // Deduct some energy due to off-center contact
+        finalVel.multiplyScalar(0.85);
+        
+        // Safety limits to prevent anomalous behavior
+        if (finalVel.length() > 0.0001) {
+          finalVel.setLength(Math.max(4.0, Math.min(28.0, finalVel.length())));
         }
         
-        // Prevent the ball from going straight up (cap launch angle at max 45 degrees)
-        const horizontalDist = Math.sqrt(finalVel.x * finalVel.x + finalVel.z * finalVel.z);
-        if (horizontalDist > 0.0001) {
-          const maxAngle = Math.PI / 4; // 45 degrees
-          const currentAngle = Math.atan2(finalVel.y, horizontalDist);
-          if (currentAngle > maxAngle) {
-            const speed = finalVel.length();
-            finalVel.y = speed * Math.sin(maxAngle);
-            const horizontalSpeed = speed * Math.cos(maxAngle);
-            finalVel.x = (finalVel.x / horizontalDist) * horizontalSpeed;
-            finalVel.z = (finalVel.z / horizontalDist) * horizontalSpeed;
-          }
+        if (deflectionWeight > 0.6) {
+          timingMsg = 'Snick! Edged behind!';
+        } else {
+          timingMsg = edgeThickness > 0.6 ? 'Thick Edge!' : 'Thin Edge!';
         }
-      } else {
-        // Apply zone-specific modifications & swing quality mapping from movement_backup_v12
-        if (hitZone === 'edge') {
-          const edgeSide = ballLocal.x > 0 ? 1.0 : -1.0;
-          const batSide = new THREE.Vector3(1, 0, 0).applyQuaternion(this.batGroup.quaternion).normalize();
-          
-          // Determine edge thickness (distX ranges from 0.054 to 0.12)
-          // Near 0.054 is thick, near 0.12 is thin
-          const edgeThickness = Math.max(0.0, Math.min(1.0, (0.12 - distX) / 0.066)); 
-          
-          // Soft or hard swing impact
-          const swingImpact = Math.max(0.1, Math.min(1.5, effectiveSwingSpeed / 4.0));
-          
-          // Local contact normal of the edge (blend of batNormal and batSide)
-          const sideBlend = 0.15 + (1.0 - edgeThickness) * 0.45; // 0.15 (thick) to 0.60 (thin)
-          const edgeNormal = new THREE.Vector3()
-            .addScaledVector(batNormal, 1.0 - sideBlend)
-            .addScaledVector(batSide, edgeSide * sideBlend)
-            .normalize();
-          
-          // Deflection logic for Caught Behind edges
-          // If the bat is stationary/slow, edges should "snick" past the bat to the keeper instead of reflecting.
-          // Weight towards deflection goes from 0.0 (active swing) to 1.0 (pure snick off a stationary bat).
-          const stationaryFactor = Math.max(0.0, 1.0 - (effectiveSwingSpeed / 3.0));
-          const deflectionWeight = stationaryFactor * (1.0 - edgeThickness * 0.5); 
-          
-          // 1. Standard Reflection (pushing the ball away, used heavily if swinging actively)
-          const reflected = incomingVel.clone().reflect(edgeNormal).multiplyScalar(0.30);
-          const pushEfficiency = 0.15 + edgeThickness * 0.45; 
-          const edgeSwingPush = edgeNormal.clone().multiplyScalar(swingPushSpeed * pushEfficiency * (1.0 - deflectionWeight));
-          const standardVel = reflected.add(edgeSwingPush);
-          standardVel.y += (0.4 + edgeThickness * 1.2) * swingImpact * Math.max(0.1, 1.0 + loftFactor);
-          
-          // 2. Deflection (glancing off the edge, maintaining forward momentum to the keeper)
-          const deflectionVel = incomingVel.clone();
-          deflectionVel.x += edgeSide * 3.0 * (1.0 - edgeThickness); // Mild lateral deflection
-          deflectionVel.y += 1.5 + (1.0 - edgeThickness) * 2.0; // Slight upward bounce so the keeper can catch it
-          deflectionVel.z *= 0.85; // Continues backwards towards the keeper
-          
-          // Blend standard reflection and deflection
-          finalVel.copy(standardVel).lerp(deflectionVel, deflectionWeight);
-          
-          // Deduct some energy due to off-center contact
-          finalVel.multiplyScalar(0.85);
-          
-          // Safety limits to prevent anomalous behavior
-          if (finalVel.length() > 0.0001) {
-            finalVel.setLength(Math.max(4.0, Math.min(28.0, finalVel.length())));
-          }
-          
-          if (deflectionWeight > 0.6) {
-            timingMsg = 'Snick! Edged behind!';
+      } else if (hitZone === 'top') {
+        finalVel.x += (Math.random() - 0.5) * 3.0;
+        finalVel.y = finalVel.y * Math.max(0.2, loftFactor);
+        finalVel.z *= 0.70;
+      } else if (isVeryWellSwung && isSuperSweet) {
+        // MONSTER SIX! Ball flies extremely high and far
+        if (this.controlMode === 'phone') {
+          if (loftFactor < 0.15) {
+            timingMsg = 'Bullet Ground Drive! FOUR!';
+            const speed = Math.max(15.0, finalVel.length());
+            finalVel.normalize().multiplyScalar(speed);
+          } else if (loftFactor >= 0.35) {
+            timingMsg = 'MONSTER SIX! Out of the park!';
+            // TIER C: Out of the Stadium
+            finalVel.y = Math.max(8.5, finalVel.y);
+            finalVel.setLength(Math.max(17.5, finalVel.length()));
           } else {
-            timingMsg = edgeThickness > 0.6 ? 'Thick Edge!' : 'Thin Edge!';
+            timingMsg = 'Flat Bullet Tracer! Line Drive!';
+            const speed = Math.max(15.5, finalVel.length());
+            finalVel.normalize().multiplyScalar(speed);
           }
-        } else if (hitZone === 'top') {
-          finalVel.x += (Math.random() - 0.5) * 3.0;
-          finalVel.y = finalVel.y * Math.max(0.2, loftFactor);
-          finalVel.z *= 0.70;
-        } else if ((isMediumSwing && hitZone === 'sweet') || (isWellSwung && hitZone === 'decent')) {
-          // Guarantee FOUR
-          if (this.controlMode === 'phone') {
-            if (loftFactor < 0.15) {
-              timingMsg = 'Middled Ground Drive! FOUR!';
-              const speed = Math.max(9.5, finalVel.length());
-              finalVel.normalize().multiplyScalar(speed);
-              finalVel.y = -1.0;
-            } else if (loftFactor >= 0.35) {
-              timingMsg = 'Middled for Four! High Chip!';
-              const speed = Math.max(9.5, finalVel.length());
-              finalVel.normalize().multiplyScalar(speed);
-              finalVel.y = Math.max(3.0, finalVel.y);
-            } else {
-              timingMsg = 'Infield Chip / Line Drive!';
-              const speed = Math.max(9.5, finalVel.length());
-              finalVel.normalize().multiplyScalar(speed);
-            }
+        } else {
+          timingMsg = 'MONSTER SIX! Out of the park!';
+          // TIER C (Mouse fallback)
+          finalVel.y = Math.max(8.5, finalVel.y);
+          finalVel.setLength(Math.max(17.5, finalVel.length()));
+        }
+      } else if (isPerfectMiddle && effectiveSwingSpeed >= 2.7) {
+        // Perfectly Middled! SIX!
+        if (this.controlMode === 'phone') {
+          if (loftFactor < 0.15) {
+            timingMsg = 'Middled Ground Drive! FOUR!';
+            const speed = Math.max(13.0, finalVel.length());
+            finalVel.normalize().multiplyScalar(speed);
+          } else if (loftFactor >= 0.35) {
+            timingMsg = 'Perfectly Middled! SIX!';
+            // TIER B: Mid-Stands
+            finalVel.y = Math.max(5.5, finalVel.y);
+            finalVel.setLength(Math.max(13.5, finalVel.length()));
           } else {
-            timingMsg = 'Middled for Four!';
+            timingMsg = 'Flat Tracer Line Drive!';
+            const speed = Math.max(13.5, finalVel.length());
+            finalVel.normalize().multiplyScalar(speed);
+          }
+        } else {
+          timingMsg = 'Perfectly Middled! SIX!';
+          // TIER B (Mouse fallback)
+          finalVel.y = Math.max(5.5, finalVel.y);
+          finalVel.setLength(Math.max(13.5, finalVel.length()));
+        }
+      } else if (isWellSwung && hitZone === 'sweet') {
+        // Guarantee SIX
+        if (this.controlMode === 'phone') {
+          if (loftFactor < 0.15) {
+            timingMsg = 'Sweet Spot Ground Drive! FOUR!';
+            const speed = Math.max(11.5, finalVel.length());
+            finalVel.normalize().multiplyScalar(speed);
+          } else if (loftFactor >= 0.35) {
+            timingMsg = 'Sweet Spot! SIX!';
+            // TIER A: Lower Stands / Rope Skimmer
+            finalVel.y = Math.max(4.2, finalVel.y);
+            finalVel.setLength(Math.max(11.5, finalVel.length()));
+          } else {
+            timingMsg = 'Low Sweet Spot Drive!';
+            const speed = Math.max(12.0, finalVel.length());
+            finalVel.normalize().multiplyScalar(speed);
+          }
+        } else {
+          timingMsg = 'Sweet Spot! SIX!';
+          // TIER A (Mouse fallback)
+          finalVel.y = Math.max(4.2, finalVel.y);
+          finalVel.setLength(Math.max(11.5, finalVel.length()));
+        }
+      } else if ((isMediumSwing && hitZone === 'sweet') || (isWellSwung && hitZone === 'decent')) {
+        // Guarantee FOUR
+        if (this.controlMode === 'phone') {
+          if (loftFactor < 0.15) {
+            timingMsg = 'Middled Ground Drive! FOUR!';
             const speed = Math.max(9.5, finalVel.length());
             finalVel.normalize().multiplyScalar(speed);
-            finalVel.y = Math.max(1.5, Math.min(4.5, finalVel.y)); // modest loft
+            finalVel.y = -1.0;
+          } else if (loftFactor >= 0.35) {
+            timingMsg = 'Middled for Four! High Chip!';
+            const speed = Math.max(9.5, finalVel.length());
+            finalVel.normalize().multiplyScalar(speed);
+            finalVel.y = Math.max(3.0, finalVel.y);
+          } else {
+            timingMsg = 'Infield Chip / Line Drive!';
+            const speed = Math.max(9.5, finalVel.length());
+            finalVel.normalize().multiplyScalar(speed);
           }
-        } else if (connectionQuality < 0.6 || effectiveSwingSpeed < 3.24) {
-          const penalty = (1.0 - connectionQuality);
-          finalVel.x += (Math.random() - 0.5) * 7.0 * penalty;
-          finalVel.y = finalVel.y * Math.max(0.2, loftFactor);
-          finalVel.z *= (0.45 + 0.55 * connectionQuality); // Less sticky/reduced decay for slow/poor connections
+        } else {
+          timingMsg = 'Middled for Four!';
+          const speed = Math.max(9.5, finalVel.length());
+          finalVel.normalize().multiplyScalar(speed);
+          finalVel.y = Math.max(1.5, Math.min(4.5, finalVel.y)); // modest loft
         }
+      } else if (connectionQuality < 0.6 || effectiveSwingSpeed < 3.24) {
+        const penalty = (1.0 - connectionQuality);
+        finalVel.x += (Math.random() - 0.5) * 7.0 * penalty;
+        finalVel.y = finalVel.y * Math.max(0.2, loftFactor);
+        finalVel.z *= (0.45 + 0.55 * connectionQuality); // Less sticky/reduced decay for slow/poor connections
+      }
+
+      if (isNaN(finalVel.x) || isNaN(finalVel.y) || isNaN(finalVel.z)) {
+        console.warn("[PHYSICS] Outgoing finalVel contains NaN! Resetting to safe fallback along batNormal.");
+        finalVel.copy(batNormal).multiplyScalar(15.0);
       }
 
       this.ballVelocity.copy(finalVel);
+
+      if (this.collisionDebugConfig && this.collisionDebugConfig.enabled) {
+        // Show contact point green sphere
+        if (this._isValidVector3(this.worldContactPoint)) {
+          this.contactPointMesh.position.copy(this.worldContactPoint);
+          this.contactPointMesh.visible = true;
+        }
+
+        // Show normal blue arrow
+        if (this._isValidVector3(this.worldContactNormal) && this._isValidVector3(this.worldContactPoint)) {
+          this.normalArrow.position.copy(this.worldContactPoint);
+          this._safeSetArrowDirection(this.normalArrow, this.worldContactNormal);
+          this.normalArrow.setLength(0.8, 0.15, 0.08);
+          this.normalArrow.visible = true;
+        }
+
+        // Show incoming speed yellow arrow
+        if (this._isValidVector3(this.worldContactPoint)) {
+          this.incomingArrow.position.copy(this.worldContactPoint);
+          this._safeSetArrowDirection(this.incomingArrow, incomingVel);
+          this.incomingArrow.setLength(0.8, 0.15, 0.08);
+          this.incomingArrow.visible = true;
+        }
+
+        // Show outgoing launch purple arrow
+        if (this._isValidVector3(this.worldContactPoint)) {
+          this.outgoingArrow.position.copy(this.worldContactPoint);
+          this._safeSetArrowDirection(this.outgoingArrow, finalVel);
+          this.outgoingArrow.setLength(0.8, 0.15, 0.08);
+          this.outgoingArrow.visible = true;
+        }
+
+        // Freeze-frame mode
+        if (this.collisionDebugConfig.freezeOnImpact) {
+          this.ballFrozen = true;
+          this.ballInFlight = false;
+        }
+      }
       
       // Swept Collision Resolution: Integrate remaining frame time
       const remainingFraction = 1.0 - intersectT;
@@ -3149,8 +3742,8 @@ export class CricketGame {
       this.lastLaunchVelocity = finalVel.clone();
       this.lastLaunchPosition = this.ball.position.clone();
       
-      // Limit camera shake to a subtle, satisfying rumble (max 0.02 units)
-      this.screenShake = normalizedSwing * 0.02;
+      // Trigger a very subtle, satisfying camera rumble upon bat-ball contact
+      this.screenShake = normalizedSwing * 0.03;
 
       this.gameStatus = 'hit';
       this.onGameEvent('status', timingMsg);
@@ -3227,31 +3820,37 @@ export class CricketGame {
         this.onGameEvent('runs-log', this.runsLog);
       }
       this.ledMat.color.set('#ef4444');
-    } else if (this.ballVelocity.length() < 0.15 && this.ball.position.y < 0.15) {
-      this.ballInFlight = false;
-      this.ledMat.color.set('#ef4444');
+    } else if (this.ballVelocity.length() < 0.20 && this.ball.position.y < 0.25) {
+      this.ballStoppedDelayTimer = (this.ballStoppedDelayTimer || 0) + 0.016; // Increment by frame time (~16ms)
+      if (this.ballStoppedDelayTimer >= 1.0) {
+        this.ballInFlight = false;
+        this.ledMat.color.set('#ef4444');
 
-      let runs = 0;
-      if (distance > 22) runs = 2; // Moved closer to 35m boundary
-      else if (distance > 6) runs = 1;
+        let runs = 0;
+        if (distance > 22) runs = 2; // Moved closer to 35m boundary
+        else if (distance > 6) runs = 1;
 
-      if (this.gameMode !== 'duel') {
-        this.score += runs;
-      }
-      console.log(
-        "[SCORE SOURCE]",
-        {
-          isReplica: this.isReplica,
-          score: this.score,
-          runs
+        if (this.gameMode !== 'duel') {
+          this.score += runs;
         }
-      );
-      this.addRunsLog(runs);
-      
-      const runsStr = runs === 0 ? 'Dot Ball' : `${runs} Run${runs > 1 ? 's' : ''}`;
-      this.onGameEvent('status', runsStr);
-      this.onGameEvent('score', this.score);
-      this.onGameEvent('runs-log', this.runsLog);
+        console.log(
+          "[SCORE SOURCE]",
+          {
+            isReplica: this.isReplica,
+            score: this.score,
+            runs
+          }
+        );
+        this.addRunsLog(runs);
+        
+        const runsStr = runs === 0 ? 'Dot Ball' : `${runs} Run${runs > 1 ? 's' : ''}`;
+        this.onGameEvent('status', runsStr);
+        this.onGameEvent('score', this.score);
+        this.onGameEvent('runs-log', this.runsLog);
+        this.ballStoppedDelayTimer = 0;
+      }
+    } else {
+      this.ballStoppedDelayTimer = 0;
     }
   }
 
@@ -3286,6 +3885,11 @@ export class CricketGame {
     }
 
     const dt = Math.min(this.clock.getDelta(), 0.05);
+ 
+    // Animate LED ribbon boards scrolling over time (costs zero compile/render overhead)
+    if (this.boardTex) {
+      this.boardTex.offset.x += 0.008 * dt; // Decreased scrolling speed for premium feel
+    }
 
     // Update bowler run-up if active
     if (this.bowlerRunupActive && this.bowlerGroup) {
@@ -3382,6 +3986,7 @@ export class CricketGame {
       this.targetEuler.y = Math.max(-1.5, Math.min(1.5, this.targetEuler.y));
       this.targetEuler.z = Math.max(-1.0, Math.min(1.0, this.targetEuler.z));
       this.targetQ.setFromEuler(this.targetEuler);
+      this.rawTargetQ.copy(this.targetQ);
     }
 
     // Double check that targetEuler and prevTargetEuler never harbor NaNs
@@ -3392,46 +3997,25 @@ export class CricketGame {
     if (isNaN(this.prevTargetEuler.y)) this.prevTargetEuler.y = this.baseRotation.y;
     if (isNaN(this.prevTargetEuler.z)) this.prevTargetEuler.z = this.baseRotation.z;
 
+    // stabilizedQ is already stabilized directly at the input level inside updateOrientationQ()
+    let stabilizedQ = this.rawTargetQ.clone();
+
     // 1. Bat rotation — replica uses interpolation buffer; local uses direct slerp
     if (this.isReplica) {
       this._applyReplicaInterpolation();
     } else {
-      let t0 = performance.now();
       const cfg = this.visualPipelineConfig;
 
-      if (cfg.rawQuaternion) {
-        // Raw Mode: copy rawTargetQ directly, bypass all other rotation/smoothing/prediction
-        this.batGroup.quaternion.copy(this.rawTargetQ);
-        this.pipelineExecutionTimes.rawQuaternion = performance.now() - t0;
-        this.pipelineExecutionTimes.targetBuffer = 0;
-        this.pipelineExecutionTimes.rotationSmoothing = 0;
-        this.pipelineExecutionTimes.adaptiveRotationSmoothing = 0;
+      // Stage 1: Target Buffer
+      if (cfg.targetBuffer) {
+        this.targetQ.slerp(this.rawTargetQ, 1 - Math.exp(-40 * dt));
       } else {
-        this.pipelineExecutionTimes.rawQuaternion = 0;
-
-        // Stage 1: Target Buffer
-        let tBufferStart = performance.now();
-        if (cfg.targetBuffer) {
-          this.targetQ.slerp(this.rawTargetQ, 1 - Math.exp(-40 * dt));
-        } else {
-          this.targetQ.copy(this.rawTargetQ);
-        }
-        this.pipelineExecutionTimes.targetBuffer = performance.now() - tBufferStart;
-
-        // Stage 2: Rotation Smoothing / Adaptive Rotation Smoothing
-        let tSmoothingStart = performance.now();
-        if (cfg.rotationSmoothing) {
-          this.batGroup.quaternion.slerp(this.targetQ, 1 - Math.exp(-28 * dt));
-        } else if (cfg.adaptiveRotationSmoothing) {
-          // Placeholder for future adaptive rotation smoothing research
-          // Keep it identical to targetQ copy for now (0.0 ms impact)
-          this.batGroup.quaternion.copy(this.targetQ);
-        } else {
-          this.batGroup.quaternion.copy(this.targetQ);
-        }
-        this.pipelineExecutionTimes.rotationSmoothing = cfg.rotationSmoothing ? (performance.now() - tSmoothingStart) : 0;
-        this.pipelineExecutionTimes.adaptiveRotationSmoothing = cfg.adaptiveRotationSmoothing ? (performance.now() - tSmoothingStart) : 0;
+        this.targetQ.copy(this.rawTargetQ);
       }
+
+      // Smoothly slerp local bat rotation toward target pose at 25 rad/s to remove jitter
+      const slerpFactor = 1 - Math.exp(-25 * dt);
+      this.batGroup.quaternion.slerp(this.targetQ, slerpFactor);
     }
 
     // 2. Calculate swing speed based on the change in the bat's actual quaternion
@@ -3443,60 +4027,203 @@ export class CricketGame {
     this.prevBatQ.copy(this.batGroup.quaternion);
 
     // 3. Position displacement
-    // Invert the pitch angle for displacement to match the physical swing direction:
-    // When the bat tilts forward (negative Euler X), it should step forward (-Z) and lift up (+Y).
-    const deltaX = -this.targetEuler.x;
+    const deltaX = this.targetEuler.x - this.baseRotation.x;
     const deltaZ = this.targetEuler.z - this.baseRotation.z;
 
-    const cfg = this.visualPipelineConfig;
-
-    // Base Stance Positions
+    // Dynamic stance shifting: velocity-based reach for off-side cover drives (max 12cm reach on fast swings)
     let targetPosX = 0.0;
-    let targetPosY = 1.15;
-    let targetPosZ = 9.40;
-
-    // Stance Translation
-    let tStanceStart = performance.now();
-    if (cfg.stanceTranslation) {
-      // Dynamic reach
-      if (this.swingSpeed > 2.5 && deltaZ > 0) {
-        const reachFactor = Math.min(1.0, (this.swingSpeed - 2.5) / 5.0);
-        targetPosX = reachFactor * 0.12;
-      }
-      targetPosY += (deltaX * 0.03);
-      targetPosZ -= (deltaX * 0.12);
+    if (this.swingSpeed > 2.5 && deltaZ > 0) {
+      const reachFactor = Math.min(1.0, (this.swingSpeed - 2.5) / 5.0);
+      targetPosX = reachFactor * 0.12;
     }
-    this.pipelineExecutionTimes.stanceTranslation = cfg.stanceTranslation ? (performance.now() - tStanceStart) : 0;
 
-    // Follow Through
-    let tFollowStart = performance.now();
-    if (cfg.stanceTranslation && cfg.followThrough) { // followThrough requires stanceTranslation
-      if (this.swingSpeed > 3.2) {
-        const swingPower = Math.min(1.0, (this.swingSpeed - 3.2) / 8.0);
-        targetPosZ -= swingPower * 0.35;
-        targetPosY += swingPower * 0.10;
+    // ── Continuous Asymmetric Elliptical Workspace Model (Lateral Only) ──
+    if (this.handReachConfig && this.handReachConfig.enabled) {
+      let localLongitudinal = new THREE.Vector3(0, -1, 0);
+      if (this.bat) {
+        localLongitudinal.copy(this.bat.position).normalize();
       }
-    }
-    this.pipelineExecutionTimes.followThrough = cfg.followThrough ? (performance.now() - tFollowStart) : 0;
+      const inputDir = localLongitudinal.clone().applyQuaternion(this.rawTargetQ);
 
-    // Position Smoothing
-    let tSmoothingPosStart = performance.now();
-    if (cfg.positionSmoothing) {
-      const posLerpFactor = 1 - Math.exp(-28 * dt);
-      this.batGroup.position.x += (targetPosX - this.batGroup.position.x) * posLerpFactor;
-      this.batGroup.position.y += (targetPosY - this.batGroup.position.y) * posLerpFactor;
-      this.batGroup.position.z += (targetPosZ - this.batGroup.position.z) * posLerpFactor;
+      const forwardProj = inputDir.dot(new THREE.Vector3(0, 0, -1));
+      const rightProj = inputDir.dot(new THREE.Vector3(1, 0, 0));
+
+      const responseCurve = this.handReachConfig.workspaceCurve || 1.35;
+      const rx_max = this.handReachConfig.sideReach;
+      const rx = rightProj >= 0 ? rx_max : rx_max * 0.35; // 35% on leg-side
+      const rz_max = this.handReachConfig.forwardReach;
+      const rz = forwardProj >= 0 ? rz_max : rz_max * 0.25;
+
+      const length = Math.sqrt(rightProj * rightProj + forwardProj * forwardProj);
+      let targetSide = 0;
+
+      if (length > 0.001) {
+        const dirX = rightProj / length;
+        const dirZ = forwardProj / length;
+        const limit = 1.0 / Math.sqrt((dirX / rx) ** 2 + (dirZ / rz) ** 2);
+        const rawMag = Math.pow(Math.min(1.0, length), responseCurve);
+        targetSide = dirX * limit * rawMag;
+      }
+
+      this.smoothedSideOffset = this.smoothedSideOffset || 0;
+      this.smoothedSideOffset += (targetSide - this.smoothedSideOffset) * (1 - Math.exp(-30 * dt));
+
+      targetPosX += this.smoothedSideOffset;
+    }
+    
+    // 1. Define base stance position (independent of lateral offsets or follow-throughs)
+    const baseStanceY = 1.12 + (deltaX * 0.03);
+    const baseStanceZ = 9.40 - (deltaX * 0.12);
+    const baseStance = new THREE.Vector3(0.0, baseStanceY, baseStanceZ);
+
+    // Compute final target position starting from base stance
+    const targetHandPos = baseStance.clone();
+
+    // 2. Compute Arm Arc Translation if enabled
+    if (this.armArcConfig && this.armArcConfig.enabled) {
+      // Define rest vector pointing down
+      this._armRest.set(0, -this.armArcConfig.armLength, 0);
+
+      // Rotate twist axis (local Y) using target orientation to extract swing-twist
+      this._rotatedY.copy(this._localY).applyQuaternion(this.targetQ);
+      this._qSwing.setFromUnitVectors(this._localY, this._rotatedY);
+
+      // Rotate arm rest by swing-only orientation
+      this._armCurrent.copy(this._armRest).applyQuaternion(this._qSwing);
+
+      // Get translation from rest state
+      this._armTranslation.copy(this._armCurrent).sub(this._armRest);
+
+      // Scale along individual axes
+      this._armTranslation.x *= this.armArcConfig.lateralScale;
+      this._armTranslation.y *= this.armArcConfig.verticalScale;
+      this._armTranslation.z *= this.armArcConfig.forwardScale;
+
+      // Clamp total translation to maximum reach
+      if (this._armTranslation.length() > this.armArcConfig.maxReach) {
+        this._armTranslation.setLength(this.armArcConfig.maxReach);
+      }
+
+      // Smooth the translation
+      const alpha = 1 - Math.exp(-this.armArcConfig.smoothing * dt);
+      this.smoothedArmTranslation.lerp(this._armTranslation, alpha);
+
+      // Add to target position
+      targetHandPos.addScaledVector(this.smoothedArmTranslation, this.armArcConfig.strength);
+
+      // Update stable swing center (Shoulder) for debugging
+      this._swingCenter.copy(baseStance).add(new THREE.Vector3(0, this.armArcConfig.armLength, 0));
     } else {
-      this.batGroup.position.set(targetPosX, targetPosY, targetPosZ);
+      this.smoothedArmTranslation.set(0, 0, 0);
     }
-    this.pipelineExecutionTimes.positionSmoothing = cfg.positionSmoothing ? (performance.now() - tSmoothingPosStart) : 0;
 
-    // Prevent clipping into the ground dynamically
+    // 3. Add Workspace Translations (lateral movement / stance shifting)
+    targetHandPos.x += targetPosX;
+
+    // 4. Add Follow-through / loft offsets (from high speed swing release)
+    if (this.swingSpeed > 3.2) {
+      const swingPower = Math.min(1.0, (this.swingSpeed - 3.2) / 8.0);
+      targetHandPos.z -= swingPower * 0.35;
+      targetHandPos.y += swingPower * 0.10;
+    }
+
+    // Position Smoothing using modern frame-rate independent exponential decay
+    const posLerpFactor = 1 - Math.exp(-20 * dt);
+    this.batGroup.position.x += (targetHandPos.x - this.batGroup.position.x) * posLerpFactor;
+    this.batGroup.position.y += (targetHandPos.y - this.batGroup.position.y) * posLerpFactor;
+    this.batGroup.position.z += (targetHandPos.z - this.batGroup.position.z) * posLerpFactor;
+
+    // Prevent clipping into the ground dynamically (restored to legacy -0.95)
     const batTipY = new THREE.Vector3(0, -0.95, 0).applyQuaternion(this.batGroup.quaternion).add(this.batGroup.position).y;
-    const batHandleY = new THREE.Vector3(0, 0, 0).applyQuaternion(this.batGroup.quaternion).add(this.batGroup.position).y;
+    const batHandleY = new THREE.Vector3(0, 0.16, 0).applyQuaternion(this.batGroup.quaternion).add(this.batGroup.position).y;
     const lowestY = Math.min(batTipY, batHandleY);
-    if (lowestY < 0.05) {
-      this.batGroup.position.y += (0.05 - lowestY);
+    if (lowestY < 0.01) {
+      this.batGroup.position.y += (0.01 - lowestY);
+    }
+ 
+    // ── Dynamic Bat Fake Shadow Update ─────────────────────────────────────
+    if (this.batShadow) {
+      this.batShadow.position.x = this.batGroup.position.x;
+      this.batShadow.position.z = this.batGroup.position.z;
+      this.batShadow.position.y = 0.015; // Just above turf to prevent Z-fighting
+ 
+      const euler = new THREE.Euler().setFromQuaternion(this.batGroup.quaternion, 'YXZ');
+      this.batShadow.rotation.z = -euler.y; // Align shadow rotation with bat swing
+ 
+      const height = this.batGroup.position.y;
+      const maxShadowHeight = 2.5;
+      const factor = Math.max(0, 1.0 - height / maxShadowHeight);
+      this.batShadow.material.opacity = 0.3 * factor;
+ 
+      const scaleX = 1.0 + height * 0.35;
+      const scaleY = 1.0 + height * 0.35;
+      this.batShadow.scale.set(scaleX, scaleY, 1.0);
+    }
+
+    // ── Diagnostic Visual Helpers Update ───────────────────────────────────
+    if (this.pivotVisual) {
+      this.pivotVisual.position.copy(this.batGroup.position);
+    }
+    if (this.sweetSpotVisual) {
+      const sweetWorld = new THREE.Vector3(0, -0.59, 0).applyQuaternion(this.batGroup.quaternion).add(this.batGroup.position);
+      this.sweetSpotVisual.position.copy(sweetWorld);
+
+      // Update Arm Arc Debug Helpers
+      if (this.armArcConfig && this.armArcConfig.showDebugVisuals) {
+        if (this.debugShoulderVisual) {
+          this.debugShoulderVisual.position.copy(this._swingCenter);
+          this.debugShoulderVisual.visible = true;
+        }
+        if (this.debugAnchorVisual) {
+          this.debugAnchorVisual.position.copy(baseStance);
+          this.debugAnchorVisual.visible = true;
+        }
+        if (this.debugHandVisual) {
+          // Show hand position before final workspace/follow-through translations are added
+          const preOffsetHand = baseStance.clone().addScaledVector(this.smoothedArmTranslation, this.armArcConfig.strength);
+          this.debugHandVisual.position.copy(preOffsetHand);
+          this.debugHandVisual.visible = true;
+        }
+        if (this.debugArmLine) {
+          const preOffsetHand = baseStance.clone().addScaledVector(this.smoothedArmTranslation, this.armArcConfig.strength);
+          this.debugArmLine.geometry.setFromPoints([this._swingCenter, preOffsetHand]);
+          this.debugArmLine.geometry.attributes.position.needsUpdate = true;
+          this.debugArmLine.visible = true;
+        }
+        if (this.pivotVisual) this.pivotVisual.visible = true;
+        if (this.sweetSpotVisual) this.sweetSpotVisual.visible = true;
+        if (this.sweetSpotTrailLine) this.sweetSpotTrailLine.visible = true;
+        if (this.batCollisionSkeleton) this.batCollisionSkeleton.visible = true;
+      } else {
+        if (this.debugShoulderVisual) this.debugShoulderVisual.visible = false;
+        if (this.debugAnchorVisual) this.debugAnchorVisual.visible = false;
+        if (this.debugHandVisual) this.debugHandVisual.visible = false;
+        if (this.debugArmLine) this.debugArmLine.visible = false;
+        if (this.pivotVisual) this.pivotVisual.visible = false;
+        if (this.sweetSpotVisual) this.sweetSpotVisual.visible = false;
+        if (this.sweetSpotTrailLine) this.sweetSpotTrailLine.visible = false;
+        if (this.batCollisionSkeleton) this.batCollisionSkeleton.visible = false;
+      }
+
+      // Track history of the sweet spot trajectory
+      this.sweetSpotHistory.push(sweetWorld.clone());
+      if (this.sweetSpotHistory.length > this.maxTrailPoints) {
+        this.sweetSpotHistory.shift();
+      }
+
+      // Update BufferAttribute of the trail line
+      if (this.sweetSpotTrailLine) {
+        const positions = this.sweetSpotTrailLine.geometry.attributes.position.array;
+        const len = this.sweetSpotHistory.length;
+        for (let i = 0; i < this.maxTrailPoints; i++) {
+          // If history doesn't fill the buffer, repeat the oldest element or current point
+          const pt = i < len ? this.sweetSpotHistory[i] : sweetWorld;
+          positions[i * 3] = pt.x;
+          positions[i * 3 + 1] = pt.y;
+          positions[i * 3 + 2] = pt.z;
+        }
+        this.sweetSpotTrailLine.geometry.attributes.position.needsUpdate = true;
+      }
     }
 
     // Ball physics — replica instances have no authoritative physics
@@ -3570,13 +4297,11 @@ export class CricketGame {
             this.ballInFlight = false;
             this.ball.position.copy(targetHandPos);
             if (this.fakeBall) this.fakeBall.visible = true;
-            this.scene.remove(this.ball);
-            this.ball = null;
+            this.removeBall();
           }
         } else {
           this.ballInFlight = false;
-          this.scene.remove(this.ball);
-          this.ball = null;
+          this.removeBall();
         }
       } else {
         if (this.gameMode === 'tutorial' && this.tutorialScene === 2) {
@@ -3691,7 +4416,49 @@ export class CricketGame {
       }
       this.prevBallPos.copy(this.ball.position);
 
-      this.integrateBallPhysics(this.ball.position, this.ballVelocity, ballDt, false);
+      this.integrateBallPhysics(this.ball.position, this.ballVelocity, ballDt, false, true);
+
+      // Dynamic Readability Adjustments (Contact Shadow & Proximity Scaling)
+      if (this.ballShadow && this.ball) {
+        this.ballShadow.position.x = this.ball.position.x;
+        this.ballShadow.position.z = this.ball.position.z;
+        this.ballShadow.position.y = 0.005; // slightly above pitch surface
+
+        const zVal = this.ball.position.z;
+        let battingZoneOpacity = 0.0;
+        if (zVal >= 2.8 && zVal <= 9.5) {
+          if (zVal < 4.8) {
+            battingZoneOpacity = (zVal - 2.8) / 2.0; // fade in over 2m
+          } else if (zVal <= 8.84) {
+            battingZoneOpacity = 1.0;
+          } else {
+            battingZoneOpacity = Math.max(0.0, 1.0 - (zVal - 8.84) / 0.66); // quick fade out past wickets
+          }
+        }
+
+        const heightVal = Math.max(0.0, this.ball.position.y);
+        const heightFactorVal = Math.max(0.0, Math.min(1.0, heightVal / 2.0)); // 0 at ground, 1 at 2m high
+
+        const baseOpacityVal = 0.72 - heightFactorVal * 0.52; // darker closer to ground (0.72 vs 0.20)
+        const finalOpacityVal = baseOpacityVal * battingZoneOpacity;
+
+        const baseRadiusVal = 0.05 + heightFactorVal * 0.11; // smaller closer to ground (5cm vs 16cm)
+        this.ballShadow.material.opacity = finalOpacityVal;
+        this.ballShadow.scale.set(baseRadiusVal / 0.08, baseRadiusVal / 0.08, 1);
+      }
+
+      // Far-distance readability scale boost (larger when far, scaling to normal near bat)
+      if (this.ball) {
+        const zVal = this.ball.position.z;
+        let distScale = 1.0;
+        if (zVal < 7.0) {
+          const t = Math.max(0.0, Math.min(1.0, (zVal - (-11.2)) / (7.0 - (-11.2))));
+          distScale = 1.8 - t * 0.8; // 1.8x at release, 1.0x at Z=7.0
+        } else {
+          distScale = 1.0 + Math.max(0.0, Math.min(1.0, (zVal - 7.0) / 2.0)) * 0.22;
+        }
+        this.ball.scale.set(distScale, distScale, distScale);
+      }
 
       // Rotate the ball in flight to make the seam spin dynamically
       this.ball.rotation.x += 15 * ballDt; // forward roll
@@ -3965,6 +4732,8 @@ export class CricketGame {
             this.onGameEvent('wicket-type', { type: 'bowled' });
 
             this.bailsFlying = true;
+            this.bail1.matrixAutoUpdate = true;
+            this.bail2.matrixAutoUpdate = true;
             this.bail1Vel.set(-1.2 - Math.random() * 2, 2.5 + Math.random() * 2, 2 + Math.random() * 2);
             this.bail2Vel.set(1.2 + Math.random() * 2, 2.5 + Math.random() * 2, 2 + Math.random() * 2);
           }
@@ -4219,8 +4988,9 @@ export class CricketGame {
 
           // Shitty fielding retrieval check: snap ball if close enough in 2D (horizontal < 0.8) and height is reasonable. Only allowed if ball has bounced!
           // Only the absolute closest fielder (nearestFielder) fields the ball to prevent double fielding
+          // Only field balls that are still actively moving (velocity >= 0.20)
           const distXZToBall = f.position.distanceTo(new THREE.Vector3(this.ball.position.x, f.position.y, this.ball.position.z));
-          if (!this.isReplica && f === nearestFielder && distXZToBall < 0.8 && this.ball.position.y < 1.5 && this.ballState === 'delivered' && this.postStrikeBounced) {
+          if (!this.isReplica && f === nearestFielder && distXZToBall < 0.8 && this.ball.position.y < 1.5 && this.ballState === 'delivered' && this.postStrikeBounced && this.ballVelocity.length() >= 0.20) {
             /* Muted [BALL OWNER] log */
             this.ballState = 'snapped-to-fielder';
             this.retrievingFielder = f;
@@ -4362,57 +5132,26 @@ export class CricketGame {
     let targetCamPos = this.cameraBasePos.clone();
     let targetLookAt = defaultTarget.clone();
 
-    const isMobile = (this.width || window.innerWidth) < 768;
-    const wicketOffset = isMobile ? 0 : 2.2;
-
     if (this.gameStatus === 'wicket' && this.wicketType === 'caught' && this.catchingFielder) {
       // Caught out killcam: center camera on the fielder
       const fPos = this.catchingFielder.position;
       targetLookAt.copy(fPos).y += 1.35; // Look at fielder's head/chest
       
-      // Calculate a position 3.5 meters away from the fielder towards the pitch center (0, 1.0, 4.0)
       const pitchCenter = new THREE.Vector3(0, 1.0, 4.0);
       const dirToCenter = new THREE.Vector3().subVectors(pitchCenter, fPos).normalize();
+      // Position the camera 3.5m towards center, slightly elevated
       targetCamPos.copy(fPos).addScaledVector(dirToCenter, 3.5);
       targetCamPos.y = fPos.y + 1.6; // camera height
-
-      // Shift look-at target left relative to the camera's view direction
-      const dist = targetCamPos.distanceTo(targetLookAt);
-      const h = this.height || window.innerHeight || 800;
-      const fovRad = (this.camera.fov || 45) * Math.PI / 360;
-      // Shift look-at target by exactly 150px to center fielder inside the right-hand Polaroid photo window
-      const shiftX = isMobile ? 0 : (300 / h) * dist * Math.tan(fovRad);
-      
-      const forward = new THREE.Vector3().subVectors(targetLookAt, targetCamPos).normalize();
-      const up = new THREE.Vector3(0, 1, 0);
-      const right = new THREE.Vector3().crossVectors(forward, up).normalize();
-      targetLookAt.addScaledVector(right, -shiftX);
       
       const zoomSpeed = 1 - Math.exp(-3.5 * dt);
       this.camera.position.lerp(targetCamPos, zoomSpeed);
       this.cameraLookTarget.lerp(targetLookAt, zoomSpeed);
     } else if (this.gameStatus === 'wicket' && this.wicketType === 'bowled') {
-      // Bowled out camera: dramatic close-up shot of the striker stumps
-      targetCamPos.set(wicketOffset * 0.35, 1.0, 7.8);
-      
-      // Calculate distance to stumps (0, 0.35, 11.01)
-      const dist = targetCamPos.distanceTo(new THREE.Vector3(0, 0.35, 11.01));
-      
-      // Shift look-at left proportionally to the distance so stumps center in Polaroid on desktop
-      const h = this.height || window.innerHeight || 800;
-      const fovRad = (this.camera.fov || 45) * Math.PI / 360;
-      // Shift look-at target by exactly 150px to center stumps inside the right-hand Polaroid photo window
-      const shiftX = isMobile ? 0 : (300 / h) * dist * Math.tan(fovRad);
-      
-      targetLookAt.set(0, 0.35, 11.01);
-      const forward = new THREE.Vector3().subVectors(targetLookAt, targetCamPos).normalize();
-      const up = new THREE.Vector3(0, 1, 0);
-      const right = new THREE.Vector3().crossVectors(forward, up).normalize();
-      targetLookAt.addScaledVector(right, -shiftX);
-      
+      // Bowled out camera: look at the striker's stumps
+      targetLookAt.set(0, 0.5, 11.01);
       const zoomSpeed = 1 - Math.exp(-3.5 * dt);
-      this.camera.position.lerp(targetCamPos, zoomSpeed);
       this.cameraLookTarget.lerp(targetLookAt, zoomSpeed);
+      this.camera.position.copy(this.cameraBasePos);
     } else {
       // Normal camera positioning with screen shake
       if (this.screenShake > 0.01) {
@@ -4432,6 +5171,12 @@ export class CricketGame {
       }
     }
     this.camera.lookAt(this.cameraLookTarget);
+
+    // On-demand shadow updates during active gameplay (saves draw calls on idle/menus)
+    const isGameplayActive = this.ballInFlight || this.bowlerRunupActive || this.bailsFlying || (this.fielders && this.fielders.some(f => f.state !== 'idle'));
+    if (isGameplayActive && this.renderer.shadowMap.enabled) {
+      this.renderer.shadowMap.needsUpdate = true;
+    }
 
     this.renderer.render(this.scene, this.camera);
   }
@@ -4461,21 +5206,35 @@ export class CricketGame {
 
   destroy() {
     window.removeEventListener('resize', this.onResize);
+    if (this.jumbotronTimeout) {
+      clearTimeout(this.jumbotronTimeout);
+    }
     if (this.renderer && this.renderer.domElement) {
       this.container.removeChild(this.renderer.domElement);
+      this.renderer.domElement.remove();
     }
     if (this.trailMeshes) {
       this.trailMeshes.forEach(mesh => this.scene.remove(mesh));
       this.trailMeshes = [];
     }
+    this.clearPreviewPath();
+    if (this.preBounceLine) {
+      this.scene.remove(this.preBounceLine);
+      this.preBounceLine = null;
+    }
+    if (this.postBounceLines) {
+      this.postBounceLines.forEach(line => this.scene.remove(line));
+      this.postBounceLines = [];
+    }
+    if (this.hawkEyeMeshes) {
+      this.hawkEyeMeshes.forEach(mesh => this.scene.remove(mesh));
+      this.hawkEyeMeshes = [];
+    }
   }
 
   showHawkEyePaths() {
-    // Clear preview path mesh so it is replaced by the bold Hawk-Eye path
-    if (this.previewPathMesh) {
-      this.scene.remove(this.previewPathMesh);
-      this.previewPathMesh = null;
-    }
+    // Clear preview path so it is replaced by the bold Hawk-Eye path
+    this.clearPreviewPath();
 
     // Clear old HawkEye meshes just in case
     if (this.hawkEyeMeshes) {
@@ -4528,106 +5287,27 @@ export class CricketGame {
     this.cameraLookOffsetX = Math.max(-5.0, Math.min(5.0, this.cameraLookOffsetX));
   }
 
-  predictTrajectory(speed, targetY, targetX, spinType, spinVal, length) {
-    if (this.ballInFlight) return;
-
-    this._previewSpinType = spinType;
-    this._previewSpinVal = spinVal;
-
-    if (this.previewPathMesh) {
-      this.scene.remove(this.previewPathMesh);
-      this.previewPathMesh = null;
+  clearPreviewPath() {
+    if (this.preBounceLine) this.preBounceLine.visible = false;
+    if (this.postBounceLines) {
+      this.postBounceLines.forEach(line => { line.visible = false; });
     }
+  }
 
-    let vx = 0, vy = 0, vz = 0;
-    let bounceZ = 2.0;
-    let attempts = 0;
-    let isValid = false;
+  predictTrajectory(vx, vy, vz, targetY, bounceZ) {
+    this.clearPreviewPath();
 
-    let currentSpeed = speed;
-    let currentSpinVal = spinVal;
-    let currentTargetX = targetX;
-    let currentLength = length;
-
-    while (!isValid && attempts < 25) {
-      attempts++;
-      
-      if (currentLength === 'short') {
-        bounceZ = -1.5;
-      } else if (currentLength === 'good') {
-        bounceZ = 2.25;
-      } else if (currentLength === 'full') {
-        bounceZ = 5.5;
-      } else if (currentLength === 'yorker') {
-        bounceZ = 7.6;
-      } else {
-        bounceZ = 2.5;
-      }
-
-      vz = currentSpeed;
-      const t1 = (bounceZ - (-11.2)) / currentSpeed;
-      vy = (-1.964 + 0.5 * this.gravity * t1 * t1) / t1;
-
-      let ax = 0;
-      if (spinType === 'swing') {
-        ax = currentSpinVal;
-      }
-      vx = (currentTargetX - 0.5 * ax * t1 * t1) / t1;
-
-      let simPos = new THREE.Vector3(0, 2.0, -11.2);
-      let simVel = new THREE.Vector3(vx, vy, vz);
-      let simHasBounced = false;
-      let simDead = false;
-      const simDt = 0.01;
-      const ballRadius = 0.048;
-
-      for (let i = 0; i < 500; i++) {
-        this._previewHasBounced = simHasBounced;
-        this.integrateBallPhysics(simPos, simVel, simDt, true);
-
-        if (simPos.y <= ballRadius && simVel.y < 0) {
-          const onPitch = Math.abs(simPos.x) < 1.5 && Math.abs(simPos.z) < 11;
-          if (!onPitch) {
-            simDead = true;
-            break;
-          }
-          if (simHasBounced) {
-            if (simPos.z < 11.0) {
-              simDead = true;
-              break;
-            }
-          }
-          this.handleBallBounce(simPos, simVel, targetY, bounceZ, true);
-          simHasBounced = true;
-        }
-        if (simPos.z > 11.5) {
-          break;
-        }
-      }
-
-      if (!simDead) {
-        isValid = true;
-      } else {
-        if (currentLength === 'short') {
-          currentLength = 'good';
-        } else if (currentLength === 'good') {
-          currentLength = 'full';
-        }
-        currentSpeed = Math.min(27.8, currentSpeed + 1.5);
-        currentSpinVal *= 0.8;
-        currentTargetX *= 0.8;
-      }
-    }
-
-    const points = [];
-    let pos = new THREE.Vector3(0, 2.0, -11.2);
-    let vel = new THREE.Vector3(vx, vy, vz);
+    let pos = this._tmpVec1.set(0, 2.0, -11.2);
+    let vel = this._tmpVec2.set(vx, vy, vz);
     let hasBounced = false;
+    let bounceIndex = -1;
     const dt = 0.01;
     const ballRadius = 0.048;
+    let pointsCount = 0;
 
     for (let i = 0; i < 500; i++) {
-      points.push(pos.clone());
+      this._trajectoryPoints[i].copy(pos);
+      pointsCount = i + 1;
 
       this._previewHasBounced = hasBounced;
       this.integrateBallPhysics(pos, vel, dt, true);
@@ -4635,26 +5315,160 @@ export class CricketGame {
       if (pos.y <= ballRadius && vel.y < 0) {
         this.handleBallBounce(pos, vel, targetY, bounceZ, true);
         hasBounced = true;
+        bounceIndex = i;
       }
 
       if (pos.z > 11.5) {
-        points.push(pos.clone());
+        if (i < 499) {
+          this._trajectoryPoints[i + 1].copy(pos);
+          pointsCount = i + 2;
+        }
         break;
       }
     }
 
-    if (this.showPreviewPath && points.length >= 2) {
-      const curve = new THREE.CatmullRomCurve3(points);
-      const tubeGeo = new THREE.TubeGeometry(curve, 32, 0.02, 6, false); // 32 vs 64 segments: ~40% fewer tris, indistinguishable at view distance
-      const tubeMat = new THREE.MeshBasicMaterial({
-        color: '#2563eb', // Darker royal blue shade
-        transparent: true,
-        opacity: 0.55, // Increased visibility
-        side: THREE.DoubleSide
-      });
-      this.previewPathMesh = new THREE.Mesh(tubeGeo, tubeMat);
-      this.scene.add(this.previewPathMesh);
+    if (this.showPreviewPath && pointsCount >= 2) {
+      if (bounceIndex !== -1 && bounceIndex < pointsCount - 1) {
+        // 1. Update Pre-bounce line
+        const preCount = bounceIndex + 1;
+        if (this.preBounceLine) {
+          const prePositions = this.preBounceLine.geometry.attributes.position.array;
+          for (let i = 0; i < preCount; i++) {
+            const pt = this._trajectoryPoints[i];
+            prePositions[i * 3] = pt.x;
+            prePositions[i * 3 + 1] = pt.y;
+            prePositions[i * 3 + 2] = pt.z;
+          }
+          this.preBounceLine.geometry.attributes.position.needsUpdate = true;
+          this.preBounceLine.geometry.setDrawRange(0, preCount);
+          this.preBounceLine.visible = true;
+        }
+
+        // 2. Update Post-bounce line segments
+        const postStart = bounceIndex;
+        const postCount = pointsCount - postStart;
+        const numSegments = 8;
+        const ptsPerSeg = Math.max(2, Math.ceil(postCount / numSegments));
+        
+        for (let s = 0; s < numSegments; s++) {
+          const segLine = this.postBounceLines[s];
+          if (!segLine) continue;
+          
+          const startIdx = postStart + s * (ptsPerSeg - 1);
+          if (startIdx >= pointsCount - 1) {
+            segLine.visible = false;
+            continue;
+          }
+          const endIdx = Math.min(pointsCount, startIdx + ptsPerSeg);
+          const segPositions = segLine.geometry.attributes.position.array;
+          const segCount = endIdx - startIdx;
+          
+          for (let i = 0; i < segCount; i++) {
+            const pt = this._trajectoryPoints[startIdx + i];
+            segPositions[i * 3] = pt.x;
+            segPositions[i * 3 + 1] = pt.y;
+            segPositions[i * 3 + 2] = pt.z;
+          }
+          segLine.geometry.attributes.position.needsUpdate = true;
+          segLine.geometry.setDrawRange(0, segCount);
+          segLine.visible = true;
+        }
+      } else {
+        // Entire line as pre-bounce if no bounce detected
+        if (this.preBounceLine) {
+          const prePositions = this.preBounceLine.geometry.attributes.position.array;
+          for (let i = 0; i < pointsCount; i++) {
+            const pt = this._trajectoryPoints[i];
+            prePositions[i * 3] = pt.x;
+            prePositions[i * 3 + 1] = pt.y;
+            prePositions[i * 3 + 2] = pt.z;
+          }
+          this.preBounceLine.geometry.attributes.position.needsUpdate = true;
+          this.preBounceLine.geometry.setDrawRange(0, pointsCount);
+          this.preBounceLine.visible = true;
+        }
+        
+        if (this.postBounceLines) {
+          this.postBounceLines.forEach(line => { line.visible = false; });
+        }
+      }
     }
+  }
+
+  validateCorridor(speed, targetY, targetX, spinType, spinVal, length) {
+    const ballRadius = 0.048;
+    let bounceZ = 2.0;
+    
+    if (length === 'short') {
+      bounceZ = -2.5 + 1.0;
+    } else if (length === 'good') {
+      bounceZ = 1.0 + 1.25;
+    } else if (length === 'full') {
+      bounceZ = 4.5 + 1.0;
+    } else if (length === 'yorker') {
+      bounceZ = 7.2 + 0.4;
+    } else {
+      bounceZ = 1.5 + 1.0;
+    }
+
+    const vz = speed;
+    const t1 = (bounceZ - (-11.2)) / speed;
+    const vy = (-(2.0 - ballRadius) + 0.5 * this.gravity * t1 * t1) / t1;
+
+    let ax = 0;
+    if (spinType === 'swing') {
+      ax = spinVal;
+    }
+    const vx = (targetX - 0.5 * ax * t1 * t1) / t1;
+
+    let dwellTime = 0;
+    let insideCount = 0;
+    let totalCount = 0;
+    let wentTooLow = false;
+    
+    let checkPos = new THREE.Vector3(0, 2.0, -11.2);
+    let checkVel = new THREE.Vector3(vx, vy, vz);
+    let checkHasBounced = false;
+    const simDt = 0.01;
+    
+    for (let i = 0; i < 500; i++) {
+      this._previewSpinType = spinType;
+      this._previewSpinVal = spinVal;
+      this._previewHasBounced = checkHasBounced;
+      
+      checkPos.x += checkVel.x * simDt;
+      checkPos.y += checkVel.y * simDt;
+      checkPos.z += checkVel.z * simDt;
+      
+      checkVel.y -= this.gravity * simDt;
+      if (spinType === 'swing') {
+        checkVel.x += spinVal * simDt;
+      }
+      
+      if (checkPos.y <= ballRadius && checkVel.y < 0) {
+        this.handleBallBounce(checkPos, checkVel, targetY, bounceZ, true);
+        checkHasBounced = true;
+      }
+      
+      if (checkPos.z >= 7.0 && checkPos.z <= 9.4) {
+        totalCount++;
+        dwellTime += simDt;
+        // Strictly reject if the ball is below bat height (0.35m) in the active hitting swing zone (8.2m to 9.2m)
+        if (checkPos.z >= 8.2 && checkPos.z <= 9.2 && checkPos.y < 0.35) {
+          wentTooLow = true;
+        }
+        const insideX = checkPos.x >= -0.25 && checkPos.x <= 0.75;
+        const insideY = checkPos.y >= 0.35 && checkPos.y <= 0.95;
+        if (insideX && insideY) {
+          insideCount++;
+        }
+      }
+      
+      if (checkPos.z > 9.5) break;
+    }
+    
+    const passes = (totalCount > 0) && (dwellTime >= 0.12) && ((insideCount / totalCount) >= 0.60) && !wentTooLow;
+    return passes;
   }
 
   spawnContactDebugMeshes(actualLocalPos, adjustedLocalPos, assistWeight) {
@@ -4731,7 +5545,21 @@ export class CricketGame {
     window.__gameplayDebugStats.push(stat);
   }
 
-  integrateBallPhysics(position, velocity, dt, isPreview = false) {
+  logCompensationDiagnostics() {
+    const originalMs = Math.round(this.compOriginalSimulatedTime * 1000);
+    const compensatedMs = Math.round(this.compSimulatedTime * 1000);
+    const maxAdjustmentPercent = Math.round((this.compMaxAdjustment - 1.0) * 100);
+    
+    console.log(`%c=== REACTION WINDOW COMPENSATION ===`, "color: #3b82f6; font-weight: bold; font-size: 11px;");
+    console.log(`Simulated Time (Compensated): ${compensatedMs} ms`);
+    console.log(`Simulated Time (Original): ${originalMs} ms`);
+    console.log(`Max Speed Adjustment: ${maxAdjustmentPercent}%`);
+    console.log(`Window Entry speed: ${(this.compEntryVz * 3.6).toFixed(1)} km/h`);
+    console.log(`Window Exit speed: ${(this.compExitVz * 3.6).toFixed(1)} km/h`);
+    console.log("=====================================");
+  }
+
+  integrateBallPhysics(position, velocity, dt, isPreview = false, applyPresentationCompensation = false) {
     const sType = isPreview ? this._previewSpinType : this.spinType;
     const sVal = isPreview ? this._previewSpinVal : this.spinVal;
     const hasBounced = isPreview ? this._previewHasBounced : this.ballHasBounced;
@@ -4744,21 +5572,69 @@ export class CricketGame {
     const gravityVal = isPreview ? this.gravity : this.currentBallGravity;
     velocity.y -= gravityVal * dt;
     velocity.multiplyScalar(1 - 0.12 * dt);
-    position.addScaledVector(velocity, dt);
+
+    let appliedCorrection = 1.0;
+    const isAborted = this.collisionDetected || this.gameStatus === 'hit' || this.gameStatus === 'wicket';
+
+    if (
+      !isPreview &&
+      applyPresentationCompensation &&
+      !isAborted &&
+      hasBounced &&
+      this.reactionWindowCompensationConfig &&
+      this.reactionWindowCompensationConfig.enabled &&
+      this.reactionTargetZ !== undefined
+    ) {
+      const windowStart = this.reactionTargetZ - this.reactionWindowCompensationConfig.startDistance;
+      const windowEnd = this.reactionTargetZ - this.reactionWindowCompensationConfig.endDistance;
+
+      if (position.z >= windowStart && position.z <= windowEnd) {
+        if (this.compEntryVz === null) {
+          this.compEntryVz = velocity.z;
+        }
+
+        const remainingDistance = this.reactionTargetZ - position.z;
+        if (remainingDistance > 0.001 && velocity.z > 0.001) {
+          const remainingTime = remainingDistance / velocity.z;
+          
+          let targetTime = remainingTime;
+          if (remainingTime < this.reactionWindowCompensationConfig.minTargetTime) {
+            targetTime = this.reactionWindowCompensationConfig.minTargetTime; // 0.30
+          } else if (remainingTime > this.reactionWindowCompensationConfig.maxTargetTime) {
+            targetTime = this.reactionWindowCompensationConfig.maxTargetTime; // 0.36
+          }
+
+          const idealCorrection = targetTime / remainingTime;
+          const limit = this.reactionWindowCompensationConfig.maxCorrection; // 0.15
+          const clampedCorrection = Math.max(1.0 - limit, Math.min(1.0 + limit, idealCorrection));
+          
+          const progress = THREE.MathUtils.smootherstep(position.z, windowStart, windowEnd);
+          appliedCorrection = THREE.MathUtils.lerp(1.0, clampedCorrection, progress);
+          
+          this.compMaxAdjustment = Math.max(this.compMaxAdjustment, appliedCorrection);
+          
+          this.compSimulatedTime += dt;
+          this.compOriginalSimulatedTime += dt / appliedCorrection;
+
+          const nextZ = position.z + velocity.z * appliedCorrection * dt;
+          if (nextZ >= windowEnd && this.compExitVz === null) {
+            this.compExitVz = velocity.z * appliedCorrection;
+            this.logCompensationDiagnostics();
+          }
+        }
+      }
+    }
+
+    const effectiveDt = dt * appliedCorrection;
+    position.addScaledVector(velocity, effectiveDt);
   }
 
   handleBallBounce(position, velocity, targetY, targetZ, isPreview = false) {
     const ballRadius = 0.048;
     position.y = ballRadius;
 
-    // Use target-oriented bounce calculation to match crease height targets perfectly
-    const t2 = (8.84 - position.z) / velocity.z;
-    if (t2 > 0.05) {
-      const targetVy = (targetY - ballRadius + 0.5 * this.gravity * t2 * t2) / t2;
-      velocity.y = Math.min(5.5, targetVy);
-    } else {
-      velocity.y = -velocity.y * this.pitchBounceRestitution;
-    }
+    // Restore physical reflection bounce to prevent slow balls from dipping unnaturally
+    velocity.y = -velocity.y * this.pitchBounceRestitution;
     velocity.z *= 0.95;
 
     // Apply spin break on bounce
@@ -4772,12 +5648,13 @@ export class CricketGame {
     }
   }
 
-  destroy() {
-    if (this.jumbotronTimeout) {
-      clearTimeout(this.jumbotronTimeout);
+  removeBall() {
+    if (this.ball) {
+      this.scene.remove(this.ball);
+      this.ball = null;
     }
-    if (this.renderer && this.renderer.domElement) {
-      this.renderer.domElement.remove();
+    if (this.ballShadow) {
+      this.scene.remove(this.ballShadow);
     }
   }
 }

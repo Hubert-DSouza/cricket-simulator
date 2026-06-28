@@ -1082,6 +1082,21 @@ io.on('connection', (socket) => {
     }
   });
 
+  // Relay play-again trigger from Mobile to Desktop
+  socket.on('mobile-play-again', () => {
+    const roomsJoined = Array.from(socket.rooms);
+    const roomCode = roomsJoined.find(r => r !== socket.id && rooms[r]);
+    if (roomCode) {
+      const room = rooms[roomCode];
+      if (room) {
+        const route = getPairedSocket(room, socket.id);
+        if (route && route.targetSocketId) {
+          io.to(route.targetSocketId).emit('mobile-play-again');
+        }
+      }
+    }
+  });
+
   // Relay bowler run-up start signal from Mobile to Desktop
   socket.on('start-runup', () => {
     const roomsJoined = Array.from(socket.rooms);

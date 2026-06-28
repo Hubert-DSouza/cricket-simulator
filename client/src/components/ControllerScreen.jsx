@@ -235,6 +235,7 @@ function ControllerScreen({ initialRoomCode }) {
     socket.on('joined-successfully', (data) => {
       console.log(`[MOBILE_SOCKET] Joined room successfully! roomCode=${code}. Server data:`, data);
       setStatus('connected');
+      setIsAutoMode(false); // Make sure auto bowl starts OFF in lobby
       updateDebugState('socket', 'Connected ✅');
       log('room_joined', { roomCode: code, role: roleRef.current });
       localStorage.setItem('lastRoomCode', code);
@@ -468,7 +469,7 @@ function ControllerScreen({ initialRoomCode }) {
 
     socket.on('game-over', (data) => {
       debugLog('Game over received from desktop:', data);
-      setIsAutoMode(false);
+      // Keep auto bowl state ON if it was enabled in-game
       setGameOverData(data);
     });
 

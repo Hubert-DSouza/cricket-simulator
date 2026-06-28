@@ -82,7 +82,7 @@ const BOWLERS = {
   },
   SPINNER: {
     nameType: "SPINNER",
-    names: ["R. ASHWINN", "R. KHANN", "N. LYONS", "A. ZAMBER", "Y. CHAHAR", "M. ALIQ", "J. SUBRAMAN", "K. YADOV"],
+    names: ["R. ASHWINN", "R. KHANN", "N. LYONS", "A. ZAMBER", "Y. CHAHAR", "M. ALIQ", "K. YADOV"],
     deliveries: {
       STOCK: {
         speedMin: 70,
@@ -106,7 +106,219 @@ const BOWLERS = {
         movements: ['none']
       }
     }
+  },
+  INDIVIDUALS: {
+    "M. SPARK": {
+      classKey: "FAST",
+      traits: { discipline: 0.80, aggression: 0.95, deception: 0.60, variation: 0.40 },
+      signatureDeliveries: [
+        { name: "Fast Yorker", when: ["after_boundary", "last_ball_over"], weight: 0.50, line: 'middle', length: 'yorker', movement: 'none' }
+      ],
+      skill: { accuracy: 0.88, paceMin: 140, paceMax: 152 }
+    },
+    "P. CUMMONS": {
+      classKey: "FAST",
+      traits: { discipline: 0.98, aggression: 0.82, deception: 0.70, variation: 0.50 },
+      signatureDeliveries: [
+        { name: "Late Seam Cutter", when: ["sets_up_batters"], weight: 0.45, line: 'outside-off', length: 'good', movement: 'seam-off' }
+      ],
+      skill: { accuracy: 0.95, paceMin: 135, paceMax: 146 }
+    },
+    "J. BOOMRAH": {
+      classKey: "FAST",
+      traits: { discipline: 0.95, aggression: 0.90, deception: 0.88, variation: 0.65 },
+      signatureDeliveries: [
+        { name: "Inswinging Yorker", when: ["after_boundary", "last_ball_over"], weight: 0.45, line: 'middle', length: 'yorker', movement: 'inswing' },
+        { name: "Slower Ball", when: ["death", "changes_pace"], weight: 0.35, line: 'off', length: 'good', movement: 'none', speedFactor: 0.80 },
+        { name: "Bouncer", when: ["after_boundary"], weight: 0.30, line: 'middle', length: 'bouncer', movement: 'none' }
+      ],
+      skill: { accuracy: 0.93, paceMin: 138, paceMax: 148 }
+    },
+    "S. BRODER": {
+      classKey: "FAST",
+      traits: { discipline: 0.94, aggression: 0.85, deception: 0.75, variation: 0.45 },
+      signatureDeliveries: [
+        { name: "Outswing Corridor", when: ["sets_up_batters"], weight: 0.45, line: 'outside-off', length: 'good', movement: 'outswing' }
+      ],
+      skill: { accuracy: 0.92, paceMin: 133, paceMax: 144 }
+    },
+    "J. ARCHON": {
+      classKey: "FAST",
+      traits: { discipline: 0.85, aggression: 0.93, deception: 0.70, variation: 0.55 },
+      signatureDeliveries: [
+        { name: "Express Bouncer", when: ["after_boundary"], weight: 0.40, line: 'middle', length: 'bouncer', movement: 'none' },
+        { name: "Inswinging Yorker", when: ["last_ball_over"], weight: 0.35, line: 'middle', length: 'yorker', movement: 'inswing' }
+      ],
+      skill: { accuracy: 0.90, paceMin: 138, paceMax: 150 }
+    },
+    "M. WOODS": {
+      classKey: "FAST",
+      traits: { discipline: 0.75, aggression: 0.96, deception: 0.60, variation: 0.35 },
+      signatureDeliveries: [
+        { name: "Raw Pace Yorker", when: ["after_boundary"], weight: 0.50, line: 'middle', length: 'yorker', movement: 'none' },
+        { name: "Express Bouncer", when: ["last_ball_over"], weight: 0.40, line: 'middle', length: 'bouncer', movement: 'none' }
+      ],
+      skill: { accuracy: 0.85, paceMin: 142, paceMax: 154 }
+    },
+    "K. RABADO": {
+      classKey: "FAST",
+      traits: { discipline: 0.88, aggression: 0.92, deception: 0.78, variation: 0.50 },
+      signatureDeliveries: [
+        { name: "Stump Attacker", when: ["after_boundary", "sets_up_batters"], weight: 0.45, line: 'off', length: 'good', movement: 'seam-off' }
+      ],
+      skill: { accuracy: 0.90, paceMin: 138, paceMax: 150 }
+    },
+    "M. SHAMIR": {
+      classKey: "FAST",
+      traits: { discipline: 0.95, aggression: 0.88, deception: 0.82, variation: 0.48 },
+      signatureDeliveries: [
+        { name: "Upright Seam Cutter", when: ["sets_up_batters"], weight: 0.50, line: 'off', length: 'good', movement: 'seam-off' }
+      ],
+      skill: { accuracy: 0.94, paceMin: 134, paceMax: 145 }
+    },
+    "H. PANDER": {
+      classKey: "MEDIUM_FAST",
+      traits: { discipline: 0.80, aggression: 0.85, deception: 0.82, variation: 0.70 },
+      signatureDeliveries: [
+        { name: "Off-Cutter", when: ["changes_pace"], weight: 0.45, line: 'outside-off', length: 'good', movement: 'seam-off', speedFactor: 0.85 },
+        { name: "Slower Yorker", when: ["death", "last_ball_over"], weight: 0.35, line: 'middle', length: 'yorker', movement: 'none', speedFactor: 0.80 }
+      ],
+      skill: { accuracy: 0.87, paceMin: 118, paceMax: 132 }
+    },
+    "C. WOAKS": {
+      classKey: "MEDIUM_FAST",
+      traits: { discipline: 0.98, aggression: 0.70, deception: 0.75, variation: 0.50 },
+      signatureDeliveries: [
+        { name: "Relentless Outswing", when: ["sets_up_batters"], weight: 0.50, line: 'outside-off', length: 'good', movement: 'outswing' }
+      ],
+      skill: { accuracy: 0.96, paceMin: 120, paceMax: 134 }
+    },
+    "M. MARSHALL": {
+      classKey: "MEDIUM_FAST",
+      traits: { discipline: 0.85, aggression: 0.88, deception: 0.70, variation: 0.55 },
+      signatureDeliveries: [
+        { name: "Back of Length Deck Hit", when: ["after_boundary"], weight: 0.45, line: 'off', length: 'short', movement: 'none' }
+      ],
+      skill: { accuracy: 0.88, paceMin: 122, paceMax: 136 }
+    },
+    "J. HOLDERN": {
+      classKey: "MEDIUM_FAST",
+      traits: { discipline: 0.92, aggression: 0.75, deception: 0.78, variation: 0.60 },
+      signatureDeliveries: [
+        { name: "Tall Bounce Good Length", when: ["sets_up_batters"], weight: 0.45, line: 'off', length: 'good', movement: 'none', bounceBoost: 1.15 }
+      ],
+      skill: { accuracy: 0.91, paceMin: 116, paceMax: 130 }
+    },
+    "T. SOUTHIE": {
+      classKey: "MEDIUM_FAST",
+      traits: { discipline: 0.90, aggression: 0.80, deception: 0.85, variation: 0.65 },
+      signatureDeliveries: [
+        { name: "Outswing Slasher", when: ["sets_up_batters"], weight: 0.45, line: 'outside-off', length: 'good', movement: 'outswing' },
+        { name: "Seaming Yorker", when: ["last_ball_over"], weight: 0.35, line: 'middle', length: 'yorker', movement: 'seam-off' }
+      ],
+      skill: { accuracy: 0.92, paceMin: 118, paceMax: 132 }
+    },
+    "B. STOKER": {
+      classKey: "MEDIUM_FAST",
+      traits: { discipline: 0.80, aggression: 0.94, deception: 0.70, variation: 0.60 },
+      signatureDeliveries: [
+        { name: "Body Bouncer", when: ["after_boundary"], weight: 0.50, line: 'leg', length: 'bouncer', movement: 'none' }
+      ],
+      skill: { accuracy: 0.86, paceMin: 124, paceMax: 138 }
+    },
+    "S. CURRON": {
+      classKey: "MEDIUM_FAST",
+      traits: { discipline: 0.88, aggression: 0.82, deception: 0.85, variation: 0.72 },
+      signatureDeliveries: [
+        { name: "Left-Arm Cutter", when: ["changes_pace"], weight: 0.40, line: 'outside-off', length: 'good', movement: 'seam-off' },
+        { name: "Inswing Full", when: ["sets_up_batters"], weight: 0.35, line: 'middle', length: 'full', movement: 'inswing' }
+      ],
+      skill: { accuracy: 0.89, paceMin: 115, paceMax: 128 }
+    },
+    "K. JAMESTON": {
+      classKey: "MEDIUM_FAST",
+      traits: { discipline: 0.92, aggression: 0.78, deception: 0.75, variation: 0.50 },
+      signatureDeliveries: [
+        { name: "Tall Steep Bouncer", when: ["after_boundary"], weight: 0.45, line: 'middle', length: 'bouncer', movement: 'none', bounceBoost: 1.15 }
+      ],
+      skill: { accuracy: 0.91, paceMin: 120, paceMax: 134 }
+    },
+    "R. ASHWINN": {
+      classKey: "SPINNER",
+      traits: { discipline: 0.98, aggression: 0.45, deception: 0.95, variation: 0.85 },
+      signatureDeliveries: [
+        { name: "Arm Ball", when: ["sets_up_batters"], weight: 0.50, line: 'off', length: 'good', movement: 'none' },
+        { name: "Carrom Ball", when: ["surprise_spin"], weight: 0.30, line: 'middle', length: 'good', movement: 'leg-spin' }
+      ],
+      skill: { accuracy: 0.95, paceMin: 74, paceMax: 86 }
+    },
+    "R. KHANN": {
+      classKey: "SPINNER",
+      traits: { discipline: 0.85, aggression: 0.95, deception: 0.92, variation: 0.80 },
+      signatureDeliveries: [
+        { name: "Attacking Googly", when: ["after_boundary"], weight: 0.45, line: 'middle', length: 'good', movement: 'off-spin' },
+        { name: "Fast Leg-Spin", when: ["sets_up_batters"], weight: 0.40, line: 'off', length: 'good', movement: 'leg-spin', speedFactor: 1.10 }
+      ],
+      skill: { accuracy: 0.90, paceMin: 80, paceMax: 95 }
+    },
+    "N. LYONS": {
+      classKey: "SPINNER",
+      traits: { discipline: 0.99, aggression: 0.60, deception: 0.80, variation: 0.50 },
+      signatureDeliveries: [
+        { name: "Over-Spin Good Length", when: ["sets_up_batters"], weight: 0.50, line: 'off', length: 'good', movement: 'off-spin' }
+      ],
+      skill: { accuracy: 0.97, paceMin: 76, paceMax: 88 }
+    },
+    "A. ZAMBER": {
+      classKey: "SPINNER",
+      traits: { discipline: 0.90, aggression: 0.75, deception: 0.85, variation: 0.70 },
+      signatureDeliveries: [
+        { name: "Flat Slider", when: ["changes_pace"], weight: 0.45, line: 'off', length: 'good', movement: 'none', speedFactor: 1.08 }
+      ],
+      skill: { accuracy: 0.92, paceMin: 82, paceMax: 96 }
+    },
+    "Y. CHAHAR": {
+      classKey: "SPINNER",
+      traits: { discipline: 0.88, aggression: 0.70, deception: 0.90, variation: 0.75 },
+      signatureDeliveries: [
+        { name: "Flighted Off-Spin", when: ["sets_up_batters"], weight: 0.45, line: 'outside-off', length: 'full', movement: 'off-spin', speedFactor: 0.90 }
+      ],
+      skill: { accuracy: 0.91, paceMin: 70, paceMax: 82 }
+    },
+    "M. ALIQ": {
+      classKey: "SPINNER",
+      traits: { discipline: 0.82, aggression: 0.80, deception: 0.85, variation: 0.78 },
+      signatureDeliveries: [
+        { name: "Slower Off-Spinner", when: ["changes_pace"], weight: 0.40, line: 'off', length: 'good', movement: 'off-spin', speedFactor: 0.85 }
+      ],
+      skill: { accuracy: 0.86, paceMin: 75, paceMax: 88 }
+    },
+    "K. YADOV": {
+      classKey: "SPINNER",
+      traits: { discipline: 0.88, aggression: 0.82, deception: 0.93, variation: 0.82 },
+      signatureDeliveries: [
+        { name: "Chinaman Googly", when: ["surprise_spin"], weight: 0.45, line: 'middle', length: 'good', movement: 'off-spin' },
+        { name: "Looping Spin", when: ["sets_up_batters"], weight: 0.35, line: 'off', length: 'full', movement: 'leg-spin', speedFactor: 0.90 }
+      ],
+      skill: { accuracy: 0.91, paceMin: 72, paceMax: 84 }
+    }
   }
+};
+
+const RISK_COSTS = {
+  good: 10,
+  full: 15,
+  slower_ball: 20,
+  bouncer: 20,
+  yorker: 25,
+  wide_yorker: 30
+};
+
+const OVER_PLANS = {
+  ATTACK_OFF_STUMP: { bias: { lines: { 'outside-off': 0.20, off: 0.10 } } },
+  SHORT_BALL_PRESSURE: { bias: { lengths: { bouncer: 0.25, short: 0.15 } } },
+  SPIN_TRAP: { bias: { lines: { middle: 0.15, off: 0.10 } } },
+  DEFENSIVE_CONTAINMENT: { bias: { lengths: { good: 0.20 }, lines: { 'outside-off': 0.15 } } }
 };
 
 const getBowlerForOver = (overIndex, seed) => {
@@ -131,50 +343,268 @@ const getBowlerForOver = (overIndex, seed) => {
   return bowler;
 };
 
-const getBallParams = (overIndex, ballIndex, seed, bowlerClass) => {
-  // Determine template A, B, or C
-  const templateRng = seededRandom(seed + "_over_" + overIndex + "_template");
-  const templates = [
-    ['STOCK', 'STOCK', 'STOCK', 'VARIATION', 'STOCK', 'SURPRISE'], // A
-    ['STOCK', 'STOCK', 'VARIATION', 'STOCK', 'STOCK', 'SURPRISE'], // B
-    ['STOCK', 'VARIATION', 'STOCK', 'STOCK', 'SURPRISE', 'STOCK']  // C
-  ];
-  const templateIndex = Math.floor(templateRng() * templates.length);
-  const currentTemplate = templates[templateIndex];
-  const deliveryType = currentTemplate[ballIndex % 6];
+const selectDeliverySpec = (overIndex, subIndex, seed, bowlerName, bowlerProfile, overPlanKey, rng, recentLinesLengths, overCounts, riskBudget, memory = null) => {
+  const overPlan = OVER_PLANS[overPlanKey];
+  const classKey = bowlerProfile.classKey;
 
-  // Now generate the ball parameters using the specific rng for this over + ball
-  const rng = seededRandom(seed + "_over_" + overIndex + "_ball_" + ballIndex);
-  const classData = BOWLERS[bowlerClass];
-  const deliveryProfile = classData.deliveries[deliveryType];
-
-  const speed = deliveryProfile.speedMin + rng() * (deliveryProfile.speedMax - deliveryProfile.speedMin);
-  const length = deliveryProfile.lengths[Math.floor(rng() * deliveryProfile.lengths.length)];
-  const line = deliveryProfile.lines[Math.floor(rng() * deliveryProfile.lines.length)];
-  let movement = deliveryProfile.movements[Math.floor(rng() * deliveryProfile.movements.length)];
-
-  if (movement === 'main' && bowlerClass === 'SPINNER') {
-    const bowlerRng = seededRandom(seed + "_over_" + overIndex);
-    const classes = ['FAST', 'MEDIUM_FAST', 'SPINNER'];
-    const calculatedBowlerClass = classes[Math.floor(bowlerRng() * classes.length)];
-    const calculatedClassData = BOWLERS[calculatedBowlerClass];
-    const nameIndex = Math.floor(bowlerRng() * calculatedClassData.names.length);
-    const mainSpinType = nameIndex % 2 === 0 ? 'off-spin' : 'leg-spin';
-    movement = mainSpinType;
+  // Enumerate standard combinations
+  const lines = ['outside-off', 'off', 'middle', 'leg'];
+  const lengths = ['good', 'full', 'yorker', 'bouncer'];
+  let movements = ['none'];
+  if (classKey === 'FAST' || classKey === 'MEDIUM_FAST') {
+    movements = ['none', 'inswing', 'outswing', 'seam-off', 'seam-leg'];
+  } else {
+    const mainSpin = (bowlerName.charCodeAt(0) % 2 === 0) ? 'off-spin' : 'leg-spin';
+    movements = ['none', mainSpin];
   }
 
-  // Speed offset: +/- 2 km/h
-  const speedOffset = -2 + rng() * 4;
-  // Line offset: +/- 0.15
-  const lineOffset = -0.15 + rng() * 0.3;
-  // Length offset: +/- 0.15
-  const lengthOffset = -0.15 + rng() * 0.3;
+  const candidates = [];
+  
+  // 1. Build signature delivery candidates if applicable
+  const signatureMatches = [];
+  if (bowlerProfile.signatureDeliveries) {
+    bowlerProfile.signatureDeliveries.forEach(sig => {
+      let match = false;
+      if (sig.when.includes("changes_pace")) match = true;
+      if (subIndex === 5 && sig.when.includes("last_ball_over")) match = true;
+      if (match) {
+        signatureMatches.push(sig);
+      }
+    });
+  }
+
+  // Enumerate all line-length-movement options
+  lines.forEach(line => {
+    lengths.forEach(length => {
+      movements.forEach(movement => {
+        // Spinners don't bowl bouncers
+        if (classKey === 'SPINNER' && length === 'bouncer') return;
+
+        let linePref = bowlerProfile.lines && bowlerProfile.lines[line];
+        if (typeof linePref === 'undefined') {
+          if (classKey === 'FAST') {
+            const defaults = { 'outside-off': 35, off: 35, middle: 20, leg: 10 };
+            linePref = defaults[line] || 25;
+          } else if (classKey === 'MEDIUM_FAST') {
+            const defaults = { 'outside-off': 20, off: 40, middle: 30, leg: 10 };
+            linePref = defaults[line] || 25;
+          } else {
+            const defaults = { 'outside-off': 15, off: 35, middle: 40, leg: 10 };
+            linePref = defaults[line] || 25;
+          }
+        }
+
+        let lengthPref = bowlerProfile.lengths && bowlerProfile.lengths[length];
+        if (typeof lengthPref === 'undefined') {
+          if (classKey === 'FAST') {
+            const defaults = { good: 45, short: 20, yorker: 15, full: 20 };
+            lengthPref = defaults[length] || 25;
+          } else if (classKey === 'MEDIUM_FAST') {
+            const defaults = { good: 50, short: 15, yorker: 15, full: 20 };
+            lengthPref = defaults[length] || 25;
+          } else {
+            const defaults = { good: 65, short: 10, yorker: 5, full: 20 };
+            lengthPref = defaults[length] || 25;
+          }
+        }
+
+        let weight = (linePref * 0.5) + (lengthPref * 0.5);
+
+        // Boundary hit stumps bias: increase chance of stumps (middle/off lines)
+        if (memory && memory.boundaryHitStreak) {
+          if (line === 'middle' || line === 'off') {
+            weight += 35;
+          }
+        }
+
+        // Over Plan bias (+20% probability boost)
+        if (overPlan && overPlan.bias) {
+          if (overPlan.bias.lines && overPlan.bias.lines[line]) {
+            weight += overPlan.bias.lines[line] * 100;
+          }
+          if (overPlan.bias.lengths && overPlan.bias.lengths[length]) {
+            weight += overPlan.bias.lengths[length] * 100;
+          }
+        }
+
+        // Soft Cooldown (80% penalty if used in last 2 balls)
+        const recentlyUsed = recentLinesLengths.slice(-2).some(p => p.line === line && p.length === length);
+        if (recentlyUsed) {
+          weight *= 0.20;
+        }
+
+        // Over Balance Penalties
+        if (length === 'bouncer' && overCounts.bouncer >= 2) {
+          weight *= 0.10;
+        }
+        if (length === 'yorker' && overCounts.yorker >= 2) {
+          weight *= 0.10;
+        }
+        if (movement !== 'none' && overCounts.slower_ball >= 3) {
+          weight *= 0.10;
+        }
+
+        // Risk Budget Constraints
+        const cost = RISK_COSTS[length] || 10;
+        if (cost > riskBudget) {
+          weight *= 0.05; // heavily penalize if above budget
+        }
+
+        candidates.push({
+          line,
+          length,
+          movement,
+          weight: Math.max(0.1, weight)
+        });
+      });
+    });
+  });
+
+  // Add matching signatures to candidates list
+  signatureMatches.forEach(sig => {
+    candidates.push({
+      line: sig.line,
+      length: sig.length,
+      movement: sig.movement,
+      weight: sig.weight * 100, // high priority
+      isSignature: true,
+      speedFactor: sig.speedFactor || 1.0
+    });
+  });
+
+  // Softmax-style selection with temperature T = 0.5
+  let maxWeight = 0;
+  candidates.forEach(c => { if (c.weight > maxWeight) maxWeight = c.weight; });
+  
+  let expSum = 0;
+  const expWeights = candidates.map(c => {
+    const wNorm = c.weight / maxWeight; // normalize between 0 and 1
+    const val = Math.exp(wNorm / 0.5); // T = 0.5
+    expSum += val;
+    return val;
+  });
+
+  // Weighted random select
+  let roll = rng() * expSum;
+  let selected = candidates[0];
+  for (let i = 0; i < candidates.length; i++) {
+    roll -= expWeights[i];
+    if (roll <= 0) {
+      selected = candidates[i];
+      break;
+    }
+  }
+
+  // Calculate speed based on bowler speed range
+  let speed = bowlerProfile.skill.paceMin + rng() * (bowlerProfile.skill.paceMax - bowlerProfile.skill.paceMin);
+  if (selected.speedFactor) {
+    speed *= selected.speedFactor;
+  }
+  // Exclude FAST class from +10km/h boost
+  if (classKey !== 'FAST') {
+    speed += 10.0;
+  }
 
   return {
-    speed,
-    length,
-    line,
-    movement,
+    line: selected.line,
+    length: selected.length,
+    movement: selected.movement,
+    speed
+  };
+};
+
+const getBallParams = (overIndex, ballIndex, seed, bowlerName, gameInstance = null, memory = null) => {
+  const bowlerProfile = BOWLERS.INDIVIDUALS[bowlerName];
+  if (!bowlerProfile) {
+    return {
+      speed: 130, length: 'good', line: 'off', movement: 'none', // Reset fallback to 130 (fast bowler type fallback)
+      speedOffset: 0, lineOffset: 0, lengthOffset: 0,
+      rngVal1: 0.5, rngVal2: 0.5, rngVal3: 0.5
+    };
+  }
+
+  const subIndex = ballIndex % 6;
+  const rng = seededRandom(seed + "_over_" + overIndex + "_ball_" + subIndex);
+
+  // Reconstruct over plan & plan key deterministically
+  const planRng = seededRandom(seed + "_over_" + overIndex + "_plan");
+  const planKeys = Object.keys(OVER_PLANS);
+  const currentOverPlan = planKeys[Math.floor(planRng() * planKeys.length)];
+
+  // Reconstruct memory for previous balls in the same over
+  let riskBudget = 100;
+  const overCounts = { yorker: 0, bouncer: 0, slower_ball: 0, stock: 0 };
+  const recentLinesLengths = [];
+
+  for (let i = 0; i < subIndex; i++) {
+    const prevRng = seededRandom(seed + "_over_" + overIndex + "_ball_" + i);
+    const prevSelection = selectDeliverySpec(overIndex, i, seed, bowlerName, bowlerProfile, currentOverPlan, prevRng, recentLinesLengths, overCounts, riskBudget, memory);
+    
+    const cost = RISK_COSTS[prevSelection.length] || 10;
+    riskBudget -= cost;
+    if (prevSelection.length === 'yorker') overCounts.yorker++;
+    else if (prevSelection.length === 'bouncer') overCounts.bouncer++;
+    else if (prevSelection.movement !== 'none') overCounts.slower_ball++;
+    else overCounts.stock++;
+
+    recentLinesLengths.push({ line: prevSelection.line, length: prevSelection.length });
+    if (recentLinesLengths.length > 3) recentLinesLengths.shift();
+  }
+
+  // Choose the delivery for the current ball
+  const selection = selectDeliverySpec(overIndex, subIndex, seed, bowlerName, bowlerProfile, currentOverPlan, rng, recentLinesLengths, overCounts, riskBudget, memory);
+
+  // Execution (Apply Bowler Skill Accuracy offset with up to 25 candidate validation attempts)
+  let attempts = 0;
+  let isValid = false;
+  let finalSpeed = selection.speed;
+  let speedOffset = 0;
+  let lineOffset = 0;
+  let lengthOffset = 0;
+
+  const accuracyScale = 1.0 - bowlerProfile.skill.accuracy; // e.g. 0.08
+
+  while (!isValid && attempts < 25) {
+    const attemptRng = seededRandom(seed + "_over_" + overIndex + "_ball_" + subIndex + "_attempt_" + attempts);
+    
+    speedOffset = -1.5 + attemptRng() * 3.0;
+    lineOffset = (-0.10 + attemptRng() * 0.20) * accuracyScale * 5.0; // max 1.0m deviation
+    lengthOffset = (-0.10 + attemptRng() * 0.20) * accuracyScale * 5.0;
+
+    if (!gameInstance) {
+      isValid = true;
+    } else {
+      const calculated = calculateDeliveryParams(
+        selection.speed + speedOffset,
+        selection.length,
+        selection.line,
+        selection.movement,
+        {
+          rngX: attemptRng(),
+          rngY: attemptRng(),
+          rngSpin: attemptRng(),
+          lineOffset,
+          lengthOffset
+        }
+      );
+      
+      isValid = gameInstance.validateCorridor(
+        calculated.speed,
+        calculated.targetY,
+        calculated.targetX,
+        calculated.spinType,
+        calculated.spinVal,
+        calculated.lengthParam
+      );
+    }
+    attempts++;
+  }
+
+  return {
+    speed: finalSpeed,
+    length: selection.length,
+    line: selection.line,
+    movement: selection.movement,
     speedOffset,
     lineOffset,
     lengthOffset,
@@ -236,11 +666,11 @@ const calculateDeliveryParams = (speedKmH, lengthParam, lineParam, movementParam
   };
 };
 
-const getDeliveryForBall = (seed, ballIndex) => {
+const getDeliveryForBall = (seed, ballIndex, gameInstance = null, memory = null) => {
   const overIndex = Math.floor(ballIndex / 6);
   const subIndex = ballIndex % 6;
   const bowler = getBowlerForOver(overIndex, seed);
-  const ballParams = getBallParams(overIndex, subIndex, seed, bowler?.classKey || 'FAST');
+  const ballParams = getBallParams(overIndex, subIndex, seed, bowler?.name || 'M. SPARK', gameInstance, memory);
 
   const speedKmH = ballParams.speed;
   const speedOffset = ballParams.speedOffset;
@@ -365,51 +795,13 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
   };
 
   const [pipelineConfig, setPipelineConfig] = useState({
-    rawQuaternion: false,
     targetBuffer: false,
-    rotationSmoothing: true,
-    adaptiveRotationSmoothing: false,
-    visualPrediction: false,
     stanceTranslation: true,
     positionSmoothing: true,
     followThrough: true
   });
 
-  const [pipelineTimings, setPipelineTimings] = useState({
-    rawQuaternion: 0,
-    targetBuffer: 0,
-    rotationSmoothing: 0,
-    adaptiveRotationSmoothing: 0,
-    visualPrediction: 0,
-    stanceTranslation: 0,
-    positionSmoothing: 0,
-    followThrough: 0
-  });
 
-  const togglePipelineStage = (name) => {
-    setPipelineConfig(prev => {
-      const next = { ...prev, [name]: !prev[name] };
-      const updateInstance = (gameInstance) => {
-        if (gameInstance && gameInstance.visualPipelineConfig) {
-          gameInstance.visualPipelineConfig[name] = next[name];
-          console.log(`[BAT PIPELINE UPDATE] ${name} -> ${next[name]}`);
-        }
-      };
-      updateInstance(gameRef.current);
-      updateInstance(gameLeftRef.current);
-      return next;
-    });
-  };
-
-  useEffect(() => {
-    const interval = setInterval(() => {
-      const activeGame = mode === 'duel' ? gameLeftRef.current : gameRef.current;
-      if (activeGame && activeGame.pipelineExecutionTimes) {
-        setPipelineTimings({ ...activeGame.pipelineExecutionTimes });
-      }
-    }, 200);
-    return () => clearInterval(interval);
-  }, [mode]);
 
   // Leaderboard States
   const [leaderboardStatus, setLeaderboardStatus] = useState('idle'); // 'idle', 'submitting', 'submitted', 'error'
@@ -430,7 +822,21 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
     return 'LEGENDARY';
   };
 
-
+  useEffect(() => {
+    const interval = setInterval(() => {
+      const activeGame = mode === 'duel' ? gameLeftRef.current : gameRef.current;
+      if (activeGame) {
+        setKinematicsStats({
+          swingSpeed: activeGame.swingSpeed || 0.0,
+          faceSensitivity: activeGame.currentFaceSensitivity ?? 1.0,
+          stabilizationPercent: activeGame.currentStabilizationPercent ?? 0.0,
+          rawRotY: activeGame.debugRawRotY ?? 0.0,
+          stabRotY: activeGame.debugStabRotY ?? 0.0
+        });
+      }
+    }, 100);
+    return () => clearInterval(interval);
+  }, [mode]);
 
   const handleShareScore = async () => {
     const fours = runsLog.filter(x => x === 4).length;
@@ -813,8 +1219,19 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
   const [showTutorial, setShowTutorial] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
   const [showGuide, setShowGuide] = useState(false);
-  const [fov, setFov] = useState(65);
+  const [fov, setFov] = useState(70);
   const [volume, setVolume] = useState(() => parseFloat(localStorage.getItem('cricket_master_volume') ?? '1.0'));
+  const [cameraX, setCameraX] = useState(0.10);
+  const [cameraY, setCameraY] = useState(1.45);
+  const [cameraZ, setCameraZ] = useState(12.2);
+  const [cameraPanelExpanded, setCameraPanelExpanded] = useState(true);
+  const [kinematicsStats, setKinematicsStats] = useState({
+    swingSpeed: 0.0,
+    faceSensitivity: 1.0,
+    stabilizationPercent: 0.0,
+    rawRotY: 0.0,
+    stabRotY: 0.0
+  });
 
   // Tutorial states
   const [tutorialScene, setTutorialScene] = useState(1);
@@ -926,6 +1343,28 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
   useEffect(() => {
     soundManager.setMasterVolume(volume);
   }, [volume]);
+
+  // Sync React sliders with active game instance camera parameters on startup
+  useEffect(() => {
+    const localGame = mode === 'duel' ? gameLeftRef.current : gameRef.current;
+    if (localGame && localGame.cameraBasePos) {
+      setCameraX(localGame.cameraBasePos.x);
+      setCameraY(localGame.cameraBasePos.y);
+      setCameraZ(localGame.cameraBasePos.z);
+    }
+  }, [gameRef.current, gameLeftRef.current, mode]);
+
+  // Apply React camera position slider adjustments directly to Three.js game instances
+  useEffect(() => {
+    const updateGameCam = (game) => {
+      if (game && game.cameraBasePos) {
+        game.cameraBasePos.set(cameraX, cameraY, cameraZ);
+      }
+    };
+    updateGameCam(gameRef.current);
+    updateGameCam(gameLeftRef.current);
+    updateGameCam(gameRightRef.current);
+  }, [cameraX, cameraY, cameraZ]);
 
   useEffect(() => {
     document.body.classList.remove('fine-cursor');
@@ -1454,6 +1893,16 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
   };
 
   const preparedBallRef = useRef({ rngX: 0.5, rngY: 0.5, rngSpin: 0.5, lineOffset: 0, lengthOffset: 0, speedOffset: 0 });
+  const bowlerMemoryRef = useRef({
+    currentOverPlan: null,
+    riskBudgetRemaining: 100,
+    overCounts: { yorker: 0, bouncer: 0, slower_ball: 0, stock: 0 },
+    recentDeliveries: [], // [{ line, length, movement, speed }]
+    batterOffsideEMA: 0.50, // EMA of offside scoring vs legside (init 50%)
+    scoringShotsCount: 0,
+    ballsFacedCount: 0,
+    lastBoundaryBall: -1
+  });
   const prepareNextBallRef = useRef(null);
   const lastSubmittedTimeRef = useRef(0);
 
@@ -2157,15 +2606,7 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
     // Receive motion updates
     socket.on('bat-motion', (data) => {
       const localPlayerId = role === 'host' ? 'playerA' : 'playerB';
-      console.log(
-        "[BAT MOTION RECEIVED]",
-        {
-          playerId: data.playerId,
-          localPlayerId,
-          accepted:
-            data.playerId === localPlayerId
-        }
-      );
+
       packetCountRef.current++;
       // Muted phone packet count and data log
       
@@ -2241,7 +2682,12 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
     });
 
     socket.on('mobile-play-again', () => {
-      resetGame();
+      if (mode === 'duel') {
+        setPlayAgainRequested(true);
+        socketRef.current?.emit('duel-play-again');
+      } else {
+        resetGame();
+      }
     });
 
     socket.on('desktop-bowl', () => {
@@ -2409,6 +2855,20 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
 
   updatePreviewRef.current = updateTrajectoryPreview;
 
+  const updateBowlerMemoryForRunsLog = (value) => {
+    if (!value || value.length === 0) return;
+    const lastRuns = value[value.length - 1];
+    if (lastRuns === 4 || lastRuns === 6) {
+      bowlerMemoryRef.current.boundaryHitStreak = true;
+      bowlerMemoryRef.current.consecutiveDots = 0;
+    } else if (lastRuns === 0 || lastRuns === 'W') {
+      bowlerMemoryRef.current.consecutiveDots = (bowlerMemoryRef.current.consecutiveDots || 0) + 1;
+      if (bowlerMemoryRef.current.consecutiveDots >= 1) {
+        bowlerMemoryRef.current.boundaryHitStreak = false;
+      }
+    }
+  };
+
   useEffect(() => {
     if (mode !== 'duel') {
       updateTrajectoryPreview();
@@ -2430,7 +2890,10 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
           }
         }
         if (event === 'hit-speed') setHitSpeed(value);
-        if (event === 'runs-log') setRunsLog([...value]);
+        if (event === 'runs-log') {
+          setRunsLog([...value]);
+          updateBowlerMemoryForRunsLog(value);
+        }
         if (event === 'wicket-type') setWicketDetails(value);
         if (event === 'fps') setFps(value);
         if (event === 'haptic') {
@@ -2487,7 +2950,7 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
               if (prepareNextBallRef.current) {
                 prepareNextBallRef.current(ballsRef.current);
               }
-            }, isCaughtOut ? 3000 : 1000);
+            }, isCaughtOut ? 1200 : 400);
           }
         }
       }, mode);
@@ -2507,6 +2970,7 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
         game.camera.updateProjectionMatrix();
       }
       gameRef.current = game;
+      window.__debugGame = game;
 
       // Prepare initial ball (index 0)
       setTimeout(() => {
@@ -2553,7 +3017,10 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
           }
         }
         if (event === 'hit-speed') setHitSpeed(value);
-        if (event === 'runs-log') setRunsLog([...value]);
+        if (event === 'runs-log') {
+          setRunsLog([...value]);
+          updateBowlerMemoryForRunsLog(value);
+        }
         
         if (event === 'haptic' && socketRef.current?.connected) {
           socketRef.current.emit('haptic-trigger', { type: value });
@@ -2915,7 +3382,7 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
     }
     setHitSpeed('');
     
-    const delivery = getDeliveryForBall(matchSeed, currentBallIndex);
+    const delivery = getDeliveryForBall(matchSeed, currentBallIndex, gameLeftRef.current || gameRightRef.current || gameRef.current, bowlerMemoryRef.current);
 
     console.log(
       "[DELIVERY GENERATED]",
@@ -3105,7 +3572,7 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
     }
 
     if (mode === 'chase' || mode === 'survival' || mode === 'duel') {
-      const delivery = getDeliveryForBall(matchSeed, nextIndex);
+      const delivery = getDeliveryForBall(matchSeed, nextIndex, gameLeftRef.current || gameRightRef.current || gameRef.current, bowlerMemoryRef.current);
 
       preparedBallRef.current = {
         rngX: delivery.rngX,
@@ -4556,8 +5023,9 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
               )}
             </div>
           ) : (
-            /* Standard Single Player canvas */
-             <div ref={gameContainerRef} className="w-full h-full absolute inset-0 z-0" />
+             <>
+               <div ref={gameContainerRef} className="w-full h-full absolute inset-0 z-0" />
+             </>
           )}
 
           {mode === 'calibration' && (
@@ -5916,105 +6384,8 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
                   <button onClick={() => setShowSettings(true)} className="settings-trigger-btn">SETTINGS</button>
                   <button onClick={() => setShowGuide(true)} className="settings-trigger-btn">CALIBRATION GUIDE</button>
                 </div>
-                <button
-                  onClick={toggleAssist}
-                  className="settings-trigger-btn"
-                  style={{
-                    backgroundColor: assistEnabled ? '#10b981' : '#ef4444',
-                    width: 'fit-content'
-                  }}
-                >
-                  ASSIST: {assistEnabled ? 'ENABLED' : 'DISABLED'}
-                </button>
 
-                {/* Visual Bat Pipeline Isolation Controller */}
-                <div style={{
-                  backgroundColor: 'rgba(15, 23, 42, 0.85)',
-                  backdropFilter: 'blur(8px)',
-                  border: '1px solid rgba(255, 255, 255, 0.1)',
-                  borderRadius: '12px',
-                  padding: '12px 16px',
-                  color: '#f8fafc',
-                  width: '240px',
-                  fontFamily: 'monospace',
-                  fontSize: '11px',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  gap: '8px',
-                  boxShadow: '0 4px 20px rgba(0, 0, 0, 0.4)'
-                }}>
-                  <div style={{ fontWeight: 'bold', color: '#f59e0b', textTransform: 'uppercase', letterSpacing: '0.05em', borderBottom: '1px solid rgba(255, 255, 255, 0.15)', paddingBottom: '4px' }}>
-                    Visual Bat Pipeline
-                  </div>
 
-                  <div style={{ fontWeight: 'bold', color: '#94a3b8', marginTop: '2px' }}>INPUT PIPELINE</div>
-                  
-                  <label style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', cursor: 'pointer' }}>
-                    <span style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                      <input type="checkbox" checked={pipelineConfig.rawQuaternion} onChange={() => togglePipelineStage('rawQuaternion')} />
-                      Raw Quaternion
-                    </span>
-                    <span style={{ color: '#10b981' }}>{pipelineTimings.rawQuaternion.toFixed(2)} ms</span>
-                  </label>
-
-                  <label style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', cursor: 'pointer', opacity: pipelineConfig.rawQuaternion ? 0.4 : 1 }}>
-                    <span style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                      <input type="checkbox" disabled={pipelineConfig.rawQuaternion} checked={!pipelineConfig.rawQuaternion && pipelineConfig.targetBuffer} onChange={() => togglePipelineStage('targetBuffer')} />
-                      Target Buffer
-                    </span>
-                    <span style={{ color: '#3b82f6' }}>{pipelineTimings.targetBuffer.toFixed(2)} ms</span>
-                  </label>
-
-                  <label style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', cursor: 'pointer', opacity: pipelineConfig.rawQuaternion ? 0.4 : 1 }}>
-                    <span style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                      <input type="checkbox" disabled={pipelineConfig.rawQuaternion} checked={!pipelineConfig.rawQuaternion && pipelineConfig.rotationSmoothing} onChange={() => togglePipelineStage('rotationSmoothing')} />
-                      Rotation Smoothing
-                    </span>
-                    <span style={{ color: '#3b82f6' }}>{pipelineTimings.rotationSmoothing.toFixed(2)} ms</span>
-                  </label>
-
-                  <label style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', cursor: 'pointer', opacity: pipelineConfig.rawQuaternion ? 0.4 : 1 }}>
-                    <span style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                      <input type="checkbox" disabled={pipelineConfig.rawQuaternion} checked={!pipelineConfig.rawQuaternion && pipelineConfig.adaptiveRotationSmoothing} onChange={() => togglePipelineStage('adaptiveRotationSmoothing')} />
-                      Adaptive Smoothing
-                    </span>
-                    <span style={{ color: '#3b82f6' }}>{pipelineTimings.adaptiveRotationSmoothing.toFixed(2)} ms</span>
-                  </label>
-
-                  <label style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', cursor: 'pointer', opacity: pipelineConfig.rawQuaternion ? 0.4 : 1 }}>
-                    <span style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                      <input type="checkbox" disabled={pipelineConfig.rawQuaternion} checked={!pipelineConfig.rawQuaternion && pipelineConfig.visualPrediction} onChange={() => togglePipelineStage('visualPrediction')} />
-                      Visual Prediction
-                    </span>
-                    <span style={{ color: '#3b82f6' }}>{pipelineTimings.visualPrediction.toFixed(2)} ms</span>
-                  </label>
-
-                  <div style={{ fontWeight: 'bold', color: '#94a3b8', marginTop: '6px' }}>POSITION PIPELINE</div>
-
-                  <label style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', cursor: 'pointer' }}>
-                    <span style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                      <input type="checkbox" checked={pipelineConfig.stanceTranslation} onChange={() => togglePipelineStage('stanceTranslation')} />
-                      Stance Translation
-                    </span>
-                    <span style={{ color: '#a855f7' }}>{pipelineTimings.stanceTranslation.toFixed(2)} ms</span>
-                  </label>
-
-                  <label style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', cursor: 'pointer' }}>
-                    <span style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                      <input type="checkbox" checked={pipelineConfig.positionSmoothing} onChange={() => togglePipelineStage('positionSmoothing')} />
-                      Position Smoothing
-                    </span>
-                    <span style={{ color: '#a855f7' }}>{pipelineTimings.positionSmoothing.toFixed(2)} ms</span>
-                  </label>
-
-                  <label style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', cursor: 'pointer', opacity: !pipelineConfig.stanceTranslation ? 0.4 : 1 }}>
-                    <span style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                      <input type="checkbox" disabled={!pipelineConfig.stanceTranslation} checked={pipelineConfig.stanceTranslation && pipelineConfig.followThrough} onChange={() => togglePipelineStage('followThrough')} />
-                      Follow Through
-                    </span>
-                    <span style={{ color: '#a855f7' }}>{pipelineTimings.followThrough.toFixed(2)} ms</span>
-                  </label>
-                </div>
               </div>
 
               {/* Field Map Radar (Top Right) */}
@@ -6349,7 +6720,8 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
                           />
                         </label>
                       </div>
-                    </div>
+
+                      </div>
 
                     {/* Right Column (Pairing & Feedback) */}
                     <div style={{
@@ -6514,197 +6886,274 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
               overflow: 'hidden',
             }}>
               
-              {/* One unified frame wrapping both scorecard (left) and photo window (right) */}
-              <div style={{
+                            <div style={{
                 display: 'flex',
-                flexDirection: 'row',
+                flexDirection: 'row', // Reverted back to row layout
+                backgroundColor: '#f7f5f0', // CARD CONFLICT RESOLVED: Filled cardboard background
+                backgroundImage: `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120' viewBox='0 0 120 120'%3E%3Cpath d='M0 0 L60 30 L0 60 Z' fill='%23e5e1d8' opacity='0.3'/%3E%3Cpath d='M60 30 L120 0 L120 60 Z' fill='%23ffffff' opacity='0.25'/%3E%3Cpath d='M0 60 L60 90 L0 120 Z' fill='%23ffffff' opacity='0.25'/%3E%3Cpath d='M60 90 L120 60 L120 120 Z' fill='%23e5e1d8' opacity='0.3'/%3E%3Cpath d='M60 30 L60 90 L120 60 Z' fill='%23dad5c9' opacity='0.2'/%3E%3Cpath d='M0 60 L60 30 L60 90 Z' fill='%23fbf9f4' opacity='0.3'/%3E%3C/svg%3E")`, // subtle low-poly triangular card texture
                 border: '14px solid #f7f5f0', // unified off-white cardboard border
-                borderBottom: wicketDetails ? '54px solid #f7f5f0' : '14px solid #f7f5f0', // massive margin at bottom
+                borderBottom: '20px solid #f7f5f0',
                 boxShadow: '0 0 0 9999px rgba(0, 0, 0, 0.82), 0 8px 32px rgba(0, 0, 0, 0.45)',
-                maxHeight: '88vh',
+                maxHeight: '92vh',
                 boxSizing: 'border-box',
                 position: 'relative',
                 flexShrink: 0,
+                borderRadius: '0px',
+                overflow: 'hidden'
               }}>
-
-                {/* Scorecard - LEFT half, opaque off-white background */}
+ 
+                {/* Scorecard - LEFT half, transparent overlay to show background texture */}
                 <div style={{
-                  backgroundColor: '#f7f5f0', // cardboard base color
+                  backgroundColor: 'transparent',
                   color: 'var(--ink)',
-                  padding: '38px 20px 24px 20px', // added more top padding to shift elements down
+                  padding: '38px 24px 24px 24px', // generous padding for breathing room
                   display: 'flex',
                   flexDirection: 'column',
                   justifyContent: 'center', // center elements vertically
-                  width: '300px',
+                  width: '320px',
                   flexShrink: 0,
                   overflowY: 'hidden',
-                  gap: '16px',
+                  gap: '24px', // increased gap to let elements breathe
                   boxSizing: 'border-box',
-                  borderRight: 'none', // removed vertical divider line
                 }}>
                   <h2 style={{
                     fontFamily: "'Bungee', sans-serif",
                     fontSize: '2rem',
                     color: '#b91c1c',
-                    margin: '0 0 4px 0',
+                    margin: '0',
                     textAlign: 'center',
                     lineHeight: 1.1,
                     letterSpacing: '0.02em'
                   }}>
                     {getScoreIdentity(score)}
                   </h2>
-
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '2px', textAlign: 'center' }}>
-                    <div style={{ fontFamily: "'Bungee', sans-serif", fontSize: '4rem', color: 'var(--ink)', lineHeight: 1, marginTop: '4px' }}>
+ 
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', textAlign: 'center' }}>
+                    <div style={{ fontFamily: "'Bungee', sans-serif", fontSize: '4.5rem', color: 'var(--ink)', lineHeight: 1 }}>
                       {score}
-                      <span style={{ fontSize: '1.3rem', color: '#64748b', marginLeft: '8px', fontFamily: "'Space Grotesk', sans-serif" }}>({balls})</span>
+                      <span style={{ fontSize: '1.4rem', color: '#64748b', marginLeft: '8px', fontFamily: "'Space Grotesk', sans-serif" }}>({balls})</span>
                     </div>
-                    <p style={{ fontFamily: "'Space Grotesk', sans-serif", fontSize: '0.8rem', fontWeight: '900', color: '#64748b', margin: '0 auto', textTransform: 'uppercase', letterSpacing: '0.08em' }}>
+                    <p style={{ fontFamily: "'Space Grotesk', sans-serif", fontSize: '0.8rem', fontWeight: '900', color: '#64748b', margin: '4px auto 0 auto', textTransform: 'uppercase', letterSpacing: '0.08em' }}>
                       CAN YOUR FRIENDS BEAT IT?
                     </p>
                   </div>
-
+ 
                   <button onClick={handleShareScore} className="neo-btn neo-btn-sky play-btn-3d play-btn-3d-blue" style={{
-                    padding: '12px 16px',
+                    padding: '14px 16px',
                     fontSize: '1.05rem',
                     fontFamily: "'Bungee', sans-serif",
                     letterSpacing: '0.04em',
                     width: '100%',
                     border: '3px solid var(--ink)',
-                    boxShadow: 'none'
+                    boxShadow: '4px 4px 0px 0px var(--ink)'
                   }}>
                     {shareSuccess ? 'COPIED!' : 'CHALLENGE A FRIEND'}
                   </button>
-
-                  {/* Cricket Scorebook Print styled stats */}
-                  <div style={{
-                    display: 'flex',
-                    flexDirection: 'row',
-                    backgroundColor: 'transparent',
-                    borderRadius: '0px',
-                    boxShadow: 'none',
-                    margin: '4px 0'
-                  }}>
-                    {[
-                      { label: '4S', value: runsLog.filter(x => x === 4).length, color: 'var(--ink)' },
-                      { label: '6S', value: runsLog.filter(x => x === 6).length, color: 'var(--ink)' },
-                      { label: 'RUN RATE', value: balls > 0 ? ((score / balls) * 6).toFixed(2) : '0.00', color: 'var(--ink)' },
-                      ...(mode !== 'survival' ? [{ label: 'WKTS', value: wickets, color: 'var(--ink)' }] : []),
-                    ].map((col, i, arr) => (
-                      <div key={col.label} style={{
-                        display: 'flex',
-                        flexDirection: 'column',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        flex: 1,
-                        padding: '10px 4px',
-                        borderRight: i < arr.length - 1 ? '2px solid var(--ink)' : 'none',
-                        textAlign: 'center',
-                      }}>
-                        <span style={{
-                          fontFamily: "'Space Grotesk', sans-serif",
-                          fontSize: '1.65rem',
-                          fontWeight: '900',
-                          color: col.color,
-                          lineHeight: 1.1,
-                        }}>
-                          {col.value}
-                        </span>
-                        <span style={{
-                          fontFamily: "'Space Grotesk', sans-serif",
-                          fontSize: '0.62rem',
-                          fontWeight: '900',
-                          textTransform: 'uppercase',
-                          color: 'var(--ink)',
-                          opacity: 0.8,
-                          letterSpacing: '0.04em',
-                          marginTop: '2px',
-                        }}>
-                          {col.label}
-                        </span>
-                      </div>
-                    ))}
-                  </div>
-
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', marginTop: '4px' }}>
+ 
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
                     {mode === 'survival' && (
                       <>
                         {currentScoreRank !== null && (
-                          <div className="neo-btn neo-btn-white" style={{ padding: '12px 16px', cursor: 'default', position: 'relative', flexDirection: 'column', gap: '2px', backgroundColor: isNewHighScore ? '#fffbeb' : '#ffffff', color: 'var(--ink)', boxShadow: 'none' }}>
-                            {isNewHighScore && (
-                              <div style={{ position: 'absolute', top: '-10px', left: '50%', transform: 'translateX(-50%)', backgroundColor: 'var(--sun)', color: 'var(--ink)', fontFamily: "'Bungee', sans-serif", fontSize: '0.6rem', padding: '2px 10px', letterSpacing: '0.06em', whiteSpace: 'nowrap' }}>
-                                NEW HIGH SCORE! 🔥
-                              </div>
-                            )}
-                            <span style={{ fontFamily: "'Space Grotesk', sans-serif", fontSize: '1rem', fontWeight: '900', letterSpacing: '0.04em' }}>
-                              LEADERBOARD RANK: <span style={{ color: 'var(--purple)', fontWeight: '900' }}>#{currentScoreRank}</span>
-                            </span>
-                          </div>
-                        )}
+                           <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '4px', margin: '6px 0', position: 'relative' }}>
+                             {isNewHighScore && (
+                               <div style={{ backgroundColor: 'var(--sun)', color: 'var(--ink)', fontFamily: "'Bungee', sans-serif", fontSize: '0.6rem', padding: '2px 10px', letterSpacing: '0.06em', whiteSpace: 'nowrap', borderRadius: '2px', marginBottom: '4px' }}>
+                                 NEW HIGH SCORE! 🔥
+                               </div>
+                             )}
+                             <div style={{ fontFamily: "'Bungee', sans-serif", fontSize: '1.5rem', color: 'var(--ink)', letterSpacing: '0.04em', textAlign: 'center', lineHeight: 1.2 }}>
+                               RANK: <span style={{ color: 'var(--purple)', fontSize: '1.85rem' }}>#{currentScoreRank}</span>
+                             </div>
+                           </div>
+                         )}
                         {leaderboardStatus === 'submitting' && <div style={{ textAlign: 'center', fontSize: '0.82rem', fontWeight: '700', color: '#64748b', fontFamily: "'Space Grotesk', sans-serif" }}>Saving highscore...</div>}
                         {leaderboardStatus === 'error' && <div style={{ fontSize: '0.82rem', fontWeight: '700', color: '#e11d48', textAlign: 'center', padding: '8px', backgroundColor: '#fff1f2', fontFamily: "'Space Grotesk', sans-serif" }}>{leaderboardError}</div>}
                       </>
                     )}
-
-                    <button onClick={resetGame} className="neo-btn neo-btn-green play-btn-3d" style={{ padding: '14px 16px', fontSize: '1.3rem', fontFamily: "'Bungee', sans-serif", letterSpacing: '0.04em', width: '100%', border: '3px solid var(--ink)', boxShadow: 'none' }}>
+ 
+                    <button onClick={resetGame} className="neo-btn neo-btn-green play-btn-3d" style={{ padding: '14px 16px', fontSize: '1.3rem', fontFamily: "'Bungee', sans-serif", letterSpacing: '0.04em', width: '100%', border: '3px solid var(--ink)', boxShadow: '4px 4px 0px 0px var(--ink)' }}>
                       PLAY AGAIN
                     </button>
-
-                    <button onClick={onBackToMenu} className="neo-btn neo-btn-white" style={{ padding: '12px 16px', fontSize: '1rem', fontFamily: "'Space Grotesk', sans-serif", fontWeight: '900', letterSpacing: '0.04em', backgroundColor: '#ffffff', color: 'var(--ink)', width: '100%', border: '3px solid var(--ink)', boxShadow: 'none' }}>
+ 
+                    <button onClick={onBackToMenu} className="neo-btn neo-btn-white" style={{ padding: '12px 16px', fontSize: '1rem', fontFamily: "'Space Grotesk', sans-serif", fontWeight: '900', letterSpacing: '0.04em', backgroundColor: '#ffffff', color: 'var(--ink)', width: '100%', border: '3px solid var(--ink)', boxShadow: '4px 4px 0px 0px var(--ink)' }}>
                       EXIT TO MENU
                     </button>
-
-                    <div style={{ display: 'flex', flexDirection: 'row', justifyContent: 'center', alignItems: 'center', marginTop: '6px' }}>
+ 
+                    <div style={{ display: 'flex', flexDirection: 'row', justifyContent: 'center', alignItems: 'center', marginTop: '4px' }}>
                       <button onClick={() => onOpenFeedback('feature', 'scorecard')} style={{ background: 'none', border: 'none', color: '#64748b', fontSize: '0.78rem', fontWeight: '700', fontFamily: "'Space Grotesk', sans-serif", textDecoration: 'underline', cursor: 'pointer', opacity: 0.8 }}>
                         SUGGEST FEATURE
                       </button>
                     </div>
                   </div>
                 </div>
-
-                {/* Photo window - RIGHT half, fully transparent to show 3D scene */}
-                {wicketDetails && (
-                  <div style={{
-                    width: '420px',
-                    alignSelf: 'stretch',
-                    backgroundColor: 'transparent',
-                    flexShrink: 0,
-                    position: 'relative',
-                    minHeight: '300px',
-                    border: '2px solid rgba(0, 0, 0, 0.2)', // crisp dark inner border
-                    boxShadow: 'inset 0 0 12px rgba(0, 0, 0, 0.3)', // inner vignette shadow
-                    transform: 'rotate(0.8deg)', // 1-degree rotation style
-                    margin: '6px',
-                    boxSizing: 'border-box',
-                  }} />
-                )}
-
-                {/* Wicket caption inside the bottom white border, centered under the photo window */}
-                {wicketDetails && (
-                  <span style={{
-                    position: 'absolute',
-                    bottom: '-36px', // centered vertically in the 54px bottom border
-                    left: '306px',
-                    width: '420px',
-                    textAlign: 'center',
-                    fontFamily: "'Space Grotesk', sans-serif",
-                    fontWeight: '900',
+ 
+                {/* RIGHT Column - transparent overlay to show background texture, contains out title, run progression graph, and stats */}
+                <div style={{
+                  backgroundColor: 'transparent', // transparent to reveal low-poly texture
+                  color: 'var(--ink)',
+                  padding: '38px 24px 24px 24px',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  alignItems: 'center',
+                  justifyContent: 'flex-start',
+                  width: '420px',
+                  flexShrink: 0,
+                  boxSizing: 'border-box',
+                  gap: '14px',
+                }}>
+                  {/* Wicket Out Status Title inline with Crashed Out */}
+                  <h2 style={{
+                    fontFamily: "'Bungee', sans-serif",
+                    fontSize: '1.45rem',
                     color: '#475569',
-                    fontSize: '1rem',
+                    margin: '0',
+                    textAlign: 'center',
                     textTransform: 'uppercase',
-                    letterSpacing: '0.08em',
-                    pointerEvents: 'none',
+                    letterSpacing: '0.02em',
+                    lineHeight: 1.1,
+                    width: '100%',
+                    boxSizing: 'border-box'
                   }}>
-                    {wicketDetails.type === 'caught' ? `CAUGHT (${wicketDetails.fielder || 'FIELD'})` : 'BOWLED!'}
-                  </span>
-                )}
-
-                {/* Brand watermark in the bottom-right corner */}
-                {wicketDetails && (
+                    {wicketDetails ? (wicketDetails.type === 'caught' ? `CAUGHT (${wicketDetails.fielder || 'FIELD'})` : 'BOWLED!') : 'OUT'}
+                  </h2>
+ 
+                  {/* SVG Run Progression Chart */}
+                  {(() => {
+                    let cumulative = 0;
+                    const points = [0];
+                    runsLog.forEach(r => {
+                      if (typeof r === 'number') cumulative += r;
+                      points.push(cumulative);
+                    });
+ 
+                    const width = 372;
+                    const height = 185;
+                    const paddingLeft = 45;
+                    const paddingRight = 15;
+                    const paddingTop = 10;
+                    const paddingBottom = 35;
+ 
+                    const chartWidth = width - paddingLeft - paddingRight;
+                    const chartHeight = height - paddingTop - paddingBottom;
+ 
+                    const maxRunsVal = points[points.length - 1] || 0;
+                    const yMax = Math.max(30, Math.ceil(maxRunsVal / 10) * 10);
+                    const yTicks = [];
+                    for (let val = 0; val <= yMax; val += 10) {
+                      yTicks.push(val);
+                    }
+ 
+                    const totalBalls = points.length - 1;
+                    const xMax = Math.max(1, totalBalls);
+                    const xTicks = [];
+                    const tickStep = Math.max(1, Math.round(xMax / 5));
+                    for (let val = 0; val <= xMax; val += tickStep) {
+                      xTicks.push(val);
+                    }
+                    if (!xTicks.includes(xMax)) {
+                      xTicks.push(xMax);
+                    }
+ 
+                    const coords = points.map((val, idx) => {
+                      const x = paddingLeft + (idx / xMax) * chartWidth;
+                      const y = paddingTop + chartHeight - (val / yMax) * chartHeight;
+                      return { x, y };
+                    });
+ 
+                    let pathD = '';
+                    if (coords.length > 0) {
+                      pathD = `M ${coords[0].x} ${coords[0].y} ` + coords.slice(1).map(c => `L ${c.x} ${c.y}`).join(' ');
+                    }
+ 
+                    return (
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', width: '100%', alignItems: 'center', marginTop: '12px' }}>
+                        <span style={{ fontFamily: "'Space Grotesk', sans-serif", fontSize: '0.78rem', fontWeight: '900', color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.08em', alignSelf: 'flex-start' }}>
+                          Runs Progression
+                        </span>
+                        <div style={{ width: `${width}px`, height: `${height}px`, backgroundColor: '#f4f4f4', border: '1.5px solid #d1d5db', position: 'relative', borderRadius: '4px', overflow: 'hidden' }}>
+                          <svg width={width} height={height}>
+                            {/* Horizontal Gridlines & Y Labels */}
+                            {yTicks.map(val => {
+                              const y = paddingTop + chartHeight - (val / yMax) * chartHeight;
+                              return (
+                                <g key={`y-${val}`}>
+                                  <line x1={paddingLeft} y1={y} x2={paddingLeft + chartWidth} y2={y} stroke="#e5e7eb" strokeWidth="1" />
+                                  <text x={paddingLeft - 8} y={y + 3.5} fontFamily="'Space Grotesk', sans-serif" fontSize="9" fontWeight="700" textAnchor="end" fill="#6b7280">{val}</text>
+                                </g>
+                              );
+                            })}
+ 
+                            {/* Vertical Gridlines & X Labels */}
+                            {xTicks.map(val => {
+                              const x = paddingLeft + (val / xMax) * chartWidth;
+                              return (
+                                <g key={`x-${val}`}>
+                                  <line x1={x} y1={paddingTop} x2={x} y2={paddingTop + chartHeight} stroke="#e5e7eb" strokeWidth="1" />
+                                  <text x={x} y={paddingTop + chartHeight + 14} fontFamily="'Space Grotesk', sans-serif" fontSize="9" fontWeight="700" textAnchor="middle" fill="#6b7280">{val}</text>
+                                </g>
+                              );
+                            })}
+ 
+                            {/* Y Axis Label ("Runs" rotated vertically) */}
+                            <text transform={`rotate(-90, 12, ${paddingTop + chartHeight / 2})`} x="12" y={paddingTop + chartHeight / 2} fontFamily="'Space Grotesk', sans-serif" fontSize="10" fontWeight="900" textAnchor="middle" fill="#374151">Runs</text>
+ 
+                            {/* X Axis Label ("Balls Faced" horizontally centered at bottom) */}
+                            <text x={paddingLeft + chartWidth / 2} y={height - 6} fontFamily="'Space Grotesk', sans-serif" fontSize="10" fontWeight="900" textAnchor="middle" fill="#374151">Balls Faced</text>
+ 
+                            {/* The Progression Path Line (Thick Red) */}
+                            {pathD && <path d={pathD} fill="none" stroke="#dc2626" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round" />}
+                          </svg>
+                        </div>
+                      </div>
+                    );
+                  })()}
+ 
+                  {/* Runs Statistics Rows positioned directly under the graph */}
+                  <div style={{
+                    display: 'flex',
+                    flexDirection: 'column',
+                    width: '372px',
+                    margin: '24px 0 0 0', // increased margin to push stats down
+                    boxSizing: 'border-box',
+                    gap: '14px' // increased gap to let them breathe and fill vertical space
+                  }}>
+                    {[
+                      { label: "4's", value: runsLog.filter(x => x === 4).length },
+                      { label: "6's", value: runsLog.filter(x => x === 6).length },
+                      { label: "Run Rate", value: balls > 0 ? ((score / balls) * 6).toFixed(2) : '0.00' },
+                      { label: "Strike Rate", value: balls > 0 ? ((score / balls) * 100).toFixed(1) : '0.0' },
+                      ...(mode !== 'survival' ? [{ label: "Wickets", value: wickets }] : []),
+                    ].map((row) => (
+                      <div key={row.label} style={{
+                        display: 'flex',
+                        justifyContent: 'space-between',
+                        alignItems: 'center',
+                        fontFamily: "'Space Grotesk', sans-serif",
+                      }}>
+                        <span style={{
+                          fontWeight: '700',
+                          fontSize: '1.05rem', // increased size of labels
+                          color: '#64748b',
+                          textTransform: 'uppercase',
+                          letterSpacing: '0.04em'
+                        }}>
+                          {row.label}
+                        </span>
+                        <span style={{
+                          fontFamily: "'Bungee', sans-serif",
+                          fontSize: '1.45rem', // increased size of values
+                          color: 'var(--ink)'
+                        }}>
+                          {row.value}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+ 
+                  {/* Brand watermark in the extreme bottom-right corner of the right column */}
                   <span style={{
                     position: 'absolute',
-                    bottom: '-42px',
-                    right: '8px',
+                    bottom: '8px',
+                    right: '12px',
                     fontFamily: "'Baloo 2', sans-serif",
                     fontWeight: '800',
                     color: '#94a3b8',
@@ -6715,10 +7164,9 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
                   }}>
                     SWING SPORTS
                   </span>
-                )}
-
+ 
+                </div>
               </div>
-
             </div>
           )}
         </>,

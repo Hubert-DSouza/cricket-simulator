@@ -576,7 +576,7 @@ function App() {
         );
       })()}
 
-      <DebugOverlay />
+      {!(isMobile && hasRoomParam) && <DebugOverlay />}
     </div>
   );
 }
