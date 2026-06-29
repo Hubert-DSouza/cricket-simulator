@@ -138,6 +138,7 @@ function broadcastRoomState(roomCode) {
     const state = {
       matchState: room.matchState,
       matchLength: room.matchLength,
+      duelCode: room.duelCode || null,
       slot1: {
         desktopConnected: !!room.slot1.desktopSocketId,
         phoneConnected: room.slot1.controlMode === 'mouse' || !!room.slot1.phoneSocketId,
@@ -157,7 +158,9 @@ function broadcastRoomState(roomCode) {
         balls: room.slot2.balls,
         playerName: room.slot2.playerName || 'GUEST',
         controlMode: room.slot2.controlMode || 'phone'
-      }
+      },
+      slot1PlayAgain: room.slot1PlayAgain || false,
+      slot2PlayAgain: room.slot2PlayAgain || false
     };
     if (ENABLE_VERBOSE_LOGS) {
       console.log(`[SERVER] broadcastRoomState called for roomCode=${roomCode}. Room found: ${!!room}`);
@@ -392,6 +395,17 @@ io.on('connection', (socket) => {
       roomCode = data;
     }
     console.log(`Desktop Guest join room request for: ${roomCode} from ${socket.id}`);
+    
+    // Resolve 4-letter alphabetic duelCode to the actual numeric room code if applicable
+    let resolvedRoomCode = roomCode;
+    if (roomCode && isNaN(roomCode)) {
+      const match = Object.keys(rooms).find(key => rooms[key].duelCode === roomCode.toUpperCase());
+      if (match) {
+        resolvedRoomCode = match;
+        console.log(`Resolved alphabetic room code ${roomCode} to numeric room ${resolvedRoomCode}`);
+      }
+    }
+    roomCode = resolvedRoomCode;
     const room = rooms[roomCode];
     if (room) {
       if (room.slot2.desktopSocketId && room.slot2.desktopSocketId !== socket.id) {
@@ -404,7 +418,7 @@ io.on('connection', (socket) => {
       room.slot2.controlMode = 'phone';
       room.type = 'duel';
       socket.join(roomCode);
-      socket.emit('joined-desktop-successfully', { matchLength: room.matchLength, slot: 2, role: 'guest' });
+      socket.emit('joined-desktop-successfully', { roomCode: room.roomId, matchLength: room.matchLength, slot: 2, role: 'guest' });
       posthog.capture({
         distinctId: socket.id,
         event: 'room_joined_desktop',
@@ -466,7 +480,7 @@ io.on('connection', (socket) => {
       }
       room[slotKey].desktopSocketId = socket.id;
       socket.join(roomCode);
-      socket.emit('joined-desktop-successfully', { matchLength: room.matchLength, slot: slotKey === 'slot1' ? 1 : 2, role: slotKey === 'slot1' ? 'host' : 'guest' });
+      socket.emit('joined-desktop-successfully', { roomCode: room.roomId, matchLength: room.matchLength, slot: slotKey === 'slot1' ? 1 : 2, role: slotKey === 'slot1' ? 'host' : 'guest' });
       broadcastRoomState(roomCode);
     }
   });
@@ -500,6 +514,21 @@ io.on('connection', (socket) => {
       if (room) {
         room.type = 'duel';
         room.matchLength = matchLength;
+        
+        // Generate a 4-letter alphabetic code for the multiplayer lobby if it doesn't exist
+        if (!room.duelCode) {
+          const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+          let code;
+          do {
+            code = '';
+            for (let i = 0; i < 4; i++) {
+              code += chars.charAt(Math.floor(Math.random() * chars.length));
+            }
+          } while (Object.values(rooms).some(r => r.duelCode === code));
+          room.duelCode = code;
+          console.log(`Generated alphabetic duelCode ${code} for room ${roomCode}`);
+        }
+        
         room.matchSeed = Math.random().toString(36).substr(2, 9).toUpperCase();
         io.to(roomCode).emit('duel-initialized', { matchLength, matchSeed: room.matchSeed });
         broadcastRoomState(roomCode);
@@ -562,11 +591,26 @@ io.on('connection', (socket) => {
         const canStart = true;
                          
         if (canStart) {
-          room.matchState = 'playing';
+          // Reset gameplay scores, wickets, balls, and finished flags on match start
+          room.slot1.score = 0;
+          room.slot1.wickets = 0;
+          room.slot1.balls = 0;
+
+          room.slot2.score = 0;
+          room.slot2.wickets = 0;
+          room.slot2.balls = 0;
+
           room.outcomes = { slot1: {}, slot2: {} };
+          room.lastBallOutcomes = { slot1: null, slot2: null };
+          room.currentBall = 0;
+          room.matchFinished = false;
+
+          room.matchState = 'playing';
           const deliverySeed = Math.random().toString(36).substr(2, 9).toUpperCase();
           const startTimestamp = Date.now() + 3500;
           
+          console.log(`[SERVER START] Starting match in room ${roomCode}. Match length (balls) = ${room.matchLength}`);
+
           io.to(roomCode).emit('duel-start', {
             deliverySeed,
             startTimestamp,
@@ -599,6 +643,7 @@ io.on('connection', (socket) => {
         }
 
         console.log(`[PLAY AGAIN] Slot ${slotKey} clicked Play Again in roomCode=${roomCode}. States: slot1PlayAgain=${room.slot1PlayAgain}, slot2PlayAgain=${room.slot2PlayAgain}`);
+        broadcastRoomState(roomCode);
 
         if (room.slot1PlayAgain && room.slot2PlayAgain) {
           // Reset gameplay scores, wickets, and outcomes
@@ -714,7 +759,7 @@ io.on('connection', (socket) => {
         
         p.wickets += newWickets;
         if (newWickets > 0) {
-          p.score -= 5 * newWickets;
+          p.score -= 3 * newWickets;
         }
         p.score = Math.max(0, p.score);
         p.balls = ballIndex + 1;

@@ -1,457 +1,995 @@
-=== SERVER START 2026-06-28T11:23:11.924Z ===
+=== SERVER START 2026-06-29T16:27:36.856Z ===
 [LOG] Generating self-signed SSL certificate for local HTTPS...
 [LOG] -----------------------------------------------------
 [LOG] Socket.IO Server running in development mode
 [LOG] Server URL: https://192.168.1.6:3001
 [LOG] Health check: https://192.168.1.6:3001/health
 [LOG] -----------------------------------------------------
-[LOG] Socket connected: g8F8u5MOyHWypi-KAAAB
-[LOG] Socket connected: URUHkUjxUQu_X9EEAAAG
-[LOG] [SERVER] Mobile Join room request for: 6424 from mobile URUHkUjxUQu_X9EEAAAG
+[LOG] Socket connected: 2iViNqYBXaAJgEk4AAAB
+[LOG] Socket connected: uL0NB29b8di7WlMeAAAE
+[LOG] Room created: 6169 by desktop uL0NB29b8di7WlMeAAAE
+[LOG] Socket connected: 18owU_w9fwiJ7yy7AAAH
+[LOG] Room created: 2235 by desktop 18owU_w9fwiJ7yy7AAAH
+[LOG] [SERVER] broadcastRoomState called for roomCode=2235. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=2235. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=2235. Room found: true
+[LOG] Generated alphabetic duelCode NLNE for room 2235
+[LOG] [SERVER] broadcastRoomState called for roomCode=2235. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=2235. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=2235. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=2235. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=2235. Room found: true
+[LOG] Desktop Guest join room request for: NLNE from uL0NB29b8di7WlMeAAAE
+[LOG] Resolved alphabetic room code NLNE to numeric room 2235
+[LOG] [SERVER] broadcastRoomState called for roomCode=2235. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=2235. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=2235. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=2235. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=2235. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=2235. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=2235. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=2235. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=2235. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=2235. Room found: true
+[LOG] [SERVER START] Starting match in room 2235. Match length (balls) = 6
+[LOG] [SERVER] broadcastRoomState called for roomCode=2235. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=2235. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=2235. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=2235. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=2235. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=2235. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=2235. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=2235. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=2235. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=2235. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=2235. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=2235. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=2235. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=2235. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=2235. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=2235. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=2235. Room found: true
+[LOG] Socket disconnected: 2iViNqYBXaAJgEk4AAAB reason: ping timeout timestamp: 1782750502099
+[LOG] [SERVER] broadcastRoomState called for roomCode=2235. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=2235. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=2235. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=2235. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=2235. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=2235. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=2235. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=2235. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=2235. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=2235. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=2235. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=2235. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=2235. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=2235. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=2235. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=2235. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=2235. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=2235. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=2235. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=2235. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=2235. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=2235. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=2235. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=2235. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=2235. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=2235. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=2235. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=2235. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=2235. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=2235. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=2235. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=2235. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=2235. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=2235. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=2235. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=2235. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=2235. Room found: true
+[LOG] [DUEL END] Match complete in room 2235. Slot1=0/1, Slot2=2/1. Winner=slot2
+[LOG] [SERVER] broadcastRoomState called for roomCode=2235. Room found: true
+[LOG] [CLIENT] {"type":"js_error","message":"Uncaught Error: Target container is not a DOM element.","filename":"https://192.168.1.6:3000/node_modules/.vite/deps/react-dom.js?v=12a21320","lineno":73,"colno":111,"stack":"Error: Target container is not a DOM element.\n    at exports.createPortal (https://192.168.1.6:3000/node_modules/.vite/deps/react-dom.js?v=12a21320:73:111)\n    at https://192.168.1.6:3000/src/components/GameScreen.jsx:9356:23\n    at GameScreen (https://192.168.1.6:3000/src/components/GameScreen.jsx:10112:8)\n    at Object.react_stack_bottom_frame (https://192.168.1.6:3000/node_modules/.vite/deps/react-dom_client.js?v=12a21320:12868:12)\n    at renderWithHooks (https://192.168.1.6:3000/node_modules/.vite/deps/react-dom_client.js?v=12a21320:4213:19)\n    at updateFunctionComponent (https://192.168.1.6:3000/node_modules/.vite/deps/react-dom_client.js?v=12a21320:5569:16)\n    at beginWork (https://192.168.1.6:3000/node_modules/.vite/deps/react-dom_client.js?v=12a21320:6140:20)\n    at runWithFiberInDEV (https://192.168.1.6:3000/node_modules/.vite/deps/react-dom_client.js?v=12a21320:851:66)\n    at performUnitOfWork (https://192.168.1.6:3000/node_modules/.vite/deps/react-dom_client.js?v=12a21320:8429:92)\n    at workLoopSync (https://192.168.1.6:3000/node_modules/.vite/deps/react-dom_client.js?v=12a21320:8325:37)","browser":{"ua":"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/149.0.0.0 Safari/537.36 Edg/149.0.0.0","platform":"Win32","width":1463,"height":823},"timestamp":"2026-06-29T16:28:51.436Z"}
+[LOG] [CLIENT] {"type":"js_error","message":"Uncaught Error: Target container is not a DOM element.","filename":"https://192.168.1.6:3000/node_modules/.vite/deps/react-dom.js?v=12a21320","lineno":73,"colno":111,"stack":"Error: Target container is not a DOM element.\n    at exports.createPortal (https://192.168.1.6:3000/node_modules/.vite/deps/react-dom.js?v=12a21320:73:111)\n    at https://192.168.1.6:3000/src/components/GameScreen.jsx:9356:23\n    at GameScreen (https://192.168.1.6:3000/src/components/GameScreen.jsx:10112:8)\n    at Object.react_stack_bottom_frame (https://192.168.1.6:3000/node_modules/.vite/deps/react-dom_client.js?v=12a21320:12868:12)\n    at renderWithHooks (https://192.168.1.6:3000/node_modules/.vite/deps/react-dom_client.js?v=12a21320:4213:19)\n    at updateFunctionComponent (https://192.168.1.6:3000/node_modules/.vite/deps/react-dom_client.js?v=12a21320:5569:16)\n    at beginWork (https://192.168.1.6:3000/node_modules/.vite/deps/react-dom_client.js?v=12a21320:6140:20)\n    at runWithFiberInDEV (https://192.168.1.6:3000/node_modules/.vite/deps/react-dom_client.js?v=12a21320:851:66)\n    at performUnitOfWork (https://192.168.1.6:3000/node_modules/.vite/deps/react-dom_client.js?v=12a21320:8429:92)\n    at workLoopSync (https://192.168.1.6:3000/node_modules/.vite/deps/react-dom_client.js?v=12a21320:8325:37)","browser":{"ua":"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/149.0.0.0 Safari/537.36 Edg/149.0.0.0","platform":"Win32","width":1302,"height":732},"timestamp":"2026-06-29T16:28:51.439Z"}
+[LOG] [SERVER DISCONNECTING] Desktop Slot 1 disconnected. roomCode=2235 socketId=18owU_w9fwiJ7yy7AAAH reason=client namespace disconnect timestamp=1782750531447
+[LOG] [SERVER] broadcastRoomState called for roomCode=2235. Room found: true
+[LOG] Socket disconnected: 18owU_w9fwiJ7yy7AAAH reason: client namespace disconnect timestamp: 1782750531449
+[LOG] [SERVER DISCONNECTING] Desktop Slot 2 disconnected. roomCode=2235 socketId=uL0NB29b8di7WlMeAAAE reason=client namespace disconnect timestamp=1782750531451
+[LOG] [SERVER DISCONNECTING] Both desktops disconnected. Deleting room: 2235
+[LOG] Socket disconnected: uL0NB29b8di7WlMeAAAE reason: client namespace disconnect timestamp: 1782750531453
+[LOG] Socket connected: pQMCPjPFePYFnV8CAAAK
+[LOG] Room created: 1271 by desktop pQMCPjPFePYFnV8CAAAK
+[LOG] Socket connected: LfxssDhwsE7kY2WeAAAN
+[LOG] Room created: 5226 by desktop LfxssDhwsE7kY2WeAAAN
+[LOG] [SERVER DISCONNECTING] Single Desktop Slot 1 disconnected. roomCode=1271 socketId=pQMCPjPFePYFnV8CAAAK reason=transport close timestamp=1782750704200
+[LOG] Socket disconnected: pQMCPjPFePYFnV8CAAAK reason: transport close timestamp: 1782750704201
+[LOG] Socket connected: KmeimOoZob7ZEfmSAAAQ
+[LOG] Room created: 1345 by desktop KmeimOoZob7ZEfmSAAAQ
+[LOG] [SERVER DISCONNECTING] Single Desktop Slot 1 disconnected. roomCode=1345 socketId=KmeimOoZob7ZEfmSAAAQ reason=transport close timestamp=1782750709974
+[LOG] Socket disconnected: KmeimOoZob7ZEfmSAAAQ reason: transport close timestamp: 1782750709976
+[LOG] Socket connected: 978F0z-BKa7fAZ5hAAAT
+[LOG] Room created: 7410 by desktop 978F0z-BKa7fAZ5hAAAT
+[LOG] [SERVER] broadcastRoomState called for roomCode=7410. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7410. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7410. Room found: true
+[LOG] Generated alphabetic duelCode ODWH for room 7410
+[LOG] [SERVER] broadcastRoomState called for roomCode=7410. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7410. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7410. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7410. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7410. Room found: true
+[LOG] Desktop Guest join room request for: ODWH from LfxssDhwsE7kY2WeAAAN
+[LOG] Resolved alphabetic room code ODWH to numeric room 7410
+[LOG] [SERVER] broadcastRoomState called for roomCode=7410. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7410. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7410. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7410. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7410. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7410. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7410. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7410. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7410. Room found: true
+[LOG] [SERVER START] Starting match in room 7410. Match length (balls) = 18
+[LOG] [SERVER] broadcastRoomState called for roomCode=7410. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7410. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7410. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7410. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7410. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7410. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7410. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7410. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7410. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7410. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7410. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7410. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7410. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7410. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7410. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7410. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7410. Room found: true
+[LOG] Desktop Guest join room request for: ODWH from 978F0z-BKa7fAZ5hAAAT
+[LOG] Resolved alphabetic room code ODWH to numeric room 7410
+[LOG] [SERVER DISCONNECTING] Desktop Slot 1 disconnected. roomCode=7410 socketId=978F0z-BKa7fAZ5hAAAT reason=transport close timestamp=1782750756515
+[LOG] [SERVER] broadcastRoomState called for roomCode=7410. Room found: true
+[LOG] Socket disconnected: 978F0z-BKa7fAZ5hAAAT reason: transport close timestamp: 1782750756518
+[LOG] [SERVER] broadcastRoomState called for roomCode=7410. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7410. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7410. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7410. Room found: true
+[LOG] Socket connected: 2-XogMGRJ5jkD6nNAAAW
+[LOG] Room created: 8195 by desktop 2-XogMGRJ5jkD6nNAAAW
+[LOG] [SERVER DISCONNECTING] Desktop Slot 2 disconnected. roomCode=7410 socketId=LfxssDhwsE7kY2WeAAAN reason=transport close timestamp=1782750761400
+[LOG] [SERVER DISCONNECTING] Both desktops disconnected. Deleting room: 7410
+[LOG] Socket disconnected: LfxssDhwsE7kY2WeAAAN reason: transport close timestamp: 1782750761402
+[LOG] Socket connected: yfHBqHh8mHCb2fGoAAAZ
+[LOG] Room created: 7767 by desktop yfHBqHh8mHCb2fGoAAAZ
+[LOG] [SERVER] broadcastRoomState called for roomCode=8195. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=8195. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=8195. Room found: true
+[LOG] Generated alphabetic duelCode FJTG for room 8195
+[LOG] [SERVER] broadcastRoomState called for roomCode=8195. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=8195. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=8195. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=8195. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=8195. Room found: true
+[LOG] Desktop Guest join room request for: FJTG from yfHBqHh8mHCb2fGoAAAZ
+[LOG] Resolved alphabetic room code FJTG to numeric room 8195
+[LOG] [SERVER] broadcastRoomState called for roomCode=8195. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=8195. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=8195. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=8195. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=8195. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=8195. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=8195. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=8195. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=8195. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=8195. Room found: true
+[LOG] [SERVER START] Starting match in room 8195. Match length (balls) = 6
+[LOG] [SERVER] broadcastRoomState called for roomCode=8195. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=8195. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=8195. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=8195. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=8195. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=8195. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=8195. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=8195. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=8195. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=8195. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=8195. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=8195. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=8195. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=8195. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=8195. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=8195. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=8195. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=8195. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=8195. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=8195. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=8195. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=8195. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=8195. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=8195. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=8195. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=8195. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=8195. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=8195. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=8195. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=8195. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=8195. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=8195. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=8195. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=8195. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=8195. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=8195. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=8195. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=8195. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=8195. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=8195. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=8195. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=8195. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=8195. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=8195. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=8195. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=8195. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=8195. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=8195. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=8195. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=8195. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=8195. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=8195. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=8195. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=8195. Room found: true
+[LOG] [DUEL END] Match complete in room 8195. Slot1=2/0, Slot2=0/3. Winner=slot1
+[LOG] [SERVER] broadcastRoomState called for roomCode=8195. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=8195. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=8195. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=8195. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=8195. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=8195. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=8195. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=8195. Room found: true
+[LOG] [PLAY AGAIN] Slot slot1 clicked Play Again in roomCode=8195. States: slot1PlayAgain=true, slot2PlayAgain=undefined
+[LOG] [SERVER] broadcastRoomState called for roomCode=8195. Room found: true
+[LOG] [PLAY AGAIN] Slot slot2 clicked Play Again in roomCode=8195. States: slot1PlayAgain=true, slot2PlayAgain=true
+[LOG] [SERVER] broadcastRoomState called for roomCode=8195. Room found: true
+[LOG] [PLAY AGAIN] Both slots ready. Returning to lobby. New seed: 2VRF4RDQQ
+[LOG] [SERVER] broadcastRoomState called for roomCode=8195. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=8195. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=8195. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=8195. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=8195. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=8195. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=8195. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=8195. Room found: true
+[LOG] [SERVER START] Starting match in room 8195. Match length (balls) = 6
+[LOG] [SERVER] broadcastRoomState called for roomCode=8195. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=8195. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=8195. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=8195. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=8195. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=8195. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=8195. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=8195. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=8195. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=8195. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=8195. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=8195. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=8195. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=8195. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=8195. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=8195. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=8195. Room found: true
+[LOG] [SERVER DISCONNECTING] Desktop Slot 1 disconnected. roomCode=8195 socketId=2-XogMGRJ5jkD6nNAAAW reason=transport close timestamp=1782750914761
+[LOG] [SERVER] broadcastRoomState called for roomCode=8195. Room found: true
+[LOG] Socket disconnected: 2-XogMGRJ5jkD6nNAAAW reason: transport close timestamp: 1782750914764
+[LOG] [SERVER] broadcastRoomState called for roomCode=8195. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=8195. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=8195. Room found: true
+[LOG] Socket connected: knkAB6EI-7HoFNCJAAAc
+[LOG] Room created: 3081 by desktop knkAB6EI-7HoFNCJAAAc
+[LOG] [SERVER DISCONNECTING] Desktop Slot 2 disconnected. roomCode=8195 socketId=yfHBqHh8mHCb2fGoAAAZ reason=transport close timestamp=1782750917235
+[LOG] [SERVER DISCONNECTING] Both desktops disconnected. Deleting room: 8195
+[LOG] Socket disconnected: yfHBqHh8mHCb2fGoAAAZ reason: transport close timestamp: 1782750917238
+[LOG] Socket connected: NKP-W9krHs0czjQiAAAf
+[LOG] Room created: 8684 by desktop NKP-W9krHs0czjQiAAAf
+[LOG] [SERVER] broadcastRoomState called for roomCode=3081. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=3081. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=3081. Room found: true
+[LOG] Generated alphabetic duelCode UNQW for room 3081
+[LOG] [SERVER] broadcastRoomState called for roomCode=3081. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=3081. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=3081. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=3081. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=3081. Room found: true
+[LOG] Desktop Guest join room request for: UNQW from NKP-W9krHs0czjQiAAAf
+[LOG] Resolved alphabetic room code UNQW to numeric room 3081
+[LOG] [SERVER] broadcastRoomState called for roomCode=3081. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=3081. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=3081. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=3081. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=3081. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=3081. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=3081. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=3081. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=3081. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=3081. Room found: true
+[LOG] [SERVER START] Starting match in room 3081. Match length (balls) = 6
+[LOG] [SERVER] broadcastRoomState called for roomCode=3081. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=3081. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=3081. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=3081. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=3081. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=3081. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=3081. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=3081. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=3081. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=3081. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=3081. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=3081. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=3081. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=3081. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=3081. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=3081. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=3081. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=3081. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=3081. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=3081. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=3081. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=3081. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=3081. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=3081. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=3081. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=3081. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=3081. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=3081. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=3081. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=3081. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=3081. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=3081. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=3081. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=3081. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=3081. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=3081. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=3081. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=3081. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=3081. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=3081. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=3081. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=3081. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=3081. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=3081. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=3081. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=3081. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=3081. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=3081. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=3081. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=3081. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=3081. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=3081. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=3081. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=3081. Room found: true
+[LOG] [DUEL END] Match complete in room 3081. Slot1=8/0, Slot2=1/1. Winner=slot1
+[LOG] [SERVER] broadcastRoomState called for roomCode=3081. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=3081. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=3081. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=3081. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=3081. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=3081. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=3081. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=3081. Room found: true
+[LOG] [PLAY AGAIN] Slot slot1 clicked Play Again in roomCode=3081. States: slot1PlayAgain=true, slot2PlayAgain=undefined
+[LOG] [SERVER] broadcastRoomState called for roomCode=3081. Room found: true
+[LOG] [PLAY AGAIN] Slot slot2 clicked Play Again in roomCode=3081. States: slot1PlayAgain=true, slot2PlayAgain=true
+[LOG] [SERVER] broadcastRoomState called for roomCode=3081. Room found: true
+[LOG] [PLAY AGAIN] Both slots ready. Returning to lobby. New seed: XKKGNA0CS
+[LOG] [SERVER] broadcastRoomState called for roomCode=3081. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=3081. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=3081. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=3081. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=3081. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=3081. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=3081. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=3081. Room found: true
+[LOG] [SERVER START] Starting match in room 3081. Match length (balls) = 6
+[LOG] [SERVER] broadcastRoomState called for roomCode=3081. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=3081. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=3081. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=3081. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=3081. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=3081. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=3081. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=3081. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=3081. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=3081. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=3081. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=3081. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=3081. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=3081. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=3081. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=3081. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=3081. Room found: true
+[LOG] [SERVER DISCONNECTING] Desktop Slot 2 disconnected. roomCode=3081 socketId=NKP-W9krHs0czjQiAAAf reason=transport close timestamp=1782751539736
+[LOG] [SERVER] broadcastRoomState called for roomCode=3081. Room found: true
+[LOG] Socket disconnected: NKP-W9krHs0czjQiAAAf reason: transport close timestamp: 1782751539743
+[LOG] [SERVER] broadcastRoomState called for roomCode=3081. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=3081. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=3081. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=3081. Room found: true
+[LOG] [DUEL EXIT] Socket knkAB6EI-7HoFNCJAAAc requested exit. Notifying opponent.
+[LOG] [DUEL EXIT] Both slots disconnected/left. Deleting room: 3081
+[LOG] Socket connected: 1su0_lsVXQ9ytxcNAAAi
+[LOG] Room created: 2428 by desktop 1su0_lsVXQ9ytxcNAAAi
+[LOG] [SERVER] broadcastRoomState called for roomCode=3081. Room found: false
+[LOG] [SERVER] broadcastRoomState called for roomCode=3081. Room found: false
+[LOG] [SERVER] broadcastRoomState called for roomCode=3081. Room found: false
+[LOG] Desktop Guest join room request for: UNQW from 1su0_lsVXQ9ytxcNAAAi
+[LOG] [SERVER DISCONNECTING] Single Desktop Slot 1 disconnected. roomCode=2428 socketId=1su0_lsVXQ9ytxcNAAAi reason=transport close timestamp=1782751562584
+[LOG] Socket disconnected: 1su0_lsVXQ9ytxcNAAAi reason: transport close timestamp: 1782751562586
+[LOG] Socket disconnected: knkAB6EI-7HoFNCJAAAc reason: transport close timestamp: 1782751563694
+[LOG] Socket connected: d9yCWoZdbZ0T6qWEAAAl
+[LOG] Room created: 7733 by desktop d9yCWoZdbZ0T6qWEAAAl
+[LOG] Socket connected: 5oj5CRDIjbLJJtZRAAAo
+[LOG] Room created: 1155 by desktop 5oj5CRDIjbLJJtZRAAAo
+[LOG] [SERVER] broadcastRoomState called for roomCode=1155. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=1155. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=1155. Room found: true
+[LOG] Generated alphabetic duelCode IQQX for room 1155
+[LOG] [SERVER] broadcastRoomState called for roomCode=1155. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=1155. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=1155. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=1155. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=1155. Room found: true
+[LOG] [SERVER START] Starting match in room 1155. Match length (balls) = 18
+[LOG] [SERVER] broadcastRoomState called for roomCode=1155. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=1155. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=1155. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=1155. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=1155. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=1155. Room found: true
+[LOG] [SERVER DISCONNECTING] Desktop Slot 1 disconnected. roomCode=1155 socketId=5oj5CRDIjbLJJtZRAAAo reason=transport close timestamp=1782751740745
+[LOG] [SERVER DISCONNECTING] Both desktops disconnected. Deleting room: 1155
+[LOG] Socket disconnected: 5oj5CRDIjbLJJtZRAAAo reason: transport close timestamp: 1782751740747
+[LOG] Socket connected: 0XEqSHDfhXSKVMMeAAAr
+[LOG] Room created: 6043 by desktop 0XEqSHDfhXSKVMMeAAAr
+[LOG] [SERVER DISCONNECTING] Single Desktop Slot 1 disconnected. roomCode=7733 socketId=d9yCWoZdbZ0T6qWEAAAl reason=transport close timestamp=1782751744296
+[LOG] Socket disconnected: d9yCWoZdbZ0T6qWEAAAl reason: transport close timestamp: 1782751744298
+[LOG] Socket connected: Gk5oIEO2pJ8iVueEAAAu
+[LOG] Room created: 8747 by desktop Gk5oIEO2pJ8iVueEAAAu
+[LOG] [SERVER] broadcastRoomState called for roomCode=6043. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=6043. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=6043. Room found: true
+[LOG] Generated alphabetic duelCode QLCL for room 6043
+[LOG] [SERVER] broadcastRoomState called for roomCode=6043. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=6043. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=6043. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=6043. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=6043. Room found: true
+[LOG] Desktop Guest join room request for: QLCL from Gk5oIEO2pJ8iVueEAAAu
+[LOG] Resolved alphabetic room code QLCL to numeric room 6043
+[LOG] [SERVER] broadcastRoomState called for roomCode=6043. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=6043. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=6043. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=6043. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=6043. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=6043. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=6043. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=6043. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=6043. Room found: true
+[LOG] [SERVER START] Starting match in room 6043. Match length (balls) = 18
+[LOG] [SERVER] broadcastRoomState called for roomCode=6043. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=6043. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=6043. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=6043. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=6043. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=6043. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=6043. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=6043. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=6043. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=6043. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=6043. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=6043. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=6043. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=6043. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=6043. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=6043. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=6043. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=6043. Room found: true
+[LOG] [SERVER DISCONNECTING] Desktop Slot 1 disconnected. roomCode=6043 socketId=0XEqSHDfhXSKVMMeAAAr reason=transport close timestamp=1782751819059
+[LOG] [SERVER] broadcastRoomState called for roomCode=6043. Room found: true
+[LOG] Socket disconnected: 0XEqSHDfhXSKVMMeAAAr reason: transport close timestamp: 1782751819062
+[LOG] [SERVER] broadcastRoomState called for roomCode=6043. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=6043. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=6043. Room found: true
+[LOG] Socket connected: OfUyIPTmullPXftcAAAx
+[LOG] Room created: 7137 by desktop OfUyIPTmullPXftcAAAx
+[LOG] [SERVER] broadcastRoomState called for roomCode=6043. Room found: true
+[LOG] [SERVER DISCONNECTING] Desktop Slot 2 disconnected. roomCode=6043 socketId=Gk5oIEO2pJ8iVueEAAAu reason=transport close timestamp=1782751822738
+[LOG] [SERVER DISCONNECTING] Both desktops disconnected. Deleting room: 6043
+[LOG] Socket disconnected: Gk5oIEO2pJ8iVueEAAAu reason: transport close timestamp: 1782751822741
+[LOG] Socket connected: OE47mxYyL4Rr03nQAAA0
+[LOG] Room created: 3321 by desktop OE47mxYyL4Rr03nQAAA0
+[LOG] [SERVER] broadcastRoomState called for roomCode=7137. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7137. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7137. Room found: true
+[LOG] Generated alphabetic duelCode VZCE for room 7137
+[LOG] [SERVER] broadcastRoomState called for roomCode=7137. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7137. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7137. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7137. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7137. Room found: true
+[LOG] Desktop Guest join room request for: VZCE from OE47mxYyL4Rr03nQAAA0
+[LOG] Resolved alphabetic room code VZCE to numeric room 7137
+[LOG] [SERVER] broadcastRoomState called for roomCode=7137. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7137. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7137. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7137. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7137. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7137. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7137. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7137. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7137. Room found: true
+[LOG] [SERVER START] Starting match in room 7137. Match length (balls) = 18
+[LOG] [SERVER] broadcastRoomState called for roomCode=7137. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7137. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7137. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7137. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7137. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7137. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7137. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7137. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7137. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7137. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7137. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7137. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7137. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7137. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7137. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7137. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7137. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7137. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7137. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7137. Room found: true
+[LOG] [SERVER START] Starting match in room 7137. Match length (balls) = 18
+[LOG] [SERVER] broadcastRoomState called for roomCode=7137. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7137. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7137. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7137. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7137. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7137. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7137. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7137. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7137. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7137. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7137. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7137. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7137. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7137. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7137. Room found: true
+[LOG] [SERVER START] Starting match in room 7137. Match length (balls) = 18
+[LOG] [SERVER] broadcastRoomState called for roomCode=7137. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7137. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7137. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7137. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7137. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7137. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7137. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7137. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7137. Room found: true
+[LOG] [SERVER DISCONNECTING] Desktop Slot 1 disconnected. roomCode=7137 socketId=OfUyIPTmullPXftcAAAx reason=transport close timestamp=1782752176957
+[LOG] [SERVER] broadcastRoomState called for roomCode=7137. Room found: true
+[LOG] Socket disconnected: OfUyIPTmullPXftcAAAx reason: transport close timestamp: 1782752176960
+[LOG] [SERVER] broadcastRoomState called for roomCode=7137. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7137. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7137. Room found: true
+[LOG] Socket connected: x0TAeWFFOlj-_JmpAAA3
+[LOG] Room created: 1640 by desktop x0TAeWFFOlj-_JmpAAA3
+[LOG] [SERVER DISCONNECTING] Desktop Slot 2 disconnected. roomCode=7137 socketId=OE47mxYyL4Rr03nQAAA0 reason=transport close timestamp=1782752183248
+[LOG] [SERVER DISCONNECTING] Both desktops disconnected. Deleting room: 7137
+[LOG] Socket disconnected: OE47mxYyL4Rr03nQAAA0 reason: transport close timestamp: 1782752183250
+[LOG] Socket connected: gZDElE1mCCp81-LeAAA6
+[LOG] Room created: 9279 by desktop gZDElE1mCCp81-LeAAA6
+[LOG] [SERVER] broadcastRoomState called for roomCode=1640. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=1640. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=1640. Room found: true
+[LOG] Generated alphabetic duelCode MRHX for room 1640
+[LOG] [SERVER] broadcastRoomState called for roomCode=1640. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=1640. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=1640. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=1640. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=1640. Room found: true
+[LOG] Desktop Guest join room request for: MRHX from gZDElE1mCCp81-LeAAA6
+[LOG] Resolved alphabetic room code MRHX to numeric room 1640
+[LOG] [SERVER] broadcastRoomState called for roomCode=1640. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=1640. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=1640. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=1640. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=1640. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=1640. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=1640. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=1640. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=1640. Room found: true
+[LOG] [SERVER START] Starting match in room 1640. Match length (balls) = 18
+[LOG] [SERVER] broadcastRoomState called for roomCode=1640. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=1640. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=1640. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=1640. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=1640. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=1640. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=1640. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=1640. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=1640. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=1640. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=1640. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=1640. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=1640. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=1640. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=1640. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=1640. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=1640. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=1640. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=1640. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=1640. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=1640. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=1640. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=1640. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=1640. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=1640. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=1640. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=1640. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=1640. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=1640. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=1640. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=1640. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=1640. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=1640. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=1640. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=1640. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=1640. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=1640. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=1640. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=1640. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=1640. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=1640. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=1640. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=1640. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=1640. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=1640. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=1640. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=1640. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=1640. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=1640. Room found: true
+[LOG] [SERVER START] Starting match in room 1640. Match length (balls) = 18
+[LOG] [SERVER] broadcastRoomState called for roomCode=1640. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=1640. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=1640. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=1640. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=1640. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=1640. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=1640. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=1640. Room found: true
+[LOG] [SERVER] Ignoring duplicate or out-of-order outcome for slotKey=slot2, ballIndex=4. Current balls=0
+[LOG] [SERVER] broadcastRoomState called for roomCode=1640. Room found: true
+[LOG] [SERVER DISCONNECTING] Desktop Slot 2 disconnected. roomCode=1640 socketId=gZDElE1mCCp81-LeAAA6 reason=transport close timestamp=1782752294663
+[LOG] [SERVER] broadcastRoomState called for roomCode=1640. Room found: true
+[LOG] Socket disconnected: gZDElE1mCCp81-LeAAA6 reason: transport close timestamp: 1782752294666
+[LOG] [SERVER] broadcastRoomState called for roomCode=1640. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=1640. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=1640. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=1640. Room found: true
+[LOG] Socket connected: MFnoYLeRyBQB-lsFAAA9
+[LOG] Room created: 3776 by desktop MFnoYLeRyBQB-lsFAAA9
+[LOG] [SERVER DISCONNECTING] Desktop Slot 1 disconnected. roomCode=1640 socketId=x0TAeWFFOlj-_JmpAAA3 reason=transport close timestamp=1782752298065
+[LOG] [SERVER DISCONNECTING] Both desktops disconnected. Deleting room: 1640
+[LOG] Socket disconnected: x0TAeWFFOlj-_JmpAAA3 reason: transport close timestamp: 1782752298069
+[LOG] Socket connected: tMU8JQD_EVB9Aqq_AABA
+[LOG] Room created: 7900 by desktop tMU8JQD_EVB9Aqq_AABA
+[LOG] Socket connected: Orp29rDWesy6G5piAABF
+[LOG] [SERVER] Mobile Join room request for: 1140 from mobile Orp29rDWesy6G5piAABF
+[LOG] [SERVER] Room not found for mobile: 1140
+[LOG] Socket disconnected: Orp29rDWesy6G5piAABF reason: client namespace disconnect timestamp: 1782752352656
+[LOG] Socket connected: w-NUq3WbbmVi4o8eAABK
+[LOG] [SERVER] Mobile Join room request for: 6424 from mobile w-NUq3WbbmVi4o8eAABK
 [LOG] [SERVER] Room not found for mobile: 6424
-[LOG] Socket disconnected: URUHkUjxUQu_X9EEAAAG reason: client namespace disconnect timestamp: 1782645801409
-[LOG] Socket disconnected: g8F8u5MOyHWypi-KAAAB reason: transport close timestamp: 1782645826554
-[LOG] Socket connected: q3lDbu-3ZkCxeeFnAAAJ
-[LOG] Room created: 5476 by desktop q3lDbu-3ZkCxeeFnAAAJ
-[LOG] Socket connected: Zzg-fIKbIuFOiQBIAAAL
-[LOG] [SERVER] Mobile Join room request for: 5479 from mobile Zzg-fIKbIuFOiQBIAAAL
-[LOG] [SERVER] Room not found for mobile: 5479
-[LOG] Socket disconnected: Zzg-fIKbIuFOiQBIAAAL reason: client namespace disconnect timestamp: 1782645833491
-[LOG] Socket connected: CZyVWL0LsWG2TCWFAAAN
-[LOG] [SERVER] Mobile Join room request for: 5479 from mobile CZyVWL0LsWG2TCWFAAAN
-[LOG] [SERVER] Room not found for mobile: 5479
-[LOG] Socket disconnected: CZyVWL0LsWG2TCWFAAAN reason: client namespace disconnect timestamp: 1782645848547
-[LOG] Socket connected: P_amdNuLo5G3snglAAAP
-[LOG] [SERVER] Mobile Join room request for: 5476 from mobile P_amdNuLo5G3snglAAAP
-[LOG] [SERVER] Mobile P_amdNuLo5G3snglAAAP joined room 5476 as slot1 (playerA) with desktopIp 192.168.1.6
-[LOG] [SERVER] broadcastRoomState called for roomCode=5476. Room found: true
-[LOG] [SERVER DISCONNECTING] Single Phone Slot 1 disconnected. roomCode=5476 socketId=P_amdNuLo5G3snglAAAP reason=transport close timestamp=1782645866986
-[LOG] Socket disconnected: P_amdNuLo5G3snglAAAP reason: transport close timestamp: 1782645866988
-[LOG] Socket connected: HQ-GbAq2B63GYwzrAAAU
-[LOG] [SERVER] Mobile Join room request for: 6424 from mobile HQ-GbAq2B63GYwzrAAAU
-[LOG] [SERVER] Room not found for mobile: 6424
-[LOG] Socket disconnected: HQ-GbAq2B63GYwzrAAAU reason: client namespace disconnect timestamp: 1782645874712
-[LOG] Socket connected: nhMtuX2Mh0vR30i-AAAW
-[LOG] [SERVER] Mobile Join room request for: 5476 from mobile nhMtuX2Mh0vR30i-AAAW
-[LOG] [SERVER] Mobile nhMtuX2Mh0vR30i-AAAW joined room 5476 as slot1 (playerA) with desktopIp 192.168.1.6
-[LOG] [SERVER] broadcastRoomState called for roomCode=5476. Room found: true
-[LOG] [SERVER DISCONNECTING] Single Desktop Slot 1 disconnected. roomCode=5476 socketId=q3lDbu-3ZkCxeeFnAAAJ reason=transport close timestamp=1782645890465
-[LOG] Socket disconnected: q3lDbu-3ZkCxeeFnAAAJ reason: transport close timestamp: 1782645890467
-[LOG] Socket disconnected: nhMtuX2Mh0vR30i-AAAW reason: client namespace disconnect timestamp: 1782645890482
-[LOG] Socket connected: ITb2ooTDbidqwxEhAAAZ
-[LOG] Room created: 2649 by desktop ITb2ooTDbidqwxEhAAAZ
-[LOG] Socket connected: 0rfT3vli_ZNJ7uTsAAAb
-[LOG] [SERVER] Mobile Join room request for: 2649 from mobile 0rfT3vli_ZNJ7uTsAAAb
-[LOG] [SERVER] Mobile 0rfT3vli_ZNJ7uTsAAAb joined room 2649 as slot1 (playerA) with desktopIp 192.168.1.6
-[LOG] [SERVER] broadcastRoomState called for roomCode=2649. Room found: true
-[LOG] [SERVER DISCONNECTING] Single Desktop Slot 1 disconnected. roomCode=2649 socketId=ITb2ooTDbidqwxEhAAAZ reason=transport close timestamp=1782646164916
-[LOG] Socket disconnected: ITb2ooTDbidqwxEhAAAZ reason: transport close timestamp: 1782646164918
-[LOG] Socket disconnected: 0rfT3vli_ZNJ7uTsAAAb reason: client namespace disconnect timestamp: 1782646164985
-[LOG] Socket connected: W0wtVtHN0CvhGXvTAAAe
-[LOG] Room created: 1007 by desktop W0wtVtHN0CvhGXvTAAAe
-[LOG] Socket connected: yog2vUiV6UTMlSsYAAAg
-[LOG] [SERVER] Mobile Join room request for: 2649 from mobile yog2vUiV6UTMlSsYAAAg
-[LOG] [SERVER] Room not found for mobile: 2649
-[LOG] Socket disconnected: yog2vUiV6UTMlSsYAAAg reason: client namespace disconnect timestamp: 1782646204077
-[LOG] Socket connected: a6p2NR_CDLfvlYy0AAAi
-[LOG] [SERVER] Mobile Join room request for: 1007 from mobile a6p2NR_CDLfvlYy0AAAi
-[LOG] [SERVER] Mobile a6p2NR_CDLfvlYy0AAAi joined room 1007 as slot1 (playerA) with desktopIp 192.168.1.6
-[LOG] [SERVER] broadcastRoomState called for roomCode=1007. Room found: true
-[LOG] [SERVER DISCONNECTING] Single Phone Slot 1 disconnected. roomCode=1007 socketId=a6p2NR_CDLfvlYy0AAAi reason=ping timeout timestamp=1782646353554
-[LOG] Socket disconnected: a6p2NR_CDLfvlYy0AAAi reason: ping timeout timestamp: 1782646353555
-[LOG] [SERVER DISCONNECTING] Single Desktop Slot 1 disconnected. roomCode=1007 socketId=W0wtVtHN0CvhGXvTAAAe reason=transport close timestamp=1782646417400
-[LOG] Socket disconnected: W0wtVtHN0CvhGXvTAAAe reason: transport close timestamp: 1782646417402
-[LOG] Socket connected: orh1Lydb9RP-zPiKAAAl
-[LOG] Room created: 2089 by desktop orh1Lydb9RP-zPiKAAAl
-[LOG] Socket connected: TeGFow1kHND5jQdJAAAn
-[LOG] [SERVER] Mobile Join room request for: 1007 from mobile TeGFow1kHND5jQdJAAAn
-[LOG] [SERVER] Room not found for mobile: 1007
-[LOG] Socket disconnected: TeGFow1kHND5jQdJAAAn reason: client namespace disconnect timestamp: 1782646437040
-[LOG] Socket connected: 7_HeCTSuShSleGDxAAAp
-[LOG] [SERVER] Mobile Join room request for: 2089 from mobile 7_HeCTSuShSleGDxAAAp
-[LOG] [SERVER] Mobile 7_HeCTSuShSleGDxAAAp joined room 2089 as slot1 (playerA) with desktopIp 192.168.1.6
-[LOG] [SERVER] broadcastRoomState called for roomCode=2089. Room found: true
-[LOG] [SERVER DISCONNECTING] Single Desktop Slot 1 disconnected. roomCode=2089 socketId=orh1Lydb9RP-zPiKAAAl reason=transport close timestamp=1782646456733
-[LOG] Socket disconnected: orh1Lydb9RP-zPiKAAAl reason: transport close timestamp: 1782646456735
-[LOG] Socket disconnected: 7_HeCTSuShSleGDxAAAp reason: client namespace disconnect timestamp: 1782646456742
-[LOG] Socket connected: Clce3TSBKBFdBGOlAAAs
-[LOG] Room created: 2867 by desktop Clce3TSBKBFdBGOlAAAs
-[LOG] Socket connected: Wbc1jzno0aSnYGXgAAAu
-[LOG] [SERVER] Mobile Join room request for: 2867 from mobile Wbc1jzno0aSnYGXgAAAu
-[LOG] [SERVER] Mobile Wbc1jzno0aSnYGXgAAAu joined room 2867 as slot1 (playerA) with desktopIp 192.168.1.6
-[LOG] [SERVER] broadcastRoomState called for roomCode=2867. Room found: true
-[LOG] [SERVER DISCONNECTING] Single Phone Slot 1 disconnected. roomCode=2867 socketId=Wbc1jzno0aSnYGXgAAAu reason=ping timeout timestamp=1782646731830
-[LOG] Socket disconnected: Wbc1jzno0aSnYGXgAAAu reason: ping timeout timestamp: 1782646731831
-[LOG] Socket connected: ue_onKrNbWdgVqZzAAAw
-[LOG] [SERVER] Mobile Join room request for: 2867 from mobile ue_onKrNbWdgVqZzAAAw
-[LOG] [SERVER] Mobile ue_onKrNbWdgVqZzAAAw joined room 2867 as slot1 (playerA) with desktopIp 192.168.1.6
-[LOG] [SERVER] broadcastRoomState called for roomCode=2867. Room found: true
-[LOG] [SERVER DISCONNECTING] Single Desktop Slot 1 disconnected. roomCode=2867 socketId=Clce3TSBKBFdBGOlAAAs reason=transport close timestamp=1782650087281
-[LOG] Socket disconnected: Clce3TSBKBFdBGOlAAAs reason: transport close timestamp: 1782650087283
-[LOG] Socket disconnected: ue_onKrNbWdgVqZzAAAw reason: client namespace disconnect timestamp: 1782650087292
-[LOG] Socket connected: zkAjf0V7gte2qWLNAAAz
-[LOG] Room created: 1766 by desktop zkAjf0V7gte2qWLNAAAz
-[LOG] Socket connected: 6-Dk61VhZIF_QqH5AAA1
-[LOG] [SERVER] Mobile Join room request for: 1766 from mobile 6-Dk61VhZIF_QqH5AAA1
-[LOG] [SERVER] Mobile 6-Dk61VhZIF_QqH5AAA1 joined room 1766 as slot1 (playerA) with desktopIp 192.168.1.6
-[LOG] [SERVER] broadcastRoomState called for roomCode=1766. Room found: true
-[LOG] [SERVER DISCONNECTING] Single Desktop Slot 1 disconnected. roomCode=1766 socketId=zkAjf0V7gte2qWLNAAAz reason=transport close timestamp=1782650202923
-[LOG] Socket disconnected: zkAjf0V7gte2qWLNAAAz reason: transport close timestamp: 1782650202925
-[LOG] Socket disconnected: 6-Dk61VhZIF_QqH5AAA1 reason: client namespace disconnect timestamp: 1782650202944
-[LOG] Socket connected: 9LeF4lKtQBnwDwI0AAA4
-[LOG] Room created: 8576 by desktop 9LeF4lKtQBnwDwI0AAA4
-[LOG] Socket connected: OgEpP-Bra0PTux9NAAA6
-[LOG] [SERVER] Mobile Join room request for: 8576 from mobile OgEpP-Bra0PTux9NAAA6
-[LOG] [SERVER] Mobile OgEpP-Bra0PTux9NAAA6 joined room 8576 as slot1 (playerA) with desktopIp 192.168.1.6
-[LOG] [SERVER] broadcastRoomState called for roomCode=8576. Room found: true
-[LOG] [SERVER DISCONNECTING] Single Desktop Slot 1 disconnected. roomCode=8576 socketId=9LeF4lKtQBnwDwI0AAA4 reason=transport close timestamp=1782650305498
-[LOG] Socket disconnected: 9LeF4lKtQBnwDwI0AAA4 reason: transport close timestamp: 1782650305499
-[LOG] Socket disconnected: OgEpP-Bra0PTux9NAAA6 reason: client namespace disconnect timestamp: 1782650305511
-[LOG] Socket connected: TC94CyT5NMxfdshHAAA9
-[LOG] Room created: 5298 by desktop TC94CyT5NMxfdshHAAA9
-[LOG] Socket connected: K_QVy-7eoAk5flpiAAA_
-[LOG] [SERVER] Mobile Join room request for: 5298 from mobile K_QVy-7eoAk5flpiAAA_
-[LOG] [SERVER] Mobile K_QVy-7eoAk5flpiAAA_ joined room 5298 as slot1 (playerA) with desktopIp 192.168.1.6
-[LOG] [SERVER] broadcastRoomState called for roomCode=5298. Room found: true
-[LOG] [SERVER DISCONNECTING] Single Desktop Slot 1 disconnected. roomCode=5298 socketId=TC94CyT5NMxfdshHAAA9 reason=transport close timestamp=1782650359729
-[LOG] Socket disconnected: TC94CyT5NMxfdshHAAA9 reason: transport close timestamp: 1782650359730
-[LOG] Socket disconnected: K_QVy-7eoAk5flpiAAA_ reason: client namespace disconnect timestamp: 1782650359737
-[LOG] Socket connected: FBehVhxnV7D9fHbOAABC
-[LOG] Room created: 7186 by desktop FBehVhxnV7D9fHbOAABC
-[LOG] Socket connected: zgrJgJj6m5U3e6t5AABE
-[LOG] [SERVER] Mobile Join room request for: 7186 from mobile zgrJgJj6m5U3e6t5AABE
-[LOG] [SERVER] Mobile zgrJgJj6m5U3e6t5AABE joined room 7186 as slot1 (playerA) with desktopIp 192.168.1.6
-[LOG] [SERVER] broadcastRoomState called for roomCode=7186. Room found: true
-[LOG] [SERVER DISCONNECTING] Single Phone Slot 1 disconnected. roomCode=7186 socketId=zgrJgJj6m5U3e6t5AABE reason=ping timeout timestamp=1782651210232
-[LOG] Socket disconnected: zgrJgJj6m5U3e6t5AABE reason: ping timeout timestamp: 1782651210234
-[LOG] [SERVER DISCONNECTING] Single Desktop Slot 1 disconnected. roomCode=7186 socketId=FBehVhxnV7D9fHbOAABC reason=transport close timestamp=1782653064066
-[LOG] Socket disconnected: FBehVhxnV7D9fHbOAABC reason: transport close timestamp: 1782653064068
-[LOG] Socket connected: fcZ1T5YlALjM5VI9AABH
-[LOG] Room created: 9558 by desktop fcZ1T5YlALjM5VI9AABH
-[LOG] Socket connected: D-7cftT9qgH_nRNoAABJ
-[LOG] [SERVER] Mobile Join room request for: 7186 from mobile D-7cftT9qgH_nRNoAABJ
-[LOG] [SERVER] Room not found for mobile: 7186
-[LOG] Socket disconnected: D-7cftT9qgH_nRNoAABJ reason: client namespace disconnect timestamp: 1782653078857
-[LOG] Socket connected: HYuOTitXsebLJT4uAABL
-[LOG] Socket disconnected: HYuOTitXsebLJT4uAABL reason: transport close timestamp: 1782653080155
-[LOG] Socket connected: eEAHMy7lAq5jFPYbAABN
-[LOG] [SERVER] Mobile Join room request for: 9558 from mobile eEAHMy7lAq5jFPYbAABN
-[LOG] [SERVER] Mobile eEAHMy7lAq5jFPYbAABN joined room 9558 as slot1 (playerA) with desktopIp 192.168.1.6
-[LOG] [SERVER] broadcastRoomState called for roomCode=9558. Room found: true
-[LOG] [CLIENT] {"type":"js_error","message":"Uncaught TypeError: Cannot read properties of undefined (reading 'outside-off')","filename":"https://192.168.1.6:3000/src/components/GameScreen.jsx?t=1782652837094","lineno":825,"colno":39,"stack":"TypeError: Cannot read properties of undefined (reading 'outside-off')\n    at https://192.168.1.6:3000/src/components/GameScreen.jsx?t=1782652837094:825:39\n    at Array.forEach (<anonymous>)\n    at https://192.168.1.6:3000/src/components/GameScreen.jsx?t=1782652837094:822:14\n    at Array.forEach (<anonymous>)\n    at https://192.168.1.6:3000/src/components/GameScreen.jsx?t=1782652837094:821:11\n    at Array.forEach (<anonymous>)\n    at selectDeliverySpec (https://192.168.1.6:3000/src/components/GameScreen.jsx?t=1782652837094:820:8)\n    at getBallParams (https://192.168.1.6:3000/src/components/GameScreen.jsx?t=1782652837094:958:20)\n    at getDeliveryForBall (https://192.168.1.6:3000/src/components/GameScreen.jsx?t=1782652837094:1050:21)\n    at prepareNextBall (https://192.168.1.6:3000/src/components/GameScreen.jsx?t=1782652837094:3880:21)","browser":{"ua":"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/149.0.0.0 Safari/537.36 Edg/149.0.0.0","platform":"Win32","width":1463,"height":823},"timestamp":"2026-06-28T13:24:45.413Z"}
-[LOG] [CLIENT] {"type":"js_error","message":"Uncaught TypeError: Cannot read properties of undefined (reading 'outside-off')","filename":"https://192.168.1.6:3000/src/components/GameScreen.jsx?t=1782652837094","lineno":825,"colno":39,"stack":"TypeError: Cannot read properties of undefined (reading 'outside-off')\n    at https://192.168.1.6:3000/src/components/GameScreen.jsx?t=1782652837094:825:39\n    at Array.forEach (<anonymous>)\n    at https://192.168.1.6:3000/src/components/GameScreen.jsx?t=1782652837094:822:14\n    at Array.forEach (<anonymous>)\n    at https://192.168.1.6:3000/src/components/GameScreen.jsx?t=1782652837094:821:11\n    at Array.forEach (<anonymous>)\n    at selectDeliverySpec (https://192.168.1.6:3000/src/components/GameScreen.jsx?t=1782652837094:820:8)\n    at getBallParams (https://192.168.1.6:3000/src/components/GameScreen.jsx?t=1782652837094:958:20)\n    at getDeliveryForBall (https://192.168.1.6:3000/src/components/GameScreen.jsx?t=1782652837094:1050:21)\n    at prepareNextBall (https://192.168.1.6:3000/src/components/GameScreen.jsx?t=1782652837094:3880:21)","browser":{"ua":"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/149.0.0.0 Safari/537.36 Edg/149.0.0.0","platform":"Win32","width":1463,"height":823},"timestamp":"2026-06-28T13:24:45.413Z"}
-[LOG] [SERVER DISCONNECTING] Single Desktop Slot 1 disconnected. roomCode=9558 socketId=fcZ1T5YlALjM5VI9AABH reason=client namespace disconnect timestamp=1782653085435
-[LOG] Socket disconnected: fcZ1T5YlALjM5VI9AABH reason: client namespace disconnect timestamp: 1782653085436
-[LOG] Socket disconnected: eEAHMy7lAq5jFPYbAABN reason: client namespace disconnect timestamp: 1782653085465
-[LOG] Socket connected: uNtUwTbS7TiFKHJZAABQ
-[LOG] [CLIENT] {"type":"js_error","message":"Uncaught TypeError: Cannot read properties of undefined (reading 'outside-off')","filename":"https://192.168.1.6:3000/src/components/GameScreen.jsx?t=1782652837094","lineno":825,"colno":39,"stack":"TypeError: Cannot read properties of undefined (reading 'outside-off')\n    at https://192.168.1.6:3000/src/components/GameScreen.jsx?t=1782652837094:825:39\n    at Array.forEach (<anonymous>)\n    at https://192.168.1.6:3000/src/components/GameScreen.jsx?t=1782652837094:822:14\n    at Array.forEach (<anonymous>)\n    at https://192.168.1.6:3000/src/components/GameScreen.jsx?t=1782652837094:821:11\n    at Array.forEach (<anonymous>)\n    at selectDeliverySpec (https://192.168.1.6:3000/src/components/GameScreen.jsx?t=1782652837094:820:8)\n    at getBallParams (https://192.168.1.6:3000/src/components/GameScreen.jsx?t=1782652837094:958:20)\n    at getDeliveryForBall (https://192.168.1.6:3000/src/components/GameScreen.jsx?t=1782652837094:1050:21)\n    at Object.prepareNextBall [as current] (https://192.168.1.6:3000/src/components/GameScreen.jsx?t=1782652837094:3880:21)","browser":{"ua":"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/149.0.0.0 Safari/537.36 Edg/149.0.0.0","platform":"Win32","width":1463,"height":823},"timestamp":"2026-06-28T13:24:45.440Z"}
-[LOG] [CLIENT] {"type":"js_error","message":"Uncaught TypeError: Cannot read properties of undefined (reading 'outside-off')","filename":"https://192.168.1.6:3000/src/components/GameScreen.jsx?t=1782652837094","lineno":825,"colno":39,"stack":"TypeError: Cannot read properties of undefined (reading 'outside-off')\n    at https://192.168.1.6:3000/src/components/GameScreen.jsx?t=1782652837094:825:39\n    at Array.forEach (<anonymous>)\n    at https://192.168.1.6:3000/src/components/GameScreen.jsx?t=1782652837094:822:14\n    at Array.forEach (<anonymous>)\n    at https://192.168.1.6:3000/src/components/GameScreen.jsx?t=1782652837094:821:11\n    at Array.forEach (<anonymous>)\n    at selectDeliverySpec (https://192.168.1.6:3000/src/components/GameScreen.jsx?t=1782652837094:820:8)\n    at getBallParams (https://192.168.1.6:3000/src/components/GameScreen.jsx?t=1782652837094:958:20)\n    at getDeliveryForBall (https://192.168.1.6:3000/src/components/GameScreen.jsx?t=1782652837094:1050:21)\n    at Object.prepareNextBall [as current] (https://192.168.1.6:3000/src/components/GameScreen.jsx?t=1782652837094:3880:21)","browser":{"ua":"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/149.0.0.0 Safari/537.36 Edg/149.0.0.0","platform":"Win32","width":1463,"height":823},"timestamp":"2026-06-28T13:24:45.483Z"}
-[LOG] Room created: 5490 by desktop uNtUwTbS7TiFKHJZAABQ
-[LOG] Socket connected: wFvCX5YIp24xbRrJAABS
-[LOG] [SERVER] Mobile Join room request for: 5490 from mobile wFvCX5YIp24xbRrJAABS
-[LOG] [SERVER] Mobile wFvCX5YIp24xbRrJAABS joined room 5490 as slot1 (playerA) with desktopIp 192.168.1.6
-[LOG] [SERVER] broadcastRoomState called for roomCode=5490. Room found: true
-[LOG] [SERVER DISCONNECTING] Single Desktop Slot 1 disconnected. roomCode=5490 socketId=uNtUwTbS7TiFKHJZAABQ reason=transport close timestamp=1782653190412
-[LOG] Socket disconnected: uNtUwTbS7TiFKHJZAABQ reason: transport close timestamp: 1782653190413
-[LOG] Socket disconnected: wFvCX5YIp24xbRrJAABS reason: client namespace disconnect timestamp: 1782653190420
-[LOG] Socket connected: ljDmDkMHFtzHLOfSAABV
-[LOG] Room created: 7345 by desktop ljDmDkMHFtzHLOfSAABV
-[LOG] [SERVER DISCONNECTING] Single Desktop Slot 1 disconnected. roomCode=7345 socketId=ljDmDkMHFtzHLOfSAABV reason=transport close timestamp=1782653325269
-[LOG] Socket disconnected: ljDmDkMHFtzHLOfSAABV reason: transport close timestamp: 1782653325271
-[LOG] Socket connected: eoqgcsEyXAg9bEZEAABY
-[LOG] Room created: 4391 by desktop eoqgcsEyXAg9bEZEAABY
-[LOG] Socket connected: 0eXDCuTUi_YigaOqAABa
-[LOG] [SERVER] Mobile Join room request for: 4391 from mobile 0eXDCuTUi_YigaOqAABa
-[LOG] [SERVER] Mobile 0eXDCuTUi_YigaOqAABa joined room 4391 as slot1 (playerA) with desktopIp 192.168.1.6
-[LOG] [SERVER] broadcastRoomState called for roomCode=4391. Room found: true
-[LOG] [SERVER DISCONNECTING] Single Desktop Slot 1 disconnected. roomCode=4391 socketId=eoqgcsEyXAg9bEZEAABY reason=transport close timestamp=1782653603733
-[LOG] Socket disconnected: eoqgcsEyXAg9bEZEAABY reason: transport close timestamp: 1782653603735
-[LOG] Socket disconnected: 0eXDCuTUi_YigaOqAABa reason: client namespace disconnect timestamp: 1782653603744
-[LOG] Socket connected: s8_hDG0-2iIy-zx0AABd
-[LOG] Room created: 2054 by desktop s8_hDG0-2iIy-zx0AABd
-[LOG] Socket connected: ISIltpxQ3CwUK5ptAABf
-[LOG] [SERVER] Mobile Join room request for: 2054 from mobile ISIltpxQ3CwUK5ptAABf
-[LOG] [SERVER] Mobile ISIltpxQ3CwUK5ptAABf joined room 2054 as slot1 (playerA) with desktopIp 192.168.1.6
-[LOG] [SERVER] broadcastRoomState called for roomCode=2054. Room found: true
-[LOG] [SERVER DISCONNECTING] Single Phone Slot 1 disconnected. roomCode=2054 socketId=ISIltpxQ3CwUK5ptAABf reason=ping timeout timestamp=1782653735635
-[LOG] Socket disconnected: ISIltpxQ3CwUK5ptAABf reason: ping timeout timestamp: 1782653735636
-[LOG] Socket connected: tqNOHrwOr-45nXFJAABh
-[LOG] [SERVER] Mobile Join room request for: 2054 from mobile tqNOHrwOr-45nXFJAABh
-[LOG] [SERVER] Mobile tqNOHrwOr-45nXFJAABh joined room 2054 as slot1 (playerA) with desktopIp 192.168.1.6
-[LOG] [SERVER] broadcastRoomState called for roomCode=2054. Room found: true
-[LOG] [SERVER DISCONNECTING] Single Desktop Slot 1 disconnected. roomCode=2054 socketId=s8_hDG0-2iIy-zx0AABd reason=transport close timestamp=1782654018481
-[LOG] Socket disconnected: s8_hDG0-2iIy-zx0AABd reason: transport close timestamp: 1782654018483
-[LOG] Socket disconnected: tqNOHrwOr-45nXFJAABh reason: client namespace disconnect timestamp: 1782654018504
-[LOG] Socket connected: 5sY5ggENE9YLt6BdAABk
-[LOG] Room created: 1551 by desktop 5sY5ggENE9YLt6BdAABk
-[LOG] Socket connected: zpiNHdJSRWs7cHm6AABm
-[LOG] [SERVER] Mobile Join room request for: 1551 from mobile zpiNHdJSRWs7cHm6AABm
-[LOG] [SERVER] Mobile zpiNHdJSRWs7cHm6AABm joined room 1551 as slot1 (playerA) with desktopIp 192.168.1.6
-[LOG] [SERVER] broadcastRoomState called for roomCode=1551. Room found: true
-[LOG] [SERVER DISCONNECTING] Single Desktop Slot 1 disconnected. roomCode=1551 socketId=5sY5ggENE9YLt6BdAABk reason=transport close timestamp=1782654096616
-[LOG] Socket disconnected: 5sY5ggENE9YLt6BdAABk reason: transport close timestamp: 1782654096618
-[LOG] Socket disconnected: zpiNHdJSRWs7cHm6AABm reason: client namespace disconnect timestamp: 1782654096624
-[LOG] Socket connected: WzT-9Jtv2ykuYzcdAABp
-[LOG] Room created: 8464 by desktop WzT-9Jtv2ykuYzcdAABp
-[LOG] Socket connected: BPtXCha534w1Xs1KAABr
-[LOG] [SERVER] Mobile Join room request for: 8464 from mobile BPtXCha534w1Xs1KAABr
-[LOG] [SERVER] Mobile BPtXCha534w1Xs1KAABr joined room 8464 as slot1 (playerA) with desktopIp 192.168.1.6
-[LOG] [SERVER] broadcastRoomState called for roomCode=8464. Room found: true
-[LOG] [SERVER DISCONNECTING] Single Phone Slot 1 disconnected. roomCode=8464 socketId=BPtXCha534w1Xs1KAABr reason=ping timeout timestamp=1782654421951
-[LOG] Socket disconnected: BPtXCha534w1Xs1KAABr reason: ping timeout timestamp: 1782654421953
-[LOG] Socket connected: LCt6oYAjQbCBdsWmAABt
-[LOG] [SERVER] Mobile Join room request for: 8464 from mobile LCt6oYAjQbCBdsWmAABt
-[LOG] [SERVER] Mobile LCt6oYAjQbCBdsWmAABt joined room 8464 as slot1 (playerA) with desktopIp 192.168.1.6
-[LOG] [SERVER] broadcastRoomState called for roomCode=8464. Room found: true
-[LOG] [SERVER DISCONNECTING] Single Desktop Slot 1 disconnected. roomCode=8464 socketId=WzT-9Jtv2ykuYzcdAABp reason=transport close timestamp=1782654543772
-[LOG] Socket disconnected: WzT-9Jtv2ykuYzcdAABp reason: transport close timestamp: 1782654543775
-[LOG] Socket disconnected: LCt6oYAjQbCBdsWmAABt reason: client namespace disconnect timestamp: 1782654543798
-[LOG] Socket connected: WCjY3A-UyNyVMxHFAABw
-[LOG] Room created: 6538 by desktop WCjY3A-UyNyVMxHFAABw
-[LOG] Socket connected: ghmmCFs1_VOd6idSAABy
-[LOG] [SERVER] Mobile Join room request for: 6538 from mobile ghmmCFs1_VOd6idSAABy
-[LOG] [SERVER] Mobile ghmmCFs1_VOd6idSAABy joined room 6538 as slot1 (playerA) with desktopIp 192.168.1.6
-[LOG] [SERVER] broadcastRoomState called for roomCode=6538. Room found: true
-[LOG] [SERVER DISCONNECTING] Single Desktop Slot 1 disconnected. roomCode=6538 socketId=WCjY3A-UyNyVMxHFAABw reason=transport close timestamp=1782654781597
-[LOG] Socket disconnected: WCjY3A-UyNyVMxHFAABw reason: transport close timestamp: 1782654781599
-[LOG] Socket connected: mKMIYWBY3RNYF_aFAAB1
-[LOG] Room created: 6925 by desktop mKMIYWBY3RNYF_aFAAB1
-[LOG] Socket disconnected: ghmmCFs1_VOd6idSAABy reason: client namespace disconnect timestamp: 1782654782770
-[LOG] Socket connected: UwIbtbRRq_DRlGaoAAB3
-[LOG] [SERVER] Mobile Join room request for: 6925 from mobile UwIbtbRRq_DRlGaoAAB3
-[LOG] [SERVER] Mobile UwIbtbRRq_DRlGaoAAB3 joined room 6925 as slot1 (playerA) with desktopIp 192.168.1.6
-[LOG] [SERVER] broadcastRoomState called for roomCode=6925. Room found: true
-[LOG] [SERVER DISCONNECTING] Single Desktop Slot 1 disconnected. roomCode=6925 socketId=mKMIYWBY3RNYF_aFAAB1 reason=transport close timestamp=1782655395529
-[LOG] Socket disconnected: mKMIYWBY3RNYF_aFAAB1 reason: transport close timestamp: 1782655395531
-[LOG] Socket disconnected: UwIbtbRRq_DRlGaoAAB3 reason: client namespace disconnect timestamp: 1782655395544
-[LOG] Socket connected: 9CqHRifzQbNbE8GFAAB6
-[LOG] Room created: 5577 by desktop 9CqHRifzQbNbE8GFAAB6
-[LOG] [SERVER DISCONNECTING] Single Desktop Slot 1 disconnected. roomCode=5577 socketId=9CqHRifzQbNbE8GFAAB6 reason=transport close timestamp=1782655429808
-[LOG] Socket disconnected: 9CqHRifzQbNbE8GFAAB6 reason: transport close timestamp: 1782655429809
-[LOG] Socket connected: YCuYgn4hsIcxMkcxAAB9
-[LOG] Room created: 6104 by desktop YCuYgn4hsIcxMkcxAAB9
-[LOG] Socket connected: rrF1-nnQBIb_aYvwAAB_
-[LOG] [SERVER] Mobile Join room request for: 6104 from mobile rrF1-nnQBIb_aYvwAAB_
-[LOG] [SERVER] Mobile rrF1-nnQBIb_aYvwAAB_ joined room 6104 as slot1 (playerA) with desktopIp 192.168.1.6
-[LOG] [SERVER] broadcastRoomState called for roomCode=6104. Room found: true
-[LOG] [SERVER DISCONNECTING] Single Desktop Slot 1 disconnected. roomCode=6104 socketId=YCuYgn4hsIcxMkcxAAB9 reason=transport close timestamp=1782655550900
-[LOG] Socket disconnected: YCuYgn4hsIcxMkcxAAB9 reason: transport close timestamp: 1782655550901
-[LOG] Socket disconnected: rrF1-nnQBIb_aYvwAAB_ reason: client namespace disconnect timestamp: 1782655550913
-[LOG] Socket connected: MmUn8VBhbE3pidAzAACC
-[LOG] Room created: 6730 by desktop MmUn8VBhbE3pidAzAACC
-[LOG] Socket connected: aoCCXLi87uJFVb7CAACE
-[LOG] [SERVER] Mobile Join room request for: 6730 from mobile aoCCXLi87uJFVb7CAACE
-[LOG] [SERVER] Mobile aoCCXLi87uJFVb7CAACE joined room 6730 as slot1 (playerA) with desktopIp 192.168.1.6
-[LOG] [SERVER] broadcastRoomState called for roomCode=6730. Room found: true
-[LOG] [SERVER DISCONNECTING] Single Desktop Slot 1 disconnected. roomCode=6730 socketId=MmUn8VBhbE3pidAzAACC reason=transport close timestamp=1782655719323
-[LOG] Socket disconnected: MmUn8VBhbE3pidAzAACC reason: transport close timestamp: 1782655719324
-[LOG] Socket disconnected: aoCCXLi87uJFVb7CAACE reason: client namespace disconnect timestamp: 1782655719341
-[LOG] Socket connected: GtLog-7D3YoLa8ilAACH
-[LOG] Room created: 8190 by desktop GtLog-7D3YoLa8ilAACH
-[LOG] Socket connected: lRpDh53cIxWwkIMLAACJ
-[LOG] [SERVER] Mobile Join room request for: 8190 from mobile lRpDh53cIxWwkIMLAACJ
-[LOG] [SERVER] Mobile lRpDh53cIxWwkIMLAACJ joined room 8190 as slot1 (playerA) with desktopIp 192.168.1.6
-[LOG] [SERVER] broadcastRoomState called for roomCode=8190. Room found: true
-[LOG] [SERVER DISCONNECTING] Single Desktop Slot 1 disconnected. roomCode=8190 socketId=GtLog-7D3YoLa8ilAACH reason=transport close timestamp=1782655888324
-[LOG] Socket disconnected: GtLog-7D3YoLa8ilAACH reason: transport close timestamp: 1782655888325
-[LOG] Socket disconnected: lRpDh53cIxWwkIMLAACJ reason: client namespace disconnect timestamp: 1782655888333
-[LOG] Socket connected: 5285Ldf-sZCAFt7kAACM
-[LOG] Room created: 9071 by desktop 5285Ldf-sZCAFt7kAACM
-[LOG] Socket connected: gj1r9aOzuD3TmCtyAACO
-[LOG] [SERVER] Mobile Join room request for: 9071 from mobile gj1r9aOzuD3TmCtyAACO
-[LOG] [SERVER] Mobile gj1r9aOzuD3TmCtyAACO joined room 9071 as slot1 (playerA) with desktopIp 192.168.1.6
-[LOG] [SERVER] broadcastRoomState called for roomCode=9071. Room found: true
-[LOG] [SERVER DISCONNECTING] Single Phone Slot 1 disconnected. roomCode=9071 socketId=gj1r9aOzuD3TmCtyAACO reason=ping timeout timestamp=1782656163198
-[LOG] Socket disconnected: gj1r9aOzuD3TmCtyAACO reason: ping timeout timestamp: 1782656163200
-[LOG] [SERVER DISCONNECTING] Single Desktop Slot 1 disconnected. roomCode=9071 socketId=5285Ldf-sZCAFt7kAACM reason=transport close timestamp=1782656410112
-[LOG] Socket disconnected: 5285Ldf-sZCAFt7kAACM reason: transport close timestamp: 1782656410113
-[LOG] Socket connected: j4VYJZFyAC7jI1PdAACR
-[LOG] Room created: 8034 by desktop j4VYJZFyAC7jI1PdAACR
-[LOG] Socket connected: w1GfqHmnKTFyyxheAACT
-[LOG] [SERVER] Mobile Join room request for: 9071 from mobile w1GfqHmnKTFyyxheAACT
-[LOG] [SERVER] Room not found for mobile: 9071
-[LOG] Socket disconnected: w1GfqHmnKTFyyxheAACT reason: client namespace disconnect timestamp: 1782656416336
-[LOG] Socket connected: QgLtZ_WMAObOp6DxAACV
-[LOG] [SERVER] Mobile Join room request for: 8034 from mobile QgLtZ_WMAObOp6DxAACV
-[LOG] [SERVER] Mobile QgLtZ_WMAObOp6DxAACV joined room 8034 as slot1 (playerA) with desktopIp 192.168.1.6
-[LOG] [SERVER] broadcastRoomState called for roomCode=8034. Room found: true
-[LOG] [SERVER DISCONNECTING] Single Desktop Slot 1 disconnected. roomCode=8034 socketId=j4VYJZFyAC7jI1PdAACR reason=transport close timestamp=1782656650559
-[LOG] Socket disconnected: j4VYJZFyAC7jI1PdAACR reason: transport close timestamp: 1782656650560
-[LOG] Socket disconnected: QgLtZ_WMAObOp6DxAACV reason: client namespace disconnect timestamp: 1782656650574
-[LOG] Socket connected: nnrDMWdxkvMcRteGAACY
-[LOG] Room created: 7091 by desktop nnrDMWdxkvMcRteGAACY
-[LOG] Socket connected: 3ISHANwobgLjZqU4AACa
-[LOG] [SERVER] Mobile Join room request for: 7091 from mobile 3ISHANwobgLjZqU4AACa
-[LOG] [SERVER] Mobile 3ISHANwobgLjZqU4AACa joined room 7091 as slot1 (playerA) with desktopIp 192.168.1.6
-[LOG] [SERVER] broadcastRoomState called for roomCode=7091. Room found: true
-[LOG] [SERVER DISCONNECTING] Single Phone Slot 1 disconnected. roomCode=7091 socketId=3ISHANwobgLjZqU4AACa reason=ping timeout timestamp=1782657127856
-[LOG] Socket disconnected: 3ISHANwobgLjZqU4AACa reason: ping timeout timestamp: 1782657127857
-[LOG] [SERVER DISCONNECTING] Single Desktop Slot 1 disconnected. roomCode=7091 socketId=nnrDMWdxkvMcRteGAACY reason=transport close timestamp=1782659112800
-[LOG] Socket disconnected: nnrDMWdxkvMcRteGAACY reason: transport close timestamp: 1782659112803
-[LOG] Socket connected: CIFJ-MkJb1zXvLqDAACd
-[LOG] Room created: 8213 by desktop CIFJ-MkJb1zXvLqDAACd
-[LOG] Socket connected: t8a1QadPE3smbwsAAACi
-[LOG] [SERVER] Mobile Join room request for: 6424 from mobile t8a1QadPE3smbwsAAACi
-[LOG] [SERVER] Room not found for mobile: 6424
-[LOG] Socket disconnected: t8a1QadPE3smbwsAAACi reason: client namespace disconnect timestamp: 1782659171001
-[LOG] Socket connected: edqgu6pcQlLFYY8xAACk
-[LOG] [SERVER] Mobile Join room request for: 8213 from mobile edqgu6pcQlLFYY8xAACk
-[LOG] [SERVER] Mobile edqgu6pcQlLFYY8xAACk joined room 8213 as slot1 (playerA) with desktopIp 192.168.1.6
-[LOG] [SERVER] broadcastRoomState called for roomCode=8213. Room found: true
-[LOG] [SERVER DISCONNECTING] Single Desktop Slot 1 disconnected. roomCode=8213 socketId=CIFJ-MkJb1zXvLqDAACd reason=transport close timestamp=1782659203553
-[LOG] Socket disconnected: CIFJ-MkJb1zXvLqDAACd reason: transport close timestamp: 1782659203555
-[LOG] Socket disconnected: edqgu6pcQlLFYY8xAACk reason: client namespace disconnect timestamp: 1782659203568
-[LOG] Socket connected: SAt4WCbDlqNGsDA8AACn
-[LOG] Room created: 4199 by desktop SAt4WCbDlqNGsDA8AACn
-[LOG] Socket connected: jIMu8TfrVIe7xb4aAACp
-[LOG] [SERVER] Mobile Join room request for: 4199 from mobile jIMu8TfrVIe7xb4aAACp
-[LOG] [SERVER] Mobile jIMu8TfrVIe7xb4aAACp joined room 4199 as slot1 (playerA) with desktopIp 192.168.1.6
-[LOG] [SERVER] broadcastRoomState called for roomCode=4199. Room found: true
-[LOG] [SERVER DISCONNECTING] Single Desktop Slot 1 disconnected. roomCode=4199 socketId=SAt4WCbDlqNGsDA8AACn reason=transport close timestamp=1782659251781
-[LOG] Socket disconnected: SAt4WCbDlqNGsDA8AACn reason: transport close timestamp: 1782659251782
-[LOG] Socket disconnected: jIMu8TfrVIe7xb4aAACp reason: client namespace disconnect timestamp: 1782659251805
-[LOG] Socket connected: De7NQ5iCC_NPtBANAACs
-[LOG] Room created: 7629 by desktop De7NQ5iCC_NPtBANAACs
-[LOG] Socket connected: YkmckRmbtX7k1K4uAACu
-[LOG] [SERVER] Mobile Join room request for: 7629 from mobile YkmckRmbtX7k1K4uAACu
-[LOG] [SERVER] Mobile YkmckRmbtX7k1K4uAACu joined room 7629 as slot1 (playerA) with desktopIp 192.168.1.6
-[LOG] [SERVER] broadcastRoomState called for roomCode=7629. Room found: true
-[LOG] [SERVER DISCONNECTING] Single Desktop Slot 1 disconnected. roomCode=7629 socketId=De7NQ5iCC_NPtBANAACs reason=transport close timestamp=1782659481988
-[LOG] Socket disconnected: De7NQ5iCC_NPtBANAACs reason: transport close timestamp: 1782659481989
-[LOG] Socket disconnected: YkmckRmbtX7k1K4uAACu reason: client namespace disconnect timestamp: 1782659482625
-[LOG] Socket connected: lo1eRkVT6zgtnXkDAACx
-[LOG] Room created: 3868 by desktop lo1eRkVT6zgtnXkDAACx
-[LOG] [SERVER DISCONNECTING] Single Desktop Slot 1 disconnected. roomCode=3868 socketId=lo1eRkVT6zgtnXkDAACx reason=ping timeout timestamp=1782659928596
-[LOG] Socket disconnected: lo1eRkVT6zgtnXkDAACx reason: ping timeout timestamp: 1782659928597
-[LOG] Socket connected: i04dna8CCckDWuhDAACz
-[LOG] Socket disconnected: i04dna8CCckDWuhDAACz reason: transport close timestamp: 1782660535231
-[LOG] Socket connected: 4gqXMEw5PpSz3LpTAAC2
-[LOG] Room created: 4614 by desktop 4gqXMEw5PpSz3LpTAAC2
-[LOG] Socket connected: gZfMdueZvzYpqubnAAC4
-[LOG] [SERVER] Mobile Join room request for: 4614 from mobile gZfMdueZvzYpqubnAAC4
-[LOG] [SERVER] Mobile gZfMdueZvzYpqubnAAC4 joined room 4614 as slot1 (playerA) with desktopIp 192.168.1.6
-[LOG] [SERVER] broadcastRoomState called for roomCode=4614. Room found: true
-[LOG] [SERVER DISCONNECTING] Single Phone Slot 1 disconnected. roomCode=4614 socketId=gZfMdueZvzYpqubnAAC4 reason=ping timeout timestamp=1782661189135
-[LOG] Socket disconnected: gZfMdueZvzYpqubnAAC4 reason: ping timeout timestamp: 1782661189136
-[LOG] [SERVER DISCONNECTING] Single Desktop Slot 1 disconnected. roomCode=4614 socketId=4gqXMEw5PpSz3LpTAAC2 reason=transport close timestamp=1782661386289
-[LOG] Socket disconnected: 4gqXMEw5PpSz3LpTAAC2 reason: transport close timestamp: 1782661386290
-[LOG] Socket connected: iOFsVt4WUpTeEsqcAAC7
-[LOG] Room created: 1066 by desktop iOFsVt4WUpTeEsqcAAC7
-[LOG] Socket connected: eBdY-zhjFsAyKChZAAC9
-[LOG] [SERVER] Mobile Join room request for: 4614 from mobile eBdY-zhjFsAyKChZAAC9
-[LOG] [SERVER] Room not found for mobile: 4614
-[LOG] Socket disconnected: eBdY-zhjFsAyKChZAAC9 reason: client namespace disconnect timestamp: 1782661394266
-[LOG] Socket connected: WM0P309ycRg492K2AAC_
-[LOG] [SERVER] Mobile Join room request for: 1066 from mobile WM0P309ycRg492K2AAC_
-[LOG] [SERVER] Mobile WM0P309ycRg492K2AAC_ joined room 1066 as slot1 (playerA) with desktopIp 192.168.1.6
-[LOG] [SERVER] broadcastRoomState called for roomCode=1066. Room found: true
-[LOG] [SERVER DISCONNECTING] Single Desktop Slot 1 disconnected. roomCode=1066 socketId=iOFsVt4WUpTeEsqcAAC7 reason=transport close timestamp=1782661459551
-[LOG] Socket disconnected: iOFsVt4WUpTeEsqcAAC7 reason: transport close timestamp: 1782661459554
-[LOG] Socket disconnected: WM0P309ycRg492K2AAC_ reason: client namespace disconnect timestamp: 1782661459877
-[LOG] Socket connected: 8rtTp13ipVkEnOeIAADC
-[LOG] Room created: 6795 by desktop 8rtTp13ipVkEnOeIAADC
-[LOG] Socket connected: l4LHakkpZhUkl48iAADE
-[LOG] [SERVER] Mobile Join room request for: 6795 from mobile l4LHakkpZhUkl48iAADE
-[LOG] [SERVER] Mobile l4LHakkpZhUkl48iAADE joined room 6795 as slot1 (playerA) with desktopIp 192.168.1.6
-[LOG] [SERVER] broadcastRoomState called for roomCode=6795. Room found: true
-[LOG] [SERVER DISCONNECTING] Single Phone Slot 1 disconnected. roomCode=6795 socketId=l4LHakkpZhUkl48iAADE reason=client namespace disconnect timestamp=1782661486838
-[LOG] Socket disconnected: l4LHakkpZhUkl48iAADE reason: client namespace disconnect timestamp: 1782661486840
-[LOG] [SERVER DISCONNECTING] Single Desktop Slot 1 disconnected. roomCode=6795 socketId=8rtTp13ipVkEnOeIAADC reason=transport close timestamp=1782661489193
-[LOG] Socket disconnected: 8rtTp13ipVkEnOeIAADC reason: transport close timestamp: 1782661489195
-[LOG] Socket connected: 35_0KS3uzUG_X5H3AADH
-[LOG] Room created: 2776 by desktop 35_0KS3uzUG_X5H3AADH
-[LOG] Socket connected: _l9UIgOAJeAyp41vAADJ
-[LOG] [SERVER] Mobile Join room request for: 2776 from mobile _l9UIgOAJeAyp41vAADJ
-[LOG] [SERVER] Mobile _l9UIgOAJeAyp41vAADJ joined room 2776 as slot1 (playerA) with desktopIp 192.168.1.6
-[LOG] [SERVER] broadcastRoomState called for roomCode=2776. Room found: true
-[LOG] [SERVER DISCONNECTING] Single Desktop Slot 1 disconnected. roomCode=2776 socketId=35_0KS3uzUG_X5H3AADH reason=transport close timestamp=1782661652576
-[LOG] Socket disconnected: 35_0KS3uzUG_X5H3AADH reason: transport close timestamp: 1782661652579
-[LOG] Socket disconnected: _l9UIgOAJeAyp41vAADJ reason: client namespace disconnect timestamp: 1782661652605
-[LOG] Socket connected: XmZn6mbnnfHXvkWlAADM
-[LOG] Room created: 4657 by desktop XmZn6mbnnfHXvkWlAADM
-[LOG] Socket connected: 5bVytqC1BV0a6shtAADO
-[LOG] [SERVER] Mobile Join room request for: 4657 from mobile 5bVytqC1BV0a6shtAADO
-[LOG] [SERVER] Mobile 5bVytqC1BV0a6shtAADO joined room 4657 as slot1 (playerA) with desktopIp 192.168.1.6
-[LOG] [SERVER] broadcastRoomState called for roomCode=4657. Room found: true
-[LOG] [SERVER DISCONNECTING] Single Desktop Slot 1 disconnected. roomCode=4657 socketId=XmZn6mbnnfHXvkWlAADM reason=transport close timestamp=1782661931259
-[LOG] Socket disconnected: XmZn6mbnnfHXvkWlAADM reason: transport close timestamp: 1782661931261
-[LOG] Socket disconnected: 5bVytqC1BV0a6shtAADO reason: client namespace disconnect timestamp: 1782661931291
-[LOG] Socket connected: pAG7eyuDdDIz-rCGAADR
-[LOG] Room created: 3063 by desktop pAG7eyuDdDIz-rCGAADR
-[LOG] [SERVER DISCONNECTING] Single Desktop Slot 1 disconnected. roomCode=3063 socketId=pAG7eyuDdDIz-rCGAADR reason=transport close timestamp=1782662046945
-[LOG] Socket disconnected: pAG7eyuDdDIz-rCGAADR reason: transport close timestamp: 1782662046945
-[LOG] Socket connected: UfQxBSHOXry7IDKxAADU
-[LOG] Room created: 1020 by desktop UfQxBSHOXry7IDKxAADU
-[LOG] [SERVER DISCONNECTING] Single Desktop Slot 1 disconnected. roomCode=1020 socketId=UfQxBSHOXry7IDKxAADU reason=transport close timestamp=1782662242236
-[LOG] Socket disconnected: UfQxBSHOXry7IDKxAADU reason: transport close timestamp: 1782662242238
-[LOG] Socket connected: RplcUG6oyf-WQofVAADX
-[LOG] Room created: 1975 by desktop RplcUG6oyf-WQofVAADX
-[LOG] [SERVER DISCONNECTING] Single Desktop Slot 1 disconnected. roomCode=1975 socketId=RplcUG6oyf-WQofVAADX reason=transport close timestamp=1782662424732
-[LOG] Socket disconnected: RplcUG6oyf-WQofVAADX reason: transport close timestamp: 1782662424734
-[LOG] Socket connected: hyQXHkbS6D2D92A1AADa
-[LOG] Room created: 2411 by desktop hyQXHkbS6D2D92A1AADa
-[LOG] [SERVER DISCONNECTING] Single Desktop Slot 1 disconnected. roomCode=2411 socketId=hyQXHkbS6D2D92A1AADa reason=transport close timestamp=1782662543632
-[LOG] Socket disconnected: hyQXHkbS6D2D92A1AADa reason: transport close timestamp: 1782662543633
-[LOG] Socket connected: oQjhaDjF9irgZngDAADd
-[LOG] Room created: 8548 by desktop oQjhaDjF9irgZngDAADd
-[LOG] [SERVER DISCONNECTING] Single Desktop Slot 1 disconnected. roomCode=8548 socketId=oQjhaDjF9irgZngDAADd reason=transport close timestamp=1782662654688
-[LOG] Socket disconnected: oQjhaDjF9irgZngDAADd reason: transport close timestamp: 1782662654690
-[LOG] Socket connected: ai89JhgLyKtp7bvoAADg
-[LOG] Room created: 7722 by desktop ai89JhgLyKtp7bvoAADg
-[LOG] [SERVER DISCONNECTING] Single Desktop Slot 1 disconnected. roomCode=7722 socketId=ai89JhgLyKtp7bvoAADg reason=transport close timestamp=1782662879502
-[LOG] Socket disconnected: ai89JhgLyKtp7bvoAADg reason: transport close timestamp: 1782662879503
-[LOG] Socket connected: wUEVsArYYvm0ukMRAADj
-[LOG] Room created: 5553 by desktop wUEVsArYYvm0ukMRAADj
-[LOG] [SERVER DISCONNECTING] Single Desktop Slot 1 disconnected. roomCode=5553 socketId=wUEVsArYYvm0ukMRAADj reason=transport close timestamp=1782663026595
-[LOG] Socket disconnected: wUEVsArYYvm0ukMRAADj reason: transport close timestamp: 1782663026596
-[LOG] Socket connected: -1ao10mnJK7yemkuAADm
-[LOG] Room created: 2896 by desktop -1ao10mnJK7yemkuAADm
-[LOG] [SERVER DISCONNECTING] Single Desktop Slot 1 disconnected. roomCode=2896 socketId=-1ao10mnJK7yemkuAADm reason=transport close timestamp=1782663225235
-[LOG] Socket disconnected: -1ao10mnJK7yemkuAADm reason: transport close timestamp: 1782663225236
-[LOG] Socket connected: 1ojIsRYNMzohZllXAADp
-[LOG] Room created: 1799 by desktop 1ojIsRYNMzohZllXAADp
-[LOG] [SERVER DISCONNECTING] Single Desktop Slot 1 disconnected. roomCode=1799 socketId=1ojIsRYNMzohZllXAADp reason=transport close timestamp=1782663387628
-[LOG] Socket disconnected: 1ojIsRYNMzohZllXAADp reason: transport close timestamp: 1782663387630
-[LOG] Socket connected: FtrjCT2isi4HchtdAADs
-[LOG] Room created: 1442 by desktop FtrjCT2isi4HchtdAADs
-[LOG] [SERVER DISCONNECTING] Single Desktop Slot 1 disconnected. roomCode=1442 socketId=FtrjCT2isi4HchtdAADs reason=transport close timestamp=1782663864194
-[LOG] Socket disconnected: FtrjCT2isi4HchtdAADs reason: transport close timestamp: 1782663864195
-[LOG] Socket connected: GZQCb4Z_YuMZ7_mHAADv
-[LOG] Room created: 8178 by desktop GZQCb4Z_YuMZ7_mHAADv
-[LOG] [SERVER DISCONNECTING] Single Desktop Slot 1 disconnected. roomCode=8178 socketId=GZQCb4Z_YuMZ7_mHAADv reason=transport close timestamp=1782663936501
-[LOG] Socket disconnected: GZQCb4Z_YuMZ7_mHAADv reason: transport close timestamp: 1782663936502
-[LOG] Socket connected: j6JeBzVGOnl-RTcHAADy
-[LOG] Room created: 3852 by desktop j6JeBzVGOnl-RTcHAADy
-[LOG] [SERVER DISCONNECTING] Single Desktop Slot 1 disconnected. roomCode=3852 socketId=j6JeBzVGOnl-RTcHAADy reason=transport close timestamp=1782664004622
-[LOG] Socket disconnected: j6JeBzVGOnl-RTcHAADy reason: transport close timestamp: 1782664004623
-[LOG] Socket connected: uF-cVQrldA1NWlsLAAD1
-[LOG] Room created: 8277 by desktop uF-cVQrldA1NWlsLAAD1
-[LOG] [SERVER DISCONNECTING] Single Desktop Slot 1 disconnected. roomCode=8277 socketId=uF-cVQrldA1NWlsLAAD1 reason=transport close timestamp=1782664244759
-[LOG] Socket disconnected: uF-cVQrldA1NWlsLAAD1 reason: transport close timestamp: 1782664244760
-[LOG] Socket connected: w-vsNSbG0Zho2MuRAAD4
-[LOG] Room created: 9962 by desktop w-vsNSbG0Zho2MuRAAD4
-[LOG] [SERVER DISCONNECTING] Single Desktop Slot 1 disconnected. roomCode=9962 socketId=w-vsNSbG0Zho2MuRAAD4 reason=transport close timestamp=1782664326906
-[LOG] Socket disconnected: w-vsNSbG0Zho2MuRAAD4 reason: transport close timestamp: 1782664326908
-[LOG] Socket connected: 5KYMyyPOj5UwokLpAAD7
-[LOG] Room created: 5230 by desktop 5KYMyyPOj5UwokLpAAD7
-[LOG] [SERVER DISCONNECTING] Single Desktop Slot 1 disconnected. roomCode=5230 socketId=5KYMyyPOj5UwokLpAAD7 reason=transport close timestamp=1782664407621
-[LOG] Socket disconnected: 5KYMyyPOj5UwokLpAAD7 reason: transport close timestamp: 1782664407622
-[LOG] Socket connected: Gihbu5kNwQS-KoQNAAD-
-[LOG] Room created: 4026 by desktop Gihbu5kNwQS-KoQNAAD-
-[LOG] [SERVER DISCONNECTING] Single Desktop Slot 1 disconnected. roomCode=4026 socketId=Gihbu5kNwQS-KoQNAAD- reason=transport close timestamp=1782665612033
-[LOG] Socket disconnected: Gihbu5kNwQS-KoQNAAD- reason: transport close timestamp: 1782665612038
-[LOG] Socket connected: GvBFTL0qachSQAwhAAEB
-[LOG] Room created: 7351 by desktop GvBFTL0qachSQAwhAAEB
-[LOG] Socket connected: t072rteueEeszKa7AAEE
-[LOG] Socket disconnected: t072rteueEeszKa7AAEE reason: transport close timestamp: 1782665646744
-[LOG] Socket connected: RwsjIWvY4sbxy2b9AAEH
-[LOG] [SERVER] Mobile Join room request for: 6424 from mobile RwsjIWvY4sbxy2b9AAEH
-[LOG] [SERVER] Room not found for mobile: 6424
-[LOG] Socket disconnected: RwsjIWvY4sbxy2b9AAEH reason: client namespace disconnect timestamp: 1782665646967
-[LOG] Socket connected: pf1jxBhD0QQSkBR9AAEJ
-[LOG] [SERVER] Mobile Join room request for: 7351 from mobile pf1jxBhD0QQSkBR9AAEJ
-[LOG] [SERVER] Mobile pf1jxBhD0QQSkBR9AAEJ joined room 7351 as slot1 (playerA) with desktopIp 192.168.1.6
-[LOG] [SERVER] broadcastRoomState called for roomCode=7351. Room found: true
-[LOG] [SERVER DISCONNECTING] Single Desktop Slot 1 disconnected. roomCode=7351 socketId=GvBFTL0qachSQAwhAAEB reason=transport close timestamp=1782665798057
-[LOG] Socket disconnected: GvBFTL0qachSQAwhAAEB reason: transport close timestamp: 1782665800809
-[LOG] Socket disconnected: pf1jxBhD0QQSkBR9AAEJ reason: transport error timestamp: 1782665801054
+[LOG] Socket disconnected: w-NUq3WbbmVi4o8eAABK reason: client namespace disconnect timestamp: 1782752362495
+[LOG] Socket connected: cdfNUl8uvyGbGLkNAABM
+[LOG] [SERVER] Mobile Join room request for: 7900 from mobile cdfNUl8uvyGbGLkNAABM
+[LOG] [SERVER] Mobile cdfNUl8uvyGbGLkNAABM joined room 7900 as slot1 (playerA) with desktopIp 192.168.1.6
+[LOG] [SERVER] broadcastRoomState called for roomCode=7900. Room found: true
+[LOG] Socket connected: l6NMY-5i5mC3LatvAABO
+[LOG] [SERVER] Mobile Join room request for: 3776 from mobile l6NMY-5i5mC3LatvAABO
+[LOG] [SERVER] Mobile l6NMY-5i5mC3LatvAABO joined room 3776 as slot1 (playerA) with desktopIp 192.168.1.6
+[LOG] [SERVER] broadcastRoomState called for roomCode=3776. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7900. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7900. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7900. Room found: true
+[LOG] Generated alphabetic duelCode ZKJU for room 7900
+[LOG] [SERVER] broadcastRoomState called for roomCode=7900. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7900. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7900. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7900. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7900. Room found: true
+[LOG] Desktop Guest join room request for: ZKJU from MFnoYLeRyBQB-lsFAAA9
+[LOG] Resolved alphabetic room code ZKJU to numeric room 7900
+[LOG] [SERVER] broadcastRoomState called for roomCode=7900. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7900. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7900. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7900. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7900. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7900. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7900. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7900. Room found: true
+[LOG] [SERVER DISCONNECTING] Phone Slot 2 disconnected. roomCode=7900 socketId=l6NMY-5i5mC3LatvAABO reason=client namespace disconnect timestamp=1782752428499
+[LOG] [SERVER] broadcastRoomState called for roomCode=7900. Room found: true
+[LOG] Socket disconnected: l6NMY-5i5mC3LatvAABO reason: client namespace disconnect timestamp: 1782752428501
+[LOG] Socket connected: O_9tZtYqdQNLrEuqAABQ
+[LOG] [SERVER] Mobile Join room request for: 7900 from mobile O_9tZtYqdQNLrEuqAABQ
+[LOG] [SERVER] Mobile O_9tZtYqdQNLrEuqAABQ joined room 7900 as slot2 (playerB) with desktopIp 192.168.1.6
+[LOG] [SERVER] broadcastRoomState called for roomCode=7900. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7900. Room found: true
+[LOG] [SERVER START] Starting match in room 7900. Match length (balls) = 18
+[LOG] [SERVER] broadcastRoomState called for roomCode=7900. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7900. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7900. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7900. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7900. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7900. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7900. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7900. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7900. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7900. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7900. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7900. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7900. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7900. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7900. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7900. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7900. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7900. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7900. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7900. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7900. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7900. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7900. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7900. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7900. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7900. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7900. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7900. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7900. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7900. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7900. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7900. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7900. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7900. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7900. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7900. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7900. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7900. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7900. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7900. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7900. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7900. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7900. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7900. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7900. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7900. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7900. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7900. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7900. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7900. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7900. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7900. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7900. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7900. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7900. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7900. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7900. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7900. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7900. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7900. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7900. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7900. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7900. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7900. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7900. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7900. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7900. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7900. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7900. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7900. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7900. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7900. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7900. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7900. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7900. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7900. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7900. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7900. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7900. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7900. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7900. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7900. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7900. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7900. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7900. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7900. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7900. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7900. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7900. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7900. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7900. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7900. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7900. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7900. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7900. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7900. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7900. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7900. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7900. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7900. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7900. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7900. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7900. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7900. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7900. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7900. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7900. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7900. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7900. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7900. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7900. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7900. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7900. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7900. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7900. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7900. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7900. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7900. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7900. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7900. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7900. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7900. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7900. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7900. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7900. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7900. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7900. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7900. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7900. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7900. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7900. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7900. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7900. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7900. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7900. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7900. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7900. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7900. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7900. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7900. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7900. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7900. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7900. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7900. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7900. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7900. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7900. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7900. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7900. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7900. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7900. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7900. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7900. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7900. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7900. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7900. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7900. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7900. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7900. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7900. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7900. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7900. Room found: true
+[LOG] [DUEL END] Match complete in room 7900. Slot1=8/1, Slot2=12/1. Winner=slot2
+[LOG] [SERVER] broadcastRoomState called for roomCode=7900. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7900. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7900. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7900. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7900. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7900. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7900. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7900. Room found: true
+[LOG] [PLAY AGAIN] Slot slot1 clicked Play Again in roomCode=7900. States: slot1PlayAgain=true, slot2PlayAgain=undefined
+[LOG] [SERVER] broadcastRoomState called for roomCode=7900. Room found: true
+[LOG] [PLAY AGAIN] Slot slot2 clicked Play Again in roomCode=7900. States: slot1PlayAgain=true, slot2PlayAgain=true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7900. Room found: true
+[LOG] [PLAY AGAIN] Both slots ready. Returning to lobby. New seed: 1OIBZIRHK
+[LOG] [SERVER] broadcastRoomState called for roomCode=7900. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7900. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7900. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7900. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7900. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7900. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7900. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7900. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7900. Room found: true
+[LOG] [SERVER START] Starting match in room 7900. Match length (balls) = 18
+[LOG] [SERVER] broadcastRoomState called for roomCode=7900. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7900. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7900. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7900. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7900. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7900. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7900. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7900. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7900. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7900. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7900. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7900. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7900. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7900. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7900. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7900. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7900. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7900. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7900. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7900. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7900. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7900. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7900. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7900. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7900. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7900. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7900. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7900. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7900. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7900. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7900. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7900. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7900. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7900. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7900. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7900. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7900. Room found: true
+[LOG] [SERVER DISCONNECTING] Desktop Slot 1 disconnected. roomCode=7900 socketId=tMU8JQD_EVB9Aqq_AABA reason=transport close timestamp=1782752665593
+[LOG] [SERVER] broadcastRoomState called for roomCode=7900. Room found: true
+[LOG] Socket disconnected: tMU8JQD_EVB9Aqq_AABA reason: transport close timestamp: 1782752665595
+[LOG] [SERVER DISCONNECTING] Phone Slot 2 disconnected. roomCode=7900 socketId=O_9tZtYqdQNLrEuqAABQ reason=client namespace disconnect timestamp=1782752665604
+[LOG] [SERVER] broadcastRoomState called for roomCode=7900. Room found: true
+[LOG] Socket disconnected: O_9tZtYqdQNLrEuqAABQ reason: client namespace disconnect timestamp: 1782752665607
+[LOG] [SERVER DISCONNECTING] Phone Slot 1 disconnected. roomCode=7900 socketId=cdfNUl8uvyGbGLkNAABM reason=client namespace disconnect timestamp=1782752665608
+[LOG] [SERVER] broadcastRoomState called for roomCode=7900. Room found: true
+[LOG] Socket disconnected: cdfNUl8uvyGbGLkNAABM reason: client namespace disconnect timestamp: 1782752665611
+[LOG] [SERVER] broadcastRoomState called for roomCode=7900. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7900. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7900. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7900. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7900. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7900. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=7900. Room found: true
+[LOG] [DUEL EXIT] Socket MFnoYLeRyBQB-lsFAAA9 requested exit. Notifying opponent.
+[LOG] [DUEL EXIT] Both slots disconnected/left. Deleting room: 7900
+[LOG] Socket connected: YhChCILwQ4kM5hIbAABT
+[LOG] Room created: 1510 by desktop YhChCILwQ4kM5hIbAABT
+[LOG] [SERVER] broadcastRoomState called for roomCode=1510. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=1510. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=1510. Room found: true
+[LOG] Generated alphabetic duelCode FYVF for room 1510
+[LOG] [SERVER] broadcastRoomState called for roomCode=1510. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=1510. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=1510. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=1510. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=1510. Room found: true
+[LOG] [SERVER DISCONNECTING] Desktop Slot 1 disconnected. roomCode=1510 socketId=YhChCILwQ4kM5hIbAABT reason=transport close timestamp=1782754748455
+[LOG] [SERVER DISCONNECTING] Both desktops disconnected. Deleting room: 1510
+[LOG] Socket disconnected: YhChCILwQ4kM5hIbAABT reason: transport close timestamp: 1782754748458
+[LOG] Socket connected: dWF1UbscgNpPF7xKAABW
+[LOG] Room created: 8823 by desktop dWF1UbscgNpPF7xKAABW
+[LOG] [SERVER] broadcastRoomState called for roomCode=8823. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=8823. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=8823. Room found: true
+[LOG] Generated alphabetic duelCode MYPU for room 8823
+[LOG] [SERVER] broadcastRoomState called for roomCode=8823. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=8823. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=8823. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=8823. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=8823. Room found: true

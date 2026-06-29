@@ -2471,7 +2471,7 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
                   maxLength={4}
                   value={joinRoomCode}
                   onChange={(e) => setJoinRoomCode(e.target.value.toUpperCase())}
-                  placeholder="1234"
+                  placeholder="ABCD"
                   style={{
                     fontSize: '2.5rem',
                     fontFamily: "'Space Grotesk', sans-serif",

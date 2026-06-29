@@ -95,9 +95,9 @@ export class CricketGame {
     this.collisionDetected = false;
     this.gravity = 11.0;
     this.currentBallGravity = this.gravity;
-    this.groundFriction = 0.985;
+    this.groundFriction = 0.990;
     this.pitchBounceRestitution = 0.82;
-    this.grassBounceRestitution = 0.40;
+    this.grassBounceRestitution = 0.48;
     this.swingSpeedMultiplier = 1.155;
     
     // Quaternion-based calibration anchor
@@ -163,6 +163,7 @@ export class CricketGame {
     this.cameraLookTarget = new THREE.Vector3(0, 0.1, 4.0);
     this.showHitPath = true;
     this.showPreviewPath = true;
+    this.jumbotronColor = '#f59e0b';
 
     // Batting assist properties
     this.battingAssistEnabled = false;
@@ -197,6 +198,40 @@ export class CricketGame {
     this._replicaQ0 = new THREE.Quaternion();
     this._replicaQ1 = new THREE.Quaternion();
 
+    // Pre-allocated math objects for Adaptive Motion Reconstruction (zero frame-rate allocations)
+    this._predictionQuat = new THREE.Quaternion();
+    this._deltaQuat = new THREE.Quaternion();
+    this._axis = new THREE.Vector3();
+    this._omega = new THREE.Vector3();
+    this._predictedTargetQ = new THREE.Quaternion();
+
+    this.lastRawQ = new THREE.Quaternion();
+    this.lastPacketTimestamp = 0;
+    this.lastPacketReceiveTime = 0;
+    this.angularVelocity = new THREE.Vector3();
+    this.smoothedAngularVelocity = new THREE.Vector3();
+    
+    // Telemetry and auto-tuning properties
+    this.sensorFrequency = 0; // Hz
+    this.packetFrequency = 0; // Hz
+    this.packetJitter = 0; // ms
+    this.avgPacketDelta = 0; // ms
+    this.predictionHorizon = 0; // ms
+    this.predictionConfidence = 1.0; // 0.0 to 1.0
+    
+    // Error tracking
+    this.avgPredictionError = 0.0; // degrees
+    this.maxPredictionError = 0.0; // degrees
+    this.predictionCorrectionsCount = 0;
+    this.predictionErrorSum = 0.0;
+    this.predictionErrorCount = 0;
+
+    // Rolling averages for auto-tuning
+    this.rollingSensorHz = 0.0;
+    this.rollingJitter = 0.0;
+    this.rollingError = 0.0;
+    this.timeConnected = 0.0;
+
     // Network FPS counter (updated by pushReplicaState)
     this.networkFrameCount = 0;
     this.networkFps = 0;
@@ -219,8 +254,27 @@ export class CricketGame {
     this.scene = new THREE.Scene();
     const isPractice = this.gameMode === 'practice';
     const isCalibration = this.gameMode === 'calibration';
-    const bgColor = isCalibration ? '#f1f5f9' : (isPractice ? '#e2e8f0' : '#a3cfff'); // Bright pops of cyan/sky blue
-    this.scene.background = new THREE.Color(bgColor);
+    const bgColor = isCalibration ? '#f1f5f9' : (isPractice ? '#e2e8f0' : '#93c5fd'); // Bright pops of cyan/sky blue
+    if (isCalibration) {
+      this.scene.background = new THREE.Color(bgColor);
+    } else {
+      // 7. Gradient sky (deep blue -> light blue -> warm sunset horizon glow)
+      const skyCanvas = document.createElement('canvas');
+      skyCanvas.width = 512;
+      skyCanvas.height = 512;
+      const sCtx = skyCanvas.getContext('2d');
+      const skyGrad = sCtx.createLinearGradient(0, 0, 0, 512);
+      skyGrad.addColorStop(0, '#0a192f');      // Deep night blue at top
+      skyGrad.addColorStop(0.35, '#1e3a8a');   // Mid deep blue
+      skyGrad.addColorStop(0.70, '#3b82f6');   // Sky blue
+      skyGrad.addColorStop(0.92, '#93c5fd');   // Soft horizon blue
+      skyGrad.addColorStop(1, '#fef08a');      // Warm yellowish sunset glow at horizon
+      sCtx.fillStyle = skyGrad;
+      sCtx.fillRect(0, 0, 512, 512);
+      const skyTexture = new THREE.CanvasTexture(skyCanvas);
+      this.scene.background = skyTexture;
+    }
+    
     this.scene.fog = new THREE.FogExp2(bgColor, isCalibration ? 0.015 : (isPractice ? 0.012 : 0.011)); // Saturated fog density for realistic stadium depth haze
 
     this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, preserveDrawingBuffer: true });
@@ -231,7 +285,8 @@ export class CricketGame {
     this.renderer.shadowMap.autoUpdate = false; // Only update shadows on-demand
     this.renderer.shadowMap.needsUpdate = true; // Initial shadow render
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 0.9; // Calibrated Exposure to match player settings
+    this.renderer.outputColorSpace = THREE.SRGBColorSpace;
+    this.renderer.toneMappingExposure = 1.25; // Calibrated Exposure to match player settings (1.25)
     this.container.appendChild(this.renderer.domElement);
 
     // Pre-allocate trajectory preview line meshes (zero allocations at runtime)
@@ -241,7 +296,8 @@ export class CricketGame {
     const preMat = new THREE.LineBasicMaterial({
       color: '#2563eb',
       transparent: true,
-      opacity: 0.55
+      opacity: 0.8,
+      linewidth: 3
     });
     this.preBounceLine = new THREE.Line(preBounceGeo, preMat);
     this.preBounceLine.visible = false;
@@ -252,11 +308,11 @@ export class CricketGame {
       const segGeo = new THREE.BufferGeometry();
       const segPositions = new Float32Array(150 * 3); // Max 150 points per segment
       segGeo.setAttribute('position', new THREE.BufferAttribute(segPositions, 3));
-      const opacity = 0.55 * (1.0 - (s + 0.5) / 8);
       const segMat = new THREE.LineBasicMaterial({
         color: '#2563eb',
         transparent: true,
-        opacity: opacity
+        opacity: 0.8,
+        linewidth: 3
       });
       const segLine = new THREE.Line(segGeo, segMat);
       segLine.visible = false;
@@ -276,12 +332,16 @@ export class CricketGame {
     }
 
     // Lighting — Minecraft Shader Style (Golden hour warm sun / cool blue shadows)
-    const skyColor = isCalibration ? '#ffffff' : (isPractice ? '#cbd5e1' : '#bae6fd'); // Saturated cyan sky blue for clean blue shadows
-    const groundColor = isCalibration ? '#cbd5e1' : (isPractice ? '#334155' : '#15803d'); // Saturated turf green bounce
-    const hemiLight = new THREE.HemisphereLight(skyColor, groundColor, isCalibration ? 0.85 : (isPractice ? 1.0 : 1.2)); // Calibrated Ambient Intensity to 1.2
+    // 2. Better sun + lower ambient: Ambient 0.25, Hemisphere 0.35, Sun 2.0
+    const ambientLight = new THREE.AmbientLight('#ffffff', isCalibration ? 0.85 : 0.25);
+    this.scene.add(ambientLight);
+
+    const skyColor = isCalibration ? '#ffffff' : (isPractice ? '#cbd5e1' : '#bae6fd'); // Saturated cyan sky blue
+    const groundColor = isCalibration ? '#cbd5e1' : (isPractice ? '#334155' : '#22543d'); // Saturated turf green bounce
+    const hemiLight = new THREE.HemisphereLight(skyColor, groundColor, isCalibration ? 0.45 : 0.35); // HemisphereLight at 0.35
     this.scene.add(hemiLight);
  
-    const sunLight = new THREE.DirectionalLight('#fff5ea', isCalibration ? 2.0 : (isPractice ? 1.6 : 2.0)); // Calibrated Sun Color (#fff5ea) and Sun Intensity (2.0)
+    const sunLight = new THREE.DirectionalLight('#fff5ea', 2.2); // Directional sun light at 2.2
     if (isCalibration) {
       sunLight.position.set(5, 10, 5);
     } else {
@@ -367,26 +427,93 @@ export class CricketGame {
     this.animate();
   }
 
-  get disableShadows() {
-    return this._disableShadows || false;
+  get graphicsQuality() {
+    return this._graphicsQuality || 'high';
   }
 
-  set disableShadows(val) {
-    this._disableShadows = val;
+  set graphicsQuality(val) {
+    this._graphicsQuality = val;
+    const isHigh = val === 'high';
+    
+    // Toggle standard shadows
     if (this.renderer) {
-      this.renderer.shadowMap.enabled = !val;
+      this.renderer.shadowMap.enabled = isHigh;
+      this.renderer.shadowMap.needsUpdate = true;
     }
+    
+    // Toggle Fog (haze)
     if (this.scene) {
+      if (isHigh) {
+        const isPractice = this.gameMode === 'practice';
+        const isCalibration = this.gameMode === 'calibration';
+        const bgColor = isCalibration ? '#f1f5f9' : (isPractice ? '#e2e8f0' : '#93c5fd');
+        this.scene.fog = new THREE.FogExp2(bgColor, isCalibration ? 0.015 : (isPractice ? 0.012 : 0.011));
+      } else {
+        this.scene.fog = null;
+      }
+      
       this.scene.traverse((child) => {
+        // Toggle shadows on standard meshes
         if (child.isMesh) {
-          child.castShadow = !val;
-          child.receiveShadow = !val;
+          if (isHigh) {
+            const isTargetMesh = child.name === 'bat' || child.name === 'ball' || child.name === 'stump' || child.name === 'bail' || child.parent === this.bowlerGroup || (child.parent && child.parent.parent === this.batGroup);
+            child.castShadow = isTargetMesh;
+            child.receiveShadow = isTargetMesh || child === this.pitch || child.name === 'grass';
+          } else {
+            child.castShadow = false;
+            child.receiveShadow = false;
+          }
           if (child.material) {
             child.material.needsUpdate = true;
           }
         }
+        
+        // Hide/show fake contact shadows, bloom halos, and volumetric beams
+        if (child.name === 'contactShadow' || child.name === 'floodlightHalo' || child.name === 'floodlightBeam') {
+          child.visible = isHigh;
+        }
       });
     }
+  }
+
+  get disableShadows() {
+    return this.graphicsQuality === 'low';
+  }
+
+  set disableShadows(val) {
+    this.graphicsQuality = val ? 'low' : 'high';
+  }
+
+  createContactShadowTexture() {
+    const size = 64;
+    const canvas = document.createElement('canvas');
+    canvas.width = size;
+    canvas.height = size;
+    const ctx = canvas.getContext('2d');
+    const grad = ctx.createRadialGradient(size/2, size/2, 0, size/2, size/2, size/2);
+    grad.addColorStop(0, 'rgba(0, 0, 0, 0.65)');
+    grad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, size, size);
+    const texture = new THREE.Texture(canvas);
+    texture.needsUpdate = true;
+    return texture;
+  }
+
+  createContactShadow(width, height) {
+    if (!this.contactShadowMat) {
+      this.contactShadowMat = new THREE.MeshBasicMaterial({
+        map: this.createContactShadowTexture(),
+        transparent: true,
+        depthWrite: false,
+        blending: THREE.NormalBlending
+      });
+    }
+    const shadowGeo = new THREE.PlaneGeometry(width, height);
+    const mesh = new THREE.Mesh(shadowGeo, this.contactShadowMat);
+    mesh.rotation.x = -Math.PI / 2;
+    mesh.name = 'contactShadow';
+    return mesh;
   }
 
   createField() {
@@ -397,11 +524,11 @@ export class CricketGame {
     const gCtx = grassCanvas.getContext('2d');
     
     // Fill base green field
-    gCtx.fillStyle = '#1b5e20'; // Vivid saturated dark forest green
+    gCtx.fillStyle = '#1e7531'; // Brighter forest green
     gCtx.fillRect(0, 0, 1024, 1024);
     
     // Draw alternating vertical lawn cuts (mower stripes)
-    gCtx.fillStyle = '#2e7d32'; // Saturated mid-green mower stripe
+    gCtx.fillStyle = '#2bb845'; // Vibrant turf green mower stripe
     const stripeWidth = 64;
     for (let i = 0; i < 1024; i += stripeWidth * 2) {
       gCtx.fillRect(i, 0, stripeWidth, 1024);
@@ -418,7 +545,7 @@ export class CricketGame {
     for (let k = 0; k < 60000; k++) {
       const x = Math.random() * 1024;
       const y = Math.random() * 1024;
-      gCtx.fillStyle = Math.random() > 0.5 ? '#1c3d27' : '#316e45';
+      gCtx.fillStyle = Math.random() > 0.5 ? '#155224' : '#4ade80';
       gCtx.fillRect(x, y, 1, 2 + Math.random() * 3);
     }
 
@@ -428,11 +555,61 @@ export class CricketGame {
     grassTex.repeat.set(8, 8);
 
     const grassGeo = new THREE.CircleGeometry(60, 64);
+    
+    // 6. Vertex colors (give grass vertices slightly different greens)
+    const positionCount = grassGeo.attributes.position.count;
+    const vertexColors = [];
+    const tempColor = new THREE.Color();
+    for (let i = 0; i < positionCount; i++) {
+      const r = 0.95 + Math.random() * 0.08;
+      const g = 0.96 + Math.random() * 0.04;
+      const b = 0.95 + Math.random() * 0.08;
+      tempColor.setRGB(r, g, b);
+      vertexColors.push(tempColor.r, tempColor.g, tempColor.b);
+    }
+    grassGeo.setAttribute('color', new THREE.Float32BufferAttribute(vertexColors, 3));
+
     const grassMat = new THREE.MeshStandardMaterial({
       map: grassTex,
       roughness: 0.95,
-      metalness: 0.02
+      metalness: 0.02,
+      vertexColors: true
     });
+
+    // 10. Better grass shader using world position variation
+    grassMat.onBeforeCompile = (shader) => {
+      shader.vertexShader = shader.vertexShader.replace(
+        '#include <common>',
+        `
+        #include <common>
+        varying vec3 vWorldPosition;
+        `
+      );
+      shader.vertexShader = shader.vertexShader.replace(
+        '#include <worldpos_vertex>',
+        `
+        #include <worldpos_vertex>
+        vWorldPosition = (modelMatrix * vec4(transformed, 1.0)).xyz;
+        `
+      );
+      shader.fragmentShader = shader.fragmentShader.replace(
+        '#include <common>',
+        `
+        #include <common>
+        varying vec3 vWorldPosition;
+        `
+      );
+      shader.fragmentShader = shader.fragmentShader.replace(
+        '#include <color_fragment>',
+        `
+        #include <color_fragment>
+        // Apply world coordinate modulation to make the grass feel organic and alive
+        float grassVariation = 0.95 + sin(vWorldPosition.x * 4.0) * 0.03 + cos(vWorldPosition.z * 4.0) * 0.02;
+        diffuseColor.rgb *= grassVariation;
+        `
+      );
+    };
+
     const grass = new THREE.Mesh(grassGeo, grassMat);
     grass.rotation.x = -Math.PI / 2;
     grass.position.set(0, 0, 4.0);
@@ -450,19 +627,19 @@ export class CricketGame {
     const pCtx = pitchCanvas.getContext('2d');
 
     // Base pitch clay color
-    pCtx.fillStyle = '#c5b083'; // Natural dry straw tan/beige
+    pCtx.fillStyle = '#e5cca0'; // Brighter warm sandy clay
     pCtx.fillRect(0, 0, 256, 1024);
 
     // Wear and dust patches at crease ends
     const grad1 = pCtx.createRadialGradient(128, 950, 10, 128, 950, 150);
-    grad1.addColorStop(0, '#9c8153'); // Darker worn clay
-    grad1.addColorStop(1, '#c5b083');
+    grad1.addColorStop(0, '#be9d65'); // Brighter warm worn clay
+    grad1.addColorStop(1, '#e5cca0');
     pCtx.fillStyle = grad1;
     pCtx.fillRect(0, 800, 256, 224);
 
     const grad2 = pCtx.createRadialGradient(128, 70, 10, 128, 70, 150);
-    grad2.addColorStop(0, '#9c8153');
-    grad2.addColorStop(1, '#c5b083');
+    grad2.addColorStop(0, '#be9d65');
+    grad2.addColorStop(1, '#e5cca0');
     pCtx.fillStyle = grad2;
     pCtx.fillRect(0, 0, 256, 200);
 
@@ -510,6 +687,100 @@ export class CricketGame {
     this.pitch.matrixAutoUpdate = false;
     this.pitch.updateMatrix();
     this.scene.add(this.pitch);
+
+    // Target Bowling Region Visualization (sketch mapping)
+    const bounds = {
+      xMin: -0.3,
+      xMax: 1.05,
+      zMin: 1.5,
+      zMax: 11.01
+    };
+    
+    // 1. Horizontal Orange Plane
+    const targetRegionGeo = new THREE.PlaneGeometry(bounds.xMax - bounds.xMin, bounds.zMax - bounds.zMin);
+    const targetRegionMat = new THREE.MeshBasicMaterial({
+      color: 0xf59e0b, // Amber/Orange
+      transparent: true,
+      opacity: 0.35,
+      side: THREE.DoubleSide,
+      depthWrite: false
+    });
+    this.targetRegionPlane = new THREE.Mesh(targetRegionGeo, targetRegionMat);
+    this.targetRegionPlane.rotation.x = -Math.PI / 2;
+    this.targetRegionPlane.position.set((bounds.xMin + bounds.xMax) / 2, 0.006, (bounds.zMin + bounds.zMax) / 2);
+    // this.scene.add(this.targetRegionPlane);
+
+    // 2. Helper Boundary Lines (Black, Blue, and Red)
+    // Left boundary: Black Line
+    const leftLineGeo = new THREE.BufferGeometry().setFromPoints([
+      new THREE.Vector3(bounds.xMin, 0.007, bounds.zMin),
+      new THREE.Vector3(bounds.xMin, 0.007, bounds.zMax)
+    ]);
+    const leftLineMat = new THREE.LineBasicMaterial({ color: 0x000000, linewidth: 3 });
+    this.targetLeftLine = new THREE.Line(leftLineGeo, leftLineMat);
+    // this.scene.add(this.targetLeftLine);
+
+    // Right boundary: Blue Line
+    const rightLineGeo = new THREE.BufferGeometry().setFromPoints([
+      new THREE.Vector3(bounds.xMax, 0.007, bounds.zMin),
+      new THREE.Vector3(bounds.xMax, 0.007, bounds.zMax)
+    ]);
+    const rightLineMat = new THREE.LineBasicMaterial({ color: 0x2563eb, linewidth: 3 });
+    this.targetRightLine = new THREE.Line(rightLineGeo, rightLineMat);
+    // this.scene.add(this.targetRightLine);
+
+    // Near boundary: Red Line
+    const nearLineGeo = new THREE.BufferGeometry().setFromPoints([
+      new THREE.Vector3(bounds.xMin, 0.007, bounds.zMin),
+      new THREE.Vector3(bounds.xMax, 0.007, bounds.zMin)
+    ]);
+    const redLineMat = new THREE.LineBasicMaterial({ color: 0xef4444, linewidth: 3 });
+    this.targetNearLine = new THREE.Line(nearLineGeo, redLineMat);
+    // this.scene.add(this.targetNearLine);
+
+    // Far boundary: Red Line
+    const farLineGeo = new THREE.BufferGeometry().setFromPoints([
+      new THREE.Vector3(bounds.xMin, 0.007, bounds.zMax),
+      new THREE.Vector3(bounds.xMax, 0.007, bounds.zMax)
+    ]);
+    this.targetFarLine = new THREE.Line(farLineGeo, redLineMat);
+    // this.scene.add(this.targetFarLine);
+
+    // 3. Vertical Hitting Target Crease Plane (strike zone visual)
+    const vBounds = {
+      yMin: 0.35,
+      yMax: 1.00,
+      zPos: 8.84 // Crease line where batsman stands
+    };
+    const vHeight = vBounds.yMax - vBounds.yMin;
+    const vWidth = bounds.xMax - bounds.xMin;
+    
+    // Vertical Plane Mesh (using transparent cyan/blue)
+    const targetVertGeo = new THREE.PlaneGeometry(vWidth, vHeight);
+    const targetVertMat = new THREE.MeshBasicMaterial({
+      color: 0x06b6d4, // Cyan/Blue
+      transparent: true,
+      opacity: 0.35,
+      side: THREE.DoubleSide,
+      depthWrite: false
+    });
+    this.targetVertPlane = new THREE.Mesh(targetVertGeo, targetVertMat);
+    // Face along the pitch axis (Z axis)
+    this.targetVertPlane.position.set((bounds.xMin + bounds.xMax) / 2, (vBounds.yMin + vBounds.yMax) / 2, vBounds.zPos);
+    // this.scene.add(this.targetVertPlane);
+
+    // Vertical Plane Boundaries (Cyan Outline)
+    const vOutlinePoints = [
+      new THREE.Vector3(bounds.xMin, vBounds.yMin, vBounds.zPos),
+      new THREE.Vector3(bounds.xMax, vBounds.yMin, vBounds.zPos),
+      new THREE.Vector3(bounds.xMax, vBounds.yMax, vBounds.zPos),
+      new THREE.Vector3(bounds.xMin, vBounds.yMax, vBounds.zPos),
+      new THREE.Vector3(bounds.xMin, vBounds.yMin, vBounds.zPos)
+    ];
+    const vOutlineGeo = new THREE.BufferGeometry().setFromPoints(vOutlinePoints);
+    const vOutlineMat = new THREE.LineBasicMaterial({ color: 0x06b6d4, linewidth: 3 });
+    this.targetVertOutline = new THREE.Line(vOutlineGeo, vOutlineMat);
+    // this.scene.add(this.targetVertOutline);
 
     // Visual Pitch Marker for ball landing prediction
     const markerGeo = new THREE.RingGeometry(0.08, 0.12, 32);
@@ -598,6 +869,15 @@ export class CricketGame {
  
     this.wickets.frustumCulled = false;
     this.scene.add(this.wickets);
+
+    // 4. Fake contact shadows under wickets (striker and bowler ends)
+    const strikerWicketShadow = this.createContactShadow(0.45, 0.25);
+    strikerWicketShadow.position.set(0, 0.005, 11.01);
+    this.scene.add(strikerWicketShadow);
+
+    const bowlerWicketShadow = this.createContactShadow(0.45, 0.25);
+    bowlerWicketShadow.position.set(0, 0.005, -11.01);
+    this.scene.add(bowlerWicketShadow);
 
     this.bailsFlying = false;
     this.bail1Vel = new THREE.Vector3();
@@ -754,6 +1034,11 @@ export class CricketGame {
 
     this.scene.add(this.bowlerGroup);
     this.bowlerGroup.visible = (this.gameMode !== 'practice');
+
+    // 4. Fake contact shadow under bowler
+    const bowlerShadow = this.createContactShadow(0.6, 0.6);
+    bowlerShadow.position.set(0, 0.005, 0);
+    this.bowlerGroup.add(bowlerShadow);
   }
 
   createBat() {
@@ -1147,10 +1432,10 @@ export class CricketGame {
  
       // Concrete stands background (gradient to look 3D and deep)
       const standGrad = ctx.createLinearGradient(0, 0, 0, canvas.height);
-      standGrad.addColorStop(0, '#0f172a'); // dark top
-      standGrad.addColorStop(0.35, '#1e293b'); // dark steel
-      standGrad.addColorStop(0.75, '#334155'); // concrete gray
-      standGrad.addColorStop(1, '#475569'); // base
+      standGrad.addColorStop(0, '#1e293b'); // dark top
+      standGrad.addColorStop(0.35, '#334155'); // steel
+      standGrad.addColorStop(0.75, '#64748b'); // concrete gray
+      standGrad.addColorStop(1, '#94a3b8'); // base
       ctx.fillStyle = standGrad;
       ctx.fillRect(0, 0, canvas.width, canvas.height);
  
@@ -1451,6 +1736,22 @@ export class CricketGame {
       head.updateMatrix();
       head.matrixAutoUpdate = false;
       towerGroup.add(head);
+
+      // Volumetric bloom glow halo right in front of the head
+      const haloGeo = new THREE.PlaneGeometry(5.0, 4.0);
+      const haloMat = new THREE.MeshBasicMaterial({
+        map: this.createContactShadowTexture(),
+        color: '#ffedd5',
+        transparent: true,
+        opacity: 0.35,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        fog: false
+      });
+      const halo = new THREE.Mesh(haloGeo, haloMat);
+      halo.name = 'floodlightHalo';
+      halo.position.set(0, 0, 0.3);
+      head.add(halo);
       
       // Compute world matrices for each bulb in this head's grid (using robust integer steps to avoid float drift)
       for (let col = 0; col < 5; col++) {
@@ -1474,9 +1775,11 @@ export class CricketGame {
         opacity: 0.08,
         blending: THREE.AdditiveBlending,
         side: THREE.DoubleSide,
-        depthWrite: false
+        depthWrite: false,
+        fog: false
       });
       const beam = new THREE.Mesh(beamGeo, beamMat);
+      beam.name = 'floodlightBeam';
       beam.position.set(lx, 21.5, lz);
       beam.lookAt(0, 0.2, 4.0);
       beam.rotateX(Math.PI / 2);
@@ -1661,8 +1964,8 @@ export class CricketGame {
       this.sCtx.fillStyle = '#0b0f19';
       this.sCtx.fillRect(0, 0, 512, 256);
 
-      // Gold border
-      this.sCtx.strokeStyle = '#f59e0b';
+      // Configurable colored border rim
+      this.sCtx.strokeStyle = this.jumbotronColor;
       this.sCtx.lineWidth = 12;
       this.sCtx.strokeRect(6, 6, 500, 244);
 
@@ -1702,6 +2005,15 @@ export class CricketGame {
         this.sCtx.fillText('READY TO PLAY', 256, 216);
       }
     }
+
+    // Bake soft AO / drop shadow at the bottom and top of the Jumbotron to ground it
+    const jGrad = this.sCtx.createLinearGradient(0, 0, 0, 256);
+    jGrad.addColorStop(0, 'rgba(0, 0, 0, 0.45)');
+    jGrad.addColorStop(0.12, 'rgba(0, 0, 0, 0)');
+    jGrad.addColorStop(0.88, 'rgba(0, 0, 0, 0)');
+    jGrad.addColorStop(1, 'rgba(0, 0, 0, 0.55)');
+    this.sCtx.fillStyle = jGrad;
+    this.sCtx.fillRect(0, 0, 512, 256);
 
     // Flag Three.js texture for update
     this.screenTex.needsUpdate = true;
@@ -1806,14 +2118,14 @@ export class CricketGame {
       // Torso
       const torso = new THREE.Mesh(torsoGeo, whiteMat);
       torso.position.y = 0.9;
-      torso.castShadow = true;
-      torso.receiveShadow = true;
+      torso.castShadow = false;
+      torso.receiveShadow = false;
       fielderGroup.add(torso);
 
       // Head
       const head = new THREE.Mesh(headGeo, skinMat);
       head.position.y = 1.35;
-      head.castShadow = true;
+      head.castShadow = false;
       fielderGroup.add(head);
 
       // Hair
@@ -1829,26 +2141,31 @@ export class CricketGame {
       // Left Leg
       const leftLeg = new THREE.Mesh(legGeo, trousersMat);
       leftLeg.position.set(-0.1, 0.6, 0);
-      leftLeg.castShadow = true;
+      leftLeg.castShadow = false;
       fielderGroup.add(leftLeg);
 
       // Right Leg
       const rightLeg = new THREE.Mesh(legGeo, trousersMat);
       rightLeg.position.set(0.1, 0.6, 0);
-      rightLeg.castShadow = true;
+      rightLeg.castShadow = false;
       fielderGroup.add(rightLeg);
 
       // Left Arm
       const leftArm = new THREE.Mesh(armGeo, skinMat);
       leftArm.position.set(-0.23, 1.15, 0);
-      leftArm.castShadow = true;
+      leftArm.castShadow = false;
       fielderGroup.add(leftArm);
 
       // Right Arm
       const rightArm = new THREE.Mesh(armGeo, skinMat);
       rightArm.position.set(0.23, 1.15, 0);
-      rightArm.castShadow = true;
+      rightArm.castShadow = false;
       fielderGroup.add(rightArm);
+
+      // 4. Fake contact shadows under the fielders
+      const shadowMesh = this.createContactShadow(0.65, 0.65);
+      shadowMesh.position.set(0, 0.005, 0);
+      fielderGroup.add(shadowMesh);
 
       const initialPos = new THREE.Vector3(absX, 0.0, absZ);
 
@@ -1863,7 +2180,7 @@ export class CricketGame {
         initialPosition: initialPos,
         position: fielderGroup.position,
         state: 'idle',
-        speed: 2.2, // Slower fielders
+        speed: 2.8, // Slower fielders
         radius: 0.6,
         animationTime: Math.random() * 100,
         wanderTarget: null,
@@ -1882,7 +2199,7 @@ export class CricketGame {
         initialPosition: new THREE.Vector3(0, 0, -11.8),
         position: this.bowlerGroup.position,
         state: 'idle',
-        speed: 2.2, // Slower bowler fielding
+        speed: 2.8, // Slower bowler fielding
         radius: 0.6,
         animationTime: Math.random() * 100,
         wanderTarget: null,
@@ -1964,21 +2281,23 @@ export class CricketGame {
     
     // Draw sky gradient (Deep blue to light cyan haze at bottom)
     const skyGrad = sCtx.createLinearGradient(0, 0, 0, 256);
-    skyGrad.addColorStop(0, '#0284c7'); // Deep sky blue at top
-    skyGrad.addColorStop(0.65, '#bae6fd'); // Light sky blue
-    skyGrad.addColorStop(1, '#a3cfff'); // Haze color matching fog
+    skyGrad.addColorStop(0, '#0a192f');      // Deep night blue at top
+    skyGrad.addColorStop(0.35, '#1e3a8a');   // Mid deep blue
+    skyGrad.addColorStop(0.70, '#3b82f6');   // Sky blue
+    skyGrad.addColorStop(0.92, '#93c5fd');   // Soft horizon blue
+    skyGrad.addColorStop(1, '#fef08a');      // Warm yellowish sunset glow at horizon
     sCtx.fillStyle = skyGrad;
     sCtx.fillRect(0, 0, 512, 256);
     
     // Soft sun glow (placed in direction of Voxel Sun: X: 41.6, Z: 16.0)
     const sunGrad = sCtx.createRadialGradient(285, 180, 5, 285, 180, 100);
-    sunGrad.addColorStop(0, 'rgba(255, 253, 230, 0.55)');
-    sunGrad.addColorStop(1, 'rgba(255, 253, 230, 0.0)');
+    sunGrad.addColorStop(0, 'rgba(255, 240, 138, 0.65)');
+    sunGrad.addColorStop(1, 'rgba(255, 240, 138, 0.0)');
     sCtx.fillStyle = sunGrad;
     sCtx.fillRect(0, 0, 512, 256);
     
     const skyTex = new THREE.CanvasTexture(skyCanvas);
-    const skyMat = new THREE.MeshBasicMaterial({ map: skyTex, side: THREE.BackSide });
+    const skyMat = new THREE.MeshBasicMaterial({ map: skyTex, side: THREE.BackSide, fog: false });
     const skyMesh = new THREE.Mesh(skyGeo, skyMat);
     skyMesh.position.set(0, -2, 4.0); // Offset slightly below ground
     skyMesh.matrixAutoUpdate = false;
@@ -2591,10 +2910,51 @@ export class CricketGame {
       const y_aligned = L_local.z;
       const z_aligned = -L_local.y;
 
-      // Store raw sensor quaternion — intermediate buffer (targetQ) will chase it in animate()
-      this.rawTargetQ.set(x_aligned, y_aligned, z_aligned, L_local.w).normalize();
+      const alignedQ = this._tmpQuat2.set(x_aligned, y_aligned, z_aligned, L_local.w).normalize();
 
-      // Update targetEuler for positional stance shifting (reads rawTargetQ so position tracks raw sensor)
+      // Estimate angular velocity from consecutive raw sensor packets
+      if (this.lastPacketTimestamp > 0 && packetTimestamp) {
+        const packetDt = (packetTimestamp - this.lastPacketTimestamp) / 1000;
+        if (packetDt > 0.002 && packetDt < 1.0) {
+          // deltaQ = lastRawQ^-1 * alignedQ
+          this._deltaQuat.copy(this.lastRawQ).invert().multiply(alignedQ);
+
+          // Get axis-angle representing delta rotation
+          let angle = 2 * Math.acos(Math.min(1, Math.max(-1, this._deltaQuat.w)));
+          let denom = Math.sqrt(1 - this._deltaQuat.w * this._deltaQuat.w);
+          if (denom > 0.0001) {
+            this._axis.set(this._deltaQuat.x / denom, this._deltaQuat.y / denom, this._deltaQuat.z / denom);
+            this._omega.copy(this._axis).multiplyScalar(angle / packetDt);
+          } else {
+            this._omega.set(0, 0, 0);
+          }
+
+          // Apply exponential smoothing: ω = lerp(previous ω, measured ω, 0.2)
+          this.smoothedAngularVelocity.lerp(this._omega, 0.2);
+          this.angularVelocity.copy(this._omega); // raw measured ω
+
+          // Calculate prediction error (compare current alignedQ with prediction from last frame)
+          if (this._predictedTargetQ && this.predictionHorizon > 0) {
+            const errorAngle = alignedQ.angleTo(this._predictedTargetQ) * (180 / Math.PI); // degrees
+            this.predictionCorrectionsCount++;
+            this.predictionErrorSum += errorAngle;
+            this.predictionErrorCount++;
+            this.avgPredictionError = this.predictionErrorSum / this.predictionErrorCount;
+            this.maxPredictionError = Math.max(this.maxPredictionError, errorAngle);
+            
+            // Rolling average of error
+            this.rollingError = this.rollingError * 0.95 + errorAngle * 0.05;
+          }
+        }
+      }
+
+      // Reset / Update state
+      this.rawTargetQ.copy(alignedQ);
+      this.lastRawQ.copy(alignedQ);
+      this.lastPacketTimestamp = packetTimestamp || Date.now();
+      this.lastPacketReceiveTime = Date.now();
+
+      // Update targetEuler for positional stance shifting
       this.targetEuler.setFromQuaternion(this.rawTargetQ, 'YXZ');
     }
   }
@@ -3410,7 +3770,7 @@ export class CricketGame {
       
       this.clearPreviewPath();
       
-      this.currentBallGravity = this.gravity; // Restore standard gravity after hit
+      this.currentBallGravity = 17.0; // Set gravity to 17.0 after hit as requested
       this.hitPathPoints.push(this.ball.position.clone());
 
 
@@ -3820,7 +4180,7 @@ export class CricketGame {
         this.onGameEvent('runs-log', this.runsLog);
       }
       this.ledMat.color.set('#ef4444');
-    } else if (this.ballVelocity.length() < 0.20 && this.ball.position.y < 0.25) {
+    } else if (this.ballVelocity.length() < 0.50 && this.ball.position.y < 0.25) {
       this.ballStoppedDelayTimer = (this.ballStoppedDelayTimer || 0) + 0.016; // Increment by frame time (~16ms)
       if (this.ballStoppedDelayTimer >= 1.0) {
         this.ballInFlight = false;
@@ -3857,11 +4217,11 @@ export class CricketGame {
   animate() {
     requestAnimationFrame(this.animate.bind(this));
 
-    if (this.gameMode === 'survival' && this.gameStatus === 'wicket') {
-      if (!this.survivalWicketTime) {
+    if ((this.gameMode === 'survival' && this.gameStatus === 'wicket' && (!this.survivalWicketTime ? true : performance.now() - this.survivalWicketTime > 2500)) || this.gameStatus === 'finished') {
+      if (this.gameMode === 'survival' && this.gameStatus === 'wicket' && !this.survivalWicketTime) {
         this.survivalWicketTime = performance.now();
       }
-      if (performance.now() - this.survivalWicketTime > 2500) {
+      if (this.gameStatus === 'finished' || (performance.now() - this.survivalWicketTime > 2500)) {
         // Freeze everything but still render the scene so it remains on screen
         this.camera.lookAt(this.cameraLookTarget);
         this.renderer.render(this.scene, this.camera);
@@ -4006,11 +4366,110 @@ export class CricketGame {
     } else {
       const cfg = this.visualPipelineConfig;
 
+      // 1. Predict current orientation using dead reckoning
+      const now = Date.now();
+      const packetAgeMs = now - this.lastPacketReceiveTime;
+      
+      // Calculate dynamic prediction horizon:
+      // a) Quality Auto-Tuning / Device Learning over the first 5 seconds
+      if (this.lastPacketReceiveTime > 0) {
+        this.timeConnected += dt;
+        
+        // Update rolling averages
+        this.rollingSensorHz = this.rollingSensorHz * 0.98 + this.sensorFrequency * 0.02;
+        this.rollingJitter = this.rollingJitter * 0.98 + this.packetJitter * 0.02;
+        
+        // Base prediction horizon from learned quality
+        if (this.rollingSensorHz >= 70) {
+          // Flagship: Disable prediction
+          this.predictionHorizon = 0;
+        } else if (this.rollingSensorHz >= 40) {
+          // Mid-range: Minimal prediction (capped at 5ms)
+          this.predictionHorizon = 5;
+        } else {
+          // Cheap/Low-rate device: Full adaptive prediction based on Hz and jitter
+          // Max prediction 22ms. We scale it: e.g. lower Hz -> higher prediction horizon.
+          const hzFactor = Math.max(0, Math.min(1, (40 - this.rollingSensorHz) / 20)); // 0 at 40Hz, 1 at 20Hz
+          let targetHorizon = 10 + hzFactor * 12; // 10ms to 22ms
+          
+          // Adjust based on jitter
+          if (this.rollingJitter > 20) {
+            targetHorizon = Math.max(5, targetHorizon - 5); // reduce prediction if jitter is very high to avoid noise
+          }
+          
+          // Adjust based on prediction error
+          if (this.rollingError > 15) {
+            targetHorizon = Math.max(5, targetHorizon - 8); // reduce horizon if error is high
+          }
+          
+          this.predictionHorizon = Math.round(targetHorizon);
+        }
+      } else {
+        this.predictionHorizon = 0;
+      }
+
+      // b) Apply Angular Speed modulation (swings predict less, aims predict more)
+      const omegaSpeed = this.smoothedAngularVelocity.length(); // rad/s
+      let finalPredictionHorizon = this.predictionHorizon;
+      
+      if (omegaSpeed > 6.0) {
+        finalPredictionHorizon = Math.min(5, finalPredictionHorizon);
+      } else if (omegaSpeed > 3.0) {
+        finalPredictionHorizon = Math.min(10, finalPredictionHorizon);
+      } else if (omegaSpeed > 1.0) {
+        finalPredictionHorizon = Math.min(16, finalPredictionHorizon);
+      }
+      
+      // c) Prediction Confidence Fade
+      let confidence = 1.0;
+      if (packetAgeMs > 80) {
+        // Fade to 0 by 150ms
+        confidence = Math.max(0, 1 - (packetAgeMs - 80) / 70);
+      }
+      if (omegaSpeed > 12.0) {
+        // High angular velocity noise limit
+        confidence = Math.max(0, confidence * (1 - Math.min(1, (omegaSpeed - 12.0) / 6.0)));
+      }
+      this.predictionConfidence = confidence;
+
+      // 2. Extrapolate orientation: Q_pred = Q_latest * IntegrateQuat(smoothed_omega, predictionTime)
+      if (finalPredictionHorizon > 0 && confidence > 0 && this.lastPacketReceiveTime > 0 && this.controlMode === 'phone') {
+        // Time to predict = packetAgeMs (since packet arrival) + finalPredictionHorizon
+        // Convert to seconds
+        const predictTimeSec = (packetAgeMs + finalPredictionHorizon) / 1000;
+        
+        // Integrate quaternion: dq = exp(0.5 * omega * dt)
+        // For small angles: dq = [sin(theta/2) * axis, cos(theta/2)]
+        const halfAngle = (omegaSpeed * predictTimeSec) / 2;
+        if (omegaSpeed > 0.0001 && halfAngle < Math.PI / 2) {
+          const sinHalf = Math.sin(halfAngle);
+          const cosHalf = Math.cos(halfAngle);
+          this._predictionQuat.set(
+            (this.smoothedAngularVelocity.x / omegaSpeed) * sinHalf,
+            (this.smoothedAngularVelocity.y / omegaSpeed) * sinHalf,
+            (this.smoothedAngularVelocity.z / omegaSpeed) * sinHalf,
+            cosHalf
+          ).normalize();
+          
+          // Q_pred = Q_latest * dq
+          this._predictedTargetQ.copy(this.rawTargetQ).multiply(this._predictionQuat).normalize();
+        } else {
+          this._predictedTargetQ.copy(this.rawTargetQ);
+        }
+        
+        // Blend prediction with raw target based on confidence
+        if (confidence < 1.0) {
+          this._predictedTargetQ.copy(this.rawTargetQ).slerp(this._predictedTargetQ, confidence);
+        }
+      } else {
+        this._predictedTargetQ.copy(this.rawTargetQ);
+      }
+
       // Stage 1: Target Buffer
       if (cfg.targetBuffer) {
-        this.targetQ.slerp(this.rawTargetQ, 1 - Math.exp(-40 * dt));
+        this.targetQ.slerp(this._predictedTargetQ, 1 - Math.exp(-40 * dt));
       } else {
-        this.targetQ.copy(this.rawTargetQ);
+        this.targetQ.copy(this._predictedTargetQ);
       }
 
       // Smoothly slerp local bat rotation toward target pose at 25 rad/s to remove jitter
@@ -4990,7 +5449,7 @@ export class CricketGame {
           // Only the absolute closest fielder (nearestFielder) fields the ball to prevent double fielding
           // Only field balls that are still actively moving (velocity >= 0.20)
           const distXZToBall = f.position.distanceTo(new THREE.Vector3(this.ball.position.x, f.position.y, this.ball.position.z));
-          if (!this.isReplica && f === nearestFielder && distXZToBall < 0.8 && this.ball.position.y < 1.5 && this.ballState === 'delivered' && this.postStrikeBounced && this.ballVelocity.length() >= 0.20) {
+          if (!this.isReplica && f === nearestFielder && distXZToBall < 0.8 && this.ball.position.y < 1.5 && this.ballState === 'delivered' && this.postStrikeBounced && this.ballVelocity.length() >= 0.50) {
             /* Muted [BALL OWNER] log */
             this.ballState = 'snapped-to-fielder';
             this.retrievingFielder = f;
@@ -5318,7 +5777,7 @@ export class CricketGame {
         bounceIndex = i;
       }
 
-      if (pos.z > 11.5) {
+      if (pos.z > 14.5) {
         if (i < 499) {
           this._trajectoryPoints[i + 1].copy(pos);
           pointsCount = i + 2;
@@ -5457,8 +5916,8 @@ export class CricketGame {
         if (checkPos.z >= 8.2 && checkPos.z <= 9.2 && checkPos.y < 0.35) {
           wentTooLow = true;
         }
-        const insideX = checkPos.x >= -0.25 && checkPos.x <= 0.75;
-        const insideY = checkPos.y >= 0.35 && checkPos.y <= 0.95;
+        const insideX = checkPos.x >= -0.30 && checkPos.x <= 1.05;
+        const insideY = checkPos.y >= 0.35 && checkPos.y <= 1.00;
         if (insideX && insideY) {
           insideCount++;
         }

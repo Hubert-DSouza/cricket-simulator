@@ -219,11 +219,15 @@ function App() {
       log('room_joined', { roomCode, role: 'host' });
     });
 
-    newSocket.on('joined-desktop-successfully', ({ matchLength, slot, role }) => {
+    newSocket.on('joined-desktop-successfully', ({ roomCode: resolvedRoomCode, matchLength, slot, role }) => {
       const assignedRole = role || 'guest';
       const assignedSlot = slot || 2;
       setPlayerRole(assignedRole);
       setLocalSlot(assignedSlot);
+      if (resolvedRoomCode) {
+        setRoomCode(resolvedRoomCode);
+        roomCodeRef.current = resolvedRoomCode;
+      }
       console.log(
         "[ROOM TRACE]",
         {
