@@ -6,9 +6,9 @@ import LandingPage from './components/LandingPage';
 import MainMenu from './components/MainMenu';
 import { trackScreen, identifyUser, trackEvent } from './utils/analytics';
 import { log, setSocketForLogging, updateDebugState, debugLog } from './utils/logger';
-import DebugOverlay from './components/DebugOverlay';
 import { supabase } from './lib/supabaseClient';
 import { BACKEND_URL } from './config';
+import { Analytics } from '@vercel/analytics/react';
 
 function App() {
   const [isMobile, setIsMobile] = useState(false);
@@ -586,7 +586,7 @@ function App() {
         );
       })()}
 
-      {!(isMobile && hasRoomParam) && <DebugOverlay />}
+      <Analytics />
     </div>
   );
 }

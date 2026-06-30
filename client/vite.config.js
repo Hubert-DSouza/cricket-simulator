@@ -10,6 +10,17 @@ export default defineConfig(({ mode }) => {
   const supabaseUrl = process.env.VITE_SUPABASE_URL || process.env.SUPABASE_URL || env.VITE_SUPABASE_URL || env.SUPABASE_URL || '';
   const supabaseAnonKey = process.env.VITE_SUPABASE_ANON_KEY || process.env.SUPABASE_ANON_KEY || env.VITE_SUPABASE_ANON_KEY || env.SUPABASE_ANON_KEY || '';
 
+  const isProd = mode === 'production';
+
+  // Vite 8 plugin: inject a console noop at the top of the entry bundle in production
+  const silenceConsolePlugin = {
+    name: 'silence-console',
+    banner() {
+      if (!isProd) return '';
+      return `(function(){var n=function(){};window.console={log:n,warn:n,error:n,info:n,debug:n,group:n,groupEnd:n,groupCollapsed:n,time:n,timeEnd:n,trace:n};})();`;
+    }
+  };
+
   return {
     plugins: [
       react(),
@@ -32,14 +43,8 @@ export default defineConfig(({ mode }) => {
       }
     },
     build: {
-      minify: true,
-      minifyOptions: {
-        compress: {
-          drop_console: true,
-          drop_debugger: true
-        }
-      },
       rollupOptions: {
+        plugins: isProd ? [silenceConsolePlugin] : [],
         input: {
           main: './index.html',
           cricket: './cricket.html',
