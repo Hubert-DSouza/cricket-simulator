@@ -3,6 +3,7 @@ import { io } from 'socket.io-client';
 import { Smartphone, RefreshCw, Compass, ShieldAlert, Wifi, WifiOff, Play, ChevronLeft, ChevronRight, Camera } from 'lucide-react';
 import { log, setSocketForLogging, updateDebugState, debugLog } from '../utils/logger';
 import * as THREE from 'three';
+import { BACKEND_URL } from '../config';
 
 // Module-level reusable THREE objects to avoid allocating memory on every sensor event
 const reusableEuler = new THREE.Euler();
@@ -215,8 +216,7 @@ function ControllerScreen({ initialRoomCode }) {
     isBowlingActiveRef.current = false;
     setAutoCountdown(null);
 
-    const backendUrl = import.meta.env.VITE_BACKEND_URL || window.location.origin;
-    const socket = io(backendUrl, {
+    const socket = io(BACKEND_URL, {
       secure: true,
       rejectUnauthorized: false // Needed for self-signed certificates
     });

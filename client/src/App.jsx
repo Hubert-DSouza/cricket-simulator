@@ -8,6 +8,7 @@ import { trackScreen, identifyUser, trackEvent } from './utils/analytics';
 import { log, setSocketForLogging, updateDebugState, debugLog } from './utils/logger';
 import DebugOverlay from './components/DebugOverlay';
 import { supabase } from './lib/supabaseClient';
+import { BACKEND_URL } from './config';
 
 function App() {
   const [isMobile, setIsMobile] = useState(false);
@@ -164,8 +165,7 @@ function App() {
   useEffect(() => {
     if (isMobile) return;
 
-    const backendUrl = import.meta.env.VITE_BACKEND_URL || window.location.origin;
-    const newSocket = io(backendUrl, {
+    const newSocket = io(BACKEND_URL, {
       secure: true,
       rejectUnauthorized: false
     });

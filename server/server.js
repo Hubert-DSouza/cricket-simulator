@@ -51,22 +51,26 @@ const corsOptions = {
   origin: (origin, callback) => {
     if (!origin) return callback(null, true);
     
+    // 1. Allow origins specified in CLIENT_URL environment variable
     if (clientOrigins.some(o => o === origin || o === origin + '/')) {
       return callback(null, true);
     }
 
-    if (isProd) {
-      if (defaultProdOrigins.includes(origin)) {
-        return callback(null, true);
-      }
-      return callback(null, false);
-    } else {
+    // 2. Allow Vercel preview/production domains for this project
+    const vercelRegex = /^https:\/\/cricket-simulator(?:-[a-z0-9-]+)?\.vercel\.app$/;
+    if (vercelRegex.test(origin)) {
+      return callback(null, true);
+    }
+
+    // 3. Allow local subnets / localhost only in development mode
+    if (!isProd) {
       const localRegex = /^https?:\/\/(?:localhost|127\.0\.0\.1|192\.168\.\d+\.\d+|10\.\d+\.\d+\.\d+|172\.(?:1[6-9]|2\d|3[0-1])\.\d+\.\d+)(?::\d+)?$/;
       if (localRegex.test(origin)) {
         return callback(null, true);
       }
-      return callback(null, false);
     }
+
+    return callback(null, false);
   },
   credentials: true
 };
