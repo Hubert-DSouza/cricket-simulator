@@ -2,6 +2,8 @@ import React, { useState, useEffect, useRef } from 'react';
 import { QRCodeCanvas } from 'qrcode.react';
 import * as THREE from 'three';
 import { supabase } from '../lib/supabaseClient';
+import MonthlyLeaderboard from './MonthlyLeaderboard';
+import { trackEvent } from '../utils/analytics';
 
 function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isMobileDirect, onOpenFeedback, isDarkMode, setIsDarkMode }) {
   const [copied, setCopied] = useState(false);
@@ -46,6 +48,17 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
     updateCountdown();
     const interval = setInterval(updateCountdown, 1000);
     return () => clearInterval(interval);
+  }, []);
+
+  // Auto-open join modal if ?duel=XXXX is in the URL (invite link)
+  useEffect(() => {
+    const urlParams = new URLSearchParams(window.location.search);
+    const duelParam = urlParams.get('duel');
+    if (duelParam && duelParam.length === 4) {
+      setJoinRoomCode(duelParam.toUpperCase());
+      setDuelModalStep('join');
+      setShowDuelModal(true);
+    }
   }, []);
 
   const fetchLeaderboard = async () => {
@@ -827,7 +840,7 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
       id: 'survival',
       badge: '02',
       title: 'SURVIVAL',
-      description: "1 WICKET. HOW MANY RUNS CAN YOU SCORE?",
+      description: "1 wicket. How many runs can you score?",
       config: { mode: 'survival', overs: 'unlimited', target: 0, submode: 'standard' },
       isComingSoon: false,
       svg: (
@@ -851,30 +864,13 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
       config: { mode: 'duel' },
       isComingSoon: false,
       svg: (
-        <svg viewBox="0 0 400 240" style={{ width: '100%', height: '100%', backgroundColor: '#10b981', display: 'block', borderRadius: '0px' }}>
-          <rect width="400" height="240" fill="#10b981" rx="0" />
-          <line x1="200" y1="0" x2="200" y2="240" stroke="#000000" strokeWidth="4" strokeDasharray="8,8" />
-          <g transform="translate(40, 60)">
-            <rect x="30" y="20" width="12" height="70" fill="#ffedd5" stroke="#000000" strokeWidth="3" rx="2" />
-            <rect x="34" y="-10" width="4" height="30" fill="#f43f5e" stroke="#000000" strokeWidth="3" rx="1" />
-            <circle cx="36" cy="-10" r="4" fill="#000000" />
-            <text x="36" y="110" fill="#ffffff" fontFamily="'Bungee', sans-serif" fontSize="14" fontWeight="900" textAnchor="middle">
-              YOU
-            </text>
-          </g>
-          <g transform="translate(240, 60)">
-            <rect x="30" y="20" width="12" height="70" fill="#ffedd5" stroke="#000000" strokeWidth="3" rx="2" />
-            <rect x="34" y="-10" width="4" height="30" fill="#8b5cf6" stroke="#000000" strokeWidth="3" rx="1" />
-            <circle cx="36" cy="-10" r="4" fill="#000000" />
-            <text x="36" y="110" fill="#ffffff" fontFamily="'Bungee', sans-serif" fontSize="14" fontWeight="900" textAnchor="middle">
-              FRIEND
-            </text>
-          </g>
-          <circle cx="200" cy="120" r="28" fill="#ffffff" stroke="#000000" strokeWidth="4" />
-          <text x="200" y="126" fill="#ff4d5a" fontFamily="'Bungee', sans-serif" fontSize="18" fontWeight="900" textAnchor="middle">
-            VS
-          </text>
-        </svg>
+        <div style={{ width: '100%', height: '100%', position: 'relative', borderRadius: '0px', overflow: 'hidden', border: 'none', boxSizing: 'border-box' }}>
+          <img 
+            src="/duel_preview.png" 
+            alt="Duel Multiplayer Gameplay Demo" 
+            style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} 
+          />
+        </div>
       )
     }
   ];
@@ -1030,7 +1026,7 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
           boxShadow: 'none'
         }}>
           {/* Logo Title: swing cricket */}
-          <div style={{ display: 'flex', alignItems: 'center' }}>
+          <a href="/" style={{ textDecoration: 'none', display: 'flex', alignItems: 'center', cursor: 'pointer' }}>
             <h1 style={{
               fontSize: '2.4rem',
               color: '#ffffff',
@@ -1048,7 +1044,7 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
               <span style={{ fontFamily: "'Baloo 2', cursive, sans-serif", fontWeight: '800', color: theme.textPrimary }}>swing</span>
               <span style={{ fontFamily: "'Bungee', sans-serif", fontWeight: '900', color: '#ff4d5a' }}>cricket</span>
             </h1>
-          </div>
+          </a>
 
           {/* Navigation menu row */}
           <div style={{ display: 'flex', alignItems: 'center', gap: '24px' }}>
@@ -1057,7 +1053,6 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
               onClick={(e) => {
                 e.preventDefault();
                 setShowLeaderboard(true);
-                fetchLeaderboard();
               }}
               style={{
                 color: theme.textPrimary,
@@ -1150,43 +1145,65 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
 
         {/* MAIN LAYOUT WRAPPER */}
         <div className="main-layout-container">
+          {showLeaderboard ? (
+            <MonthlyLeaderboard onClose={() => setShowLeaderboard(false)} isDarkMode={isDarkMode} />
+          ) : (
+            <>
+              {/* LEFT COLUMN: Pairing & Controls Box */}
+          <div className="side-panel-card left" style={{ paddingTop: '16px', paddingBottom: '16px' }}>
+            {/* YOUR PHONE IS THE BAT heading */}
+            <div style={{ textAlign: 'center', marginBottom: '8px', lineHeight: '1.1' }}>
+              <span style={{ fontFamily: "'Bungee', sans-serif", fontSize: '1.35rem', color: '#ffffff', letterSpacing: '0.02em' }}>
+                YOUR PHONE IS THE{' '}
+              </span>
+              <span style={{ fontFamily: "'Bungee', sans-serif", fontSize: '1.35rem', color: '#ff4d5a', letterSpacing: '0.02em' }}>
+                BAT
+              </span>
+            </div>
 
-          {/* LEFT COLUMN: Pairing & Controls Box */}
-          <div className="side-panel-card left">
-            {/* Mouse/Phone tab selector (Flattered background color, no borders) */}
-            <div style={{ display: 'flex', backgroundColor: theme.subBg, borderRadius: '0px', padding: '4px', overflow: 'hidden' }}>
-              <button 
+            {/* Mouse/Phone tab selector */}
+            <div style={{
+              display: 'flex',
+              border: '2px solid rgba(255,255,255,0.18)',
+              borderRadius: '6px',
+              overflow: 'hidden',
+              flexShrink: 0,
+            }}>
+              <button
                 onClick={() => setActiveControlMode('phone')}
                 style={{
                   flex: 1,
-                  padding: '8px',
-                  backgroundColor: activeControlMode === 'phone' ? '#ff4d5a' : 'transparent',
-                  color: activeControlMode === 'phone' ? '#ffffff' : theme.textMuted,
+                  padding: '12px 8px',
+                  backgroundColor: activeControlMode === 'phone' ? '#ff4d5a' : 'rgba(255,255,255,0.05)',
+                  color: activeControlMode === 'phone' ? '#ffffff' : 'rgba(255,255,255,0.6)',
                   fontWeight: '955',
                   fontFamily: "'Bungee', sans-serif",
                   fontSize: '1.1rem',
                   border: 'none',
-                  borderRadius: '0px',
+                  borderRight: '1px solid rgba(255,255,255,0.18)',
                   cursor: 'pointer',
-                  outline: 'none'
+                  outline: 'none',
+                  transition: 'background-color 0.15s, color 0.15s',
+                  letterSpacing: '0.05em',
                 }}
               >
                 PHONE
               </button>
-              <button 
+              <button
                 onClick={() => setActiveControlMode('mouse')}
                 style={{
                   flex: 1,
-                  padding: '8px',
-                  backgroundColor: activeControlMode === 'mouse' ? '#ff4d5a' : 'transparent',
-                  color: activeControlMode === 'mouse' ? '#ffffff' : theme.textMuted,
+                  padding: '12px 8px',
+                  backgroundColor: activeControlMode === 'mouse' ? '#ff4d5a' : 'rgba(255,255,255,0.05)',
+                  color: activeControlMode === 'mouse' ? '#ffffff' : 'rgba(255,255,255,0.6)',
                   fontWeight: '955',
                   fontFamily: "'Bungee', sans-serif",
                   fontSize: '1.1rem',
                   border: 'none',
-                  borderRadius: '0px',
                   cursor: 'pointer',
-                  outline: 'none'
+                  outline: 'none',
+                  transition: 'background-color 0.15s, color 0.15s',
+                  letterSpacing: '0.05em',
                 }}
               >
                 MOUSE
@@ -1195,17 +1212,17 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
 
             {/* Selector Contents */}
             {activeControlMode === 'phone' ? (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', flex: 1 }}>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', alignItems: 'center' }}>
-                  <div style={{ fontSize: '0.85rem', color: theme.textSecondary, fontWeight: '900', textAlign: 'center', lineHeight: '1.2' }}>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', flex: 1, marginTop: '10px' }}>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '2px', alignItems: 'center' }}>
+                  <div style={{ fontSize: '0.8rem', color: theme.textSecondary, fontWeight: '900', textAlign: 'center', lineHeight: '1.2' }}>
                     Scan the QR code to pair your phone.
                   </div>
                   {roomCode && (
-                    <div style={{ textAlign: 'center', margin: '2px 0 0 0' }}>
-                      <div style={{ fontSize: '0.75rem', fontWeight: '955', color: theme.textMuted, textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: '1px' }}>
+                    <div style={{ textAlign: 'center', margin: '0px' }}>
+                      <div style={{ fontSize: '0.7rem', fontWeight: '955', color: theme.textMuted, textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: '0px' }}>
                         YOUR ROOM CODE
                       </div>
-                      <div style={{ fontSize: '1.75rem', fontWeight: '955', color: '#ff4d5a', fontFamily: "'Bungee', sans-serif", letterSpacing: '0.05em', lineHeight: '1' }}>
+                      <div style={{ fontSize: '1.5rem', fontWeight: '955', color: '#ff4d5a', fontFamily: "'Bungee', sans-serif", letterSpacing: '0.05em', lineHeight: '1' }}>
                         {roomCode}
                       </div>
                     </div>
@@ -1213,20 +1230,20 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
                 </div>
                 
                 {/* QR Code Frame */}
-                <div style={{ display: 'flex', justifyContent: 'center', padding: '4px 0', border: 'none' }}>
+                <div style={{ display: 'flex', justifyContent: 'center', padding: '2px 0', border: 'none' }}>
                   <div style={{
                     display: 'flex',
                     justifyContent: 'center',
                     alignItems: 'center',
                     padding: '4px',
                     backgroundColor: '#ffffff',
-                    width: '130px',
-                    height: '130px',
+                    width: '120px',
+                    height: '120px',
                     boxSizing: 'border-box'
                   }}>
                     <QRCodeCanvas 
                       value={pairingUrl || 'https://swing.gg'} 
-                      size={122} 
+                      size={112} 
                       bgColor="#ffffff" 
                       fgColor="#000000" 
                     />
@@ -1240,24 +1257,24 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
                   justifyContent: 'space-between', 
                   width: '100%', 
                   boxSizing: 'border-box',
-                  padding: '4px 0',
+                  padding: '2px 0',
                   borderTop: `1px solid ${theme.textMuted}25`,
-                  marginTop: '2px'
+                  marginTop: '0px'
                 }}>
                   <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', overflow: 'hidden', flex: 1, marginRight: '8px' }}>
-                    <span style={{ fontSize: '0.7rem', fontWeight: '955', color: theme.textMuted, textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+                    <span style={{ fontSize: '0.65rem', fontWeight: '955', color: theme.textMuted, textTransform: 'uppercase', letterSpacing: '0.05em' }}>
                       Pairing Link
                     </span>
                     <span 
-                      style={{ 
-                        fontSize: '0.9rem', 
+                       style={{ 
+                        fontSize: '0.8rem', 
                         fontWeight: '955', 
                         color: theme.textPrimary, 
                         fontFamily: "'Space Grotesk', sans-serif",
                         whiteSpace: 'nowrap',
                         overflow: 'hidden',
                         textOverflow: 'ellipsis',
-                        maxWidth: '170px',
+                        maxWidth: '160px',
                         display: 'inline-block'
                       }}
                       title={pairingUrl}
@@ -1273,10 +1290,10 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
                       color: '#ffffff',
                       border: 'none',
                       borderRadius: '0px',
-                      padding: '5px 10px',
+                      padding: '4px 8px',
                       fontFamily: "'Space Grotesk', sans-serif",
                       fontWeight: '955',
-                      fontSize: '0.8rem',
+                      fontSize: '0.75rem',
                       textTransform: 'uppercase',
                       cursor: 'pointer',
                       boxShadow: 'none',
@@ -1292,14 +1309,14 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
-                  gap: '10px',
-                  padding: '12px',
+                  gap: '8px',
+                  padding: '10px',
                   borderRadius: '0px',
                   border: 'none',
                   backgroundColor: controllerConnected ? '#4ecb71' : '#ffc93c',
                   color: '#000000',
                   fontWeight: '955',
-                  fontSize: '1rem',
+                  fontSize: '0.9rem',
                   textTransform: 'uppercase',
                   marginTop: 'auto',
                   width: '100%',
@@ -1553,6 +1570,7 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
                       setShowDuelModal(true);
                       setDuelModalStep('menu');
                       setJoinRoomCode('');
+                      trackEvent('duel_modal_opened', { trigger: 'mode_card_button' });
                     } else {
                       const finalControlMode = activeModeIndex === 0 ? 'phone' : activeControlMode;
                       onPlayNow({
@@ -1755,6 +1773,8 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
               </div>
             )}
           </div>
+            </>
+          )}
 
         </div>
       </div>
@@ -1771,7 +1791,7 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
         fontFamily: "'Space Grotesk', sans-serif",
         color: theme.textPrimary,
         position: 'relative',
-        zIndex: 5,
+        zIndex: 20,
         boxSizing: 'border-box',
         flexWrap: 'wrap',
         gap: '12px'
@@ -2127,221 +2147,11 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
         </div>
       )}
 
-      {showLeaderboard && (
-        <div style={{
-          position: 'fixed',
-          top: 0,
-          left: 0,
-          width: '100vw',
-          height: '100vh',
-          backgroundColor: theme.modalOverlay,
-          backdropFilter: 'blur(8px)',
-          WebkitBackdropFilter: 'blur(8px)',
-          zIndex: 9999,
-          display: 'flex',
-          flexDirection: 'column',
-          alignItems: 'center',
-          justifyContent: 'center',
-          padding: '16px',
-          boxSizing: 'border-box',
-        }}>
-          <div className="pairing-card-left" style={{
-            maxWidth: '540px',
-            width: '100%',
-            backgroundColor: theme.modalBg,
-            border: 'none',
-            borderRadius: '0px',
-            padding: '0px',
-            boxShadow: theme.cardShadow,
-            maxHeight: 'calc(100vh - 32px)',
-            display: 'flex',
-            flexDirection: 'column',
-            overflow: 'hidden',
-            position: 'relative'
-          }}>
-            {/* Sticky header - never scrolls away */}
-            <div style={{
-              padding: '20px 24px 12px',
-              borderBottom: `2px solid ${theme.modalSubBg}`,
-              display: 'flex',
-              flexDirection: 'column',
-              gap: '8px',
-              flexShrink: 0,
-            }}>
-              <button 
-                onClick={() => setShowLeaderboard(false)}
-                style={{
-                  alignSelf: 'flex-start',
-                  backgroundColor: '#ff4d5a',
-                  color: '#ffffff',
-                  border: 'none',
-                  borderRadius: '0px',
-                  padding: '6px 16px',
-                  fontFamily: "'Space Grotesk', sans-serif",
-                  fontWeight: '955',
-                  fontSize: '0.9rem',
-                  textTransform: 'uppercase',
-                  cursor: 'pointer',
-                  boxShadow: 'none',
-                }}
-              >
-                ← BACK
-              </button>
-              <h1 style={{ fontFamily: "'Space Grotesk', sans-serif", fontWeight: '955', fontSize: '2rem', margin: '0', textTransform: 'uppercase', color: theme.textPrimary }}>
-                GLOBAL RANKINGS
-              </h1>
-            </div>
-
-            {/* Scrollable table body */}
-            <div style={{ flex: 1, overflowY: 'auto', padding: '0 0 8px 0' }}>
-            <div style={{ width: '100%', minHeight: '200px', display: 'flex', flexDirection: 'column', gap: '12px', padding: '12px 0 0 0' }}>
-              {isLoadingLeaderboard ? (
-                <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 'bold', color: theme.textPrimary, fontSize: '1.2rem' }}>
-                  Loading rankings...
-                </div>
-              ) : leaderboardLoadError ? (
-                <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: '8px', color: '#ff4d5a', fontSize: '1rem', fontWeight: 'bold', textAlign: 'center' }}>
-                  <span>{leaderboardLoadError}</span>
-                  <button onClick={fetchLeaderboard} style={{ padding: '8px 16px', border: 'none', backgroundColor: '#ff4d5a', color: '#ffffff', fontSize: '0.85rem', fontWeight: 'bold', cursor: 'pointer' }}>
-                    Retry
-                  </button>
-                </div>
-              ) : leaderboardData.length === 0 ? (
-                <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '1rem', color: theme.textMuted, fontWeight: 'bold' }}>
-                  No scores submitted yet. Be the first!
-                </div>
-              ) : (
-                <div style={{ border: 'none', borderRadius: '0px', overflow: 'hidden', width: '100%' }}>
-                  <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.95rem', fontFamily: "'Space Grotesk', sans-serif" }}>
-                    <thead>
-                      <tr style={{ backgroundColor: theme.modalSubBg, color: theme.textPrimary, textAlign: 'left', fontWeight: '955', textTransform: 'uppercase' }}>
-                        <th style={{ padding: '10px 12px', width: '40px' }}>#</th>
-                        <th style={{ padding: '10px 12px' }}>PLAYER</th>
-                        <th style={{ padding: '10px 12px', textAlign: 'right' }}>RUNS</th>
-                        <th style={{ padding: '10px 12px', textAlign: 'right' }}>BALLS</th>
-                        <th style={{ padding: '10px 12px', textAlign: 'right' }}>S/R</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {leaderboardData.map((row, index) => {
-                        const localPlayerId = localStorage.getItem('cricket_leaderboard_player_id');
-                        const isLocalPlayer = localPlayerId && row.player_id === localPlayerId;
-                        const isTop3 = index >= 0 && index <= 2;
-                        const rowBgColor = index === 0
-                          ? '#ffc93c'
-                          : index === 1
-                            ? '#e2e8f0'
-                            : index === 2
-                              ? '#ff9f43'
-                              : (isLocalPlayer 
-                                  ? (isDarkMode ? '#1e3a8a' : '#e0f2fe') 
-                                  : (index % 2 === 1 ? 'rgba(0,0,0,0.03)' : 'transparent'));
-                        
-                        const textColor = isTop3 
-                          ? '#000000' 
-                          : (isLocalPlayer 
-                              ? (isDarkMode ? '#ffffff' : '#000000') 
-                              : theme.textPrimary);
-                        const runsColor = textColor;
-                        const ballsColor = isTop3 
-                          ? '#000000' 
-                          : (isLocalPlayer 
-                              ? (isDarkMode ? 'rgba(255,255,255,0.7)' : 'rgba(0,0,0,0.6)') 
-                              : theme.textMuted);
-                        const srColor = textColor;
-
-        const isYou = isLocalPlayer;
-                        return (
-                          <tr key={row.player_id}
-                            ref={isYou ? userRowRef : null}
-                            style={{ 
-                            borderBottom: 'none', 
-                            backgroundColor: rowBgColor, 
-                            fontWeight: 'bold', 
-                            color: textColor 
-                          }}>
-                            <td style={{ padding: '8px 12px' }}>
-                              {row.rank}
-                            </td>
-                            <td style={{ padding: '8px 12px', textTransform: 'uppercase' }}>
-                              {row.player_name || 'Anonymous'} {isYou && <span style={{ color: '#ff4d5a', fontSize: '0.8rem', fontWeight: '955', marginLeft: '4px' }}>(YOU)</span>}
-                            </td>
-                            <td style={{ padding: '8px 12px', textAlign: 'right', fontWeight: '955', color: runsColor }}>
-                              {row.runs}
-                            </td>
-                            <td style={{ padding: '8px 12px', textAlign: 'right', color: ballsColor }}>
-                              {row.balls_faced}
-                            </td>
-                            <td style={{ padding: '8px 12px', textAlign: 'right', fontWeight: '955', color: srColor }}>
-                              {row.balls_faced > 0 ? ((row.runs / row.balls_faced) * 100).toFixed(1) : '0.0'}
-                            </td>
-                          </tr>
-                        );
-                      })}
-                      {/* If user is ranked and not in the top 10 */}
-                      {userRank && !userRank.unranked && userRank.rank > 10 && (
-                        <>
-                          <tr style={{ borderBottom: 'none' }}>
-                            <td colSpan="5" style={{ padding: '4px 12px', textAlign: 'center', color: theme.textMuted, fontWeight: 'bold' }}>
-                              •••
-                            </td>
-                          </tr>
-                          <tr ref={userRowRef} style={{ 
-                            backgroundColor: isDarkMode ? '#1e3a8a' : '#e0f2fe', 
-                            fontWeight: 'bold', 
-                            color: isDarkMode ? '#ffffff' : '#000000' 
-                          }}>
-                            <td style={{ padding: '8px 12px' }}>
-                              {userRank.rank}
-                            </td>
-                            <td style={{ padding: '8px 12px', textTransform: 'uppercase' }}>
-                              {userRank.name || 'Anonymous'} <span style={{ color: '#ff4d5a', fontSize: '0.8rem', fontWeight: '955', marginLeft: '4px' }}>(YOU)</span>
-                            </td>
-                            <td style={{ padding: '8px 12px', textAlign: 'right', fontWeight: '955', color: isDarkMode ? '#ffffff' : '#000000' }}>
-                              {userRank.runs}
-                            </td>
-                            <td style={{ padding: '8px 12px', textAlign: 'right', color: isDarkMode ? 'rgba(255,255,255,0.7)' : 'rgba(0,0,0,0.6)' }}>
-                              {userRank.balls_faced}
-                            </td>
-                            <td style={{ padding: '8px 12px', textAlign: 'right', fontWeight: '955', color: isDarkMode ? '#ffffff' : '#000000' }}>
-                              {userRank.balls_faced > 0 ? ((userRank.runs / userRank.balls_faced) * 100).toFixed(1) : '0.0'}
-                            </td>
-                          </tr>
-                        </>
-                      )}
-                      
-                      {/* If user is unranked */}
-                      {userRank && userRank.unranked && (
-                        <>
-                          <tr style={{ borderBottom: 'none' }}>
-                            <td colSpan="5" style={{ padding: '6px 12px', textAlign: 'center', color: theme.textMuted, fontWeight: 'bold' }}>
-                              •••
-                            </td>
-                          </tr>
-                          <tr style={{ backgroundColor: theme.modalSubBg, fontWeight: 'bold', color: theme.textMuted }}>
-                            <td colSpan="5" style={{ padding: '10px 12px', textAlign: 'center', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-                              YOUR RANK: NOT RANKED
-                            </td>
-                          </tr>
-                        </>
-                      )}
-                    </tbody>
-                  </table>
-                </div>
-              )}
-            </div>
-            </div>
-          </div>
-        </div>
-      )}
       {/* DUEL MULTIPLAYER MODAL */}
       {showDuelModal && (
         <div style={{
           position: 'fixed',
-          top: 0,
-          left: 0,
-          width: '100vw',
-          height: '100vh',
+          inset: 0,
           backgroundColor: theme.modalOverlay,
           backdropFilter: 'blur(8px)',
           WebkitBackdropFilter: 'blur(8px)',
@@ -2405,6 +2215,7 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
                 <button 
                   onClick={() => {
                     setShowDuelModal(false);
+                    trackEvent('duel_create_clicked');
                     onPlayNow({ mode: 'duel', action: 'create' });
                   }}
                   style={{
@@ -2435,6 +2246,7 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
                 <button 
                   onClick={() => {
                     setDuelModalStep('join');
+                    trackEvent('duel_join_view_opened');
                   }}
                   style={{
                     flex: 1,
@@ -2515,6 +2327,7 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
                     disabled={joinRoomCode.length < 4}
                     onClick={() => {
                       setShowDuelModal(false);
+                      trackEvent('duel_join_submitted', { room_code: joinRoomCode });
                       onPlayNow({ mode: 'duel', action: 'join', roomCode: joinRoomCode });
                     }}
                     style={{

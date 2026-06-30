@@ -71,8 +71,18 @@ const corsOptions = {
   credentials: true
 };
 
+const rateLimit = require('express-rate-limit');
+
+const limiter = rateLimit({
+  windowMs: 15 * 60 * 1000, // 15 minutes
+  max: 100, // Limit each IP to 100 requests per windowMs
+  standardHeaders: true, // Return rate limit info in the `RateLimit-*` headers
+  legacyHeaders: false, // Disable the `X-RateLimit-*` headers
+});
+
 const app = express();
 app.use(cors(corsOptions));
+app.use(limiter);
 
 let server;
 
@@ -587,8 +597,7 @@ io.on('connection', (socket) => {
       if (room) {
         const slot1PhoneValid = room.slot1.controlMode === 'mouse' || room.slot1.phoneSocketId;
         const slot2PhoneValid = room.slot2.controlMode === 'mouse' || room.slot2.phoneSocketId;
-        // TEMPORARY FOR TESTING: allow match to start without both phones/players ready
-        const canStart = true;
+        const canStart = room.slot1.ready && room.slot2.ready;
                          
         if (canStart) {
           // Reset gameplay scores, wickets, balls, and finished flags on match start

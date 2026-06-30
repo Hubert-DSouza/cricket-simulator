@@ -286,7 +286,7 @@ export class CricketGame {
     this.renderer.shadowMap.needsUpdate = true; // Initial shadow render
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
-    this.renderer.toneMappingExposure = 1.25; // Calibrated Exposure to match player settings (1.25)
+    this.renderer.toneMappingExposure = 0.8; // Calibrated Exposure to match player settings (0.8)
     this.container.appendChild(this.renderer.domElement);
 
     // Pre-allocate trajectory preview line meshes (zero allocations at runtime)
@@ -395,9 +395,11 @@ export class CricketGame {
     window.addEventListener('click', initAudio);
     window.addEventListener('touchstart', initAudio);
 
-    window.addEventListener('resize', this.onResize.bind(this));
+    this.boundOnResize = this.onResize.bind(this);
+    window.addEventListener('resize', this.boundOnResize);
 
     this.clock = new THREE.Clock();
+    this.isDestroyed = false;
 
     // EXPOSE GAME INSTANCE AND INSTRUMENT WRAPPERS
     window.__activeGame = this;
@@ -1822,6 +1824,36 @@ export class CricketGame {
     pillar.matrixAutoUpdate = false;
     pillar.updateMatrix();
     this.scene.add(pillar);
+
+    // Simple SWING SPORTS banner above the jumbotron
+    const bannerCanvas = document.createElement('canvas');
+    bannerCanvas.width = 1024;
+    bannerCanvas.height = 128;
+    const bannerTex = new THREE.CanvasTexture(bannerCanvas);
+
+    const drawBanner = () => {
+      const bannerCtx = bannerCanvas.getContext('2d');
+      bannerCtx.fillStyle = '#f7333f';
+      bannerCtx.fillRect(0, 0, 1024, 128);
+      bannerCtx.fillStyle = '#ffffff';
+      bannerCtx.font = "bold 80px 'Baloo 2'";
+      bannerCtx.textAlign = 'center';
+      bannerCtx.textBaseline = 'middle';
+      bannerCtx.fillText('SWING SPORTS', 512, 64);
+      bannerTex.needsUpdate = true;
+    };
+
+    // Draw immediately as placeholder, then redraw once font is confirmed loaded
+    drawBanner();
+    document.fonts.load("bold 80px 'Baloo 2'").then(() => drawBanner()).catch(() => {});
+
+    const bannerGeo = new THREE.BoxGeometry(16, 2.0, 0.2);
+    const bannerMat = new THREE.MeshBasicMaterial({ map: bannerTex });
+    const bannerMesh = new THREE.Mesh(bannerGeo, bannerMat);
+    bannerMesh.position.set(0, 12.75, -32.45);
+    bannerMesh.matrixAutoUpdate = false;
+    bannerMesh.updateMatrix();
+    this.scene.add(bannerMesh);
   }
 
   addRunsLog(value) {
@@ -2180,7 +2212,7 @@ export class CricketGame {
         initialPosition: initialPos,
         position: fielderGroup.position,
         state: 'idle',
-        speed: 2.8, // Slower fielders
+        speed: 3.4, // Fielder running speed
         radius: 0.6,
         animationTime: Math.random() * 100,
         wanderTarget: null,
@@ -2199,7 +2231,7 @@ export class CricketGame {
         initialPosition: new THREE.Vector3(0, 0, -11.8),
         position: this.bowlerGroup.position,
         state: 'idle',
-        speed: 2.8, // Slower bowler fielding
+        speed: 3.4, // Bowler fielding speed
         radius: 0.6,
         animationTime: Math.random() * 100,
         wanderTarget: null,
@@ -2608,7 +2640,7 @@ export class CricketGame {
   }
 
   setupInputs() {
-    window.addEventListener('mousemove', (e) => {
+    this.boundMouseMove = (e) => {
       if (this.controlMode !== 'mouse') return;
       if (this.gameMode === 'calibration') return;
 
@@ -2625,9 +2657,9 @@ export class CricketGame {
       );
       this.rawTargetQ.setFromEuler(this.targetEuler);
       this.targetQ.copy(this.rawTargetQ); // mouse is polled every frame — no buffering needed
-    });
+    };
 
-    window.addEventListener('keydown', (e) => {
+    this.boundKeyDown = (e) => {
       this.keys[e.code] = true;
 
       // Debug hooks to toggle arm swing arc settings at runtime:
@@ -2649,11 +2681,15 @@ export class CricketGame {
           console.log(`[ARM ARC] enabled set to: ${this.armArcConfig.enabled}`);
         }
       }
-    });
+    };
 
-    window.addEventListener('keyup', (e) => {
+    this.boundKeyUp = (e) => {
       this.keys[e.code] = false;
-    });
+    };
+
+    window.addEventListener('mousemove', this.boundMouseMove);
+    window.addEventListener('keydown', this.boundKeyDown);
+    window.addEventListener('keyup', this.boundKeyUp);
   }
 
   setControlMode(mode) {
@@ -4215,6 +4251,7 @@ export class CricketGame {
   }
 
   animate() {
+    if (this.isDestroyed) return;
     requestAnimationFrame(this.animate.bind(this));
 
     if ((this.gameMode === 'survival' && this.gameStatus === 'wicket' && (!this.survivalWicketTime ? true : performance.now() - this.survivalWicketTime > 2500)) || this.gameStatus === 'finished') {
@@ -4859,6 +4896,7 @@ export class CricketGame {
             this.onGameEvent('score', this.score);
             this.onGameEvent('runs-log', this.runsLog);
           } else {
+            this.gameStatus = 'missed';
             this.addRunsLog(0);
             this.onGameEvent('status', 'Missed (Dead Ball)');
             this.onGameEvent('runs-log', this.runsLog);
@@ -5204,7 +5242,7 @@ export class CricketGame {
             this.addRunsLog(0);
             this.onGameEvent('status', 'Missed');
             this.onGameEvent('runs-log', this.runsLog);
-          } else if (this.ballVelocity.length() < 0.15 && this.ball.position.y < 0.15) {
+          } else if (this.ballVelocity.length() < 0.15) {
             this.ballInFlight = false;
             this.gameStatus = 'missed';
             this.ledMat.color.set('#ef4444');
@@ -5664,7 +5702,19 @@ export class CricketGame {
   }
 
   destroy() {
-    window.removeEventListener('resize', this.onResize);
+    this.isDestroyed = true;
+    if (this.boundOnResize) {
+      window.removeEventListener('resize', this.boundOnResize);
+    }
+    if (this.boundMouseMove) {
+      window.removeEventListener('mousemove', this.boundMouseMove);
+    }
+    if (this.boundKeyDown) {
+      window.removeEventListener('keydown', this.boundKeyDown);
+    }
+    if (this.boundKeyUp) {
+      window.removeEventListener('keyup', this.boundKeyUp);
+    }
     if (this.jumbotronTimeout) {
       clearTimeout(this.jumbotronTimeout);
     }

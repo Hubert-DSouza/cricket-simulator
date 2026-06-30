@@ -8,9 +8,11 @@
     "dev:client": "npm run dev --prefix client",
     "dev": "npx concurrently \"npm run dev:server\" \"npm run dev:client\"",
     "build": "npm install --prefix server --legacy-peer-deps --production=false && npm install --prefix client --legacy-peer-deps --production=false && npm run build --prefix client",
-    "start": "npm start --prefix server"
+    "start": "npm start --prefix server",
+    "preview": "vite preview"
   },
   "devDependencies": {
-    "concurrently": "^8.2.2"
+    "concurrently": "^8.2.2",
+    "vite-bundle-visualizer": "^1.2.1"
   }
 }

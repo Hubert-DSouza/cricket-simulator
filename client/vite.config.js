@@ -32,6 +32,13 @@ export default defineConfig(({ mode }) => {
       }
     },
     build: {
+      minify: true,
+      minifyOptions: {
+        compress: {
+          drop_console: true,
+          drop_debugger: true
+        }
+      },
       rollupOptions: {
         input: {
           main: './index.html',

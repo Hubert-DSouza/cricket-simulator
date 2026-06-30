@@ -54,8 +54,8 @@ class SoundManager {
       this.crowdSource = this.audioCtx.createMediaElementSource(this.crowdAudio);
       this.crowdGain = this.audioCtx.createGain();
 
-      // Set up volume: ambient level is 0.12 (no lowpass filter, normal clear sound!)
-      this.crowdGain.gain.setValueAtTime(0.12, this.audioCtx.currentTime);
+      // Set up volume: ambient level is 0.07 (no lowpass filter, normal clear sound!)
+      this.crowdGain.gain.setValueAtTime(0.07, this.audioCtx.currentTime);
 
       // Connect nodes
       this.crowdSource.connect(this.crowdGain);
@@ -65,7 +65,7 @@ class SoundManager {
       this.crowdAudio.volume = 1.0;
     } catch (e) {
       console.warn('SoundManager: Failed to set up Web Audio graph for crowd noise, falling back to simple controls.', e);
-      this.crowdAudio.volume = 0.12; // Fallback background volume
+      this.crowdAudio.volume = 0.07; // Fallback background volume
     }
   }
 
@@ -105,9 +105,18 @@ class SoundManager {
 
   playWicket(volume = 1.0) {
     try {
-      const AudioContextClass = window.AudioContext || window.webkitAudioContext;
-      if (AudioContextClass) {
-        const ctx = new AudioContextClass();
+      if (!this.audioCtx) {
+        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+        if (AudioContextClass) {
+          this.audioCtx = new AudioContextClass();
+        }
+      }
+      
+      if (this.audioCtx) {
+        const ctx = this.audioCtx;
+        if (ctx.state === 'suspended') {
+          ctx.resume();
+        }
         
         // Two slightly detuned sawtooth oscillators to create a thick arcade buzz effect
         const osc1 = ctx.createOscillator();
@@ -154,9 +163,9 @@ class SoundManager {
       // Reset to ambient baseline if not currently cheering
       if (!this.isBoundaryCheering && this.audioCtx && this.crowdGain) {
         const now = this.audioCtx.currentTime;
-        this.crowdGain.gain.setValueAtTime(0.12 * this.masterVolume, now);
+        this.crowdGain.gain.setValueAtTime(0.07 * this.masterVolume, now);
       } else if (!this.isBoundaryCheering) {
-        this.crowdAudio.volume = 0.12 * this.masterVolume;
+        this.crowdAudio.volume = 0.07 * this.masterVolume;
       }
 
       // Pick a random start time if the audio is currently paused (starting/resuming)

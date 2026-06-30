@@ -215,7 +215,7 @@ function App() {
           isHost: true
         }
       );
-      trackEvent('room_created', { roomCode });
+      trackEvent('duel_room_created', { room_code: roomCode, player_name: playerName });
       log('room_joined', { roomCode, role: 'host' });
     });
 
@@ -240,6 +240,12 @@ function App() {
       const matchOvers = matchLength ? Math.floor(matchLength / 6) : 1;
       setGameModeConfig({ mode: 'duel', role: assignedRole, overs: matchOvers.toString() });
       setView('game');
+      trackEvent('duel_opponent_joined', {
+        room_code: resolvedRoomCode || roomCodeRef.current,
+        role: assignedRole,
+        slot: assignedSlot,
+        overs: matchOvers,
+      });
       log('room_joined', { roomCode, role: assignedRole });
     });
 

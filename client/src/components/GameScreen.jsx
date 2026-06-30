@@ -9,6 +9,7 @@ import { soundManager } from '../utils/soundEffects';
 import { trackEvent } from '../utils/analytics';
 import { log, setSocketForLogging, updateDebugState } from '../utils/logger';
 import filter from 'leo-profanity';
+import html2canvas from 'html2canvas';
 
 // Seeded PRNG generator using a basic hashing function and LCG-like calculation
 function seededRandom(seedStr) {
@@ -24,6 +25,32 @@ function seededRandom(seedStr) {
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
 }
+
+const downloadScorecard = async (id, filename) => {
+  const element = document.getElementById(id);
+  if (!element) return;
+  try {
+    // Hide all buttons before capture
+    const buttons = element.querySelectorAll('button');
+    buttons.forEach(btn => { btn.dataset.prevDisplay = btn.style.display; btn.style.display = 'none'; });
+
+    const canvas = await html2canvas(element, {
+      useCORS: true,
+      backgroundColor: '#f7f5f0',
+      scale: 2
+    });
+
+    // Restore buttons
+    buttons.forEach(btn => { btn.style.display = btn.dataset.prevDisplay || ''; delete btn.dataset.prevDisplay; });
+
+    const link = document.createElement('a');
+    link.download = filename || 'scorecard.png';
+    link.href = canvas.toDataURL('image/png');
+    link.click();
+  } catch (e) {
+    console.error("Failed to capture scorecard:", e);
+  }
+};
 
 const BOWLERS = {
   FAST: {
@@ -952,6 +979,7 @@ Confidence: ${avgConf}%`;
   };
 
   const [copied, setCopied] = useState(false);
+  const [copiedInvite, setCopiedInvite] = useState(false);
   const [showPrivacy, setShowPrivacy] = useState(false);
   const [localPlayerName, setLocalPlayerName] = useState(playerName || 'GUEST');
   const handleNameChange = (e) => {
@@ -2583,8 +2611,14 @@ Confidence: ${avgConf}%`;
 
     socket.on('opponent-disconnected', () => {
       console.warn("Desktop WebRTC: Opponent disconnected. Triggering forfeit.");
-      setForfeitWinner(role === 'host' ? 'host' : 'guest');
+      const winner = role === 'host' ? 'host' : 'guest';
+      setForfeitWinner(winner);
       setDuelState('finished');
+      trackEvent('duel_forfeit_triggered', {
+        room_code: roomCode,
+        winner_by_forfeit: winner,
+        your_role: role,
+      });
     });
 
     socket.on('desktop-relay', (data) => {
@@ -2652,6 +2686,15 @@ Confidence: ${avgConf}%`;
       setDuelState('playing');
       setWaitingForBowl(false);
       setDuelBowlReady({ host: false, guest: false });
+
+      trackEvent('duel_match_started', {
+        room_code: roomCode,
+        role,
+        player_host: p1,
+        player_guest: p2,
+        overs: oversLimit,
+        seed,
+      });
 
       // Host establishes WebRTC connection
       if (role === 'host') {
@@ -2841,6 +2884,9 @@ Confidence: ${avgConf}%`;
       setForfeitWinner(null);
       setDuelWinner(null);
       setPlayAgainRequested(false);
+      
+      // Reset the flash outcomes message index tracking
+      lastProcessedBallIndexRef.current = { slot1: -1, slot2: -1 };
 
       // Reset the local game instances if they exist
       if (gameLeftRef.current) {
@@ -2856,7 +2902,11 @@ Confidence: ${avgConf}%`;
         gl.gameStatus = 'ready';
         gl.ballState = 'none';
         gl.wicketType = null;
-        if (gl.batGroup) gl.batGroup.visible = true;
+        if (gl.batGroup) {
+          gl.batGroup.visible = true;
+          gl.batGroup.position.set(0.0, 1.12, 8.84);
+          gl.batGroup.quaternion.set(0, 0, 0, 1);
+        }
         gl.catchingFielder = null;
         gl.bowlerRunupActive = false;
         gl.bowlerRunupTime = 0.0;
@@ -2883,7 +2933,12 @@ Confidence: ${avgConf}%`;
         gr.gameStatus = 'ready';
         gr.ballState = 'none';
         gr.wicketType = null;
-        if (gr.batGroup) gr.batGroup.visible = true;
+        if (gr.batGroup) {
+          gr.batGroup.visible = true;
+          gr.batGroup.position.set(0.0, 1.12, 8.84);
+          gr.batGroup.quaternion.set(0, 0, 0, 1);
+        }
+        gr.replicaBuffer = []; // Clear the old replica packets to prevent immediate stickiness/teleports
         gr.catchingFielder = null;
         gr.bowlerRunupActive = false;
         gr.bowlerRunupTime = 0.0;
@@ -2910,6 +2965,19 @@ Confidence: ${avgConf}%`;
       setDuelState('finished');
       if (gameLeftRef.current) gameLeftRef.current.gameStatus = 'finished';
       if (gameRightRef.current) gameRightRef.current.gameStatus = 'finished';
+      const winnerRole = winner === 'draw' ? 'draw' : winner === 'slot1' ? 'host' : 'guest';
+      const didIWin = winner === 'draw' ? false : winnerRole === role;
+      trackEvent('duel_match_finished', {
+        room_code: roomCode,
+        your_role: role,
+        winner: winnerRole,
+        did_i_win: didIWin,
+        host_score: slot1.score,
+        guest_score: slot2.score,
+        host_wickets: slot1.wickets,
+        guest_wickets: slot2.wickets,
+        overs: oversLimit,
+      });
     });
 
     // Receive motion updates
@@ -3365,7 +3433,7 @@ Confidence: ${avgConf}%`;
         if (event === 'ball-stopped') {
           const lastRuns = gameL.runsLog[gameL.runsLog.length - 1];
           const isWicket = lastRuns === 'W';
-          const outcomeRuns = isWicket ? -3 : (typeof lastRuns === 'number' ? lastRuns : 0);
+          const outcomeRuns = isWicket ? 0 : (typeof lastRuns === 'number' ? lastRuns : 0);
 
           let outcomeType = 'DOT';
           if (isWicket) {
@@ -3431,16 +3499,18 @@ Confidence: ${avgConf}%`;
       gameL.jumbotronColor = '#0047ff';
       gameL.updateJumbotron();
       gameLeftRef.current = gameL;
-
-      // Start 30hz bat-state transmission: send local bat quaternion to opponent
-      if (batStateIntervalRef.current) clearInterval(batStateIntervalRef.current);
-      batStateIntervalRef.current = setInterval(() => {
-        const state = gameL.getBatState(currentBallIndexRef.current);
-        if (state) {
-          sendToOpponent('bat-state-update', state);
-        }
-      }, 33); // ~30 hz
     }
+
+    // Always (re)start bat-state transmission when entering 'playing' — covers play-again
+    if (batStateIntervalRef.current) clearInterval(batStateIntervalRef.current);
+    batStateIntervalRef.current = setInterval(() => {
+      const gameL = gameLeftRef.current;
+      if (!gameL) return;
+      const state = gameL.getBatState(currentBallIndexRef.current);
+      if (state) {
+        sendToOpponent('bat-state-update', state);
+      }
+    }, 33); // ~30 hz
 
     if (gameRightContainerRef.current && !gameRightRef.current) {
       const gameR = new CricketGame(gameRightContainerRef.current, () => {
@@ -4181,7 +4251,9 @@ Confidence: ${avgConf}%`;
               animation: 'zoomIn 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275) both'
             }}>
               <span style={{ color: '#3b82f6', textShadow: '0 4px 12px rgba(59, 130, 246, 0.5)' }}>
-                {roomStateRef.current?.slot1?.playerName || 'HOST'}
+                {localSlot === 2 
+                  ? (roomStateRef.current?.slot2?.playerName || 'CHALLENGER') 
+                  : (roomStateRef.current?.slot1?.playerName || 'HOST')}
               </span>
               <span style={{
                 color: '#ffffff',
@@ -4196,7 +4268,9 @@ Confidence: ${avgConf}%`;
                 VS
               </span>
               <span style={{ color: '#ff4d5a', textShadow: '0 4px 12px rgba(255, 77, 90, 0.5)' }}>
-                {roomStateRef.current?.slot2?.playerName || 'CHALLENGER'}
+                {localSlot === 2 
+                  ? (roomStateRef.current?.slot1?.playerName || 'HOST') 
+                  : (roomStateRef.current?.slot2?.playerName || 'CHALLENGER')}
               </span>
             </div>
           ) : (
@@ -4254,8 +4328,7 @@ Confidence: ${avgConf}%`;
           connectionStatusLabel = 'All connected and ready!';
         }
 
-        // TEMPORARY FOR TESTING: allow starting the match without both phones/players ready
-        const bothReady = true; // roomState.slot1.ready && roomState.slot2.ready;
+        const bothReady = roomState.slot1.ready && roomState.slot2.ready;
 
         return (
           <div style={{ position: 'absolute', inset: 0, backgroundColor: isDarkMode ? '#020617' : 'var(--cream)', zIndex: 50, display: 'flex', flexDirection: 'column', overflowY: 'auto' }}>
@@ -4307,7 +4380,7 @@ Confidence: ${avgConf}%`;
                 
                 .side-panel-card {
                   width: 320px;
-                  height: 440px;
+                  height: 500px;
                   max-height: calc(100vh - 150px);
                   background-color: ${theme.cardBg};
                   backdrop-filter: blur(12px);
@@ -4321,7 +4394,7 @@ Confidence: ${avgConf}%`;
                   box-sizing: border-box;
                   z-index: 10;
                   position: relative;
-                  overflow-y: auto;
+                  overflow-y: hidden;
                 }
                 
                 .side-panel-card.left {
@@ -4513,8 +4586,19 @@ Confidence: ${avgConf}%`;
                 </div>
               </header>
 
+              {/* Settings button under the header aligned with layout margins */}
+              <div style={{ padding: '16px 4% 0 24px', width: '100%', boxSizing: 'border-box', position: 'relative', zIndex: 15 }}>
+                <button 
+                  onClick={() => setShowSettings(true)} 
+                  className="settings-trigger-btn"
+                  style={{ display: 'inline-flex', padding: '8px 20px', fontSize: '0.9rem' }}
+                >
+                  SETTINGS
+                </button>
+              </div>
+
               {/* MAIN LAYOUT WRAPPER */}
-              <div className="main-layout-container">
+              <div className="main-layout-container" style={{ paddingTop: '10px' }}>
                 {/* LEFT COLUMN: Pairing & Controls Box (Exact copy paste of home screen side panel) */}
                 <div className="side-panel-card left">
                   {/* Mouse/Phone tab selector */}
@@ -4749,8 +4833,13 @@ Confidence: ${avgConf}%`;
                   </h2>
 
                   {/* Room code below DUEL */}
-                  <div style={{ fontSize: '2.2rem', fontWeight: '955', fontFamily: "'Space Grotesk', sans-serif", color: theme.textSecondary, textTransform: 'uppercase', letterSpacing: '0.05em', marginTop: '10px' }}>
-                    ROOM CODE: <span style={{ color: '#000000', fontFamily: "'Bungee', sans-serif", fontSize: '2.8rem', marginLeft: '6px' }}>{roomState?.duelCode || roomCode}</span>
+                  <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
+                    <div style={{ fontSize: '2.2rem', fontWeight: '955', fontFamily: "'Space Grotesk', sans-serif", color: theme.textSecondary, textTransform: 'uppercase', letterSpacing: '0.05em', marginTop: '10px' }}>
+                      ROOM CODE: <span style={{ color: '#000000', fontFamily: "'Bungee', sans-serif", fontSize: '2.8rem', marginLeft: '6px' }}>{roomState?.duelCode || roomCode}</span>
+                    </div>
+                    <div style={{ fontSize: '0.9rem', color: '#000000', marginTop: '2px', fontWeight: 'bold', fontFamily: "'Space Grotesk', sans-serif", textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+                      Share this code with a friend
+                    </div>
                   </div>
 
                   {/* VS box */}
@@ -4855,7 +4944,7 @@ Confidence: ${avgConf}%`;
                                 letterSpacing: '0.05em',
                                 textAlign: 'center'
                               }}>
-                                WAITING FOR CHALLENGER
+                                Invite a friend to join
                               </span>
                             ) : (
                               <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '4px' }}>
@@ -4887,7 +4976,13 @@ Confidence: ${avgConf}%`;
                   <div style={{ width: '100%', marginTop: '10px' }}>
                     <button
                       onClick={() => {
-                        socketRef.current?.emit('duel-ready', { roomCode, role, ready: !localSlotInfo.ready });
+                        const newReady = !localSlotInfo.ready;
+                        socketRef.current?.emit('duel-ready', { roomCode, role, ready: newReady });
+                        trackEvent('duel_player_ready_toggled', {
+                          room_code: roomCode,
+                          role,
+                          ready: newReady,
+                        });
                       }}
                       style={{
                         width: '100%',
@@ -5011,7 +5106,7 @@ Confidence: ${avgConf}%`;
                         border: 'none',
                         boxSizing: 'border-box'
                       }}>
-                        <span style={{ fontSize: '0.75rem', fontWeight: '955', color: theme.textMuted, textTransform: 'uppercase', letterSpacing: '0.08em' }}>Lobby Players</span>
+                        <span style={{ fontSize: '0.75rem', fontWeight: '955', color: theme.textMuted, textTransform: 'uppercase', letterSpacing: '0.08em' }}>PLAYERS</span>
                         <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '0.85rem', fontWeight: '900' }}>
                           <div style={{ display: 'flex', justifyContent: 'space-between', color: theme.textPrimary }}>
                             <span>Player 1:</span>
@@ -5069,6 +5164,50 @@ Confidence: ${avgConf}%`;
                     </div>
 
                     <button
+                      onClick={() => {
+                        const duelCode = roomState?.duelCode || roomCode;
+                        const shareUrl = `${window.location.origin}/?duel=${duelCode}`;
+                        if (navigator.clipboard && window.isSecureContext) {
+                          navigator.clipboard.writeText(shareUrl)
+                            .then(() => {
+                              setCopiedInvite(true);
+                              setTimeout(() => setCopiedInvite(false), 2000);
+                            })
+                            .catch(() => {});
+                        } else {
+                          const textArea = document.createElement("textarea");
+                          textArea.value = shareUrl;
+                          document.body.appendChild(textArea);
+                          textArea.select();
+                          try {
+                            document.execCommand('copy');
+                            setCopiedInvite(true);
+                            setTimeout(() => setCopiedInvite(false), 2000);
+                          } catch (err) {}
+                          document.body.removeChild(textArea);
+                        }
+                      }}
+                      style={{
+                        width: '100%',
+                        padding: '14px',
+                        backgroundColor: '#3b82f6',
+                        color: '#ffffff',
+                        fontWeight: '955',
+                        fontFamily: "'Bungee', sans-serif",
+                        fontSize: '1rem',
+                        border: 'none',
+                        borderRadius: '8px',
+                        cursor: 'pointer',
+                        outline: 'none',
+                        transition: 'transform 0.1s',
+                        marginTop: 'auto',
+                        marginBottom: '10px'
+                      }}
+                    >
+                      {copiedInvite ? 'COPIED!' : 'INVITE FRIEND'}
+                    </button>
+
+                    <button
                       onClick={onBackToMenu}
                       style={{
                         width: '100%',
@@ -5082,8 +5221,7 @@ Confidence: ${avgConf}%`;
                         borderRadius: '8px',
                         cursor: 'pointer',
                         outline: 'none',
-                        transition: 'transform 0.1s',
-                        marginTop: 'auto'
+                        transition: 'transform 0.1s'
                       }}
                     >
                       LEAVE LOBBY
@@ -6454,18 +6592,25 @@ Confidence: ${avgConf}%`;
               }
             }
 
-            // Merged run progression coordinates
             let myCumulative = 0;
             const myPoints = [0];
             myRunsLog.forEach(r => {
-              if (typeof r === 'number') myCumulative += r;
+              if (typeof r === 'number') {
+                myCumulative += r;
+              } else if (r === 'W') {
+                myCumulative = Math.max(0, myCumulative - 3);
+              }
               myPoints.push(myCumulative);
             });
 
             let oppCumulative = 0;
             const oppPoints = [0];
             oppRunsLog.forEach(r => {
-              if (typeof r === 'number') oppCumulative += r;
+              if (typeof r === 'number') {
+                oppCumulative += r;
+              } else if (r === 'W') {
+                oppCumulative = Math.max(0, oppCumulative - 3);
+              }
               oppPoints.push(oppCumulative);
             });
 
@@ -6480,20 +6625,15 @@ Confidence: ${avgConf}%`;
             const chartHeight = height - paddingTop - paddingBottom;
 
             const xMax = Math.max(1, myPoints.length - 1, oppPoints.length - 1);
-            const maxYVal = Math.max(myPoints[myPoints.length - 1] || 0, oppPoints[oppPoints.length - 1] || 0);
+            const maxVal = Math.max(...myPoints, ...oppPoints, 1);
+            let yStep = 2;
+            if (maxVal <= 4) yStep = 1;
+            else if (maxVal <= 8) yStep = 2;
+            else if (maxVal <= 20) yStep = 5;
+            else if (maxVal <= 40) yStep = 10;
+            else yStep = Math.ceil(maxVal / 40) * 10;
             
-            let yMax = 30;
-            let yStep = 10;
-            if (maxYVal <= 10) {
-              yMax = 10;
-              yStep = 2;
-            } else if (maxYVal <= 20) {
-              yMax = 20;
-              yStep = 5;
-            } else {
-              yMax = Math.ceil(maxYVal / 10) * 10;
-              yStep = 10;
-            }
+            const yMax = yStep * 4;
             
             const yTicks = [];
             for (let val = 0; val <= yMax; val += yStep) {
@@ -6541,23 +6681,23 @@ Confidence: ${avgConf}%`;
                 background: 'none',
                 overflow: 'hidden',
               }}>
-                <div style={{
-                  display: 'flex',
-                  flexDirection: 'row',
-                  backgroundColor: '#f7f5f0',
-                  backgroundImage: `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120' viewBox='0 0 120 120'%3E%3Cpath d='M0 0 L60 30 L0 60 Z' fill='%23e5e1d8' opacity='0.3'/%3E%3Cpath d='M60 30 L120 0 L120 60 Z' fill='%23ffffff' opacity='0.25'/%3E%3Cpath d='M0 60 L60 90 L0 120 Z' fill='%23ffffff' opacity='0.25'/%3E%3Cpath d='M60 90 L120 60 L120 120 Z' fill='%23e5e1d8' opacity='0.3'/%3E%3Cpath d='M60 30 L60 90 L120 60 Z' fill='%23dad5c9' opacity='0.2'/%3E%3Cpath d='M0 60 L60 30 L60 90 Z' fill='%23fbf9f4' opacity='0.3'/%3E%3C/svg%3E")`,
-                  border: '14px solid #f7f5f0',
-                  borderBottom: '20px solid #f7f5f0',
-                  boxShadow: '0 0 0 9999px rgba(0, 0, 0, 0.75), 0 8px 32px rgba(0, 0, 0, 0.45)',
-                  maxHeight: '92vh',
-                  boxSizing: 'border-box',
-                  position: 'relative',
-                  flexShrink: 0,
-                  borderRadius: '8px',
-                  overflow: 'hidden',
-                  width: '980px',
-                  maxWidth: '100%',
-                }}>
+                <div style={{ position: 'relative', width: '980px', maxWidth: '100%' }}>
+                  <div id="multiplayer-scorecard" style={{
+                    display: 'flex',
+                    flexDirection: 'row',
+                    backgroundColor: '#f7f5f0',
+                    backgroundImage: `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120' viewBox='0 0 120 120'%3E%3Cpath d='M0 0 L60 30 L0 60 Z' fill='%23e5e1d8' opacity='0.3'/%3E%3Cpath d='M60 30 L120 0 L120 60 Z' fill='%23ffffff' opacity='0.25'/%3E%3Cpath d='M0 60 L60 90 L0 120 Z' fill='%23ffffff' opacity='0.25'/%3E%3Cpath d='M60 90 L120 60 L120 120 Z' fill='%23e5e1d8' opacity='0.3'/%3E%3Cpath d='M60 30 L60 90 L120 60 Z' fill='%23dad5c9' opacity='0.2'/%3E%3Cpath d='M0 60 L60 30 L60 90 Z' fill='%23fbf9f4' opacity='0.3'/%3E%3C/svg%3E")`,
+                    border: '14px solid #f7f5f0',
+                    borderBottom: '20px solid #f7f5f0',
+                    boxShadow: '0 0 0 9999px rgba(0, 0, 0, 0.75), 0 8px 32px rgba(0, 0, 0, 0.45)',
+                    maxHeight: '92vh',
+                    boxSizing: 'border-box',
+                    position: 'relative',
+                    flexShrink: 0,
+                    borderRadius: '8px',
+                    overflow: 'hidden',
+                    width: '100%',
+                  }}>
 
                   {/* 1. LEFT COLUMN: PLAYER'S STATS */}
                   <div style={{
@@ -6632,7 +6772,7 @@ Confidence: ${avgConf}%`;
                   <div style={{
                     backgroundColor: 'transparent',
                     color: 'var(--ink)',
-                    padding: '38px 24px 24px 24px',
+                    padding: '32px 24px 32px 24px',
                     display: 'flex',
                     flexDirection: 'column',
                     justifyContent: 'flex-start',
@@ -6640,7 +6780,7 @@ Confidence: ${avgConf}%`;
                     width: '380px',
                     flexShrink: 0,
                     overflowY: 'hidden',
-                    gap: '24px',
+                    gap: '20px',
                     boxSizing: 'border-box',
                   }}>
                     {/* Outcome Header aligned with player names */}
@@ -6707,8 +6847,8 @@ Confidence: ${avgConf}%`;
                               const bgColor = isW ? '#ef4444' : (outcome === 6 ? '#8b5cf6' : '#0ea5e9');
                               return (
                                 <g key={`my-marker-${idx}`}>
-                                  <circle cx={coord.x} cy={coord.y} r="8" fill={bgColor} stroke="#ffffff" strokeWidth="1.5" />
-                                  <text x={coord.x} y={coord.y + 2.5} fontFamily="'Bungee', sans-serif" fontSize="7.5" fontWeight="900" textAnchor="middle" fill="#ffffff">{outcome}</text>
+                                  <circle cx={coord.x} cy={coord.y} r="7" fill={bgColor} />
+                                  <text x={coord.x} y={coord.y + 2.5} fontFamily="'Space Grotesk', sans-serif" fontSize="7.5" fontWeight="900" textAnchor="middle" fill="#ffffff">{outcome}</text>
                                 </g>
                               );
                             }
@@ -6724,8 +6864,8 @@ Confidence: ${avgConf}%`;
                               const bgColor = isW ? '#ef4444' : (outcome === 6 ? '#8b5cf6' : '#0ea5e9');
                               return (
                                 <g key={`opp-marker-${idx}`}>
-                                  <circle cx={coord.x} cy={coord.y} r="8" fill={bgColor} stroke="#ffffff" strokeWidth="1.5" />
-                                  <text x={coord.x} y={coord.y + 2.5} fontFamily="'Bungee', sans-serif" fontSize="7.5" fontWeight="900" textAnchor="middle" fill="#ffffff">{outcome}</text>
+                                  <circle cx={coord.x} cy={coord.y} r="7" fill={bgColor} />
+                                  <text x={coord.x} y={coord.y + 2.5} fontFamily="'Space Grotesk', sans-serif" fontSize="7.5" fontWeight="900" textAnchor="middle" fill="#ffffff">{outcome}</text>
                                 </g>
                               );
                             }
@@ -6741,6 +6881,10 @@ Confidence: ${avgConf}%`;
                         onClick={() => {
                           setPlayAgainRequested(true);
                           socketRef.current?.emit('duel-play-again');
+                          trackEvent('duel_play_again_requested', {
+                            room_code: roomCode,
+                            role,
+                          });
                         }}
                         disabled={playAgainRequested}
                         className="neo-btn neo-btn-green play-btn-3d"
@@ -6758,27 +6902,24 @@ Confidence: ${avgConf}%`;
                         {playAgainRequested ? `WAITING (${playAgainCount}/2)...` : 'PLAY AGAIN'}
                       </button>
                       <button
-                        onClick={() => {
-                          socketRef.current?.emit('duel-exit');
-                          onBackToMenu();
-                        }}
-                        className="neo-btn neo-btn-white"
+                        onClick={() => downloadScorecard('multiplayer-scorecard', `scorecard_duel_${roomCode}.png`)}
+                        className="neo-btn play-btn-3d"
                         style={{
                           padding: '12px 16px',
-                          fontSize: '1rem',
-                          fontFamily: "'Space Grotesk', sans-serif",
-                          fontWeight: '900',
+                          fontSize: '1.1rem',
+                          fontFamily: "'Bungee', sans-serif",
                           letterSpacing: '0.04em',
-                          backgroundColor: '#ffffff',
-                          color: 'var(--ink)',
+                          backgroundColor: 'var(--sun)',
+                          color: '#ffffff',
                           width: '100%',
                           border: '3px solid var(--ink)',
-                          boxShadow: '4px 4px 0px 0px var(--ink)'
+                          boxShadow: '4px 4px 0px 0px var(--ink)',
+                          cursor: 'pointer',
+                          marginTop: '12px'
                         }}
                       >
-                        EXIT TO MENU
-                      </button>
-                    </div>
+                        DOWNLOAD SCORECARD
+                      </button></div>
                   </div>
 
                   {/* 3. RIGHT COLUMN: OPPONENT'S STATS */}
@@ -6848,25 +6989,53 @@ Confidence: ${avgConf}%`;
                       ))}
                     </div>
                   </div>
-\n                                {/* Watermark in corner */}
-                  <span style={{
-                    position: 'absolute',
-                    bottom: '8px',
-                    right: '12px',
-                    fontFamily: "'Baloo 2', sans-serif",
-                    fontWeight: '800',
-                    color: '#94a3b8',
-                    fontSize: '0.62rem',
-                    textTransform: 'uppercase',
-                    letterSpacing: '0.1em',
-                    pointerEvents: 'none',
-                  }}>
-                    SWING SPORTS
-                  </span>
-
                 </div>
-              </div>,
-              document.body
+                {/* EXIT button — absolute bottom-right of card */}
+                <button
+                  onClick={() => {
+                    socketRef.current?.emit('duel-exit');
+                    onBackToMenu();
+                  }}
+                  className="neo-btn"
+                  style={{
+                    position: 'absolute',
+                    bottom: '20px',
+                    right: '16px',
+                    padding: '10px 24px',
+                    fontSize: '0.85rem',
+                    fontFamily: "'Bungee', sans-serif",
+                    letterSpacing: '0.04em',
+                    backgroundColor: '#ffffff',
+                    color: 'var(--ink)',
+                    border: '3px solid var(--ink)',
+                    boxShadow: '3px 3px 0px 0px var(--ink)',
+                    cursor: 'pointer',
+                    zIndex: 2,
+                  }}
+                >
+                  EXIT
+                </button>
+                {/* Watermark — centered at very bottom of whole card */}
+                <span style={{
+                  position: 'absolute',
+                  bottom: '10px',
+                  left: '50%',
+                  transform: 'translateX(-50%)',
+                  fontFamily: "'Baloo 2', sans-serif",
+                  fontWeight: '900',
+                  color: '#94a3b8',
+                  fontSize: '0.8rem',
+                  textTransform: 'uppercase',
+                  letterSpacing: '0.1em',
+                  pointerEvents: 'none',
+                  whiteSpace: 'nowrap',
+                  zIndex: 1,
+                }}>
+                  SWING SPORTS
+                </span>
+              </div>
+            </div>,
+            document.body
             );
           })()}
 
@@ -7896,7 +8065,6 @@ Confidence: ${avgConf}%`;
             </div>
           )}
 
-          {/* Innings Completed Game Over Overlay (Rendered inside portal for proper stacking) */}
           {showScorecard && mode !== 'tutorial' && (
             <div style={{
               position: 'fixed',
@@ -7911,9 +8079,9 @@ Confidence: ${avgConf}%`;
               background: 'none',
               overflow: 'hidden',
             }}>
-              
-                            <div style={{
-                display: 'flex',
+              <div style={{ position: 'relative', display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
+                <div id="singleplayer-scorecard" style={{
+                  display: 'flex',
                 flexDirection: 'row', // Reverted back to row layout
                 backgroundColor: '#f7f5f0', // CARD CONFLICT RESOLVED: Filled cardboard background
                 backgroundImage: `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120' viewBox='0 0 120 120'%3E%3Cpath d='M0 0 L60 30 L0 60 Z' fill='%23e5e1d8' opacity='0.3'/%3E%3Cpath d='M60 30 L120 0 L120 60 Z' fill='%23ffffff' opacity='0.25'/%3E%3Cpath d='M0 60 L60 90 L0 120 Z' fill='%23ffffff' opacity='0.25'/%3E%3Cpath d='M60 90 L120 60 L120 120 Z' fill='%23e5e1d8' opacity='0.3'/%3E%3Cpath d='M60 30 L60 90 L120 60 Z' fill='%23dad5c9' opacity='0.2'/%3E%3Cpath d='M0 60 L60 30 L60 90 Z' fill='%23fbf9f4' opacity='0.3'/%3E%3C/svg%3E")`, // subtle low-poly triangular card texture
@@ -8002,16 +8170,13 @@ Confidence: ${avgConf}%`;
                     <button onClick={resetGame} className="neo-btn neo-btn-green play-btn-3d" style={{ padding: '14px 16px', fontSize: '1.3rem', fontFamily: "'Bungee', sans-serif", letterSpacing: '0.04em', width: '100%', border: '3px solid var(--ink)', boxShadow: '4px 4px 0px 0px var(--ink)' }}>
                       PLAY AGAIN
                     </button>
- 
-                    <button onClick={onBackToMenu} className="neo-btn neo-btn-white" style={{ padding: '12px 16px', fontSize: '1rem', fontFamily: "'Space Grotesk', sans-serif", fontWeight: '900', letterSpacing: '0.04em', backgroundColor: '#ffffff', color: 'var(--ink)', width: '100%', border: '3px solid var(--ink)', boxShadow: '4px 4px 0px 0px var(--ink)' }}>
-                      EXIT TO MENU
+                    <button 
+                      onClick={() => downloadScorecard('singleplayer-scorecard', `scorecard_single_${score}_runs.png`)} 
+                      className="neo-btn play-btn-3d" 
+                      style={{ padding: '12px 16px', fontSize: '1.1rem', fontFamily: "'Bungee', sans-serif", letterSpacing: '0.04em', backgroundColor: 'var(--sun)', color: '#ffffff', width: '100%', border: '3px solid var(--ink)', boxShadow: '4px 4px 0px 0px var(--ink)', cursor: 'pointer', marginTop: '12px' }}
+                    >
+                      DOWNLOAD SCORECARD
                     </button>
- 
-                    <div style={{ display: 'flex', flexDirection: 'row', justifyContent: 'center', alignItems: 'center', marginTop: '4px' }}>
-                      <button onClick={() => onOpenFeedback('feature', 'scorecard')} style={{ background: 'none', border: 'none', color: '#64748b', fontSize: '0.78rem', fontWeight: '700', fontFamily: "'Space Grotesk', sans-serif", textDecoration: 'underline', cursor: 'pointer', opacity: 0.8 }}>
-                        SUGGEST FEATURE
-                      </button>
-                    </div>
                   </div>
                 </div>
  
@@ -8064,20 +8229,15 @@ Confidence: ${avgConf}%`;
                     const chartWidth = width - paddingLeft - paddingRight;
                     const chartHeight = height - paddingTop - paddingBottom;
  
-                    const maxRunsVal = points[points.length - 1] || 0;
+                    const maxVal = Math.max(...points, 1);
+                    let yStep = 2;
+                    if (maxVal <= 4) yStep = 1;
+                    else if (maxVal <= 8) yStep = 2;
+                    else if (maxVal <= 20) yStep = 5;
+                    else if (maxVal <= 40) yStep = 10;
+                    else yStep = Math.ceil(maxVal / 40) * 10;
                     
-                    let yMax = 30;
-                    let yStep = 10;
-                    if (maxRunsVal <= 10) {
-                      yMax = 10;
-                      yStep = 2;
-                    } else if (maxRunsVal <= 20) {
-                      yMax = 20;
-                      yStep = 5;
-                    } else {
-                      yMax = Math.ceil(maxRunsVal / 10) * 10;
-                      yStep = 10;
-                    }
+                    const yMax = yStep * 4;
                     
                     const yTicks = [];
                     for (let val = 0; val <= yMax; val += yStep) {
@@ -8152,9 +8312,9 @@ Confidence: ${avgConf}%`;
                                 const isW = outcome === 'W';
                                 const bgColor = isW ? '#ef4444' : (outcome === 6 ? '#8b5cf6' : '#0ea5e9');
                                 return (
-                                  <g key={`marker-${idx}`}>
-                                    <circle cx={coord.x} cy={coord.y} r="8" fill={bgColor} stroke="#ffffff" strokeWidth="1.5" />
-                                    <text x={coord.x} y={coord.y + 2.5} fontFamily="'Bungee', sans-serif" fontSize="7.5" fontWeight="900" textAnchor="middle" fill="#ffffff">{outcome}</text>
+                                  <g key={`opp-marker-${idx}`}>
+                                    <circle cx={coord.x} cy={coord.y} r="7" fill={bgColor} />
+                                    <text x={coord.x} y={coord.y + 2.5} fontFamily="'Space Grotesk', sans-serif" fontSize="7.5" fontWeight="900" textAnchor="middle" fill="#ffffff">{outcome}</text>
                                   </g>
                                 );
                               }
@@ -8208,25 +8368,48 @@ Confidence: ${avgConf}%`;
                     ))}
                   </div>
  
-                  {/* Brand watermark in the extreme bottom-right corner of the right column */}
-                  <span style={{
-                    position: 'absolute',
-                    bottom: '8px',
-                    right: '12px',
-                    fontFamily: "'Baloo 2', sans-serif",
-                    fontWeight: '800',
-                    color: '#94a3b8',
-                    fontSize: '0.62rem',
-                    textTransform: 'uppercase',
-                    letterSpacing: '0.1em',
-                    pointerEvents: 'none',
-                  }}>
-                    SWING SPORTS
-                  </span>
- 
+                  {/* EXIT button row */}
+                  <div style={{ display: 'flex', flexDirection: 'row', justifyContent: 'flex-end', alignItems: 'center', width: '100%', marginTop: 'auto', paddingTop: '16px' }}>
+                    <button
+                      onClick={onBackToMenu}
+                      className="neo-btn"
+                      style={{
+                        padding: '10px 24px',
+                        fontSize: '0.85rem',
+                        fontFamily: "'Bungee', sans-serif",
+                        letterSpacing: '0.04em',
+                        backgroundColor: '#ffffff',
+                        color: 'var(--ink)',
+                        border: '3px solid var(--ink)',
+                        boxShadow: '3px 3px 0px 0px var(--ink)',
+                        cursor: 'pointer'
+                      }}
+                    >
+                      EXIT
+                    </button>
+                  </div>
                 </div>
+                {/* Watermark — centered at very bottom of whole card */}
+                <span style={{
+                  position: 'absolute',
+                  bottom: '10px',
+                  left: '50%',
+                  transform: 'translateX(-50%)',
+                  fontFamily: "'Baloo 2', sans-serif",
+                  fontWeight: '900',
+                  color: '#94a3b8',
+                  fontSize: '0.8rem',
+                  textTransform: 'uppercase',
+                  letterSpacing: '0.1em',
+                  pointerEvents: 'none',
+                  whiteSpace: 'nowrap',
+                  zIndex: 1,
+                }}>
+                  SWING SPORTS
+                </span>
               </div>
             </div>
+          </div>
           )}
         </>,
         document.body

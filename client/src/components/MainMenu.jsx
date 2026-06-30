@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { QRCodeCanvas } from 'qrcode.react';
 import { supabase } from '../lib/supabaseClient';
+import MonthlyLeaderboard from './MonthlyLeaderboard';
 import * as THREE from 'three';
 
 function MainMenu({ onStartGame, onBackToConnect, controllerConnected, playerName, setPlayerName, pairingUrl, roomCode, socket, playerRole, setPlayerRole, setRoomCode, onOpenFeedback, initialMode }) {
@@ -815,7 +816,6 @@ function MainMenu({ onStartGame, onBackToConnect, controllerConnected, playerNam
                 <button
                   onClick={() => {
                     setShowLeaderboard(true);
-                    fetchLeaderboard();
                   }}
                   style={{
                     borderRadius: '999px',
@@ -1339,190 +1339,9 @@ function MainMenu({ onStartGame, onBackToConnect, controllerConnected, playerNam
         </div>
       )}
 
-      {/* GLOBAL LEADERBOARD POPUP MODAL */}
+      {/* GLOBAL LEADERBOARD FULL-PAGE EVENT */}
       {showLeaderboard && (
-        <div
-          style={{
-            position: 'fixed',
-            inset: 0,
-            backgroundColor: 'rgba(45, 36, 64, 0.5)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            zIndex: 1000
-          }}
-          onClick={() => setShowLeaderboard(false)}
-        >
-          <div
-            style={{
-              backgroundColor: 'rgba(245, 243, 236, 0.92)',
-              backdropFilter: 'blur(15px)',
-              WebkitBackdropFilter: 'blur(15px)',
-              border: '4px solid var(--ink)',
-              borderRadius: '24px',
-              padding: '2.5rem 2rem 2rem 2rem',
-              boxShadow: '0 12px 0 var(--ink)',
-              position: 'relative',
-              maxWidth: '420px',
-              width: '90%',
-              display: 'flex',
-              flexDirection: 'column',
-              alignItems: 'center',
-              gap: '1.25rem',
-              boxSizing: 'border-box',
-              color: 'var(--ink)'
-            }}
-            onClick={(e) => e.stopPropagation()}
-          >
-            {/* Close Button X */}
-            <button
-              onClick={() => setShowLeaderboard(false)}
-              style={{
-                position: 'absolute',
-                top: '16px',
-                right: '16px',
-                border: 'none',
-                background: 'none',
-                fontSize: '1.5rem',
-                fontWeight: '900',
-                cursor: 'pointer',
-                color: 'var(--ink)',
-                fontFamily: "'Space Grotesk', sans-serif"
-              }}
-            >
-              X
-            </button>
-
-            <h2 style={{ fontSize: '1.6rem', color: 'var(--ink)', margin: 0, textTransform: 'uppercase', letterSpacing: '0.05em', display: 'flex', alignItems: 'center', gap: '8px', fontFamily: "'Baloo 2', sans-serif" }}>
-              Global Rankings
-            </h2>
-
-            <div style={{ width: '100%', minHeight: '200px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
-              {isLoadingLeaderboard ? (
-                <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 'bold', color: 'var(--ink)' }}>
-                  Loading rankings...
-                </div>
-              ) : leaderboardLoadError ? (
-                <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: '8px', color: 'var(--coral)', fontSize: '0.85rem', fontWeight: 'bold', textAlign: 'center' }}>
-                  <span>{leaderboardLoadError}</span>
-                  <button onClick={fetchLeaderboard} style={{ padding: '6px 12px', border: '2.5px solid var(--ink)', borderRadius: '999px', fontSize: '0.75rem', fontWeight: 'bold', cursor: 'pointer', backgroundColor: 'var(--cream)', color: 'var(--ink)' }}>
-                    Retry
-                  </button>
-                </div>
-              ) : leaderboardData.length === 0 ? (
-                <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '0.85rem', color: '#64748b', fontWeight: 'bold' }}>
-                  No scores submitted yet. Be the first!
-                </div>
-              ) : (
-                <>
-                  <div style={{ border: '2.5px solid var(--ink)', borderRadius: '12px', overflow: 'hidden', boxShadow: '0 4px 0 var(--ink)', width: '100%' }}>
-                    <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.85rem', fontFamily: "'Space Grotesk', sans-serif" }}>
-                      <thead>
-                        <tr style={{ backgroundColor: 'var(--ink)', color: '#ffffff', textAlign: 'left', fontWeight: '900', borderBottom: '2.5px solid var(--ink)' }}>
-                          <th style={{ padding: '8px 12px', width: '40px' }}>#</th>
-                          <th style={{ padding: '8px 12px' }}>PLAYER</th>
-                          <th style={{ padding: '8px 12px', textAlign: 'right' }}>RUNS</th>
-                          <th style={{ padding: '8px 12px', textAlign: 'right' }}>BALLS</th>
-                          <th style={{ padding: '8px 12px', textAlign: 'right' }}>S/R</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {leaderboardData.map((row, index) => {
-                          const localPlayerId = localStorage.getItem('cricket_leaderboard_player_id');
-                          const isLocalPlayer = localPlayerId && row.player_id === localPlayerId;
-                          return (
-                            <tr key={row.player_id} style={{ borderBottom: 'none', backgroundColor: isLocalPlayer ? 'rgba(224, 242, 254, 0.8)' : (index === 0 ? 'rgba(255, 251, 235, 0.8)' : (index % 2 === 1 ? 'rgba(45, 36, 64, 0.04)' : 'rgba(255, 255, 255, 0.45)')), fontWeight: 'bold', color: 'var(--ink)' }}>
-                              <td style={{ padding: '8px 12px', color: 'var(--ink)' }}>
-                                {row.rank}
-                              </td>
-                              <td style={{ padding: '8px 12px', textTransform: 'uppercase', color: 'var(--ink)' }}>
-                                {row.player_name} {isLocalPlayer && <span style={{ color: 'var(--sky)', fontSize: '0.75rem', fontWeight: '900', marginLeft: '4px' }}>(YOU)</span>}
-                              </td>
-                              <td style={{ padding: '8px 12px', textAlign: 'right', fontWeight: '900', color: 'var(--coral)' }}>
-                                {row.runs}
-                              </td>
-                              <td style={{ padding: '8px 12px', textAlign: 'right', color: '#64748b' }}>
-                                {row.balls_faced}
-                              </td>
-                              <td style={{ padding: '8px 12px', textAlign: 'right', fontWeight: '900', color: 'var(--purple)' }}>
-                                {row.balls_faced > 0 ? ((row.runs / row.balls_faced) * 100).toFixed(1) : '0.0'}
-                              </td>
-                            </tr>
-                          );
-                        })}
-                        {/* If user is ranked and not in the top 10, render separator and their row inside the table */}
-                        {userRank && !userRank.unranked && userRank.rank > 10 && (
-                          <>
-                            <tr style={{ borderBottom: 'none' }}>
-                              <td colSpan="5" style={{ padding: '4px 12px', textAlign: 'center', color: '#64748b', fontWeight: 'bold' }}>
-                                •••
-                              </td>
-                            </tr>
-                            <tr style={{ backgroundColor: 'rgba(224, 242, 254, 0.8)', fontWeight: 'bold', color: 'var(--ink)' }}>
-                              <td style={{ padding: '8px 12px', color: 'var(--ink)' }}>
-                                {userRank.rank}
-                              </td>
-                              <td style={{ padding: '8px 12px', textTransform: 'uppercase', color: 'var(--ink)' }}>
-                                {userRank.name} <span style={{ color: 'var(--sky)', fontSize: '0.75rem', fontWeight: '900', marginLeft: '4px' }}>(YOU)</span>
-                              </td>
-                              <td style={{ padding: '8px 12px', textAlign: 'right', fontWeight: '900', color: 'var(--coral)' }}>
-                                {userRank.runs}
-                              </td>
-                              <td style={{ padding: '8px 12px', textAlign: 'right', color: '#64748b' }}>
-                                {userRank.balls_faced}
-                              </td>
-                              <td style={{ padding: '8px 12px', textAlign: 'right', fontWeight: '900', color: 'var(--purple)' }}>
-                                {userRank.balls_faced > 0 ? ((userRank.runs / userRank.balls_faced) * 100).toFixed(1) : '0.0'}
-                              </td>
-                            </tr>
-                          </>
-                        )}
-                        
-                        {/* If user is unranked, show unranked status row */}
-                        {userRank && userRank.unranked && (
-                          <>
-                            <tr style={{ borderBottom: 'none' }}>
-                              <td colSpan="5" style={{ padding: '4px 12px', textAlign: 'center', color: '#64748b', fontWeight: 'bold' }}>
-                                •••
-                              </td>
-                            </tr>
-                            <tr style={{ backgroundColor: 'rgba(241, 245, 249, 0.5)', fontWeight: 'bold', color: '#64748b' }}>
-                              <td colSpan="5" style={{ padding: '8px 12px', textAlign: 'center' }}>
-                                YOUR RANK: NOT RANKED
-                              </td>
-                            </tr>
-                          </>
-                        )}
-                      </tbody>
-                    </table>
-                  </div>
-                </>
-              )}
-            </div>
-
-            <button
-              onClick={() => setShowLeaderboard(false)}
-              style={{
-                backgroundColor: 'var(--sun)',
-                color: 'var(--ink)',
-                border: '2.5px solid var(--ink)',
-                borderRadius: '999px',
-                padding: '8px 20px',
-                fontFamily: "'Baloo 2', sans-serif",
-                fontWeight: '800',
-                fontSize: '0.85rem',
-                textTransform: 'uppercase',
-                boxShadow: '0 4px 0 var(--ink)',
-                cursor: 'pointer',
-                width: '120px',
-                transition: 'transform 0.1s, box-shadow 0.1s',
-                marginTop: '0.5rem'
-              }}
-            >
-              Close
-            </button>
-          </div>
-        </div>
+        <MonthlyLeaderboard onClose={() => setShowLeaderboard(false)} isDarkMode={true} />
       )}
 
     </div>
