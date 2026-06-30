@@ -5,6 +5,37 @@ import { supabase } from '../lib/supabaseClient';
 import MonthlyLeaderboard from './MonthlyLeaderboard';
 import { trackEvent } from '../utils/analytics';
 
+const VideoPreview = ({ src }) => {
+  const videoRef = useRef(null);
+
+  useEffect(() => {
+    return () => {
+      if (videoRef.current) {
+        const video = videoRef.current;
+        video.pause();
+        video.src = "";
+        try {
+          video.load();
+        } catch (e) {
+          console.warn("Error unloading video:", e);
+        }
+      }
+    };
+  }, []);
+
+  return (
+    <video
+      ref={videoRef}
+      src={src}
+      autoPlay
+      muted
+      loop
+      playsInline
+      style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
+    />
+  );
+};
+
 function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isMobileDirect, onOpenFeedback, isDarkMode, setIsDarkMode }) {
   const [copied, setCopied] = useState(false);
   const [showPrivacy, setShowPrivacy] = useState(false);
@@ -845,14 +876,7 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
       isComingSoon: false,
       svg: (
         <div style={{ width: '100%', height: '100%', position: 'relative', borderRadius: '0px', overflow: 'hidden', border: 'none', boxSizing: 'border-box' }}>
-          <video
-            src="/cricket_demo.mp4"
-            autoPlay
-            muted
-            loop
-            playsInline
-            style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
-          />
+          <VideoPreview src="/cricket_demo.mp4" />
         </div>
       )
     },

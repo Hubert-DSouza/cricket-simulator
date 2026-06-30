@@ -2,6 +2,14 @@ import * as THREE from 'three';
 import { soundManager } from '../utils/soundEffects';
 import { debugLog } from '../utils/logger';
 
+// Pre-allocated Vector3 objects to prevent high-frequency garbage collection allocations
+const VEC_DOWN = new THREE.Vector3(0, -1, 0);
+const VEC_FORWARD = new THREE.Vector3(0, 0, -1);
+const VEC_RIGHT = new THREE.Vector3(1, 0, 0);
+const VEC_BAT_TIP = new THREE.Vector3(0, -0.95, 0);
+const VEC_BAT_HANDLE = new THREE.Vector3(0, 0.16, 0);
+const VEC_BAT_SWEETSPOT = new THREE.Vector3(0, -0.59, 0);
+
 export class CricketGame {
   constructor(container, onGameEvent, gameMode = 'practice') {
     this.container = container;
@@ -4535,14 +4543,14 @@ export class CricketGame {
 
     // ── Continuous Asymmetric Elliptical Workspace Model (Lateral Only) ──
     if (this.handReachConfig && this.handReachConfig.enabled) {
-      let localLongitudinal = new THREE.Vector3(0, -1, 0);
+      const localLongitudinal = this._tmpVec1.set(0, -1, 0);
       if (this.bat) {
         localLongitudinal.copy(this.bat.position).normalize();
       }
-      const inputDir = localLongitudinal.clone().applyQuaternion(this.rawTargetQ);
+      const inputDir = this._tmpVec2.copy(localLongitudinal).applyQuaternion(this.rawTargetQ);
 
-      const forwardProj = inputDir.dot(new THREE.Vector3(0, 0, -1));
-      const rightProj = inputDir.dot(new THREE.Vector3(1, 0, 0));
+      const forwardProj = inputDir.dot(VEC_FORWARD);
+      const rightProj = inputDir.dot(VEC_RIGHT);
 
       const responseCurve = this.handReachConfig.workspaceCurve || 1.35;
       const rx_max = this.handReachConfig.sideReach;
@@ -4570,10 +4578,10 @@ export class CricketGame {
     // 1. Define base stance position (independent of lateral offsets or follow-throughs)
     const baseStanceY = 1.12 + (deltaX * 0.03);
     const baseStanceZ = 9.40 - (deltaX * 0.12);
-    const baseStance = new THREE.Vector3(0.0, baseStanceY, baseStanceZ);
+    const baseStance = this._tmpVec4.set(0.0, baseStanceY, baseStanceZ);
 
     // Compute final target position starting from base stance
-    const targetHandPos = baseStance.clone();
+    const targetHandPos = this._tmpVec3.copy(baseStance);
 
     // 2. Compute Arm Arc Translation if enabled
     if (this.armArcConfig && this.armArcConfig.enabled) {
@@ -4630,8 +4638,8 @@ export class CricketGame {
     this.batGroup.position.z += (targetHandPos.z - this.batGroup.position.z) * posLerpFactor;
 
     // Prevent clipping into the ground dynamically (restored to legacy -0.95)
-    const batTipY = new THREE.Vector3(0, -0.95, 0).applyQuaternion(this.batGroup.quaternion).add(this.batGroup.position).y;
-    const batHandleY = new THREE.Vector3(0, 0.16, 0).applyQuaternion(this.batGroup.quaternion).add(this.batGroup.position).y;
+    const batTipY = this._tmpVec1.copy(VEC_BAT_TIP).applyQuaternion(this.batGroup.quaternion).add(this.batGroup.position).y;
+    const batHandleY = this._tmpVec2.copy(VEC_BAT_HANDLE).applyQuaternion(this.batGroup.quaternion).add(this.batGroup.position).y;
     const lowestY = Math.min(batTipY, batHandleY);
     if (lowestY < 0.01) {
       this.batGroup.position.y += (0.01 - lowestY);
@@ -4643,8 +4651,8 @@ export class CricketGame {
       this.batShadow.position.z = this.batGroup.position.z;
       this.batShadow.position.y = 0.015; // Just above turf to prevent Z-fighting
  
-      const euler = new THREE.Euler().setFromQuaternion(this.batGroup.quaternion, 'YXZ');
-      this.batShadow.rotation.z = -euler.y; // Align shadow rotation with bat swing
+      this._tmpEuler.setFromQuaternion(this.batGroup.quaternion, 'YXZ');
+      this.batShadow.rotation.z = -this._tmpEuler.y; // Align shadow rotation with bat swing
  
       const height = this.batGroup.position.y;
       const maxShadowHeight = 2.5;
@@ -4661,7 +4669,7 @@ export class CricketGame {
       this.pivotVisual.position.copy(this.batGroup.position);
     }
     if (this.sweetSpotVisual) {
-      const sweetWorld = new THREE.Vector3(0, -0.59, 0).applyQuaternion(this.batGroup.quaternion).add(this.batGroup.position);
+      const sweetWorld = this._tmpVec1.copy(VEC_BAT_SWEETSPOT).applyQuaternion(this.batGroup.quaternion).add(this.batGroup.position);
       this.sweetSpotVisual.position.copy(sweetWorld);
 
       // Update Arm Arc Debug Helpers
