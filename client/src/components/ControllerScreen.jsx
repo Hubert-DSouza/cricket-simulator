@@ -804,11 +804,12 @@ function ControllerScreen({ initialRoomCode }) {
 
   return (
     <div id="controller-screen-root" className="w-full min-h-screen flex flex-col justify-between p-4 select-none overflow-y-auto" style={{ boxSizing: 'border-box', backgroundColor: theme.bg, color: theme.textPrimary, transition: 'background-color 0.3s ease, color 0.3s ease', fontFamily: "'Space Grotesk', sans-serif" }}>
+
       {/* Header */}
-      <header className="flex justify-between items-center pb-4 mb-6" style={{ borderBottom: theme.border }}>
-        <div className="flex items-center gap-2">
-          <Smartphone className="w-6 h-6" style={{ color: theme.accent }} />
-          <h1 className="text-xl font-black uppercase tracking-tight" style={{ fontFamily: "'Bungee', sans-serif", color: theme.textPrimary }}>
+      <header className="flex justify-between items-center pb-4 mb-6 gap-2" style={{ borderBottom: theme.border }}>
+        <div className="flex items-center gap-1.5 min-w-0">
+          <Smartphone className="w-5 h-5 flex-shrink-0" style={{ color: theme.accent }} />
+          <h1 className="text-sm sm:text-lg md:text-xl font-black uppercase tracking-tight truncate" style={{ fontFamily: "'Bungee', sans-serif", color: theme.textPrimary }}>
             SWING CONTROLLER
           </h1>
         </div>
