@@ -218,7 +218,11 @@ function ControllerScreen({ initialRoomCode }) {
 
     const socket = io(BACKEND_URL, {
       secure: true,
-      rejectUnauthorized: false // Needed for self-signed certificates
+      rejectUnauthorized: false, // Needed for self-signed certificates
+      reconnectionAttempts: 10,
+      reconnectionDelay: 1000,
+      reconnectionDelayMax: 10000,
+      randomizationFactor: 0.5
     });
     
     socketRef.current = socket;

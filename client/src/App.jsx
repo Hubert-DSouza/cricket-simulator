@@ -168,7 +168,11 @@ function App() {
 
     const newSocket = io(BACKEND_URL, {
       secure: true,
-      rejectUnauthorized: false
+      rejectUnauthorized: false,
+      reconnectionAttempts: 10,
+      reconnectionDelay: 1000,
+      reconnectionDelayMax: 10000,
+      randomizationFactor: 0.5
     });
     setSocket(newSocket);
     setSocketForLogging(newSocket);

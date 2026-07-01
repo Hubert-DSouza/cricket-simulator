@@ -51,8 +51,9 @@ const corsOptions = {
   origin: (origin, callback) => {
     if (!origin) return callback(null, true);
     
-    // 1. Allow origins specified in CLIENT_URL environment variable
-    if (clientOrigins.some(o => o === origin || o === origin + '/')) {
+    // 1. Allow origins specified in CLIENT_URL environment variable or default production domains
+    const allowedOrigins = [...clientOrigins, ...defaultProdOrigins];
+    if (allowedOrigins.some(o => o === origin || o === origin + '/')) {
       return callback(null, true);
     }
 

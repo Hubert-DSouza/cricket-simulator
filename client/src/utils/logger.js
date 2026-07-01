@@ -105,7 +105,9 @@ export const log = (type, data = {}) => {
     'socket_disconnect',
     'socket_connect_error',
     'room_joined',
-    'webrtc_connected'
+    'webrtc_connected',
+    'js_error',
+    'promise_rejection'
   ];
   if (criticalPostHogEvents.includes(type)) {
     try {
