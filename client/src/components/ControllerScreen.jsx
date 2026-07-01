@@ -477,6 +477,23 @@ function ControllerScreen({ initialRoomCode }) {
       setGameOverData(data);
     });
 
+    socket.on('duel-match-finished', ({ slot1, slot2, winner }) => {
+      debugLog('[DUEL] Match finished received:', { slot1, slot2, winner });
+      const isHost = roleRef.current === 'host' || roleRef.current === 'playerA';
+      const myScore = isHost ? slot1.score : slot2.score;
+      const myWickets = isHost ? slot1.wickets : slot2.wickets;
+      
+      setGameOverData({
+        score: myScore,
+        wickets: myWickets,
+        balls: 'Completed',
+        isDuel: true,
+        winner,
+        slot1,
+        slot2
+      });
+    });
+
     // Desktop acknowledged the bowl — ball is now in flight
     socket.on('bowl-accepted', () => {
       debugLog('Bowl accepted by desktop — ball in flight');
@@ -1210,67 +1227,109 @@ function ControllerScreen({ initialRoomCode }) {
         }}>
           {/* Score */}
           <div style={{ textAlign: 'center' }}>
-            <div style={{
-              fontFamily: "'Bungee', sans-serif",
-              fontSize: '7rem', lineHeight: 1,
-              color: isDarkMode ? '#f1f5f9' : 'var(--ink)',
-            }}>
-              {gameOverData.score}
-              <span style={{ fontSize: '2.2rem', color: '#94a3b8', marginLeft: '10px', fontFamily: "'Space Grotesk', sans-serif" }}>
-                ({gameOverData.balls})
-              </span>
-            </div>
-            <div style={{ fontFamily: "'Bungee', sans-serif", fontSize: '1rem', color: '#64748b', letterSpacing: '0.08em', marginTop: '6px' }}>
-              CAN YOUR FRIENDS BEAT IT?
-            </div>
+            {gameOverData.isDuel ? (
+              <>
+                <div style={{
+                  fontFamily: "'Bungee', sans-serif",
+                  fontSize: '2.5rem',
+                  color: gameOverData.winner === 'draw' ? '#eab308' : (
+                    (gameOverData.winner === 'slot1' && (role === 'host' || role === 'playerA')) ||
+                    (gameOverData.winner === 'slot2' && (role === 'guest' || role === 'playerB'))
+                  ) ? '#22c55e' : '#ef4444',
+                  marginBottom: '10px'
+                }}>
+                  {gameOverData.winner === 'draw' ? 'DRAW' : (
+                    (gameOverData.winner === 'slot1' && (role === 'host' || role === 'playerA')) ||
+                    (gameOverData.winner === 'slot2' && (role === 'guest' || role === 'playerB'))
+                  ) ? 'YOU WIN!' : 'YOU LOST'}
+                </div>
+                <div style={{
+                  fontFamily: "'Bungee', sans-serif",
+                  fontSize: '2rem',
+                  color: isDarkMode ? '#f1f5f9' : 'var(--ink)'
+                }}>
+                  YOU: {gameOverData.score}/{gameOverData.wickets || 0}
+                </div>
+                <div style={{
+                  fontFamily: "'Bungee', sans-serif",
+                  fontSize: '1.5rem',
+                  color: '#64748b',
+                  marginTop: '6px'
+                }}>
+                  THEM: {role === 'host' || role === 'playerA' ? `${gameOverData.slot2.score}/${gameOverData.slot2.wickets}` : `${gameOverData.slot1.score}/${gameOverData.slot1.wickets}`}
+                </div>
+              </>
+            ) : (
+              <>
+                <div style={{
+                  fontFamily: "'Bungee', sans-serif",
+                  fontSize: '7rem', lineHeight: 1,
+                  color: isDarkMode ? '#f1f5f9' : 'var(--ink)',
+                }}>
+                  {gameOverData.score}
+                  <span style={{ fontSize: '2.2rem', color: '#94a3b8', marginLeft: '10px', fontFamily: "'Space Grotesk', sans-serif" }}>
+                    ({gameOverData.balls})
+                  </span>
+                </div>
+                <div style={{ fontFamily: "'Bungee', sans-serif", fontSize: '1rem', color: '#64748b', letterSpacing: '0.08em', marginTop: '6px' }}>
+                  CAN YOUR FRIENDS BEAT IT?
+                </div>
+              </>
+            )}
           </div>
 
           {/* Challenge a Friend */}
-          <button
-            onClick={() => {
-              const fours = gameOverData.fours || 0;
-              const sixes = gameOverData.sixes || 0;
-              const shareText = `I scored ${gameOverData.score} in Swing Sports\n${fours} fours | ${sixes} sixes \nCan you beat me?\n🏏 https://swingsports.online`;
-              
-              if (navigator.share) {
-                navigator.share({
-                  title: 'Cricket – Swing Sports',
-                  text: shareText
-                }).catch(e => {
-                  console.log('Share failed:', e);
-                  if (e.name !== 'AbortError') {
-                    navigator.clipboard?.writeText(shareText);
-                    setShareSuccess(true);
-                    setTimeout(() => setShareSuccess(false), 2500);
-                    window.open(`https://api.whatsapp.com/send?text=${encodeURIComponent(shareText)}`, '_blank');
-                  }
-                });
-              } else {
-                navigator.clipboard?.writeText(shareText);
-                setShareSuccess(true);
-                setTimeout(() => setShareSuccess(false), 2500);
-                window.open(`https://api.whatsapp.com/send?text=${encodeURIComponent(shareText)}`, '_blank');
-              }
-            }}
-            style={{
-              width: '100%', maxWidth: '340px',
-              backgroundColor: 'var(--sky)', color: 'var(--ink)',
-              border: 'none', padding: '20px 24px',
-              fontFamily: "'Bungee', sans-serif", fontSize: '1.3rem',
-              letterSpacing: '0.04em', cursor: 'pointer',
-              transition: 'transform 0.1s',
-            }}
-            onTouchStart={e => e.currentTarget.style.transform='scale(0.97)'}
-            onTouchEnd={e => e.currentTarget.style.transform='scale(1)'}
-          >
-            {shareSuccess ? 'COPIED!' : 'CHALLENGE A FRIEND 🏏'}
-          </button>
+          {!gameOverData.isDuel && (
+            <button
+              onClick={() => {
+                const fours = gameOverData.fours || 0;
+                const sixes = gameOverData.sixes || 0;
+                const shareText = `I scored ${gameOverData.score} in Swing Sports\n${fours} fours | ${sixes} sixes \nCan you beat me?\n🏏 https://swingsports.online`;
+                
+                if (navigator.share) {
+                  navigator.share({
+                    title: 'Cricket – Swing Sports',
+                    text: shareText
+                  }).catch(e => {
+                    console.log('Share failed:', e);
+                    if (e.name !== 'AbortError') {
+                      navigator.clipboard?.writeText(shareText);
+                      setShareSuccess(true);
+                      setTimeout(() => setShareSuccess(false), 2500);
+                      window.open(`https://api.whatsapp.com/send?text=${encodeURIComponent(shareText)}`, '_blank');
+                    }
+                  });
+                } else {
+                  navigator.clipboard?.writeText(shareText);
+                  setShareSuccess(true);
+                  setTimeout(() => setShareSuccess(false), 2500);
+                  window.open(`https://api.whatsapp.com/send?text=${encodeURIComponent(shareText)}`, '_blank');
+                }
+              }}
+              style={{
+                width: '100%', maxWidth: '340px',
+                backgroundColor: 'var(--sky)', color: 'var(--ink)',
+                border: 'none', padding: '20px 24px',
+                fontFamily: "'Bungee', sans-serif", fontSize: '1.3rem',
+                letterSpacing: '0.04em', cursor: 'pointer',
+                transition: 'transform 0.1s',
+              }}
+              onTouchStart={e => e.currentTarget.style.transform='scale(0.97)'}
+              onTouchEnd={e => e.currentTarget.style.transform='scale(1)'}
+            >
+              {shareSuccess ? 'COPIED!' : 'CHALLENGE A FRIEND 🏏'}
+            </button>
+          )}
 
           {/* Play Again */}
           <button
             onClick={() => {
               if (socketRef.current && socketRef.current.connected) {
-                socketRef.current.emit('mobile-play-again');
+                if (gameOverData.isDuel) {
+                  socketRef.current.emit('duel-play-again');
+                } else {
+                  socketRef.current.emit('mobile-play-again');
+                }
               }
               setGameOverData(null);
             }}
@@ -1287,6 +1346,30 @@ function ControllerScreen({ initialRoomCode }) {
           >
             PLAY AGAIN
           </button>
+
+          {/* Duel Exit Button */}
+          {gameOverData.isDuel && (
+            <button
+              onClick={() => {
+                if (socketRef.current && socketRef.current.connected) {
+                  socketRef.current.emit('duel-exit');
+                }
+                setGameOverData(null);
+              }}
+              style={{
+                width: '100%', maxWidth: '340px',
+                backgroundColor: 'var(--coral)', color: '#ffffff',
+                border: 'none', padding: '20px 24px',
+                fontFamily: "'Bungee', sans-serif", fontSize: '1.3rem',
+                letterSpacing: '0.04em', cursor: 'pointer',
+                transition: 'transform 0.1s',
+              }}
+              onTouchStart={e => e.currentTarget.style.transform='scale(0.97)'}
+              onTouchEnd={e => e.currentTarget.style.transform='scale(1)'}
+            >
+              EXIT
+            </button>
+          )}
         </div>
       )}
 

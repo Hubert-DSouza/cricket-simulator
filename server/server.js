@@ -646,8 +646,10 @@ io.on('connection', (socket) => {
       const room = rooms[roomCode];
       if (room) {
         let slotKey = 'slot1';
-        if (socket.id === room.slot2.desktopSocketId) {
+        if (socket.id === room.slot2.desktopSocketId || socket.id === room.slot2.phoneSocketId) {
           slotKey = 'slot2';
+        } else if (socket.id === room.slot1.desktopSocketId || socket.id === room.slot1.phoneSocketId) {
+          slotKey = 'slot1';
         }
 
         if (slotKey === 'slot1') {
@@ -1248,8 +1250,13 @@ io.on('connection', (socket) => {
     const roomCode = roomsJoined.find(r => r !== socket.id && rooms[r]);
     if (roomCode) {
       const room = rooms[roomCode];
-      if (room && room.slot1.phoneSocketId) {
-        io.to(room.slot1.phoneSocketId).emit('exit-to-menu');
+      if (room) {
+        if (room.slot1.phoneSocketId) {
+          io.to(room.slot1.phoneSocketId).emit('exit-to-menu');
+        }
+        if (room.slot2.phoneSocketId) {
+          io.to(room.slot2.phoneSocketId).emit('exit-to-menu');
+        }
       }
     }
   });
