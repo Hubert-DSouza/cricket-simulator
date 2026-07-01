@@ -214,8 +214,8 @@ function MonthlyLeaderboard({ onClose, isDarkMode }) {
         onClick={onClose}
         style={{
           position: 'fixed',
-          top: '90px',
-          right: '32px',
+          top: 'calc(16px + env(safe-area-inset-top))',
+          right: '16px',
           width: '40px',
           height: '40px',
           borderRadius: '50%',

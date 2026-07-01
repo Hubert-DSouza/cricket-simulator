@@ -62,6 +62,32 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
   const [timeLeft, setTimeLeft] = useState('');
 
   useEffect(() => {
+    // Enable document-level scrolling on mount to let Safari toolbar collapse
+    const origBodyOverflow = document.body.style.overflow;
+    const origBodyHeight = document.body.style.height;
+    const origRootOverflow = document.getElementById('root')?.style.overflow;
+    const origRootHeight = document.getElementById('root')?.style.height;
+
+    document.body.style.overflow = 'auto';
+    document.body.style.height = 'auto';
+    const rootEl = document.getElementById('root');
+    if (rootEl) {
+      rootEl.style.overflow = 'visible';
+      rootEl.style.height = 'auto';
+    }
+
+    return () => {
+      // Restore on unmount
+      document.body.style.overflow = origBodyOverflow;
+      document.body.style.height = origBodyHeight;
+      if (rootEl) {
+        rootEl.style.overflow = origRootOverflow;
+        rootEl.style.height = origRootHeight;
+      }
+    };
+  }, []);
+
+  useEffect(() => {
     const updateCountdown = () => {
       const now = new Date();
       const nextMidnight = new Date(now);
@@ -907,7 +933,7 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
   };
 
   return (
-    <div className="pairing-container" style={{ position: 'relative', overflowX: 'hidden', overflowY: 'auto', background: 'transparent', height: '100dvh', width: '100vw', display: 'flex', flexDirection: 'column' }}>
+    <div className="pairing-container" style={{ position: 'relative', overflowX: 'hidden', background: 'transparent', minHeight: '100dvh', width: '100vw', display: 'flex', flexDirection: 'column' }}>
       
       {/* CSS Animation Keyframes and global styles */}
       <style>{`
@@ -1170,7 +1196,7 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
         )}
 
       {/* MAIN LAYOUT WRAPPER */}
-      <div className="main-layout-container" style={{ ...(isMobileDirect ? { padding: 0 } : {}), flex: 1, display: 'flex', flexDirection: 'column' }}>
+      <div className="main-layout-container" style={isMobileDirect ? { padding: 0, flex: 1, display: 'flex', flexDirection: 'column' } : {}}>
         {isMobileDirect ? (
           <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', padding: '0px 0px 16px 0px', width: '100%', boxSizing: 'border-box', zIndex: 10 }}>
             
