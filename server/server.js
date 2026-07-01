@@ -346,6 +346,13 @@ io.on('connection', (socket) => {
       let targetSlot = 'slot1';
       let targetRole = 'playerA';
       if (room.slot1.phoneSocketId && room.slot1.phoneSocketId !== socket.id) {
+        // slot1 taken by another phone — try slot2
+        if (room.slot2.phoneSocketId && room.slot2.phoneSocketId !== socket.id) {
+          // Both phone slots are already occupied — reject
+          socket.emit('error-msg', 'Room is full');
+          console.log(`[SERVER] Room ${roomCode} is full (both phone slots occupied). Rejecting mobile ${socket.id}`);
+          return;
+        }
         targetSlot = 'slot2';
         targetRole = 'playerB';
       }
@@ -702,12 +709,15 @@ io.on('connection', (socket) => {
         console.log(`[DUEL EXIT] Socket ${socket.id} requested exit. Notifying opponent.`);
         
         // Mark player disconnected in room slots and reset ready status
-        if (socket.id === room.slot1.desktopSocketId) {
-          room.slot1.desktopSocketId = null;
+        // Match both desktop and phone socket IDs
+        if (socket.id === room.slot1.desktopSocketId || socket.id === room.slot1.phoneSocketId) {
+          room.slot1.desktopSocketId = socket.id === room.slot1.desktopSocketId ? null : room.slot1.desktopSocketId;
+          room.slot1.phoneSocketId = socket.id === room.slot1.phoneSocketId ? null : room.slot1.phoneSocketId;
           room.slot1.ready = false;
           socket.to(roomCode).emit('opponent-disconnected');
-        } else if (socket.id === room.slot2.desktopSocketId) {
-          room.slot2.desktopSocketId = null;
+        } else if (socket.id === room.slot2.desktopSocketId || socket.id === room.slot2.phoneSocketId) {
+          room.slot2.desktopSocketId = socket.id === room.slot2.desktopSocketId ? null : room.slot2.desktopSocketId;
+          room.slot2.phoneSocketId = socket.id === room.slot2.phoneSocketId ? null : room.slot2.phoneSocketId;
           room.slot2.ready = false;
           socket.to(roomCode).emit('opponent-disconnected');
         }
@@ -853,7 +863,7 @@ io.on('connection', (socket) => {
           });
         }
 
-        if (room.outcomes.slot1[ballIndex] !== undefined && room.outcomes.slot2[ballIndex] !== undefined) {
+        if (!room.matchFinished && room.outcomes.slot1[ballIndex] !== undefined && room.outcomes.slot2[ballIndex] !== undefined) {
           io.to(roomCode).emit('duel-next-ball', { nextBallIndex: ballIndex + 1 });
         }
         broadcastRoomState(roomCode);

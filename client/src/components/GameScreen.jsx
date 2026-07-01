@@ -2665,7 +2665,7 @@ Confidence: ${avgConf}%`;
     });
 
     socket.on('duel-start', (data) => {
-      const seed = data?.deliverySeed || matchSeed;
+      const seed = data?.deliverySeed || matchSeedRef.current;
       setMatchSeed(seed);
       console.log(
         "[DUEL STATE]",
@@ -3185,7 +3185,7 @@ Confidence: ${avgConf}%`;
       
       setSocketForLogging(null);
     };
-  }, [socket, currentBallIndex, matchSeed, duelState, roomCode, role, localSlot]);
+  }, [socket, roomCode, role, localSlot]);
 
   const updatePreviewRef = useRef(null);
 
@@ -4349,7 +4349,7 @@ Confidence: ${avgConf}%`;
         const bothReady = roomState.slot1.ready && roomState.slot2.ready;
 
         return (
-          <div style={{ position: 'absolute', inset: 0, backgroundColor: isDarkMode ? '#020617' : 'var(--cream)', zIndex: 50, display: 'flex', flexDirection: 'column', overflowY: 'auto' }}>
+          <div style={{ position: 'absolute', inset: 0, backgroundColor: isDarkMode ? '#020617' : 'var(--cream)', zIndex: 50, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
             <canvas
               ref={lobbyCanvasRef}
               style={{
@@ -4363,7 +4363,7 @@ Confidence: ${avgConf}%`;
               }}
             />
 
-            <div style={{ position: 'relative', zIndex: 5, width: '100%', minHeight: '100vh', display: 'flex', flexDirection: 'column', fontFamily: "'Space Grotesk', sans-serif" }}>
+            <div style={{ position: 'relative', zIndex: 5, width: '100%', height: '100%', display: 'flex', flexDirection: 'column', fontFamily: "'Space Grotesk', sans-serif", overflow: 'hidden' }}>
               <style>{`
                 @keyframes zoomIn {
                   from { opacity: 0; transform: scale(0.7); }
@@ -4386,10 +4386,11 @@ Confidence: ${avgConf}%`;
                   justify-content: center;
                   align-items: center;
                   width: 100%;
-                  padding: 10px 4% 30px 4%;
+                  padding: 10px 24px 30px 24px;
                   box-sizing: border-box;
                   gap: 32px;
                   flex: 1;
+                  overflow-y: auto;
                   z-index: 10;
                   position: relative;
                   max-width: 1400px;
@@ -4461,7 +4462,7 @@ Confidence: ${avgConf}%`;
                     flex-direction: column;
                     align-items: center;
                     gap: 32px;
-                    padding: 20px 20px 80px 20px;
+                    padding: 20px 24px 80px 24px;
                   }
                   .side-panel-card {
                     width: 100%;
@@ -4484,7 +4485,7 @@ Confidence: ${avgConf}%`;
               {/* HEADER / NAVIGATION BAR */}
               <header style={{ 
                 width: '100%', 
-                padding: '12px 4%', 
+                padding: '12px 24px', 
                 boxSizing: 'border-box', 
                 display: 'flex', 
                 flexDirection: 'row', 
@@ -4492,6 +4493,7 @@ Confidence: ${avgConf}%`;
                 alignItems: 'center', 
                 zIndex: 20,
                 position: 'relative',
+                flexShrink: 0,
                 backgroundColor: theme.cardBg,
                 borderBottom: 'none',
                 boxShadow: 'none'
@@ -5254,7 +5256,7 @@ Confidence: ${avgConf}%`;
               {/* FOOTER */}
               <footer style={{
                 width: '100%',
-                padding: '10px 4%',
+                padding: '10px 24px',
                 backgroundColor: theme.cardBg,
                 borderTop: 'none',
                 display: 'flex',
@@ -5266,6 +5268,7 @@ Confidence: ${avgConf}%`;
                 zIndex: 5,
                 boxSizing: 'border-box',
                 flexWrap: 'wrap',
+                flexShrink: 0,
                 gap: '12px',
                 marginTop: 'auto'
               }}>
