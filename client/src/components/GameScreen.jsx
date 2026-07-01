@@ -1433,6 +1433,7 @@ Confidence: ${avgConf}%`;
   const lobbyCanvasRef = useRef(null);
   
   const gameRef = useRef(null);
+  const hasTrackedGameStartRef = useRef(false);
   const gameLeftRef = useRef(null);
   const gameRightRef = useRef(null);
   
@@ -2875,6 +2876,7 @@ Confidence: ${avgConf}%`;
     });
 
     const handleDuelReset = ({ matchSeed: newSeed }) => {
+      hasTrackedGameStartRef.current = false;
       setMatchSeed(newSeed);
       setDuelScores({ host: 0, guest: 0 });
       setDuelWickets({ host: 0, guest: 0 });
@@ -3748,8 +3750,9 @@ Confidence: ${avgConf}%`;
         
       if (isOver) return;
 
-      if (balls === 0) {
+      if (!hasTrackedGameStartRef.current) {
         trackEvent('game_started', { mode });
+        hasTrackedGameStartRef.current = true;
       }
 
       setHitSpeed('');
@@ -3789,8 +3792,9 @@ Confidence: ${avgConf}%`;
   };
 
   const triggerBowl = () => {
-    if (currentBallIndex === 0) {
+    if (!hasTrackedGameStartRef.current) {
       trackEvent('game_started', { mode: 'duel' });
+      hasTrackedGameStartRef.current = true;
     }
     setHitSpeed('');
     
@@ -3832,6 +3836,7 @@ Confidence: ${avgConf}%`;
   };
 
   const resetGame = () => {
+    hasTrackedGameStartRef.current = false;
     if (mode === 'duel') {
       if (socketRef.current?.connected) {
         socketRef.current.emit('duel-rematch', { roomCode });

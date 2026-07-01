@@ -907,7 +907,7 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
   };
 
   return (
-    <div className="pairing-container" style={{ position: 'relative', overflowX: 'hidden', overflowY: 'auto', background: 'transparent', minHeight: '100vh', width: '100vw', display: 'flex', flexDirection: 'column' }}>
+    <div className="pairing-container" style={{ position: 'relative', overflowX: 'hidden', overflowY: 'auto', background: 'transparent', height: '100dvh', width: '100vw', display: 'flex', flexDirection: 'column' }}>
       
       {/* CSS Animation Keyframes and global styles */}
       <style>{`
@@ -1170,22 +1170,23 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
         )}
 
       {/* MAIN LAYOUT WRAPPER */}
-      <div className="main-layout-container" style={isMobileDirect ? { padding: 0 } : {}}>
+      <div className="main-layout-container" style={{ ...(isMobileDirect ? { padding: 0 } : {}), flex: 1, display: 'flex', flexDirection: 'column' }}>
         {showLeaderboard ? (
           <MonthlyLeaderboard onClose={() => setShowLeaderboard(false)} isDarkMode={isDarkMode} />
         ) : isMobileDirect ? (
-          <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', padding: '0px 0px 40px 0px', width: '100%', boxSizing: 'border-box', zIndex: 10 }}>
+          <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', padding: '0px 0px 16px 0px', width: '100%', boxSizing: 'border-box', zIndex: 10 }}>
             
             {/* SWING CRICKET */}
             <div style={{ 
               width: '100%', 
               backgroundColor: theme.cardBg,
               textAlign: 'center', 
-              padding: '16px 0 12px 0', 
-              lineHeight: 1 
+              padding: '12px 0 8px 0', 
+              lineHeight: 1,
+              boxSizing: 'border-box'
             }}>
-              <span style={{ fontFamily: "'Baloo 2', cursive, sans-serif", fontWeight: '955', textTransform: 'uppercase', fontSize: '3.8rem', color: '#ffffff' }}>SWING<br/></span>
-              <span style={{ fontFamily: "'Bungee', sans-serif", fontSize: '2.8rem', color: '#ff4d5a' }}>CRICKET</span>
+              <span style={{ fontFamily: "'Baloo 2', cursive, sans-serif", fontWeight: '955', textTransform: 'uppercase', fontSize: '3.2rem', color: '#ffffff' }}>SWING<br/></span>
+              <span style={{ fontFamily: "'Bungee', sans-serif", fontSize: '2.4rem', color: '#ff4d5a' }}>CRICKET</span>
             </div>
 
 
@@ -1193,9 +1194,9 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
             <div style={{ 
               textAlign: 'center', 
               marginTop: '48px', 
-              marginBottom: '16px', 
+              marginBottom: '24px', 
               lineHeight: '1.1', 
-              padding: '12px 20px',
+              padding: '14px 16px',
               backgroundColor: theme.cardBg,
               backdropFilter: 'blur(10px)',
               borderRadius: '0px',
@@ -1204,10 +1205,10 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
               maxWidth: '400px',
               boxSizing: 'border-box'
             }}>
-              <span style={{ fontFamily: "'Bungee', sans-serif", fontSize: '2rem', color: '#ffffff' }}>
+              <span style={{ fontFamily: "'Bungee', sans-serif", fontSize: '1.6rem', color: '#ffffff' }}>
                 YOUR PHONE IS THE{' '}
               </span>
-              <span style={{ fontFamily: "'Bungee', sans-serif", fontSize: '2rem', color: '#ff4d5a' }}>
+              <span style={{ fontFamily: "'Bungee', sans-serif", fontSize: '1.6rem', color: '#ff4d5a' }}>
                 BAT
               </span>
             </div>
@@ -1237,7 +1238,7 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
                 <h2 style={{
                   fontFamily: "'Bungee', sans-serif",
                   fontWeight: '955',
-                  fontSize: '1.4rem',
+                  fontSize: '1.2rem',
                   color: theme.textPrimary,
                   margin: 0,
                   textTransform: 'uppercase',
@@ -1317,10 +1318,10 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
 
               {/* Description Box */}
               <div style={{ 
-                padding: '12px 16px', 
+                padding: '10px 16px', 
                 backgroundColor: 'transparent',
                 textAlign: 'center',
-                fontSize: '1.15rem',
+                fontSize: '1.0rem',
                 fontWeight: '955',
                 fontFamily: "'Space Grotesk', sans-serif",
                 color: theme.textSecondary,
@@ -1343,13 +1344,13 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
                   onClick={() => setActiveModeIndex(1)}
                   style={{
                     flex: 1,
-                    padding: '10px 4px',
+                    padding: '8px 4px',
                     border: 'none',
                     backgroundColor: activeModeIndex !== 2 ? '#ff4d5a' : 'transparent',
                     color: activeModeIndex !== 2 ? '#ffffff' : theme.textMuted,
                     fontFamily: "'Bungee', sans-serif",
                     fontWeight: '955',
-                    fontSize: '1.05rem',
+                    fontSize: '0.95rem',
                     cursor: 'pointer',
                   }}
                 >
@@ -1359,13 +1360,13 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
                   onClick={() => setActiveModeIndex(2)}
                   style={{
                     flex: 1,
-                    padding: '10px 4px',
+                    padding: '8px 4px',
                     border: 'none',
                     backgroundColor: activeModeIndex === 2 ? '#ff4d5a' : 'transparent',
                     color: activeModeIndex === 2 ? '#ffffff' : theme.textMuted,
                     fontFamily: "'Bungee', sans-serif",
                     fontWeight: '955',
-                    fontSize: '1.05rem',
+                    fontSize: '0.95rem',
                     cursor: 'pointer',
                   }}
                 >
@@ -1394,8 +1395,8 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
                 }}
                 className="play-btn-3d w-full neo-btn-green"
                 style={{
-                  padding: '16px 12px',
-                  fontSize: '1.5rem',
+                  padding: '14px 12px',
+                  fontSize: '1.3rem',
                   fontFamily: "'Bungee', sans-serif",
                   fontWeight: '955',
                   width: '100%',
@@ -1409,7 +1410,7 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
             </div>
             
             {/* LEADERBOARD BUTTON */}
-            <div style={{ width: 'calc(100% - 20px)', maxWidth: '400px', marginTop: '16px' }}>
+            <div style={{ width: 'calc(100% - 20px)', maxWidth: '400px', marginTop: '24px', marginBottom: '0px' }}>
               <button 
                 onClick={() => setShowLeaderboard(true)}
                 style={{
@@ -1417,14 +1418,14 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
                   color: '#000000',
                   fontFamily: "'Bungee', sans-serif",
                   fontWeight: '955',
-                  fontSize: '1.25rem',
-                  padding: '16px',
+                  fontSize: '1.15rem',
+                  padding: '12px',
                   border: 'none',
                   borderRadius: '0px',
                   textTransform: 'uppercase',
                   width: '100%',
                   cursor: 'pointer',
-                  boxShadow: 'none'
+                  boxShadow: '0 6px 20px rgba(0,0,0,0.3)'
                 }}
               >
                 LEADERBOARD
@@ -2069,7 +2070,7 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
       {/* FOOTER */}
       <footer style={{
         width: '100%',
-        padding: isMobileDirect ? '20px 4%' : '10px 4%',
+        padding: isMobileDirect ? '16px 4%' : '10px 4%',
         backgroundColor: theme.cardBg,
         borderTop: 'none',
         display: 'flex',
@@ -2088,14 +2089,14 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
         <div style={{ display: 'flex', alignItems: 'center', gap: '16px', flex: isMobileDirect ? 'none' : 1, justifyContent: isMobileDirect ? 'center' : 'flex-start' }}>
           {/* Discord */}
           <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-            <svg width="18" height="18" viewBox="0 0 127.14 96.36" fill="currentColor" style={{ color: '#5865F2' }}>
+            <svg width="16" height="16" viewBox="0 0 127.14 96.36" fill="currentColor" style={{ color: '#5865F2' }}>
               <path d="M107.7,8.07A105.15,105.15,0,0,0,77.26,0a77.19,77.19,0,0,0-3.3,6.83A96.67,96.67,0,0,0,53.22,6.83,77.19,77.19,0,0,0,49.88,0,105.15,105.15,0,0,0,19.44,8.07C3.66,31.58-1.86,54.65,1,77.53A105.73,105.73,0,0,0,32,96.36a77.7,77.7,0,0,0,6.63-10.85,68.43,68.43,0,0,1-10.4-5c.87-.64,1.71-1.32,2.51-2a75.46,75.46,0,0,0,72.71,0c.8.7,1.64,1.38,2.51,2a68.43,68.43,0,0,1-10.4,5,77.7,77.7,0,0,0,6.63,10.85,105.73,105.73,0,0,0,31.6-18.83C129.24,49.25,123.07,26.47,107.7,8.07ZM42.45,65.69C36.18,65.69,31,60,31,53S36.18,40.36,42.45,40.36,53.83,46,53.83,53,48.72,65.69,42.45,65.69Zm42.24,0C78.41,65.69,73.24,60,73.24,53S78.41,40.36,84.69,40.36,96.07,46,96.07,53,91,65.69,84.69,65.69Z"/>
             </svg>
             <a href="https://discord.com/invite/T7D5eVZjyM" target="_blank" rel="noreferrer" style={{ 
               color: '#5865F2', 
               textDecoration: 'none', 
               fontWeight: '955',
-              fontSize: '1rem',
+              fontSize: '0.85rem',
               textTransform: 'uppercase',
               borderBottom: '2px solid #5865F2' 
             }}>
@@ -2105,14 +2106,14 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
 
           {/* YouTube */}
           <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" style={{ color: '#ef4444' }}>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style={{ color: '#ef4444' }}>
               <path d="M23.498 6.163c-.05-1.963-.586-3.417-1.425-4.526C20.84.383 19.38 0 17.5 0 12 0 6 0 6 0S.77 0 .502 6.163C0 8.083 0 12 0 12s0 3.917.502 5.837C1.002 19.797 1.6 20.89 3.028 21.026c2.482.238 6.234.238 8.973.238s6.491 0 8.973-.238c1.428-.136 2.026-1.23 2.506-2.82.478-1.92.478-5.837.478-5.837s0-3.917-.478-5.837zM9.545 15.568V8.432L15.818 12l-6.273 3.568z"/>
             </svg>
             <a href="https://youtube.com/shorts/utl7XBQZCWg?feature=share" target="_blank" rel="noreferrer" style={{ 
               color: '#ef4444', 
               textDecoration: 'none', 
               fontWeight: '955',
-              fontSize: '1rem',
+              fontSize: '0.85rem',
               textTransform: 'uppercase',
               borderBottom: '2px solid #ef4444' 
             }}>
@@ -2125,7 +2126,7 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
         <div style={{
           fontFamily: "'Baloo 2', cursive, sans-serif",
           fontWeight: '955',
-          fontSize: '1.25rem',
+          fontSize: '1.0rem',
           color: theme.textPrimary,
           textTransform: 'uppercase',
           letterSpacing: '0.05em',
