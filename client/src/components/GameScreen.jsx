@@ -4391,11 +4391,13 @@ Confidence: ${avgConf}%`;
                   gap: 32px;
                   flex: 1;
                   overflow-y: auto;
+                  scrollbar-width: none;
                   z-index: 10;
                   position: relative;
                   max-width: 1400px;
                   margin: 0 auto;
                 }
+                .main-layout-container::-webkit-scrollbar { display: none; }
                 
                 .side-panel-card {
                   width: 320px;
