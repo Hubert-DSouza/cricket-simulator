@@ -807,7 +807,7 @@ function ControllerScreen({ initialRoomCode }) {
   };
 
   return (
-    <div id="controller-screen-root" className="w-full min-h-screen flex flex-col justify-between p-4 select-none overflow-y-auto" style={{ boxSizing: 'border-box', backgroundColor: theme.bg, color: theme.textPrimary, transition: 'background-color 0.3s ease, color 0.3s ease', fontFamily: "'Space Grotesk', sans-serif" }}>
+    <div id="controller-screen-root" className="w-full h-full flex flex-col justify-between p-4 select-none overflow-y-auto" style={{ boxSizing: 'border-box', backgroundColor: theme.bg, color: theme.textPrimary, transition: 'background-color 0.3s ease, color 0.3s ease', fontFamily: "'Space Grotesk', sans-serif" }}>
 
       {/* Header */}
       <header className="flex justify-between items-center pb-4 mb-6 gap-2" style={{ borderBottom: theme.border }}>

@@ -296,7 +296,7 @@ function App() {
   const isMobileDirect = isMobile && !hasRoomParam;
 
   return (
-    <div className={`w-full h-full flex flex-col ${isMobileDirect ? '' : 'justify-center items-center'}`}>
+    <div className={`w-full h-full flex flex-col ${isMobile ? '' : 'justify-center items-center'}`}>
       {isMobile && hasRoomParam ? (
         <ControllerScreen initialRoomCode={roomCode} />
       ) : view === 'landing' || isMobile ? (
