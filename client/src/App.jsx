@@ -28,6 +28,7 @@ function App() {
   const [localSlot, setLocalSlot] = useState(1); // 1 or 2
   const [isDarkMode, setIsDarkMode] = useState(true);
   const [menuInitialMode, setMenuInitialMode] = useState('practice');
+  const [gameSessionId, setGameSessionId] = useState(0);
   
   // Feedback System States
   const [showFeedbackModal, setShowFeedbackModal] = useState(null); // null, 'feature', or 'bug'
@@ -303,6 +304,7 @@ function App() {
                   setLocalSlot(1);
                   setPlayerRole('host');
                   setGameModeConfig({ mode: 'duel', role: 'host', overs: '3' });
+                  setGameSessionId(id => id + 1);
                   setView('game');
                 } else if (config.action === 'join') {
                   setLocalSlot(2);
@@ -315,6 +317,7 @@ function App() {
                 }
               } else {
                 setGameModeConfig(config);
+                setGameSessionId(id => id + 1);
                 setView('game');
               }
             } else {
@@ -339,6 +342,7 @@ function App() {
           initialMode={menuInitialMode}
           onStartGame={(config) => {
             setGameModeConfig(config);
+            setGameSessionId(id => id + 1);
             setView('game');
           }}
           onBackToConnect={() => setView('landing')}
@@ -350,20 +354,30 @@ function App() {
           onOpenFeedback={openFeedbackModal}
         />
       ) : (
-        <GameScreen 
-          socket={socket} 
-          initialRoomCode={roomCode}
-          initialLocalIp={localIp}
-          initialPairingUrl={pairingUrl}
-          initialControllerConnected={controllerConnected}
-          gameModeConfig={gameModeConfig}
-          onBackToMenu={handleBackToMenu}
-          playerName={playerName}
-          onOpenFeedback={openFeedbackModal}
-          isDarkMode={isDarkMode}
-          setIsDarkMode={setIsDarkMode}
-          localSlot={localSlot}
-        />
+        <div style={{
+          position: 'fixed', inset: 0,
+          visibility: (view === 'game' && gameModeConfig) ? 'visible' : 'hidden',
+          pointerEvents: (view === 'game' && gameModeConfig) ? 'auto' : 'none',
+          zIndex: (view === 'game' && gameModeConfig) ? 1 : -1
+        }}>
+          {gameModeConfig && (
+            <GameScreen 
+              socket={socket} 
+              initialRoomCode={roomCode}
+              initialLocalIp={localIp}
+              initialPairingUrl={pairingUrl}
+              initialControllerConnected={controllerConnected}
+              gameModeConfig={gameModeConfig}
+              gameSessionId={gameSessionId}
+              onBackToMenu={handleBackToMenu}
+              playerName={playerName}
+              onOpenFeedback={openFeedbackModal}
+              isDarkMode={isDarkMode}
+              setIsDarkMode={setIsDarkMode}
+              localSlot={localSlot}
+            />
+          )}
+        </div>
       )}
 
       {/* FEEDBACK MODAL */}

@@ -5,7 +5,7 @@ import { supabase } from '../lib/supabaseClient';
 import MonthlyLeaderboard from './MonthlyLeaderboard';
 import { trackEvent } from '../utils/analytics';
 
-const VideoPreview = ({ src }) => {
+const VideoPreview = ({ src, objectFit = 'cover' }) => {
   const videoRef = useRef(null);
 
   useEffect(() => {
@@ -31,7 +31,7 @@ const VideoPreview = ({ src }) => {
       muted
       loop
       playsInline
-      style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
+      style={{ width: '100%', height: '100%', objectFit, display: 'block' }}
     />
   );
 };
@@ -907,7 +907,7 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
   };
 
   return (
-    <div className="pairing-container" style={{ position: 'relative', overflow: 'hidden', background: 'transparent', minHeight: '100vh', width: '100vw', display: 'flex', flexDirection: 'column' }}>
+    <div className="pairing-container" style={{ position: 'relative', overflowX: 'hidden', overflowY: 'auto', background: 'transparent', minHeight: '100vh', width: '100vw', display: 'flex', flexDirection: 'column' }}>
       
       {/* CSS Animation Keyframes and global styles */}
       <style>{`
@@ -1035,6 +1035,7 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
       <div style={{ position: 'relative', zIndex: 5, width: '100%', flex: 1, display: 'flex', flexDirection: 'column' }}>
 
         {/* HEADER / NAVIGATION BAR */}
+        {!isMobileDirect && (
         <header style={{ 
           width: '100%', 
           padding: '12px 4%', 
@@ -1163,17 +1164,277 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
                   <line x1="18.36" y1="5.64" x2="19.78" y2="4.22" />
                 </svg>
               )}
-            </button>
+          </button>
           </div>
         </header>
+        )}
 
-        {/* MAIN LAYOUT WRAPPER */}
-        <div className="main-layout-container">
-          {showLeaderboard ? (
-            <MonthlyLeaderboard onClose={() => setShowLeaderboard(false)} isDarkMode={isDarkMode} />
-          ) : (
-            <>
-              {/* LEFT COLUMN: Pairing & Controls Box */}
+      {/* MAIN LAYOUT WRAPPER */}
+      <div className="main-layout-container" style={isMobileDirect ? { padding: 0 } : {}}>
+        {showLeaderboard ? (
+          <MonthlyLeaderboard onClose={() => setShowLeaderboard(false)} isDarkMode={isDarkMode} />
+        ) : isMobileDirect ? (
+          <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', padding: '0px 0px 40px 0px', width: '100%', boxSizing: 'border-box', zIndex: 10 }}>
+            
+            {/* SWING CRICKET */}
+            <div style={{ 
+              width: '100%', 
+              backgroundColor: theme.cardBg,
+              textAlign: 'center', 
+              padding: '16px 0 12px 0', 
+              lineHeight: 1 
+            }}>
+              <span style={{ fontFamily: "'Baloo 2', cursive, sans-serif", fontWeight: '955', textTransform: 'uppercase', fontSize: '3.8rem', color: '#ffffff' }}>SWING<br/></span>
+              <span style={{ fontFamily: "'Bungee', sans-serif", fontSize: '2.8rem', color: '#ff4d5a' }}>CRICKET</span>
+            </div>
+
+
+            {/* YOUR PHONE IS THE BAT */}
+            <div style={{ 
+              textAlign: 'center', 
+              marginTop: '48px', 
+              marginBottom: '16px', 
+              lineHeight: '1.1', 
+              padding: '12px 20px',
+              backgroundColor: theme.cardBg,
+              backdropFilter: 'blur(10px)',
+              borderRadius: '0px',
+              boxShadow: theme.cardShadow,
+              width: 'calc(100% - 20px)',
+              maxWidth: '400px',
+              boxSizing: 'border-box'
+            }}>
+              <span style={{ fontFamily: "'Bungee', sans-serif", fontSize: '2rem', color: '#ffffff' }}>
+                YOUR PHONE IS THE{' '}
+              </span>
+              <span style={{ fontFamily: "'Bungee', sans-serif", fontSize: '2rem', color: '#ff4d5a' }}>
+                BAT
+              </span>
+            </div>
+
+            {/* Level Selector Box (Custom for Mobile) */}
+            <div style={{
+              width: 'calc(100% - 20px)',
+              maxWidth: '400px',
+              backgroundColor: theme.cardBg,
+              border: 'none',
+              borderRadius: '0px',
+              boxShadow: theme.cardShadow,
+              overflow: 'hidden',
+              display: 'flex',
+              flexDirection: 'column',
+              position: 'relative'
+            }}>
+              
+              {/* Level selector Header */}
+              <div style={{ 
+                display: 'flex', 
+                justifyContent: 'center', 
+                alignItems: 'center', 
+                padding: '4px 20px', 
+                backgroundColor: 'transparent'
+              }}>
+                <h2 style={{
+                  fontFamily: "'Bungee', sans-serif",
+                  fontWeight: '955',
+                  fontSize: '1.4rem',
+                  color: theme.textPrimary,
+                  margin: 0,
+                  textTransform: 'uppercase',
+                  textAlign: 'center'
+                }}>
+                  {activeModeIndex === 2 ? 'DUEL' : 'SURVIVAL'}
+                </h2>
+              </div>
+
+              {/* Main carousel viewport */}
+              <div style={{ 
+                position: 'relative', 
+                width: '100%', 
+                height: '240px', 
+                backgroundColor: theme.subBgMuted,
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center'
+              }}>
+                {/* Level Preview */}
+                <div style={{ width: '100%', height: '100%' }}>
+                   {activeModeIndex === 2 ? (
+                     <img src="/duel_preview.png" alt="Duel Multiplayer Gameplay Demo" style={{ width: '100%', height: '100%', objectFit: 'contain', display: 'block' }} />
+                   ) : (
+                     <VideoPreview src="/cricket_demo.mp4" objectFit="contain" />
+                   )}
+                </div>
+
+                {/* Left navigation arrow button */}
+                <button 
+                  onClick={() => setActiveModeIndex(prev => prev === 2 ? 1 : 2)}
+                  style={{
+                    position: 'absolute',
+                    left: '8px',
+                    top: '50%',
+                    transform: 'translateY(-50%)',
+                    backgroundColor: 'rgba(0,0,0,0.6)',
+                    color: '#fff',
+                    border: 'none',
+                    borderRadius: '0px',
+                    width: '40px',
+                    height: '40px',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    fontWeight: '955',
+                    fontSize: '1.5rem',
+                    cursor: 'pointer',
+                    zIndex: 6,
+                  }}
+                >◀</button>
+
+                {/* Right navigation arrow button */}
+                <button 
+                  onClick={() => setActiveModeIndex(prev => prev === 2 ? 1 : 2)}
+                  style={{
+                    position: 'absolute',
+                    right: '8px',
+                    top: '50%',
+                    transform: 'translateY(-50%)',
+                    backgroundColor: 'rgba(0,0,0,0.6)',
+                    color: '#fff',
+                    border: 'none',
+                    borderRadius: '0px',
+                    width: '40px',
+                    height: '40px',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    fontWeight: '955',
+                    fontSize: '1.5rem',
+                    cursor: 'pointer',
+                    zIndex: 6,
+                  }}
+                >▶</button>
+              </div>
+
+              {/* Description Box */}
+              <div style={{ 
+                padding: '12px 16px', 
+                backgroundColor: 'transparent',
+                textAlign: 'center',
+                fontSize: '1.15rem',
+                fontWeight: '955',
+                fontFamily: "'Space Grotesk', sans-serif",
+                color: theme.textSecondary,
+                lineHeight: '1.2'
+              }}>
+                {activeModeIndex === 2 
+                  ? 'Face off against friends online in real-time split screen.' 
+                  : '1 wicket. How many runs can you score?'}
+              </div>
+
+              {/* Active Gamemodes Highlighting selector Indicator row */}
+              <div style={{ 
+                display: 'flex', 
+                backgroundColor: theme.subBg, 
+                width: '100%',
+                boxSizing: 'border-box',
+                padding: '4px'
+              }}>
+                <button
+                  onClick={() => setActiveModeIndex(1)}
+                  style={{
+                    flex: 1,
+                    padding: '10px 4px',
+                    border: 'none',
+                    backgroundColor: activeModeIndex !== 2 ? '#ff4d5a' : 'transparent',
+                    color: activeModeIndex !== 2 ? '#ffffff' : theme.textMuted,
+                    fontFamily: "'Bungee', sans-serif",
+                    fontWeight: '955',
+                    fontSize: '1.05rem',
+                    cursor: 'pointer',
+                  }}
+                >
+                  SURVIVAL
+                </button>
+                <button
+                  onClick={() => setActiveModeIndex(2)}
+                  style={{
+                    flex: 1,
+                    padding: '10px 4px',
+                    border: 'none',
+                    backgroundColor: activeModeIndex === 2 ? '#ff4d5a' : 'transparent',
+                    color: activeModeIndex === 2 ? '#ffffff' : theme.textMuted,
+                    fontFamily: "'Bungee', sans-serif",
+                    fontWeight: '955',
+                    fontSize: '1.05rem',
+                    cursor: 'pointer',
+                  }}
+                >
+                  DUEL
+                </button>
+              </div>
+
+              {/* Big Green Share Button */}
+              <button 
+                onClick={async () => {
+                  const shareData = {
+                    title: 'Swing Sports Cricket',
+                    text: 'Play Swing Sports Cricket on your PC and use your phone as the bat!',
+                    url: 'https://swing.gg'
+                  };
+                  try {
+                    if (navigator.share) {
+                      await navigator.share(shareData);
+                    } else {
+                      await navigator.clipboard.writeText('https://swing.gg');
+                      alert('Link copied to clipboard! Open https://swing.gg on your PC to play.');
+                    }
+                  } catch (err) {
+                    console.error('Error sharing:', err);
+                  }
+                }}
+                className="play-btn-3d w-full neo-btn-green"
+                style={{
+                  padding: '16px 12px',
+                  fontSize: '1.5rem',
+                  fontFamily: "'Bungee', sans-serif",
+                  fontWeight: '955',
+                  width: '100%',
+                  boxSizing: 'border-box',
+                  color: isDarkMode ? '#ffffff' : '#000000',
+                  cursor: 'pointer',
+                }}
+              >
+                OPEN ON PC TO PLAY
+              </button>
+            </div>
+            
+            {/* LEADERBOARD BUTTON */}
+            <div style={{ width: 'calc(100% - 20px)', maxWidth: '400px', marginTop: '16px' }}>
+              <button 
+                onClick={() => setShowLeaderboard(true)}
+                style={{
+                  backgroundColor: '#ffc93c',
+                  color: '#000000',
+                  fontFamily: "'Bungee', sans-serif",
+                  fontWeight: '955',
+                  fontSize: '1.25rem',
+                  padding: '16px',
+                  border: 'none',
+                  borderRadius: '0px',
+                  textTransform: 'uppercase',
+                  width: '100%',
+                  cursor: 'pointer',
+                  boxShadow: 'none'
+                }}
+              >
+                LEADERBOARD
+              </button>
+            </div>
+
+          </div>
+        ) : (
+          <>
+            {/* LEFT COLUMN: Pairing & Controls Box */}
           <div className="side-panel-card left" style={{ paddingTop: '16px', paddingBottom: '16px' }}>
             {/* YOUR PHONE IS THE BAT heading */}
             <div style={{ textAlign: 'center', marginBottom: '8px', lineHeight: '1.1' }}>
@@ -1803,14 +2064,17 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
         </div>
       </div>
 
+
+        
       {/* FOOTER */}
       <footer style={{
         width: '100%',
-        padding: '10px 4%',
+        padding: isMobileDirect ? '20px 4%' : '10px 4%',
         backgroundColor: theme.cardBg,
         borderTop: 'none',
         display: 'flex',
-        justifyContent: 'space-between',
+        flexDirection: isMobileDirect ? 'column' : 'row',
+        justifyContent: isMobileDirect ? 'center' : 'space-between',
         alignItems: 'center',
         fontFamily: "'Space Grotesk', sans-serif",
         color: theme.textPrimary,
@@ -1818,10 +2082,10 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
         zIndex: 20,
         boxSizing: 'border-box',
         flexWrap: 'wrap',
-        gap: '12px'
+        gap: isMobileDirect ? '12px' : '12px'
       }}>
         {/* Left: Discord & YouTube Links */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '16px', flex: 1, justifyContent: 'flex-start' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '16px', flex: isMobileDirect ? 'none' : 1, justifyContent: isMobileDirect ? 'center' : 'flex-start' }}>
           {/* Discord */}
           <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
             <svg width="18" height="18" viewBox="0 0 127.14 96.36" fill="currentColor" style={{ color: '#5865F2' }}>
@@ -1866,31 +2130,34 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
           textTransform: 'uppercase',
           letterSpacing: '0.05em',
           textAlign: 'center',
-          flex: 1
+          flex: isMobileDirect ? 'none' : 1,
+          marginTop: isMobileDirect ? '4px' : '0'
         }}>
           by swing sports
         </div>
 
         {/* Right: privacy, support, contact */}
-        <div style={{ display: 'flex', gap: '16px', flexWrap: 'wrap', flex: 1, justifyContent: 'flex-end' }}>
-          <a 
-            href="#privacy" 
-            onClick={(e) => { e.preventDefault(); setShowPrivacy(true); }} 
-            style={{ color: theme.textPrimary, textDecoration: 'none', fontWeight: '955', fontSize: '1rem', textTransform: 'uppercase', cursor: 'pointer', borderBottom: '2px solid #ff4d5a' }}
-          >
-            privacy
-          </a>
-          <a 
-            href="#feedback" 
-            onClick={(e) => { e.preventDefault(); onOpenFeedback('bug', 'landing_footer'); }} 
-            style={{ color: theme.textPrimary, textDecoration: 'none', fontWeight: '955', fontSize: '1rem', textTransform: 'uppercase', cursor: 'pointer', borderBottom: '2px solid #ff4d5a' }}
-          >
-            support
-          </a>
-          <a href="mailto:swingsportsofficial@gmail.com" style={{ color: theme.textPrimary, textDecoration: 'none', fontWeight: '955', fontSize: '1rem', textTransform: 'uppercase', borderBottom: '2px solid #ff4d5a' }}>
-            contact
-          </a>
-        </div>
+        {!isMobileDirect && (
+          <div style={{ display: 'flex', gap: '16px', flexWrap: 'wrap', flex: 1, justifyContent: 'flex-end' }}>
+            <a 
+              href="#privacy" 
+              onClick={(e) => { e.preventDefault(); setShowPrivacy(true); }} 
+              style={{ color: theme.textPrimary, textDecoration: 'none', fontWeight: '955', fontSize: '1rem', textTransform: 'uppercase', cursor: 'pointer', borderBottom: '2px solid #ff4d5a' }}
+            >
+              privacy
+            </a>
+            <a 
+              href="#feedback" 
+              onClick={(e) => { e.preventDefault(); onOpenFeedback('bug', 'landing_footer'); }} 
+              style={{ color: theme.textPrimary, textDecoration: 'none', fontWeight: '955', fontSize: '1rem', textTransform: 'uppercase', cursor: 'pointer', borderBottom: '2px solid #ff4d5a' }}
+            >
+              support
+            </a>
+            <a href="mailto:swingsportsofficial@gmail.com" style={{ color: theme.textPrimary, textDecoration: 'none', fontWeight: '955', fontSize: '1rem', textTransform: 'uppercase', borderBottom: '2px solid #ff4d5a' }}>
+              contact
+            </a>
+          </div>
+        )}
       </footer>
 
       {showPrivacy && (

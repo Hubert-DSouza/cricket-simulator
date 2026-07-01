@@ -10,6 +10,7 @@ import { trackEvent } from '../utils/analytics';
 import { log, setSocketForLogging, updateDebugState } from '../utils/logger';
 import filter from 'leo-profanity';
 import html2canvas from 'html2canvas';
+import MonthlyLeaderboard from './MonthlyLeaderboard';
 
 // Seeded PRNG generator using a basic hashing function and LCG-like calculation
 function seededRandom(seedStr) {
@@ -735,7 +736,7 @@ const getDeliveryForBall = (seed, ballIndex, gameInstance = null, memory = null)
   };
 };
 
-function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl, initialControllerConnected, gameModeConfig, onBackToMenu, playerName, onOpenFeedback, isDarkMode, setIsDarkMode, localSlot = 1 }) {
+function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl, initialControllerConnected, gameModeConfig, gameSessionId = 0, onBackToMenu, playerName, onOpenFeedback, isDarkMode, setIsDarkMode, localSlot = 1 }) {
   // Muted component mount and props logging to prevent console spam
   // console.log("[DESKTOP_GAMESCREEN] Mounting. initialRoomCode:", initialRoomCode, "initialPairingUrl:", initialPairingUrl, "localSlot:", localSlot);
   // console.count("[GAMESCREEN MOUNT COUNT]");
@@ -981,6 +982,8 @@ Confidence: ${avgConf}%`;
   const [copied, setCopied] = useState(false);
   const [copiedInvite, setCopiedInvite] = useState(false);
   const [showPrivacy, setShowPrivacy] = useState(false);
+  const [showLeaderboard, setShowLeaderboard] = useState(false);
+  const [showFaq, setShowFaq] = useState(false);
   const [localPlayerName, setLocalPlayerName] = useState(playerName || 'GUEST');
   const handleNameChange = (e) => {
     const val = e.target.value.toUpperCase();
@@ -1380,8 +1383,9 @@ Confidence: ${avgConf}%`;
 
       // Keep local storage perfectly updated based on status response
       if (data && (data.status === 'updated_score' || data.status === 'updated_all_time')) {
-        localStorage.setItem('cricket_best_survival_runs', score.toString());
-        localStorage.setItem('cricket_best_survival_balls', balls.toString());
+        const monthKey = `${new Date().getFullYear()}-${String(new Date().getMonth() + 1).padStart(2, '0')}`;
+        localStorage.setItem(`cricket_best_survival_runs_${monthKey}`, score.toString());
+        localStorage.setItem(`cricket_best_survival_balls_${monthKey}`, balls.toString());
         localStorage.setItem('cricket_leaderboard_player_name', cleanName);
       } else if (data && data.status === 'updated_name') {
         localStorage.setItem('cricket_leaderboard_player_name', cleanName);
@@ -3380,7 +3384,7 @@ Confidence: ${avgConf}%`;
         gameRef.current = null;
       }
     };
-  }, [mode]);
+  }, [mode, gameSessionId]);
 
   // Sync controlMode changes to the active game instance
   useEffect(() => {
@@ -4127,8 +4131,9 @@ Confidence: ${avgConf}%`;
 
       if (mode === 'survival') {
         const checkHighScoreAndSubmit = async () => {
-          const localBestRuns = parseInt(localStorage.getItem('cricket_best_survival_runs') || '0');
-          const localBestBalls = parseInt(localStorage.getItem('cricket_best_survival_balls') || '999999');
+          const monthKey = `${new Date().getFullYear()}-${String(new Date().getMonth() + 1).padStart(2, '0')}`;
+          const localBestRuns = parseInt(localStorage.getItem(`cricket_best_survival_runs_${monthKey}`) || '0');
+          const localBestBalls = parseInt(localStorage.getItem(`cricket_best_survival_balls_${monthKey}`) || '999999');
           
           let playerId = localStorage.getItem('cricket_leaderboard_player_id');
           if (!playerId) {
@@ -4136,8 +4141,8 @@ Confidence: ${avgConf}%`;
             localStorage.setItem('cricket_leaderboard_player_id', playerId);
           }
 
-          // 1. Check if new score is higher than local best
-          const isNewHigh = localBestRuns === 0 || score > localBestRuns || (score === localBestRuns && balls < localBestBalls);
+          // 1. Check if new score is higher than local best this month
+          const isNewHigh = score > 0 && (localBestRuns === 0 || score > localBestRuns || (score === localBestRuns && balls < localBestBalls));
           if (isNewHigh) {
             setIsNewHighScore(true);
           }
@@ -4147,17 +4152,22 @@ Confidence: ${avgConf}%`;
             await submitScore();
           }
 
-          // 2. Fetch current score's rank relative to leaderboard
+          // 2. Fetch current score's rank within THIS MONTH
           if (supabase) {
             try {
+              const now = new Date();
+              const monthKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+
               const { count, error: countErr } = await supabase
-                .rpc('get_player_rankings', {}, { count: 'exact', head: true })
+                .from('monthly_leaderboard')
+                .select('*', { count: 'exact', head: true })
+                .eq('month_key', monthKey)
                 .or(`runs.gt.${score},and(runs.eq.${score},balls_faced.lt.${balls})`);
               
               if (countErr) throw countErr;
               setCurrentScoreRank(count !== null ? count + 1 : null);
             } catch (e) {
-              console.error("Error fetching score rank via RPC:", e);
+              console.error("Error fetching monthly score rank:", e);
             }
           }
         };
@@ -4302,6 +4312,9 @@ Confidence: ${avgConf}%`;
           cardColor: isDarkMode ? '#ffffff' : '#0f172a',
           subBg: isDarkMode ? 'rgba(30, 41, 59, 0.6)' : '#EAE6DC',
           subBgMuted: isDarkMode ? 'rgba(30, 41, 59, 0.4)' : '#EAE6DC',
+          modalOverlay: isDarkMode ? 'rgba(2, 6, 23, 0.4)' : 'rgba(230, 230, 230, 0.4)',
+          modalBg: isDarkMode ? 'rgba(15, 23, 42, 0.8)' : 'var(--cream)',
+          modalSubBg: isDarkMode ? 'rgba(30, 41, 59, 0.6)' : '#EAE6DC',
           textPrimary: isDarkMode ? '#ffffff' : '#0f172a',
           textSecondary: isDarkMode ? '#e2e8f0' : '#334155',
           textMuted: isDarkMode ? '#94a3b8' : '#64748b',
@@ -4479,7 +4492,9 @@ Confidence: ${avgConf}%`;
                 boxShadow: 'none'
               }}>
                 <div style={{ display: 'flex', alignItems: 'center' }}>
-                  <h1 style={{
+                  <h1 
+                    onClick={onBackToMenu}
+                    style={{
                     fontSize: '2.4rem',
                     color: '#ffffff',
                     margin: 0,
@@ -4491,7 +4506,8 @@ Confidence: ${avgConf}%`;
                     letterSpacing: '0.02em',
                     display: 'flex',
                     alignItems: 'baseline',
-                    gap: '8px'
+                    gap: '8px',
+                    cursor: 'pointer'
                   }}>
                     <span style={{ fontFamily: "'Baloo 2', cursive, sans-serif", fontWeight: '800', color: theme.textPrimary }}>swing</span>
                     <span style={{ fontFamily: "'Bungee', sans-serif", fontWeight: '900', color: '#ff4d5a' }}>cricket</span>
@@ -4499,7 +4515,7 @@ Confidence: ${avgConf}%`;
                 </div>
 
                 <div style={{ display: 'flex', alignItems: 'center', gap: '24px' }}>
-                  <a href="#leaderboard" style={{
+                  <a href="#leaderboard" onClick={(e) => { e.preventDefault(); setShowLeaderboard(true); }} style={{
                     color: theme.textPrimary,
                     fontFamily: "'Space Grotesk', sans-serif",
                     fontWeight: '955',
@@ -4527,7 +4543,7 @@ Confidence: ${avgConf}%`;
                   }}>
                     Feedback
                   </a>
-                  <a href="#faq" style={{
+                  <a href="#faq" onClick={(e) => { e.preventDefault(); setShowFaq(true); }} style={{
                     color: theme.textPrimary,
                     fontFamily: "'Space Grotesk', sans-serif",
                     fontWeight: '955',
@@ -5321,14 +5337,20 @@ Confidence: ${avgConf}%`;
                 </div>
               </footer>
 
-              {showPrivacy && (
+              {/* GLOBAL LEADERBOARD FULL-PAGE EVENT */}
+              {showLeaderboard && (
+                <MonthlyLeaderboard onClose={() => setShowLeaderboard(false)} isDarkMode={isDarkMode} />
+              )}
+
+              {/* FAQ MODAL */}
+              {showFaq && (
                 <div style={{
                   position: 'fixed',
                   top: 0,
                   left: 0,
                   width: '100vw',
                   height: '100vh',
-                  backgroundColor: 'rgba(15, 23, 42, 0.75)',
+                  backgroundColor: theme.modalOverlay,
                   backdropFilter: 'blur(8px)',
                   WebkitBackdropFilter: 'blur(8px)',
                   zIndex: 9999,
@@ -5343,9 +5365,135 @@ Confidence: ${avgConf}%`;
                   <div className="pairing-card-left" style={{
                     maxWidth: '700px',
                     width: '100%',
-                    backgroundColor: isDarkMode ? '#0f172a' : '#ffffff',
+                    backgroundColor: theme.modalBg,
                     border: 'none',
-                    borderRadius: '8px',
+                    borderRadius: '0px',
+                    padding: '32px',
+                    boxShadow: theme.cardShadow,
+                    maxHeight: '90vh',
+                    overflowY: 'auto',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: '20px',
+                    position: 'relative'
+                  }}>
+                    <button 
+                      onClick={() => setShowFaq(false)}
+                      style={{
+                        alignSelf: 'flex-start',
+                        backgroundColor: '#ff4d5a',
+                        color: '#ffffff',
+                        border: 'none',
+                        borderRadius: '0px',
+                        padding: '8px 20px',
+                        fontFamily: "'Space Grotesk', sans-serif",
+                        fontWeight: '955',
+                        fontSize: '1rem',
+                        textTransform: 'uppercase',
+                        cursor: 'pointer',
+                        boxShadow: 'none',
+                        transition: 'transform 0.1s'
+                      }}
+                    >
+                      ← BACK
+                    </button>
+
+                    <h1 style={{ fontFamily: "'Space Grotesk', sans-serif", fontWeight: '955', fontSize: '2.5rem', margin: '0 0 10px 0', textTransform: 'uppercase', color: theme.textPrimary }}>
+                      Frequently Asked Questions
+                    </h1>
+
+                    <div style={{
+                      fontSize: '1.05rem',
+                      fontWeight: '900',
+                      lineHeight: '1.6',
+                      color: theme.textSecondary,
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: '20px'
+                    }}>
+                      <div>
+                        <h3 style={{ color: '#ff4d5a', margin: '0 0 8px 0', fontSize: '1.3rem', fontWeight: '955', fontFamily: "'Space Grotesk', sans-serif" }}>
+                          My phone controller isn't pairing or connecting. What should I do?
+                        </h3>
+                        <p style={{ margin: 0, color: theme.textMuted }}>
+                          First, check that both your phone and computer are connected to the exact same Wi-Fi network. If they are on the same network and it still won't connect, try switching off cellular/mobile data on your phone. This forces your phone to route all traffic exclusively through Wi-Fi, bypassing mobile carrier firewalls that block the direct peer-to-peer connection.
+                        </p>
+                      </div>
+
+                      <div>
+                        <h3 style={{ color: '#ff4d5a', margin: '0 0 8px 0', fontSize: '1.3rem', fontWeight: '955', fontFamily: "'Space Grotesk', sans-serif" }}>
+                          Do I need VR or a special controller?
+                        </h3>
+                        <p style={{ margin: 0, color: theme.textMuted }}>
+                          No. Just the phone in your hand and the computer screen in front of you.
+                        </p>
+                      </div>
+
+                      <div>
+                        <h3 style={{ color: '#ff4d5a', margin: '0 0 8px 0', fontSize: '1.3rem', fontWeight: '955', fontFamily: "'Space Grotesk', sans-serif" }}>
+                          Do I need to install an app or make an account?
+                        </h3>
+                        <p style={{ margin: 0, color: theme.textMuted }}>
+                          No. You don't have to download anything or sign up. It runs completely inside your phone and laptop web browsers.
+                        </p>
+                      </div>
+
+                      <div>
+                        <h3 style={{ color: '#ff4d5a', margin: '0 0 8px 0', fontSize: '1.3rem', fontWeight: '955', fontFamily: "'Space Grotesk', sans-serif" }}>
+                          How does it know I'm swinging?
+                        </h3>
+                        <p style={{ margin: 0, color: theme.textMuted }}>
+                          Your phone has built-in motion sensors (gyroscope and accelerometer). When you scan the QR code, the laptop reads those orientation angles in real-time.
+                        </p>
+                      </div>
+
+                      <div>
+                        <h3 style={{ color: '#ff4d5a', margin: '0 0 8px 0', fontSize: '1.3rem', fontWeight: '955', fontFamily: "'Space Grotesk', sans-serif" }}>
+                          Do I need to allow sensor access on my phone?
+                        </h3>
+                        <p style={{ margin: 0, color: theme.textMuted }}>
+                          Yes. Your mobile browser will ask for permission to access your phone's motion and orientation sensors. This is completely safe and is strictly required to transmit your physical swings to the game screen in real-time.
+                        </p>
+                      </div>
+
+                      <div>
+                        <h3 style={{ color: '#ff4d5a', margin: '0 0 8px 0', fontSize: '1.3rem', fontWeight: '955', fontFamily: "'Space Grotesk', sans-serif" }}>
+                          What data is being collected?
+                        </h3>
+                        <p style={{ margin: 0, color: theme.textMuted }}>
+                          We do not collect any personal information or account data. The game only processes your real-time motion data to handle the gameplay, alongside anonymous web analytics via Microsoft Clarity and PostHog to help us track performance and find bugs. For a full breakdown, please refer to our Privacy Policy.
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {showPrivacy && (
+                <div style={{
+                  position: 'fixed',
+                  top: 0,
+                  left: 0,
+                  width: '100vw',
+                  height: '100vh',
+                  backgroundColor: theme.modalOverlay,
+                  backdropFilter: 'blur(8px)',
+                  WebkitBackdropFilter: 'blur(8px)',
+                  zIndex: 9999,
+                  display: 'flex',
+                  flexDirection: 'column',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  padding: '24px',
+                  boxSizing: 'border-box',
+                  overflowY: 'auto'
+                }}>
+                  <div className="pairing-card-left" style={{
+                    maxWidth: '700px',
+                    width: '100%',
+                    backgroundColor: theme.modalBg,
+                    border: 'none',
+                    borderRadius: '0px',
                     padding: '32px',
                     boxShadow: theme.cardShadow,
                     maxHeight: '90vh',
@@ -5362,7 +5510,7 @@ Confidence: ${avgConf}%`;
                         backgroundColor: '#ff4d5a',
                         color: '#ffffff',
                         border: 'none',
-                        borderRadius: '8px',
+                        borderRadius: '0px',
                         padding: '8px 20px',
                         fontFamily: "'Space Grotesk', sans-serif",
                         fontWeight: '950',
@@ -5385,9 +5533,9 @@ Confidence: ${avgConf}%`;
                     </p>
 
                     <div style={{
-                      backgroundColor: isDarkMode ? 'rgba(30, 41, 59, 0.4)' : '#EAE6DC',
+                      backgroundColor: theme.modalSubBg,
                       border: 'none',
-                      borderRadius: '8px',
+                      borderRadius: '0px',
                       padding: '16px',
                       fontSize: '1.05rem',
                       fontWeight: '900',
@@ -5406,8 +5554,68 @@ Confidence: ${avgConf}%`;
                       flexDirection: 'column',
                       gap: '16px'
                     }}>
-                      <p>Welcome to <strong>Swing Sports Cricket Simulator</strong>. Here is a simple breakdown of how we treat your privacy.</p>
-                      <p>We absolutely do <strong>not</strong> sell your data to anyone. gyroscopic angles are processed live in-memory and relayed directly, they are never saved to a database.</p>
+                      <p>Welcome to <strong>Swing Sports Cricket Simulator</strong>. Here is a quick and simple breakdown of how we treat your privacy.</p>
+
+                      <div>
+                        <h3 style={{ color: '#ff4d5a', margin: '0 0 8px 0', fontSize: '1.3rem', fontWeight: '950' }}>1) We Do Not Sell Your Info</h3>
+                        <p style={{ margin: 0 }}>First things first: we absolutely do <strong>not</strong> sell your data to anyone. Any data processing is done purely by our infrastructure partners, Supabase and PostHog, solely to keep the game running smoothly.</p>
+                      </div>
+
+                      <div>
+                        <h3 style={{ color: '#ff4d5a', margin: '0 0 8px 0', fontSize: '1.3rem', fontWeight: '950' }}>2) What We Keep Tabs On</h3>
+                        <p style={{ margin: 0 }}>While you're playing cricket in your bedroom, the game processes:</p>
+                        <ul style={{ margin: '8px 0 0 20px', padding: 0 }}>
+                          <li><strong>Your Player Name:</strong> Completely optional! Enter whatever nickname or pseudonym you want for the leaderboard.</li>
+                          <li><strong>Gameplay Statistics:</strong> Runs scored, wickets taken, balls faced, boundaries hit, and your selected game settings.</li>
+                          <li><strong>Under-the-Hood Telemetry:</strong> Temporary signals to link your phone controller to your computer.</li>
+                        </ul>
+                      </div>
+
+                      <div>
+                        <h3 style={{ color: '#ff4d5a', margin: '0 0 8px 0', fontSize: '1.3rem', fontWeight: '950' }}>3) Where Does Everything Go?</h3>
+                        <ul style={{ margin: '8px 0 0 20px', padding: 0 }}>
+                          <li><strong>Real-time Motion Streams:</strong> Your phone's gyroscope angles and tap inputs are processed live in-memory and relayed directly between your phone and computer. This sensor stream is <strong>never</strong> saved to a database.</li>
+                          <li><strong>The Leaderboard:</strong> When you submit a high score, your player name, runs, wickets, balls faced, and the timestamp are saved to our database.</li>
+                          <li><strong>Game Analytics:</strong> Anonymous event logs are sent to PostHog to help us spot bugs and balance the physics.</li>
+                        </ul>
+                      </div>
+
+                      <div>
+                        <h3 style={{ color: '#ff4d5a', margin: '0 0 8px 0', fontSize: '1.3rem', fontWeight: '950' }}>4) Cookies & Web Tech Stuff</h3>
+                        <p style={{ margin: 0 }}>We don't use tracking cookies of our own. Our analytics and database services might use standard local storage or cookies in your browser to remember pairing states and active sessions.</p>
+                      </div>
+
+                      <div>
+                        <h3 style={{ color: '#ff4d5a', margin: '0 0 8px 0', fontSize: '1.3rem', fontWeight: '950' }}>5) How We Detect Devices</h3>
+                        <p style={{ margin: 0 }}>We check your browser's user agent locally on your device to figure out if you're loading the site on a phone (so we can show the bat controller screen) or a laptop (so we can show the main stadium game). We don't store this check on our servers.</p>
+                      </div>
+
+                      <div>
+                        <h3 style={{ color: '#ff4d5a', margin: '0 0 8px 0', fontSize: '1.3rem', fontWeight: '950' }}>6) Why We Need This Data</h3>
+                        <ul style={{ margin: '8px 0 0 20px', padding: 0 }}>
+                          <li>To host and display the public high-score leaderboard.</li>
+                          <li>To calibrate and relay your physical phone swings to the virtual cricket bat in real-time.</li>
+                          <li>To analyze general game performance, track down bugs, and improve the physics.</li>
+                        </ul>
+                      </div>
+
+                      <div>
+                        <h3 style={{ color: '#ff4d5a', margin: '0 0 8px 0', fontSize: '1.3rem', fontWeight: '950' }}>7) Your Control & Rights</h3>
+                        <ul style={{ margin: '8px 0 0 20px', padding: 0 }}>
+                          <li>You can use any fake name or pseudonym when entering the leaderboard.</li>
+                          <li>If you ever want your leaderboard scores deleted, just let us know and we'll wipe them.</li>
+                        </ul>
+                      </div>
+
+                      <div>
+                        <h3 style={{ color: '#ff4d5a', margin: '0 0 8px 0', fontSize: '1.3rem', fontWeight: '950' }}>8) Data Lifespan</h3>
+                        <p style={{ margin: 0 }}>Leaderboard scores remain active until we run routine database cleanups or when you request deletion.</p>
+                      </div>
+
+                      <div>
+                        <h3 style={{ color: '#ff4d5a', margin: '0 0 8px 0', fontSize: '1.3rem', fontWeight: '955' }}>9) Hit Us Up</h3>
+                        <p style={{ margin: 0 }}>Have any questions or need a score deleted? Drop us a line on our <a href="https://discord.com/invite/T7D5eVZjyM" target="_blank" rel="noreferrer" className="underline font-bold" style={{ color: '#ff4d5a' }}>Discord Server</a>.</p>
+                      </div>
                     </div>
                   </div>
                 </div>
@@ -7421,89 +7629,7 @@ Confidence: ${avgConf}%`;
                   <button onClick={() => setShowGuide(true)} className="settings-trigger-btn">CALIBRATION GUIDE</button>
                 </div>
 
-                {/* Telemetry Overlay Card */}
-                {controlMode === 'phone' && (
-                  <div style={{
-                    backgroundColor: 'rgba(15, 23, 42, 0.75)',
-                    backdropFilter: 'blur(8px)',
-                    border: '2px solid rgba(255, 255, 255, 0.15)',
-                    borderRadius: '8px',
-                    padding: '12px 16px',
-                    color: '#ffffff',
-                    width: '180px',
-                    fontFamily: "'Space Grotesk', sans-serif",
-                    fontSize: '13px',
-                    lineHeight: '1.5',
-                    boxShadow: '0 4px 12px rgba(0,0,0,0.15)',
-                    textAlign: 'left',
-                    pointerEvents: 'auto'
-                  }}>
-                    <div style={{ fontWeight: 'bold', fontSize: '11px', textTransform: 'uppercase', color: '#94a3b8', marginBottom: '6px', letterSpacing: '0.05em' }}>
-                      Phone Connection
-                    </div>
-                    {phoneStats.connected ? (
-                      <>
-                        <div style={{ display: 'flex', justifySelf: 'stretch', justifyContent: 'space-between' }}>
-                          <span>Sensor:</span>
-                          <span style={{ fontWeight: 'bold', fontFamily: 'monospace' }}>{phoneStats.sensorHz} Hz</span>
-                        </div>
-                        <div style={{ display: 'flex', justifySelf: 'stretch', justifyContent: 'space-between' }}>
-                          <span>Packet:</span>
-                          <span style={{ fontWeight: 'bold', fontFamily: 'monospace' }}>{phoneStats.packetHz} Hz</span>
-                        </div>
-                        <div style={{ display: 'flex', justifySelf: 'stretch', justifyContent: 'space-between' }}>
-                          <span>Prediction:</span>
-                          <span style={{ fontWeight: 'bold', fontFamily: 'monospace' }}>{phoneStats.prediction} ms</span>
-                        </div>
-                        <div style={{ display: 'flex', justifySelf: 'stretch', justifyContent: 'space-between' }}>
-                          <span>Angular Speed:</span>
-                          <span style={{ fontWeight: 'bold', fontFamily: 'monospace' }}>{phoneStats.angularSpeed} rad/s</span>
-                        </div>
-                        <div style={{ display: 'flex', justifySelf: 'stretch', justifyContent: 'space-between' }}>
-                          <span>Prediction Error:</span>
-                          <span style={{ fontWeight: 'bold', fontFamily: 'monospace' }}>{phoneStats.predictionError}°</span>
-                        </div>
-                        <div style={{ display: 'flex', justifySelf: 'stretch', justifyContent: 'space-between' }}>
-                          <span>Confidence:</span>
-                          <span style={{ fontWeight: 'bold', fontFamily: 'monospace' }}>{phoneStats.confidence}%</span>
-                        </div>
-                        <div style={{ display: 'flex', justifySelf: 'stretch', justifyContent: 'space-between', marginTop: '6px', borderTop: '1px solid rgba(255,255,255,0.1)', paddingTop: '6px' }}>
-                          <span>Quality:</span>
-                          <span style={{ fontWeight: 'bold' }}>
-                            {phoneStats.qualityColor} {phoneStats.qualityLabel}
-                          </span>
-                        </div>
-                        <button
-                          onClick={handleExportTelemetry}
-                          style={{
-                            marginTop: '10px',
-                            width: '100%',
-                            padding: '6px 8px',
-                            backgroundColor: 'rgba(255, 255, 255, 0.12)',
-                            color: '#ffffff',
-                            border: '1px solid rgba(255, 255, 255, 0.25)',
-                            borderRadius: '4px',
-                            fontSize: '11px',
-                            fontWeight: 'bold',
-                            cursor: 'pointer',
-                            textTransform: 'uppercase',
-                            fontFamily: "'Space Grotesk', sans-serif",
-                            textAlign: 'center',
-                            transition: 'background-color 0.15s'
-                          }}
-                          onMouseEnter={(e) => { e.currentTarget.style.backgroundColor = 'rgba(255, 255, 255, 0.2)'; }}
-                          onMouseLeave={(e) => { e.currentTarget.style.backgroundColor = 'rgba(255, 255, 255, 0.12)'; }}
-                        >
-                          Copy Last 20 Avg
-                        </button>
-                      </>
-                    ) : (
-                      <div style={{ color: 'rgba(255,255,255,0.5)', fontSize: '12px', fontStyle: 'italic' }}>
-                        Waiting for phone data...
-                      </div>
-                    )}
-                  </div>
-                )}
+
 
 
               </div>

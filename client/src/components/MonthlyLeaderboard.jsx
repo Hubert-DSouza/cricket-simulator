@@ -20,7 +20,7 @@ function MonthlyLeaderboard({ onClose, isDarkMode }) {
   // Fetch data for a specific month date
   const fetchMonthData = async (date, isTopMonth = false) => {
     const key = getMonthKey(date);
-    const limitCount = isTopMonth ? 10 : 5;
+    const limitCount = 10;
     
     // Mark as loading
     setMonthsData((prev) => ({
@@ -43,95 +43,62 @@ function MonthlyLeaderboard({ onClose, isDarkMode }) {
 
     try {
       const localPlayerId = localStorage.getItem('cricket_leaderboard_player_id') || '';
-      const startOfMonth = new Date(date.getFullYear(), date.getMonth(), 1);
-      const endOfMonth = new Date(date.getFullYear(), date.getMonth() + 1, 1);
+      const monthKey = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
 
-      let topScores = [];
+      // Fetch top scores from monthly_leaderboard by month_key
+      const { data, error: topError } = await supabase
+        .from('monthly_leaderboard')
+        .select('*')
+        .eq('month_key', monthKey)
+        .order('runs', { ascending: false })
+        .order('balls_faced', { ascending: true })
+        .order('updated_at', { ascending: true })
+        .limit(limitCount);
+
+      if (topError) throw topError;
+
+      const topScores = (data || []).map((row, idx) => ({
+        rank: idx + 1,
+        player_id: row.player_id,
+        player_name: row.player_name,
+        runs: row.runs,
+        balls_faced: row.balls_faced,
+        created_at: row.updated_at
+      }));
+
       let userRank = null;
-      let rpcSucceeded = false;
-
-      // 1. Try fetching via RPC first
-      try {
-        const { data, error } = await supabase.rpc('get_monthly_leaderboard', {
-          month_date: startOfMonth.toISOString()
-        });
-        if (!error && data) {
-          topScores = data.slice(0, limitCount);
-          rpcSucceeded = true;
-          
-          if (localPlayerId) {
-            const { data: userRow, error: userErr } = await supabase.rpc('get_monthly_leaderboard', {
-              month_date: startOfMonth.toISOString(),
-              target_player_id: localPlayerId
-            });
-            if (!userErr && userRow && userRow.length > 0) {
-              userRank = {
-                rank: parseInt(userRow[0].rank),
-                runs: userRow[0].runs,
-                balls_faced: userRow[0].balls_faced,
-                name: userRow[0].player_name
-              };
-            } else {
-              userRank = { unranked: true };
-            }
-          }
-        }
-      } catch (rpcErr) {
-        console.warn("RPC fetch failed, using client-side fallback query:", rpcErr);
-      }
-
-      // 2. Fallback to direct table query if RPC failed/does not exist
-      if (!rpcSucceeded) {
-        // Fetch top scores
-        const { data, error: topError } = await supabase
-          .from('leaderboard')
-          .select('*')
-          .gte('created_at', startOfMonth.toISOString())
-          .lt('created_at', endOfMonth.toISOString())
-          .order('runs', { ascending: false })
-          .order('balls_faced', { ascending: true })
-          .order('created_at', { ascending: true })
-          .limit(limitCount);
-
-        if (topError) throw topError;
-        
-        topScores = (data || []).map((row, idx) => ({
-          rank: idx + 1,
-          player_id: row.player_id,
-          player_name: row.player_name,
-          runs: row.runs,
-          balls_faced: row.balls_faced,
-          created_at: row.created_at
-        }));
-
-        // Fetch user's best score in this month
-        if (localPlayerId) {
+      if (localPlayerId) {
+        const userRow = topScores.find(r => r.player_id === localPlayerId);
+        if (userRow) {
+          userRank = {
+            rank: userRow.rank,
+            runs: userRow.runs,
+            balls_faced: userRow.balls_faced,
+            name: userRow.player_name
+          };
+        } else {
+          // User exists but is outside top 10 — fetch their row directly
           const { data: userScores, error: userError } = await supabase
-            .from('leaderboard')
+            .from('monthly_leaderboard')
             .select('*')
             .eq('player_id', localPlayerId)
-            .gte('created_at', startOfMonth.toISOString())
-            .lt('created_at', endOfMonth.toISOString())
-            .order('runs', { ascending: false })
-            .order('balls_faced', { ascending: true })
+            .eq('month_key', monthKey)
             .limit(1);
 
           if (!userError && userScores && userScores.length > 0) {
-            const bestScore = userScores[0];
-            
-            // Count how many players scored better than the user
-            const { count, error: countError } = await supabase
-              .from('leaderboard')
+            const best = userScores[0];
+            // Count how many players ranked above them
+            const { count } = await supabase
+              .from('monthly_leaderboard')
               .select('*', { count: 'exact', head: true })
-              .gte('created_at', startOfMonth.toISOString())
-              .lt('created_at', endOfMonth.toISOString())
-              .or(`runs.gt.${bestScore.runs},and(runs.eq.${bestScore.runs},balls_faced.lt.${bestScore.balls_faced})`);
-            
+              .eq('month_key', monthKey)
+              .or(`runs.gt.${best.runs},and(runs.eq.${best.runs},balls_faced.lt.${best.balls_faced})`);
+
             userRank = {
               rank: (count || 0) + 1,
-              runs: bestScore.runs,
-              balls_faced: bestScore.balls_faced,
-              name: bestScore.player_name
+              runs: best.runs,
+              balls_faced: best.balls_faced,
+              name: best.player_name
             };
           } else {
             userRank = { unranked: true };
@@ -152,7 +119,7 @@ function MonthlyLeaderboard({ onClose, isDarkMode }) {
     }
   };
 
-  // Initialize with the current month (capped at June 2026 minimum)
+  // Initialize with the current month + June 2026 (always pre-loaded as the floor month)
   useEffect(() => {
     const now = new Date();
     // Cap starting month to be no earlier than June 2026 (index 5)
@@ -160,8 +127,20 @@ function MonthlyLeaderboard({ onClose, isDarkMode }) {
       now.setFullYear(2026);
       now.setMonth(5);
     }
-    setLoadedMonths([now]);
-    fetchMonthData(now, true);
+
+    const june2026 = new Date(2026, 5, 1); // June 2026
+    const isCurrentMonthJune = now.getFullYear() === 2026 && now.getMonth() === 5;
+
+    if (isCurrentMonthJune) {
+      // Current month is already June — just load one block
+      setLoadedMonths([now]);
+      fetchMonthData(now, true);
+    } else {
+      // Load current month + June 2026 immediately (no scroll needed)
+      setLoadedMonths([now, june2026]);
+      fetchMonthData(now, true);
+      fetchMonthData(june2026, false);
+    }
   }, []);
 
   const loadMoreMonths = () => {
@@ -216,7 +195,7 @@ function MonthlyLeaderboard({ onClose, isDarkMode }) {
         background: themeColors.overlayBg,
         backdropFilter: 'blur(20px)',
         WebkitBackdropFilter: 'blur(20px)',
-        zIndex: 8,
+        zIndex: 9999,
         display: 'flex',
         flexDirection: 'column',
         alignItems: 'center',
@@ -251,7 +230,7 @@ function MonthlyLeaderboard({ onClose, isDarkMode }) {
           transition: 'background-color 0.2s, transform 0.2s, color 0.2s',
           lineHeight: '0',
           paddingBottom: '3px',
-          zIndex: 21
+          zIndex: 10000
         }}
         onMouseEnter={(e) => {
           e.currentTarget.style.backgroundColor = '#ff4d5a';
@@ -304,7 +283,7 @@ function MonthlyLeaderboard({ onClose, isDarkMode }) {
           const topScores = data.topScores || [];
           const userRank = data.userRank || null;
           const title = formatMonthTitle(monthDate);
-          const maxRankVisible = index === 0 ? 10 : 5;
+          const maxRankVisible = 10;
 
           return (
             <div
