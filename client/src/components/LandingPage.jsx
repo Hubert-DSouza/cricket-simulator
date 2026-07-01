@@ -1379,14 +1379,14 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
                   const shareData = {
                     title: 'Swing Sports Cricket',
                     text: 'Play Swing Sports Cricket on your PC and use your phone as the bat!',
-                    url: 'https://swing.gg'
+                    url: 'https://swingsports.online/cricket.html'
                   };
                   try {
                     if (navigator.share) {
                       await navigator.share(shareData);
                     } else {
-                      await navigator.clipboard.writeText('https://swing.gg');
-                      alert('Link copied to clipboard! Open https://swing.gg on your PC to play.');
+                      await navigator.clipboard.writeText('https://swingsports.online/cricket.html');
+                      alert('Link copied to clipboard! Open https://swingsports.online/cricket.html on your PC to play.');
                     }
                   } catch (err) {
                     console.error('Error sharing:', err);

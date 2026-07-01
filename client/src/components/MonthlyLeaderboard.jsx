@@ -349,15 +349,15 @@ function MonthlyLeaderboard({ onClose, isDarkMode }) {
                     No scores submitted in {title} yet.
                   </div>
                 ) : (
-                  <div style={{ width: '100%' }}>
-                    <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.9rem' }}>
+                  <div style={{ width: '100%', overflowX: 'auto' }}>
+                    <table style={{ width: '100%', borderCollapse: 'separate', borderSpacing: 0, fontSize: '0.85rem' }}>
                       <thead>
-                        <tr style={{ borderBottom: `1px solid ${themeColors.borderCol}`, textAlign: 'left', fontWeight: '900', opacity: 0.85 }}>
-                          <th style={{ padding: '10px 12px', width: '50px' }}>#</th>
-                          <th style={{ padding: '10px 12px' }}>PLAYER</th>
-                          <th style={{ padding: '10px 12px', textAlign: 'right' }}>RUNS</th>
-                          <th style={{ padding: '10px 12px', textAlign: 'right' }}>BALLS</th>
-                          <th style={{ padding: '10px 12px', textAlign: 'right' }}>S/R</th>
+                        <tr style={{ textAlign: 'left', fontWeight: '900', opacity: 0.85 }}>
+                          <th style={{ padding: '10px 6px', width: '30px', boxShadow: `inset 0 -1px 0 ${themeColors.borderCol}` }}>#</th>
+                          <th style={{ padding: '10px 6px', boxShadow: `inset 0 -1px 0 ${themeColors.borderCol}` }}>PLAYER</th>
+                          <th style={{ padding: '10px 6px', textAlign: 'right', boxShadow: `inset 0 -1px 0 ${themeColors.borderCol}` }}>RUNS</th>
+                          <th style={{ padding: '10px 6px', textAlign: 'right', boxShadow: `inset 0 -1px 0 ${themeColors.borderCol}` }}>BALLS</th>
+                          <th style={{ padding: '10px 6px', textAlign: 'right', boxShadow: `inset 0 -1px 0 ${themeColors.borderCol}` }}>S/R</th>
                         </tr>
                       </thead>
                       <tbody>
@@ -397,23 +397,22 @@ function MonthlyLeaderboard({ onClose, isDarkMode }) {
                               style={{
                                 backgroundColor: rowBg,
                                 color: rowText,
-                                borderBottom: `1px solid ${themeColors.borderCol}`,
                                 fontWeight: '700'
                               }}
                             >
-                              <td style={{ padding: '12px', fontWeight: '900' }}>
+                              <td style={{ backgroundColor: rowBg, padding: '10px 6px', fontWeight: '900', boxShadow: `inset 0 -1px 0 ${themeColors.borderCol}` }}>
                                 {row.rank}
                               </td>
-                              <td style={{ padding: '12px', textTransform: 'uppercase' }}>
+                              <td style={{ backgroundColor: rowBg, padding: '10px 6px', textTransform: 'uppercase', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: '120px', boxShadow: `inset 0 -1px 0 ${themeColors.borderCol}` }}>
                                 {row.player_name || 'Anonymous'} {isLocalPlayer && <span style={{ color: '#ff4d5a', fontSize: '0.75rem', fontWeight: '900', marginLeft: '4px' }}>(YOU)</span>}
                               </td>
-                              <td style={{ padding: '12px', textAlign: 'right', fontWeight: '900', color: sOrColor }}>
+                              <td style={{ backgroundColor: rowBg, padding: '10px 6px', textAlign: 'right', fontWeight: '900', color: sOrColor, boxShadow: `inset 0 -1px 0 ${themeColors.borderCol}` }}>
                                 {row.runs}
                               </td>
-                              <td style={{ padding: '12px', textAlign: 'right' }}>
+                              <td style={{ backgroundColor: rowBg, padding: '10px 6px', textAlign: 'right', boxShadow: `inset 0 -1px 0 ${themeColors.borderCol}` }}>
                                 {row.balls_faced}
                               </td>
-                              <td style={{ padding: '12px', textAlign: 'right', fontWeight: '900' }}>
+                              <td style={{ backgroundColor: rowBg, padding: '10px 6px', textAlign: 'right', fontWeight: '900', boxShadow: `inset 0 -1px 0 ${themeColors.borderCol}` }}>
                                 {row.balls_faced > 0 ? ((row.runs / row.balls_faced) * 100).toFixed(1) : '0.0'}
                               </td>
                             </tr>
@@ -429,19 +428,19 @@ function MonthlyLeaderboard({ onClose, isDarkMode }) {
                               </td>
                             </tr>
                             <tr style={{ backgroundColor: '#1d4ed8', color: '#ffffff', fontWeight: '700' }}>
-                              <td style={{ padding: '12px', fontWeight: '900' }}>
+                              <td style={{ backgroundColor: '#1d4ed8', padding: '10px 6px', fontWeight: '900', boxShadow: `inset 0 -1px 0 ${themeColors.borderCol}` }}>
                                 {userRank.rank}
                               </td>
-                              <td style={{ padding: '12px', textTransform: 'uppercase' }}>
+                              <td style={{ backgroundColor: '#1d4ed8', padding: '10px 6px', textTransform: 'uppercase', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: '120px', boxShadow: `inset 0 -1px 0 ${themeColors.borderCol}` }}>
                                 {userRank.name || 'Anonymous'} <span style={{ color: '#ffffff', fontSize: '0.75rem', fontWeight: '900', marginLeft: '4px' }}>(YOU)</span>
                               </td>
-                              <td style={{ padding: '12px', textAlign: 'right', fontWeight: '900', color: '#ffffff' }}>
+                              <td style={{ backgroundColor: '#1d4ed8', padding: '10px 6px', textAlign: 'right', fontWeight: '900', color: '#ffffff', boxShadow: `inset 0 -1px 0 ${themeColors.borderCol}` }}>
                                 {userRank.runs}
                               </td>
-                              <td style={{ padding: '12px', textAlign: 'right' }}>
+                              <td style={{ backgroundColor: '#1d4ed8', padding: '10px 6px', textAlign: 'right', boxShadow: `inset 0 -1px 0 ${themeColors.borderCol}` }}>
                                 {userRank.balls_faced}
                               </td>
-                              <td style={{ padding: '12px', textAlign: 'right', fontWeight: '900' }}>
+                              <td style={{ backgroundColor: '#1d4ed8', padding: '10px 6px', textAlign: 'right', fontWeight: '900', boxShadow: `inset 0 -1px 0 ${themeColors.borderCol}` }}>
                                 {userRank.balls_faced > 0 ? ((userRank.runs / userRank.balls_faced) * 100).toFixed(1) : '0.0'}
                               </td>
                             </tr>
