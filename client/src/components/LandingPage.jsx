@@ -1171,9 +1171,7 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
 
       {/* MAIN LAYOUT WRAPPER */}
       <div className="main-layout-container" style={{ ...(isMobileDirect ? { padding: 0 } : {}), flex: 1, display: 'flex', flexDirection: 'column' }}>
-        {showLeaderboard ? (
-          <MonthlyLeaderboard onClose={() => setShowLeaderboard(false)} isDarkMode={isDarkMode} />
-        ) : isMobileDirect ? (
+        {isMobileDirect ? (
           <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', padding: '0px 0px 16px 0px', width: '100%', boxSizing: 'border-box', zIndex: 10 }}>
             
             {/* SWING CRICKET */}
@@ -1181,7 +1179,10 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
               width: '100%', 
               backgroundColor: theme.cardBg,
               textAlign: 'center', 
-              padding: '12px 0 8px 0', 
+              paddingTop: 'calc(12px + env(safe-area-inset-top))',
+              paddingBottom: '8px',
+              paddingLeft: 0,
+              paddingRight: 0,
               lineHeight: 1,
               boxSizing: 'border-box'
             }}>
@@ -2070,7 +2071,10 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
       {/* FOOTER */}
       <footer style={{
         width: '100%',
-        padding: isMobileDirect ? '16px 4%' : '10px 4%',
+        paddingTop: isMobileDirect ? '16px' : '10px',
+        paddingBottom: isMobileDirect ? 'calc(16px + env(safe-area-inset-bottom))' : 'calc(10px + env(safe-area-inset-bottom))',
+        paddingLeft: '4%',
+        paddingRight: '4%',
         backgroundColor: theme.cardBg,
         borderTop: 'none',
         display: 'flex',
@@ -2645,6 +2649,9 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
             )}
           </div>
         </div>
+      )}
+      {showLeaderboard && (
+        <MonthlyLeaderboard onClose={() => setShowLeaderboard(false)} isDarkMode={isDarkMode} />
       )}
     </div>
   );
