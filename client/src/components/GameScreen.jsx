@@ -6893,9 +6893,16 @@ Confidence: ${avgConf}%`;
             );
 
             return ReactDOM.createPortal(
-              <div className="absolute inset-0 flex items-center justify-center z-[10050] pointer-events-auto p-4" style={{
+              <div style={{
                 position: 'fixed',
                 inset: 0,
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                zIndex: 10050,
+                pointerEvents: 'auto',
+                padding: '16px',
+                boxSizing: 'border-box',
                 background: 'none',
                 overflow: 'hidden',
               }}>
