@@ -1335,7 +1335,7 @@ Confidence: ${avgConf}%`;
     setLeaderboardStatus('submitting');
     setLeaderboardError('');
     try {
-      const cleanName = filter.clean(playerName || 'GUEST');
+      const cleanName = filter.clean(playerName || 'GUEST').toUpperCase();
       
       let playerId = localStorage.getItem('cricket_leaderboard_player_id');
       if (!playerId) {

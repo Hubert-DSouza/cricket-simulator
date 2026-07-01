@@ -206,7 +206,7 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
   const [localPlayerName, setLocalPlayerName] = useState('');
 
   const handleNameChange = (e) => {
-    const val = e.target.value;
+    const val = e.target.value.toUpperCase();
     setLocalPlayerName(val);
     if (typeof window !== 'undefined') {
       localStorage.setItem('cricket_leaderboard_player_name', val);
@@ -217,7 +217,7 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
     if (typeof window !== 'undefined') {
       setLocalBestRuns(localStorage.getItem('cricket_best_survival_runs') || '0');
       setLocalBestBalls(localStorage.getItem('cricket_best_survival_balls') || '0');
-      setLocalPlayerName(localStorage.getItem('cricket_leaderboard_player_name') || '');
+      setLocalPlayerName((localStorage.getItem('cricket_leaderboard_player_name') || '').toUpperCase());
     }
   }, []);
 

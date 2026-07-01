@@ -20,7 +20,7 @@ function App() {
   const [gameModeConfig, setGameModeConfig] = useState(null);
   const [playerName, setPlayerName] = useState(() => {
     if (typeof window !== 'undefined') {
-      return localStorage.getItem('cricket_leaderboard_player_name') || 'GUEST';
+      return (localStorage.getItem('cricket_leaderboard_player_name') || 'GUEST').toUpperCase();
     }
     return 'GUEST';
   });
@@ -299,7 +299,7 @@ function App() {
         <LandingPage 
           onPlayNow={(config) => {
             if (config) {
-              const savedName = localStorage.getItem('cricket_leaderboard_player_name') || 'GUEST';
+              const savedName = (localStorage.getItem('cricket_leaderboard_player_name') || 'GUEST').toUpperCase();
               setPlayerName(savedName);
               if (config.mode === 'duel') {
                 if (config.action === 'create') {
