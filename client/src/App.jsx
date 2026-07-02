@@ -33,6 +33,7 @@ function App() {
   // Feedback System States
   const [showFeedbackModal, setShowFeedbackModal] = useState(null); // null, 'feature', or 'bug'
   const [feedbackMessage, setFeedbackMessage] = useState('');
+  const [feedbackEmail, setFeedbackEmail] = useState('');
   const [feedbackStatus, setFeedbackStatus] = useState('idle'); // 'idle', 'submitting', 'submitted', 'error'
   const [feedbackError, setFeedbackError] = useState('');
   const [feedbackScreen, setFeedbackScreen] = useState('');
@@ -41,6 +42,7 @@ function App() {
     setShowFeedbackModal(type);
     setFeedbackScreen(sourceScreen);
     setFeedbackMessage('');
+    setFeedbackEmail('');
     setFeedbackStatus('idle');
     setFeedbackError('');
   };
@@ -71,6 +73,7 @@ function App() {
           {
             type: showFeedbackModal,
             message: feedbackMessage.trim(),
+            email: feedbackEmail.trim() || null,
             session_id: sessionId,
             score: null,
             screen: feedbackScreen || 'unknown',
@@ -541,6 +544,33 @@ function App() {
                     required
                     disabled={feedbackStatus === 'submitting'}
                   />
+
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', width: '100%' }}>
+                    <label style={{ fontSize: '1.05rem', fontWeight: '955', color: modalTheme.textMuted, textTransform: 'uppercase', letterSpacing: '0.02em' }}>
+                      EMAIL
+                    </label>
+                    <input
+                      type="email"
+                      value={feedbackEmail}
+                      onChange={(e) => setFeedbackEmail(e.target.value)}
+                      placeholder="(Optional) - Incase we need to reach out"
+                      style={{ 
+                        width: '100%',
+                        padding: '14px',
+                        border: 'none',
+                        borderRadius: '0px',
+                        backgroundColor: modalTheme.subBg,
+                        color: modalTheme.color,
+                        fontFamily: 'inherit',
+                        fontSize: '0.95rem',
+                        fontWeight: '900',
+                        boxSizing: 'border-box',
+                        outline: 'none',
+                        boxShadow: 'none'
+                      }}
+                      disabled={feedbackStatus === 'submitting'}
+                    />
+                  </div>
 
                   {feedbackStatus === 'error' && (
                     <div style={{
