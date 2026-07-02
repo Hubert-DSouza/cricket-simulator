@@ -349,10 +349,12 @@ const OVER_PLANS = {
   DEFENSIVE_CONTAINMENT: { bias: { lengths: { good: 0.20 }, lines: { 'outside-off': 0.15 } } }
 };
 
-const getBowlerForOver = (overIndex, seed) => {
+const getBowlerForOver = (overIndex, seed, prevBowlerClass = null) => {
   const rng = seededRandom(seed + "_over_" + overIndex);
   const classes = ['FAST', 'MEDIUM_FAST', 'SPINNER'];
-  const bowlerClass = classes[Math.floor(rng() * classes.length)];
+  // No-repeat rule: exclude previous over's bowler class for more variety
+  const availableClasses = prevBowlerClass ? classes.filter(c => c !== prevBowlerClass) : classes;
+  const bowlerClass = availableClasses[Math.floor(rng() * availableClasses.length)];
   const classData = BOWLERS[bowlerClass];
   
   const nameIndex = Math.floor(rng() * classData.names.length);
@@ -455,10 +457,17 @@ const selectDeliverySpec = (overIndex, subIndex, seed, bowlerName, bowlerProfile
           }
         }
 
-        // Soft Cooldown (80% penalty if used in last 2 balls)
+        // Soft Cooldown (80% penalty if exact line+length used in last 2 balls)
         const recentlyUsed = recentLinesLengths.slice(-2).some(p => p.line === line && p.length === length);
         if (recentlyUsed) {
           weight *= 0.20;
+        }
+
+        // Same-line repeat penalty: if this line appeared 2+ times in last 3 balls, penalise
+        // This prevents the bowler from bowling down the same corridor all over
+        const recentLineRepeat = recentLinesLengths.slice(-3).filter(p => p.line === line).length >= 2;
+        if (recentLineRepeat) {
+          weight *= 0.40;
         }
 
         // Over Balance Penalties
@@ -500,14 +509,15 @@ const selectDeliverySpec = (overIndex, subIndex, seed, bowlerName, bowlerProfile
     });
   });
 
-  // Softmax-style selection with temperature T = 0.5
+  // Softmax-style selection with temperature T = 1.5
+  // Higher temperature = wider, more varied distribution across delivery types
   let maxWeight = 0;
   candidates.forEach(c => { if (c.weight > maxWeight) maxWeight = c.weight; });
   
   let expSum = 0;
   const expWeights = candidates.map(c => {
     const wNorm = c.weight / maxWeight; // normalize between 0 and 1
-    const val = Math.exp(wNorm / 0.5); // T = 0.5
+    const val = Math.exp(wNorm / 1.5); // T = 1.5 (was 0.5 — caused winner-take-all clustering)
     expSum += val;
     return val;
   });
@@ -566,7 +576,10 @@ const getBallParams = (overIndex, ballIndex, seed, bowlerName, gameInstance = nu
 
   for (let i = 0; i < subIndex; i++) {
     const prevRng = seededRandom(seed + "_over_" + overIndex + "_ball_" + i);
-    const prevSelection = selectDeliverySpec(overIndex, i, seed, bowlerName, bowlerProfile, currentOverPlan, prevRng, recentLinesLengths, overCounts, riskBudget, memory);
+    // Pass null for memory here — the reconstruction must be deterministic (seed-only).
+    // Passing live bowlerMemoryRef would make it non-deterministic and cause desync
+    // between two clients with different game histories.
+    const prevSelection = selectDeliverySpec(overIndex, i, seed, bowlerName, bowlerProfile, currentOverPlan, prevRng, recentLinesLengths, overCounts, riskBudget, null);
     
     const cost = RISK_COSTS[prevSelection.length] || 10;
     riskBudget -= cost;
@@ -707,7 +720,9 @@ const calculateDeliveryParams = (speedKmH, lengthParam, lineParam, movementParam
 const getDeliveryForBall = (seed, ballIndex, gameInstance = null, memory = null) => {
   const overIndex = Math.floor(ballIndex / 6);
   const subIndex = ballIndex % 6;
-  const bowler = getBowlerForOver(overIndex, seed);
+  // Pass previous over's bowler class to enforce no-repeat rule between overs
+  const prevBowler = overIndex > 0 ? getBowlerForOver(overIndex - 1, seed) : null;
+  const bowler = getBowlerForOver(overIndex, seed, prevBowler?.classKey || null);
   const ballParams = getBallParams(overIndex, subIndex, seed, bowler?.name || 'M. SPARK', gameInstance, memory);
 
   const speedKmH = ballParams.speed;
@@ -3248,7 +3263,9 @@ Confidence: ${avgConf}%`;
       bowlerMemoryRef.current.consecutiveDots = 0;
     } else if (lastRuns === 0 || lastRuns === 'W') {
       bowlerMemoryRef.current.consecutiveDots = (bowlerMemoryRef.current.consecutiveDots || 0) + 1;
-      if (bowlerMemoryRef.current.consecutiveDots >= 1) {
+      // Require 2 consecutive dot balls/wickets before clearing the boundary streak
+      // (threshold of 1 was too aggressive — cleared after a single quiet delivery)
+      if (bowlerMemoryRef.current.consecutiveDots >= 2) {
         bowlerMemoryRef.current.boundaryHitStreak = false;
       }
     }
