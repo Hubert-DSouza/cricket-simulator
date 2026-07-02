@@ -3814,14 +3814,21 @@ Confidence: ${avgConf}%`;
       hasTrackedGameStartRef.current = true;
     }
     setHitSpeed('');
+
+    // Use refs instead of state values to avoid stale closure bug.
+    // startCountdown captures triggerBowl inside a setInterval — by the time it
+    // fires, the React state (currentBallIndex, matchSeed) may not have updated
+    // yet in the captured closure, causing every ball to use ballIndex=0 (ball 1 trajectory).
+    const ballIdx = currentBallIndexRef.current;
+    const seed = matchSeedRef.current;
     
-    const delivery = getDeliveryForBall(matchSeed, currentBallIndex, gameLeftRef.current || gameRightRef.current || gameRef.current, bowlerMemoryRef.current);
+    const delivery = getDeliveryForBall(seed, ballIdx, gameLeftRef.current || gameRightRef.current || gameRef.current, bowlerMemoryRef.current);
 
     console.log(
       "[DELIVERY GENERATED]",
       {
-        ballIndex: currentBallIndex,
-        seed: matchSeed,
+        ballIndex: ballIdx,
+        seed: seed,
         speed: delivery.speedKmH.toFixed(2),
         bounce: delivery.lengthParam,
         spin: delivery.spinType + " (" + delivery.spinVal.toFixed(2) + ")"
@@ -3829,7 +3836,7 @@ Confidence: ${avgConf}%`;
     );
 
     if (gameLeftRef.current) {
-      gameLeftRef.current.currentBallIndex = currentBallIndex;
+      gameLeftRef.current.currentBallIndex = ballIdx;
       gameLeftRef.current.bowl(
         delivery.speed,
         delivery.targetY,
@@ -3840,7 +3847,7 @@ Confidence: ${avgConf}%`;
       );
     }
     if (gameRightRef.current) {
-      gameRightRef.current.currentBallIndex = currentBallIndex;
+      gameRightRef.current.currentBallIndex = ballIdx;
       gameRightRef.current.bowl(
         delivery.speed,
         delivery.targetY,
