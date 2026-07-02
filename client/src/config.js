@@ -1,8 +1,9 @@
 let backendUrl = import.meta.env.VITE_BACKEND_URL;
 
-// In local development, route all API/Socket.IO traffic through Vite's reverse proxy (same host/port).
-// This leverages the proxy configuration in vite.config.js (which has secure: false to bypass SSL issues).
-if (import.meta.env.DEV && typeof window !== 'undefined') {
+// If no backend URL is set, default to the current page's origin.
+// In dev, this routes traffic through Vite's reverse proxy.
+// In production, this automatically routes traffic to the host serving the client.
+if (typeof window !== 'undefined' && !backendUrl) {
   backendUrl = window.location.origin;
 }
 
