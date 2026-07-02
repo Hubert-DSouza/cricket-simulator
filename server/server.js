@@ -80,7 +80,8 @@ const rateLimit = require('express-rate-limit');
 
 const limiter = rateLimit({
   windowMs: 15 * 60 * 1000, // 15 minutes
-  max: 100, // Limit each IP to 100 requests per windowMs
+  max: 600, // Limit each IP to 600 requests per windowMs
+  skip: (req) => req.method === 'GET' && /\.(js|css|map|png|jpg|jpeg|gif|svg|ico|webp|mp3|mp4|woff2?|ttf)$/i.test(req.path),
   standardHeaders: true, // Return rate limit info in the `RateLimit-*` headers
   legacyHeaders: false, // Disable the `X-RateLimit-*` headers
 });

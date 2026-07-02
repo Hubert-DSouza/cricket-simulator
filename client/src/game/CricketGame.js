@@ -5052,9 +5052,10 @@ export class CricketGame {
           // Post-strike hit physics: let the ball bounce and roll naturally
           this.ball.position.y = ballRadius;
           this.postStrikeBouncedThisFrame = true; // Set bounce flag to be applied after catch checks this frame
-          // Ground rolling friction
-          this.ballVelocity.x *= this.groundFriction;
-          this.ballVelocity.z *= this.groundFriction;
+          // Ground rolling friction (normalized to 60fps baseline)
+          const frictionScale = Math.pow(this.groundFriction, ballDt * 60);
+          this.ballVelocity.x *= frictionScale;
+          this.ballVelocity.z *= frictionScale;
           if (Math.abs(this.ballVelocity.y) > 0.5) {
             this.ballVelocity.y = -this.ballVelocity.y * this.grassBounceRestitution; // Dampened grass bounce
             const bounceDist = this.ball.position.distanceTo(new THREE.Vector3(0, 0.048, 8.84));

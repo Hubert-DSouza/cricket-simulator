@@ -1,9 +1,13 @@
-const backendUrl =
-  import.meta.env.VITE_BACKEND_URL ??
-  (import.meta.env.DEV ? "http://localhost:3001" : null);
+let backendUrl = import.meta.env.VITE_BACKEND_URL;
+
+// In local development, route all API/Socket.IO traffic through Vite's reverse proxy (same host/port).
+// This leverages the proxy configuration in vite.config.js (which has secure: false to bypass SSL issues).
+if (import.meta.env.DEV && typeof window !== 'undefined') {
+  backendUrl = window.location.origin;
+}
 
 if (!backendUrl) {
-  throw new Error("VITE_BACKEND_URL is not configured. Please define it in your environment variables.");
+  backendUrl = "https://localhost:3001"; // Fallback dev port
 }
 
 export const BACKEND_URL = backendUrl;

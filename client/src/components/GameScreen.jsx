@@ -4672,45 +4672,95 @@ Confidence: ${avgConf}%`;
                     </button>
                   </div>
 
-                  {/* Selector Contents */}
                   {controlMode === 'phone' ? (
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', flex: 1 }}>
-                      <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', alignItems: 'center' }}>
-                        <div style={{ fontSize: '0.85rem', color: theme.textSecondary, fontWeight: '900', textAlign: 'center', lineHeight: '1.2' }}>
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', flex: 1 }}>
+                      <div style={{ 
+                        display: 'flex', 
+                        flexDirection: 'column', 
+                        alignItems: 'center', 
+                        gap: '4px', 
+                        textAlign: 'center' 
+                      }}>
+                        <div style={{ fontSize: '0.8rem', color: theme.textSecondary, fontWeight: '900', textAlign: 'center', lineHeight: '1.2' }}>
                           Scan the QR code to pair your phone.
                         </div>
-                        {roomCode && (
-                          <div style={{ textAlign: 'center', margin: '2px 0 0 0' }}>
-                            <div style={{ fontSize: '0.75rem', fontWeight: '955', color: theme.textMuted, textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: '1px' }}>
-                              YOUR ROOM CODE
-                            </div>
-                            <div style={{ fontSize: '1.75rem', fontWeight: '955', color: '#ff4d5a', fontFamily: "'Bungee', sans-serif", letterSpacing: '0.05em', lineHeight: '1' }}>
-                              {roomCode}
-                            </div>
-                          </div>
-                        )}
                       </div>
                       
-                      {/* QR Code Frame */}
-                      <div style={{ display: 'flex', justifyContent: 'center', padding: '4px 0', border: 'none' }}>
+                      {/* QR Code Discord-Style invite card */}
+                      <div style={{ display: 'flex', justifyContent: 'center', padding: '2px 0' }}>
                         <div style={{
                           display: 'flex',
-                          justifyContent: 'center',
-                          alignItems: 'center',
-                          padding: '4px',
+                          flexDirection: 'column',
                           backgroundColor: '#ffffff',
-                          width: '130px',
-                          height: '130px',
+                          borderRadius: '8px',
+                          overflow: 'hidden',
+                          width: '120px', // 96px QR + 12px padding on each side
+                          boxShadow: '0 4px 10px rgba(0,0,0,0.15)',
                           boxSizing: 'border-box'
                         }}>
-                          <QRCodeCanvas 
-                            value={pairingUrl || 'https://swing.gg'} 
-                            size={122} 
-                            bgColor="#ffffff" 
-                            fgColor="#000000" 
-                          />
+                          {roomCode && (
+                            <div style={{
+                              padding: '1px 0',
+                              borderBottom: '1px solid #f0f0f0',
+                              textAlign: 'center',
+                              backgroundColor: '#fafafa',
+                              userSelect: 'none'
+                            }}>
+                              <span style={{ color: '#ff4d5a', fontFamily: "'Bungee', sans-serif", fontSize: '1.4rem', letterSpacing: '0.05em' }}>{roomCode}</span>
+                            </div>
+                          )}
+                          <div style={{
+                            display: 'flex',
+                            justifyContent: 'center',
+                            alignItems: 'center',
+                            padding: '10px 12px',
+                            boxSizing: 'border-box'
+                          }}>
+                            <QRCodeCanvas 
+                              value={pairingUrl || 'https://swing.gg'} 
+                              size={96} 
+                              bgColor="#ffffff" 
+                              fgColor="#000000" 
+                              level="M"
+                            />
+                          </div>
                         </div>
                       </div>
+                      {!controllerConnected && (
+                        <div style={{
+                          display: 'flex',
+                          alignItems: 'flex-start',
+                          fontSize: '10.5px',
+                          color: 'rgba(255, 255, 255, 0.65)',
+                          textAlign: 'left',
+                          fontFamily: "'Space Grotesk', sans-serif",
+                          fontWeight: 'normal',
+                          lineHeight: '1.3',
+                          width: '100%',
+                          boxSizing: 'border-box',
+                          padding: '0 8px',
+                          margin: '2px 0 2px 0'
+                        }}>
+                          <span style={{
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            width: '13px',
+                            height: '13px',
+                            borderRadius: '50%',
+                            border: '1px solid rgba(255, 255, 255, 0.55)',
+                            fontSize: '9px',
+                            fontFamily: 'system-ui, -apple-system, sans-serif',
+                            fontWeight: 'bold',
+                            marginRight: '8px',
+                            marginTop: '2px',
+                            flexShrink: 0
+                          }}>i</span>
+                          <span style={{ flex: 1 }}>
+                            Having trouble pairing? Refresh both devices and try again.
+                          </span>
+                        </div>
+                      )}
 
                       {/* Copy link widget */}
                       <div style={{ 
@@ -4719,7 +4769,7 @@ Confidence: ${avgConf}%`;
                         justifyContent: 'space-between', 
                         width: '100%', 
                         boxSizing: 'border-box',
-                        padding: '4px 0',
+                        padding: '2px 0',
                         borderTop: `1px solid ${theme.textMuted}25`,
                         marginTop: '2px'
                       }}>
@@ -4769,7 +4819,7 @@ Confidence: ${avgConf}%`;
                         alignItems: 'center',
                         justifyContent: 'center',
                         gap: '10px',
-                        padding: '12px',
+                        padding: '8px',
                         borderRadius: '8px',
                         border: 'none',
                         backgroundColor: controllerConnected ? '#4ecb71' : '#ffc93c',
@@ -4777,7 +4827,7 @@ Confidence: ${avgConf}%`;
                         fontWeight: '955',
                         fontSize: '1rem',
                         textTransform: 'uppercase',
-                        marginTop: 'auto',
+                        marginTop: '6px',
                         width: '100%',
                         boxSizing: 'border-box',
                         fontFamily: "'Space Grotesk', sans-serif"
@@ -4793,6 +4843,7 @@ Confidence: ${avgConf}%`;
                           {controllerConnected ? 'Phone Connected' : 'Waiting for phone'}
                         </span>
                       </div>
+
                     </div>
                   ) : (
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', flex: 1 }}>
