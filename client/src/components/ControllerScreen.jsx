@@ -217,6 +217,7 @@ function ControllerScreen({ initialRoomCode }) {
     setAutoCountdown(null);
 
     const socket = io(BACKEND_URL, {
+      transports: ['websocket'],
       secure: true,
       rejectUnauthorized: false, // Needed for self-signed certificates
       reconnectionAttempts: 10,

@@ -167,6 +167,7 @@ function App() {
     if (isMobile) return;
 
     const newSocket = io(BACKEND_URL, {
+      transports: ['websocket'],
       secure: true,
       rejectUnauthorized: false,
       reconnectionAttempts: 10,
