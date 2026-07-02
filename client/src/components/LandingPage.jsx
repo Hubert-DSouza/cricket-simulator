@@ -50,6 +50,16 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
   const [joinRoomCode, setJoinRoomCode] = useState('');
   const [activeControlMode, setActiveControlMode] = useState('phone'); // 'phone', 'mouse'
   const [activeModeIndex, setActiveModeIndex] = useState(1); // Default to Survival Mode (index 1)
+  const [isTransitioning, setIsTransitioning] = useState(false);
+
+  useEffect(() => {
+    setIsTransitioning(true);
+    const timer = setTimeout(() => {
+      setIsTransitioning(false);
+    }, 400);
+    return () => clearTimeout(timer);
+  }, [activeModeIndex]);
+
   const canvasRef = useRef(null);
   const userRowRef = useRef(null);
 
@@ -1770,8 +1780,7 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
                 display: 'flex', 
                 justifyContent: 'space-between', 
                 alignItems: 'center', 
-                padding: '14px 20px', 
-                borderBottom: 'none',
+                padding: '14px 20px',
                 backgroundColor: 'transparent'
               }}>
                 {/* Index badge */}
@@ -1798,7 +1807,7 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
                   letterSpacing: '0.02em',
                   textAlign: 'right'
                 }}>
-                  {modesList[activeModeIndex].title}
+                  {modesList[activeModeIndex].id === 'practice' ? 'NETS' : modesList[activeModeIndex].id === 'survival' ? 'SURVIVAL' : modesList[activeModeIndex].id === 'chase' ? 'CHASE' : 'DUEL'}
                 </h2>
               </div>
 
@@ -1806,23 +1815,105 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
               <div style={{ 
                 position: 'relative', 
                 width: '100%', 
-                height: '260px', 
-                backgroundColor: theme.subBgMuted,
+                height: '290px', 
+                backgroundColor: 'transparent',
                 display: 'flex',
                 alignItems: 'center',
-                justifyContent: 'center'
+                justifyContent: 'center',
+                perspective: '1000px',
+                overflow: 'hidden',
+                zIndex: 4
               }}>
-                {/* Level Preview */}
-                <div style={{ width: '100%', height: '100%' }}>
-                  {modesList[activeModeIndex].svg}
-                </div>
+                {modesList.map((m, idx) => {
+                  let offset = idx - activeModeIndex;
+                  if (offset === -2) offset = 1;
+                  if (offset === 2) offset = -1;
+
+                  let transform = 'translate3d(0, 0, 0) scale(1.0) rotateY(0deg)';
+                  let opacity = 1;
+                  let zIndex = 3;
+                  let cursor = 'default';
+                  let filter = 'none';
+
+                  if (offset === -1) {
+                    transform = 'translate3d(-54%, 0, -100px) scale(0.82) rotateY(10deg)';
+                    opacity = 0.55;
+                    zIndex = 1;
+                    cursor = 'pointer';
+                    filter = 'blur(0.8px) brightness(0.9) saturate(1.1)';
+                  } else if (offset === 1) {
+                    transform = 'translate3d(54%, 0, -100px) scale(0.82) rotateY(-10deg)';
+                    opacity = 0.55;
+                    zIndex = 1;
+                    cursor = 'pointer';
+                    filter = 'blur(0.8px) brightness(0.9) saturate(1.1)';
+                  }
+
+                  return (
+                    <div
+                      key={m.id}
+                      onClick={() => {
+                        if (offset === -1) handlePrev();
+                        if (offset === 1) handleNext();
+                      }}
+                      style={{
+                        position: 'absolute',
+                        width: '78%',
+                        height: '100%',
+                        transform,
+                        opacity,
+                        zIndex,
+                        cursor,
+                        filter,
+                        transition: 'transform 0.4s cubic-bezier(0.25, 0.8, 0.25, 1), opacity 0.4s ease, z-index 0.4s ease, filter 0.4s ease',
+                        transformStyle: 'preserve-3d',
+                        boxShadow: offset === 0 ? '0 8px 24px rgba(0,0,0,0.3)' : '0 4px 12px rgba(0,0,0,0.15)',
+                        border: 'none',
+                        borderRadius: '0px',
+                        overflow: 'hidden'
+                      }}
+                    >
+                      <div style={{ position: 'relative', width: '100%', height: '100%' }}>
+                        <div style={{ width: '100%', height: '100%', transform: offset !== 0 ? 'scale(1.15)' : 'scale(1.0)', transition: 'transform 0.4s ease' }}>
+                          {m.svg}
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+
+                {/* Edge gradient overlays */}
+                <div style={{
+                  position: 'absolute',
+                  left: 0,
+                  top: 0,
+                  height: '100%',
+                  width: '11%',
+                  background: `linear-gradient(to left, rgba(15, 23, 42, 0.6), transparent)`,
+                  pointerEvents: 'none',
+                  zIndex: 2,
+                  opacity: isTransitioning ? 0 : 1,
+                  transition: isTransitioning ? 'none' : 'opacity 0.12s ease'
+                }} />
+                <div style={{
+                  position: 'absolute',
+                  right: 0,
+                  top: 0,
+                  height: '100%',
+                  width: '11%',
+                  background: `linear-gradient(to right, rgba(15, 23, 42, 0.6), transparent)`,
+                  pointerEvents: 'none',
+                  zIndex: 2,
+                  opacity: isTransitioning ? 0 : 1,
+                  transition: isTransitioning ? 'none' : 'opacity 0.12s ease'
+                }} />
 
                 {/* Left navigation arrow button */}
                 <button 
                   onClick={handlePrev}
                   style={{
                     position: 'absolute',
-                    left: '14px',
+                    left: 'calc(11% - 40px)',
                     top: '50%',
                     transform: 'translateY(-50%)',
                     backgroundColor: theme.navBtnBg,
@@ -1837,8 +1928,8 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
                     fontWeight: '955',
                     fontSize: '1.5rem',
                     cursor: 'pointer',
-                    boxShadow: 'none',
-                    zIndex: 6,
+                    boxShadow: '0 4px 10px rgba(0,0,0,0.3)',
+                    zIndex: 10,
                     outline: 'none'
                   }}
                 >
@@ -1850,7 +1941,7 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
                   onClick={handleNext}
                   style={{
                     position: 'absolute',
-                    right: '14px',
+                    right: 'calc(11% - 40px)',
                     top: '50%',
                     transform: 'translateY(-50%)',
                     backgroundColor: theme.navBtnBg,
@@ -1865,8 +1956,8 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
                     fontWeight: '955',
                     fontSize: '1.5rem',
                     cursor: 'pointer',
-                    boxShadow: 'none',
-                    zIndex: 6,
+                    boxShadow: '0 4px 10px rgba(0,0,0,0.3)',
+                    zIndex: 10,
                     outline: 'none'
                   }}
                 >
@@ -1876,11 +1967,10 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
 
               {/* Description box */}
               <div style={{ 
-                padding: '16px 20px', 
-                borderTop: 'none', 
+                padding: '10px 20px', 
                 backgroundColor: 'transparent',
                 textAlign: 'center',
-                fontSize: '1.2rem',
+                fontSize: '1.05rem',
                 fontWeight: '955',
                 fontFamily: "'Space Grotesk', sans-serif",
                 color: theme.textF8,
@@ -1889,7 +1979,7 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
                 {modesList[activeModeIndex].description}
               </div>
 
-              {/* Active Gamemodes Highlighting selector Indicator row (Flat background, no borders) */}
+              {/* Active Gamemodes Highlighting selector Indicator row */}
               <div style={{ 
                 display: 'flex', 
                 backgroundColor: theme.subBg, 
@@ -1905,11 +1995,11 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
                       onClick={() => setActiveModeIndex(index)}
                       style={{
                         flex: 1,
-                        padding: '10px 4px',
+                        padding: '8px 4px',
                         border: 'none',
                         borderRadius: '0px',
                         backgroundColor: isSelected ? '#ff4d5a' : 'transparent',
-                        color: isSelected ? '#ffffff' : theme.textMuted,
+                        color: isSelected ? '#ffffff' : 'rgba(255, 255, 255, 0.88)',
                         fontFamily: "'Bungee', sans-serif",
                         fontWeight: '955',
                         fontSize: '1.05rem',
@@ -1921,7 +2011,7 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
                         outline: 'none'
                       }}
                     >
-                      {m.id === 'practice' ? 'PRACTICE' : m.id === 'survival' ? 'SURVIVAL' : m.id === 'chase' ? 'CHASE' : 'DUEL'}
+                      {m.id === 'practice' ? 'NETS' : m.id === 'survival' ? 'SURVIVAL' : m.id === 'chase' ? 'CHASE' : 'DUEL'}
                     </button>
                   );
                 })}
@@ -1948,6 +2038,8 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
                 disabled={modesList[activeModeIndex].isComingSoon}
                 className={`play-btn-3d w-full ${modesList[activeModeIndex].isComingSoon ? 'neo-btn-white' : 'neo-btn-green'}`}
                 style={{
+                  position: 'relative',
+                  zIndex: 6,
                   padding: '16px 24px',
                   fontSize: '2.1rem',
                   fontFamily: "'Bungee', sans-serif",
