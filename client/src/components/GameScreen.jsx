@@ -4625,7 +4625,17 @@ Confidence: ${avgConf}%`;
               {/* MAIN LAYOUT WRAPPER */}
               <div className="main-layout-container" style={{ paddingTop: '10px' }}>
                 {/* LEFT COLUMN: Pairing & Controls Box (Exact copy paste of home screen side panel) */}
-                <div className="side-panel-card left">
+                <div className="side-panel-card left" style={{ paddingTop: '16px', paddingBottom: '16px' }}>
+                  {/* YOUR PHONE IS THE BAT heading */}
+                  <div style={{ textAlign: 'center', marginBottom: '8px', lineHeight: '1.1' }}>
+                    <span style={{ fontFamily: "'Bungee', sans-serif", fontSize: '1.35rem', color: isDarkMode ? '#ffffff' : '#0f172a', letterSpacing: '0.02em' }}>
+                      YOUR PHONE IS THE{' '}
+                    </span>
+                    <span style={{ fontFamily: "'Bungee', sans-serif", fontSize: '1.35rem', color: '#ff4d5a', letterSpacing: '0.02em' }}>
+                      BAT
+                    </span>
+                  </div>
+
                   {/* Mouse/Phone tab selector */}
                   <div style={{ display: 'flex', backgroundColor: theme.subBg, borderRadius: '8px', padding: '4px', overflow: 'hidden' }}>
                     <button 

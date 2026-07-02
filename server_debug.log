@@ -1,14 +1,7 @@
-=== SERVER START 2026-07-02T07:08:35.011Z ===
+=== SERVER START 2026-07-02T09:59:23.126Z ===
 [LOG] Generating self-signed SSL certificate for local HTTPS...
-[LOG] Socket connected: MULEpOWr_vpGzqM5AAAC
-[LOG] Room created: 4534 by desktop MULEpOWr_vpGzqM5AAAC
-[LOG] [SERVER DISCONNECTING] Single Desktop Slot 1 disconnected. roomCode=4534 socketId=MULEpOWr_vpGzqM5AAAC reason=ping timeout timestamp=1782976726417
-[LOG] Socket disconnected: MULEpOWr_vpGzqM5AAAC reason: ping timeout timestamp: 1782976726418
-[LOG] Socket connected: BmOv0Gx-wphxIWOQAAAE
-[LOG] Socket disconnected: BmOv0Gx-wphxIWOQAAAE reason: transport close timestamp: 1782978326411
-[LOG] Socket connected: MzttDmOk0oQkkv0bAAAH
-[LOG] Room created: 7275 by desktop MzttDmOk0oQkkv0bAAAH
-[LOG] [SERVER DISCONNECTING] Single Desktop Slot 1 disconnected. roomCode=7275 socketId=MzttDmOk0oQkkv0bAAAH reason=transport close timestamp=1782978451182
-[LOG] Socket disconnected: MzttDmOk0oQkkv0bAAAH reason: transport close timestamp: 1782978451183
-[LOG] Socket connected: rkne6b1V7OaLyyTZAAAK
-[LOG] Room created: 8401 by desktop rkne6b1V7OaLyyTZAAAK
+[LOG] -----------------------------------------------------
+[LOG] Socket.IO Server running in development mode
+[LOG] Server URL: https://192.168.1.6:3001
+[LOG] Health check: https://192.168.1.6:3001/health
+[LOG] -----------------------------------------------------
