@@ -1367,7 +1367,13 @@ Confidence: ${avgConf}%`;
         runs: score,
         score: score,
         balls_faced: balls,
-        balls: balls
+        balls: balls,
+        sixes: runsLog.filter(x => x === 6).length,
+        fours: runsLog.filter(x => x === 4).length,
+        ones: runsLog.filter(x => x === 1).length,
+        twos: runsLog.filter(x => x === 2).length,
+        dots: runsLog.filter(x => x === 0).length,
+        dismissal_type: wicketDetails ? wicketDetails.type : null
       });
       const { data, error } = await supabase.functions.invoke('submit-score', {
         body: {
@@ -1378,7 +1384,13 @@ Confidence: ${avgConf}%`;
           runs: score,
           score: score,
           balls_faced: balls,
-          balls: balls
+          balls: balls,
+          sixes: runsLog.filter(x => x === 6).length,
+          fours: runsLog.filter(x => x === 4).length,
+          ones: runsLog.filter(x => x === 1).length,
+          twos: runsLog.filter(x => x === 2).length,
+          dots: runsLog.filter(x => x === 0).length,
+          dismissal_type: wicketDetails ? wicketDetails.type : null
         }
       });
 
