@@ -1358,6 +1358,18 @@ Confidence: ${avgConf}%`;
         localStorage.setItem('cricket_leaderboard_player_id', playerId);
       }
 
+      // Determine full descriptive dismissal text
+      let descriptiveDismissal = null;
+      if (wicketDetails) {
+        if (wicketDetails.type === 'caught') {
+          descriptiveDismissal = `CAUGHT (${wicketDetails.fielder || 'FIELD'})`.toUpperCase();
+        } else if (wicketDetails.type === 'bowled') {
+          descriptiveDismissal = 'BOWLED';
+        } else {
+          descriptiveDismissal = wicketDetails.type.toUpperCase();
+        }
+      }
+
       // Call the secure Edge Function (submit-score)
       console.log("Submitting score payload:", {
         player_id: playerId,
@@ -1373,7 +1385,7 @@ Confidence: ${avgConf}%`;
         ones: runsLog.filter(x => x === 1).length,
         twos: runsLog.filter(x => x === 2).length,
         dots: runsLog.filter(x => x === 0).length,
-        dismissal_type: wicketDetails ? wicketDetails.type : null
+        dismissal_type: descriptiveDismissal
       });
       const { data, error } = await supabase.functions.invoke('submit-score', {
         body: {
@@ -1390,11 +1402,9 @@ Confidence: ${avgConf}%`;
           ones: runsLog.filter(x => x === 1).length,
           twos: runsLog.filter(x => x === 2).length,
           dots: runsLog.filter(x => x === 0).length,
-          dismissal_type: wicketDetails ? wicketDetails.type : null
+          dismissal_type: descriptiveDismissal
         }
       });
-
-      if (error) {
         console.error('Edge function invocation error:', error);
         if (error.context) {
           try {
