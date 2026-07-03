@@ -1405,6 +1405,7 @@ Confidence: ${avgConf}%`;
           dismissal_type: descriptiveDismissal
         }
       });
+      if (error) {
         console.error('Edge function invocation error:', error);
         if (error.context) {
           try {
