@@ -97,6 +97,56 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
     };
   }, []);
 
+  // ── Minimal CrazyGames auto-fit (zoom experiment) ────────────────────────
+  // Applies CSS zoom to <html> when the homepage overflows the viewport.
+  // zoom behaves like the browser's Ctrl- shortcut: fixed-position children
+  // follow naturally and no new stacking context is created.
+  // Scale never exceeds 1.0. Restores on unmount. Easy to revert.
+  useEffect(() => {
+    const htmlEl = document.documentElement;
+    const origZoom = htmlEl.style.zoom;
+
+    const applyZoom = () => {
+      // Reset to 1 so we measure true content dimensions
+      htmlEl.style.zoom = '1';
+
+      // rAF ensures the browser has flushed layout at zoom 1
+      requestAnimationFrame(() => {
+        const vw = window.innerWidth;
+        const vh = window.innerHeight;
+        const sw = Math.max(document.body.scrollWidth, document.documentElement.scrollWidth);
+        const sh = Math.max(document.body.scrollHeight, document.documentElement.scrollHeight);
+
+        if (sw <= vw && sh <= vh) {
+          // Already fits – leave zoom at 1 (no visual change)
+          return;
+        }
+
+        // Minimum zoom that makes both axes fit, clamped to ≤1
+        const zoom = Math.min(vw / sw, vh / sh, 1);
+        htmlEl.style.zoom = String(zoom);
+      });
+    };
+
+    // Initial measurement after panels have painted
+    const initTimer = setTimeout(applyZoom, 150);
+
+    // Recompute on resize (debounced)
+    let resizeTimer = null;
+    const onResize = () => {
+      clearTimeout(resizeTimer);
+      resizeTimer = setTimeout(applyZoom, 100);
+    };
+    window.addEventListener('resize', onResize);
+
+    return () => {
+      clearTimeout(initTimer);
+      clearTimeout(resizeTimer);
+      window.removeEventListener('resize', onResize);
+      htmlEl.style.zoom = origZoom; // restore on unmount
+    };
+  }, []);
+
   useEffect(() => {
     const updateCountdown = () => {
       const now = new Date();
@@ -1009,7 +1059,7 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
           position: relative;
         }
 
-        @media (min-width: 1280px) {
+        @media (min-width: 1000px) {
           .side-panel-card.left {
             position: fixed;
             left: 0;
@@ -1028,29 +1078,56 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
           }
         }
 
-        @media (max-width: 1279px) {
-          .main-layout-container {
-            flex-direction: column;
-            align-items: center;
-            gap: 32px;
-            padding: 20px 20px 80px 20px;
-          }
-          .side-panel-card {
-            width: 100%;
-            max-width: 580px;
-            height: auto;
-          }
-          .middle-column-container {
-            order: 1;
-            width: 100%;
-          }
-          .side-panel-card.left {
-            order: 2;
-          }
-          .side-panel-card.right {
-            order: 3;
-          }
-        }
+/* Compact desktop (CrazyGames / smaller desktop windows) */
+@media (max-width: 1400px) and (min-width: 981px) {
+
+  .main-layout-container{
+    gap:12px;
+    padding:10px 8px 24px;
+  }
+
+  .side-panel-card{
+    width:280px;
+    height:480px;
+  }
+
+  .middle-column-container{
+    flex:1;
+    max-width:520px;
+    max-height: calc(100vh - 150px);
+    min-width:0;
+  }
+
+}
+
+/* Existing stacked layout */
+@media (max-width: 980px) {
+  .main-layout-container {
+    flex-direction: column;
+    align-items: center;
+    gap: 32px;
+    padding: 20px 20px 80px;
+  }
+
+  .side-panel-card {
+    width: 100%;
+    max-width: 580px;
+    height: auto;
+  }
+
+  .middle-column-container {
+    order: 1;
+    width: 100%;
+  }
+
+  .side-panel-card.left {
+    order: 2;
+  }
+
+  .side-panel-card.right {
+    order: 3;
+  }
+}
       `}</style>
 
       {/* 3D Canvas Background */}
