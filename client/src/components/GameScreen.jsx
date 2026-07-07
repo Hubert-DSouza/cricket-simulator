@@ -786,13 +786,13 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
       const getLink = () => {
         try {
           if (window.CrazyGames.SDK.game) {
-            window.CrazyGames.SDK.game.inviteLink({ room: initialRoomCode, role: gameModeConfig?.role || 'host' })
-              .then(link => {
-                if (link) setSdkInviteUrl(link);
-              })
-              .catch(err => {
-                console.warn("[CrazyGames SDK] GameScreen inviteLink failed:", err);
-              });
+            window.CrazyGames.SDK.game.inviteLink({ room: initialRoomCode, role: gameModeConfig?.role || 'host' }, (error, link) => {
+              if (!error && link) {
+                setSdkInviteUrl(link);
+              } else {
+                console.warn("[CrazyGames SDK] GameScreen inviteLink failed via callback:", error);
+              }
+            });
           }
         } catch (e) {
           console.warn("[CrazyGames SDK] GameScreen failed to access game/inviteLink:", e);

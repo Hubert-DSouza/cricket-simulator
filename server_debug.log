@@ -1,13 +1,19 @@
-=== SERVER START 2026-07-07T12:27:49.639Z ===
+=== SERVER START 2026-07-07T12:37:16.485Z ===
 [LOG] Generating self-signed SSL certificate for local HTTPS...
 [LOG] -----------------------------------------------------
 [LOG] Socket.IO Server running in development mode
 [LOG] Server URL: https://192.168.1.6:3001
 [LOG] Health check: https://192.168.1.6:3001/health
 [LOG] -----------------------------------------------------
-[LOG] Socket connected: 1piM0WirCLaJdpP9AAAC
-[LOG] Room created: 2126 by desktop 1piM0WirCLaJdpP9AAAC
-[LOG] [SERVER DISCONNECTING] Single Desktop Slot 1 disconnected. roomCode=2126 socketId=1piM0WirCLaJdpP9AAAC reason=transport close timestamp=1783427279697
-[LOG] Socket disconnected: 1piM0WirCLaJdpP9AAAC reason: transport close timestamp: 1783427279699
-[LOG] Socket connected: wAknu71VJQMKGkMtAAAF
-[LOG] Room created: 8512 by desktop wAknu71VJQMKGkMtAAAF
+[LOG] Socket connected: JHHkxH5g4Vr-1-pTAAAC
+[LOG] Room created: 7190 by desktop JHHkxH5g4Vr-1-pTAAAC
+[LOG] [SERVER DISCONNECTING] Single Desktop Slot 1 disconnected. roomCode=7190 socketId=JHHkxH5g4Vr-1-pTAAAC reason=transport close timestamp=1783427849359
+[LOG] Socket disconnected: JHHkxH5g4Vr-1-pTAAAC reason: transport close timestamp: 1783427849361
+[LOG] Socket connected: _-qyyjbMP-YuufhFAAAF
+[LOG] Room created: 3027 by desktop _-qyyjbMP-YuufhFAAAF
+[LOG] [SERVER DISCONNECTING] Single Desktop Slot 1 disconnected. roomCode=3027 socketId=_-qyyjbMP-YuufhFAAAF reason=transport close timestamp=1783427873303
+[LOG] Socket disconnected: _-qyyjbMP-YuufhFAAAF reason: transport close timestamp: 1783427873304
+[LOG] Socket connected: TjDv7COok7N_XW4kAAAI
+[LOG] Room created: 4820 by desktop TjDv7COok7N_XW4kAAAI
+[LOG] [SERVER DISCONNECTING] Single Desktop Slot 1 disconnected. roomCode=4820 socketId=TjDv7COok7N_XW4kAAAI reason=transport close timestamp=1783427880697
+[LOG] Socket disconnected: TjDv7COok7N_XW4kAAAI reason: transport close timestamp: 1783427880698
