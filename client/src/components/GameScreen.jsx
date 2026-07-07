@@ -1475,6 +1475,52 @@ Confidence: ${avgConf}%`;
   const socketRef = useRef(null);
   const soundProcessedBallIndexRef = useRef({ slot1: -1, slot2: -1 });
 
+  const isGameplayActiveRef = useRef(false);
+
+  const triggerGameplayStart = () => {
+    if (isGameplayActiveRef.current) return;
+    isGameplayActiveRef.current = true;
+    if (typeof window !== 'undefined' && window.CrazyGames && window.CrazyGames.SDK && window.CrazyGames.SDK.game) {
+      try {
+        if (typeof window.CrazyGames.SDK.game.gameplayStart === 'function') {
+          window.CrazyGames.SDK.game.gameplayStart();
+          const isCgPreview = (
+            window.location.search.includes('sdk_debug') || 
+            window.location.search.includes('qaTool') ||
+            window.location.search.includes('sim_crazygames') ||
+            window.location.hostname === 'localhost' ||
+            window.location.hostname.includes('192.168.')
+          );
+          if (isCgPreview) console.log("[CG] gameplayStart called");
+        }
+      } catch (e) {
+        console.warn("[CrazyGames SDK] gameplayStart error:", e);
+      }
+    }
+  };
+
+  const triggerGameplayStop = () => {
+    if (!isGameplayActiveRef.current) return;
+    isGameplayActiveRef.current = false;
+    if (typeof window !== 'undefined' && window.CrazyGames && window.CrazyGames.SDK && window.CrazyGames.SDK.game) {
+      try {
+        if (typeof window.CrazyGames.SDK.game.gameplayStop === 'function') {
+          window.CrazyGames.SDK.game.gameplayStop();
+          const isCgPreview = (
+            window.location.search.includes('sdk_debug') || 
+            window.location.search.includes('qaTool') ||
+            window.location.search.includes('sim_crazygames') ||
+            window.location.hostname === 'localhost' ||
+            window.location.hostname.includes('192.168.')
+          );
+          if (isCgPreview) console.log("[CG] gameplayStop called");
+        }
+      } catch (e) {
+        console.warn("[CrazyGames SDK] gameplayStop error:", e);
+      }
+    }
+  };
+
   // Request pairing invite link from CrazyGames SDK
   useEffect(() => {
     if (!roomCode) {
@@ -1544,6 +1590,27 @@ Confidence: ${avgConf}%`;
       }
     }
   }, [roomCode, role, mode, roomState.matchState, duelState]);
+  
+  // Handle gameplayStart and gameplayStop based on game mode & multiplayer state
+  useEffect(() => {
+    if (mode === 'duel') {
+      if (duelState === 'playing') {
+        triggerGameplayStart();
+      } else if (duelState === 'finished') {
+        triggerGameplayStop();
+      }
+    } else {
+      // Single player matches (Practice, Calibration, Chase, Survival, Tutorial) start immediately
+      triggerGameplayStart();
+    }
+  }, [mode, duelState]);
+
+  // Stop gameplay on unmount
+  useEffect(() => {
+    return () => {
+      triggerGameplayStop();
+    };
+  }, []);
   
   // ThreeJS Refs
   const gameContainerRef = useRef(null);
@@ -4039,6 +4106,7 @@ Confidence: ${avgConf}%`;
       setHideTutorialDialog(false);
       setMatchSeed(Math.random().toString(36).substr(2, 9).toUpperCase());
       
+      triggerGameplayStart();
       // Prepare the first ball for the new match and emit next-ball-ready
       prepareNextBall(0);
     }
@@ -4251,6 +4319,7 @@ Confidence: ${avgConf}%`;
   // Track game completion in single player, fetch rank, and autosubmit
   useEffect(() => {
     if (isGameOver) {
+      triggerGameplayStop();
       const finishedCount = parseInt(localStorage.getItem('cricket_games_finished') || '0', 10);
       localStorage.setItem('cricket_games_finished', (finishedCount + 1).toString());
 

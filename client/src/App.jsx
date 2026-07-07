@@ -202,6 +202,12 @@ function App() {
           leftRoom: () => {
             cgLog("leftRoom");
           },
+          gameplayStart: () => {
+            cgLog("gameplayStart");
+          },
+          gameplayStop: () => {
+            cgLog("gameplayStop");
+          },
           addJoinRoomListener: (callback) => {
             cgLog("addJoinRoomListener registered");
             window.simulateJoinRoom = (roomId) => {
