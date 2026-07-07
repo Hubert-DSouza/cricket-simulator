@@ -243,6 +243,12 @@ function App() {
                 cgLog("Invite room detected in SDK params:", sdkRoom);
                 setRoomCode(sdkRoom);
                 setHasInviteParam(true);
+                // Force guest role and route straight to duel game view
+                setPlayerRole('guest');
+                setLocalSlot(2);
+                setGameModeConfig({ mode: 'duel', role: 'guest', overs: '3' });
+                setGameSessionId(id => id + 1);
+                setView('game');
               } else if (window.CrazyGames.SDK.game.isInstantMultiplayer) {
                 cgLog("isInstantMultiplayer is true. Initiating auto-host...");
                 triggerInstantMultiplayer();
@@ -449,9 +455,9 @@ function App() {
     if (socket) {
       socket.emit('exit-to-menu');
     }
-    if (typeof window !== 'undefined' && window.CrazyGames && window.CrazyGames.SDK && window.CrazyGames.SDK.game) {
+    if (typeof window !== 'undefined' && window.isCrazyGamesSdkInitialized && window.CrazyGames && window.CrazyGames.SDK) {
       try {
-        if (window.isCrazyGamesSdkInitialized && window.CrazyGames.SDK.game.leftRoom) {
+        if (window.CrazyGames.SDK.game && window.CrazyGames.SDK.game.leftRoom) {
           window.CrazyGames.SDK.game.leftRoom();
           const isCgPreview = (
             window.location.search.includes('sdk_debug') || 
@@ -464,6 +470,9 @@ function App() {
         }
       } catch (e) {}
     }
+    setRoomCode('');
+    setHasInviteParam(false);
+    setGameModeConfig(null);
     setView('landing');
   }, [socket]);
 

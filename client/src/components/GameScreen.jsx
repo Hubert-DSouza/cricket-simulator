@@ -777,41 +777,7 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
 
   const [sdkInviteUrl, setSdkInviteUrl] = useState('');
 
-  useEffect(() => {
-    if (!initialRoomCode) {
-      setSdkInviteUrl('');
-      return;
-    }
-    if (typeof window !== 'undefined' && window.CrazyGames && window.CrazyGames.SDK) {
-      const getLink = () => {
-        try {
-          if (window.CrazyGames.SDK.game) {
-            window.CrazyGames.SDK.game.inviteLink({ room: initialRoomCode, role: gameModeConfig?.role || 'host' }, (error, link) => {
-              if (!error && link) {
-                setSdkInviteUrl(link);
-              } else {
-                console.warn("[CrazyGames SDK] GameScreen inviteLink failed via callback:", error);
-              }
-            });
-          }
-        } catch (e) {
-          console.warn("[CrazyGames SDK] GameScreen failed to access game/inviteLink:", e);
-        }
-      };
 
-      if (window.isCrazyGamesSdkInitialized) {
-        getLink();
-      } else {
-        const interval = setInterval(() => {
-          if (window.isCrazyGamesSdkInitialized) {
-            getLink();
-            clearInterval(interval);
-          }
-        }, 100);
-        return () => clearInterval(interval);
-      }
-    }
-  }, [initialRoomCode, gameModeConfig?.role]);
 
   // Telemetry sliding windows and metrics calculation
   const phoneTelemetryRef = useRef({
@@ -1505,6 +1471,44 @@ Confidence: ${avgConf}%`;
 
   const socketRef = useRef(null);
   const soundProcessedBallIndexRef = useRef({ slot1: -1, slot2: -1 });
+
+  // Request pairing invite link from CrazyGames SDK
+  useEffect(() => {
+    if (!roomCode) {
+      setSdkInviteUrl('');
+      return;
+    }
+    if (typeof window !== 'undefined' && window.CrazyGames && window.CrazyGames.SDK) {
+      const getLink = () => {
+        try {
+          if (window.isCrazyGamesSdkInitialized && window.CrazyGames.SDK.game) {
+            const activeRoomCode = roomState?.duelCode || roomCode;
+            window.CrazyGames.SDK.game.inviteLink({ room: activeRoomCode, role: 'guest' }, (error, link) => {
+              if (!error && link) {
+                setSdkInviteUrl(link);
+              } else {
+                console.warn("[CrazyGames SDK] GameScreen inviteLink failed via callback:", error);
+              }
+            });
+          }
+        } catch (e) {
+          console.warn("[CrazyGames SDK] GameScreen failed to access game/inviteLink:", e);
+        }
+      };
+
+      if (window.isCrazyGamesSdkInitialized) {
+        getLink();
+      } else {
+        const interval = setInterval(() => {
+          if (window.isCrazyGamesSdkInitialized) {
+            getLink();
+            clearInterval(interval);
+          }
+        }, 100);
+        return () => clearInterval(interval);
+      }
+    }
+  }, [roomCode, roomState?.duelCode, gameModeConfig?.role]);
 
   // Notify CrazyGames of room status updates in Duel Mode (Lobby vs Match Start)
   useEffect(() => {
