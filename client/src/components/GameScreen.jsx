@@ -11,7 +11,6 @@ import { log, setSocketForLogging, updateDebugState } from '../utils/logger';
 import filter from 'leo-profanity';
 import html2canvas from 'html2canvas';
 import MonthlyLeaderboard from './MonthlyLeaderboard';
-import { isCrazyGames, getCrazyGamesBaseUrl } from '../config';
 
 // Seeded PRNG generator using a basic hashing function and LCG-like calculation
 function seededRandom(seedStr) {
@@ -4132,8 +4131,14 @@ Confidence: ${avgConf}%`;
 
 
   const pairingUrl = roomCode ? (
-    isCrazyGames()
-      ? `${getCrazyGamesBaseUrl()}?room=${roomCode}&role=${role}`
+    (typeof window !== 'undefined' && window.CrazyGames && window.CrazyGames.SDK && window.CrazyGames.SDK.game)
+      ? (() => {
+          try {
+            return window.CrazyGames.SDK.game.inviteLink({ room: roomCode, role: role });
+          } catch (e) {
+            console.error("[CrazyGames SDK] inviteLink failed:", e);
+          }
+        })() || `${window.location.origin}/cricket.html?room=${roomCode}&role=${role}`
       : localIp && (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')
         ? `${window.location.protocol}//${localIp}:${window.location.port}/cricket.html?room=${roomCode}&role=${role}`
         : `${window.location.origin}/cricket.html?room=${roomCode}&role=${role}`

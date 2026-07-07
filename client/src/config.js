@@ -14,35 +14,3 @@ if (!backendUrl) {
 export const BACKEND_URL = backendUrl;
 export const IS_DEV = import.meta.env.DEV;
 export const IS_PROD = import.meta.env.PROD;
-
-// CrazyGames pairing URL configuration
-export const CRAZYGAMES_GAME_URL = "https://www.crazygames.com/game/swing-cricket";
-
-export const isCrazyGames = () => {
-  if (typeof window === 'undefined') return false;
-  const hostname = window.location.hostname;
-  const referrer = document.referrer || '';
-  const search = window.location.search;
-
-  // Allow developer simulation via local URL query param: ?sim_crazygames=true
-  if (search.includes('sim_crazygames')) {
-    return true;
-  }
-
-  return (
-    hostname.includes('crazygames') ||
-    hostname.includes('crazy.games') ||
-    referrer.includes('crazygames') ||
-    referrer.includes('crazy.games')
-  );
-};
-
-export const getCrazyGamesBaseUrl = () => {
-  if (typeof window === 'undefined') return '';
-  const referrer = document.referrer || '';
-  if (referrer.includes('crazygames.com/game/') || referrer.includes('crazy.games/game/')) {
-    return referrer.split('?')[0];
-  }
-  return CRAZYGAMES_GAME_URL;
-};
-

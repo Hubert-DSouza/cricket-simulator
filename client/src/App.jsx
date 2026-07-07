@@ -7,7 +7,7 @@ import MainMenu from './components/MainMenu';
 import { trackScreen, identifyUser, trackEvent } from './utils/analytics';
 import { log, setSocketForLogging, updateDebugState, debugLog } from './utils/logger';
 import { supabase } from './lib/supabaseClient';
-import { BACKEND_URL, isCrazyGames, getCrazyGamesBaseUrl } from './config';
+import { BACKEND_URL } from './config';
 import { Analytics } from '@vercel/analytics/react';
 
 function App() {
@@ -152,6 +152,23 @@ function App() {
       setPlayerRole(roleParam);
     }
 
+    // Initialize CrazyGames SDK v3
+    if (typeof window !== 'undefined' && window.CrazyGames && window.CrazyGames.SDK) {
+      window.CrazyGames.SDK.init()
+        .then(() => {
+          console.log("[CrazyGames SDK] Initialized successfully");
+          if (window.CrazyGames.SDK.game) {
+            try {
+              const sdkRoom = window.CrazyGames.SDK.game.getInviteParam('room');
+              if (sdkRoom) {
+                setRoomCode(sdkRoom);
+              }
+            } catch (e) {}
+          }
+        })
+        .catch(err => console.error("[CrazyGames SDK] Initialization failed", err));
+    }
+
     return () => window.removeEventListener('resize', checkDevice);
   }, []);
 
@@ -282,8 +299,13 @@ function App() {
   // Compute pairing URL dynamically based on roomCode and localIp
   const pairingUrl = useMemo(() => {
     if (!roomCode) return '';
-    if (isCrazyGames()) {
-      return `${getCrazyGamesBaseUrl()}?room=${roomCode}`;
+    if (typeof window !== 'undefined' && window.CrazyGames && window.CrazyGames.SDK && window.CrazyGames.SDK.game) {
+      try {
+        const sdkLink = window.CrazyGames.SDK.game.inviteLink({ room: roomCode });
+        if (sdkLink) return sdkLink;
+      } catch (e) {
+        console.error("[CrazyGames SDK] inviteLink failed:", e);
+      }
     }
     if (localIp && (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')) {
       return `${window.location.protocol}//${localIp}:${window.location.port}/cricket.html?room=${roomCode}`;
