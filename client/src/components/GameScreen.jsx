@@ -1136,8 +1136,11 @@ Confidence: ${avgConf}%`;
   const handleShareScore = async () => {
     const fours = runsLog.filter(x => x === 4).length;
     const sixes = runsLog.filter(x => x === 6).length;
-    const shareText = `I scored ${score} in Swing Sports\n${fours} fours | ${sixes} sixes \nCan you beat me?\n🏏 https://swingsports.online`;
     
+    const shareText = isCrazyGames()
+      ? `I scored ${score} in Swing Cricket on CrazyGames\n${fours} fours | ${sixes} sixes \nCan you beat me?`
+      : `I scored ${score} in Swing Sports\n${fours} fours | ${sixes} sixes \nCan you beat me?\n🏏 https://swingsports.online`;
+
     // Track clicked share button event with score data
     trackEvent('share_to_group_chat_clicked', {
       score,
@@ -1151,9 +1154,9 @@ Confidence: ${avgConf}%`;
     if (isMobile && navigator.share) {
       try {
         await navigator.share({
-          title: 'Cricket by Swing Sports',
+          title: isCrazyGames() ? 'Cricket on CrazyGames' : 'Cricket by Swing Sports',
           text: shareText,
-          url: 'https://swingsports.online'
+          url: isCrazyGames() ? undefined : 'https://swingsports.online'
         });
       } catch (err) {
         console.log('Error sharing via Web Share API:', err);
@@ -4263,7 +4266,8 @@ Confidence: ${avgConf}%`;
           score,
           balls,
           fours: runsLog.filter(x => x === 4).length,
-          sixes: runsLog.filter(x => x === 6).length
+          sixes: runsLog.filter(x => x === 6).length,
+          isCrazyGames: isCrazyGames()
         });
       }
 

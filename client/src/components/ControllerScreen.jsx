@@ -1285,11 +1285,14 @@ function ControllerScreen({ initialRoomCode }) {
               onClick={() => {
                 const fours = gameOverData.fours || 0;
                 const sixes = gameOverData.sixes || 0;
-                const shareText = `I scored ${gameOverData.score} in Swing Sports\n${fours} fours | ${sixes} sixes \nCan you beat me?\n🏏 https://swingsports.online`;
+                
+                const shareText = gameOverData.isCrazyGames
+                  ? `I scored ${gameOverData.score} in Swing Cricket on CrazyGames\n${fours} fours | ${sixes} sixes \nCan you beat me?`
+                  : `I scored ${gameOverData.score} in Swing Sports\n${fours} fours | ${sixes} sixes \nCan you beat me?\n🏏 https://swingsports.online`;
                 
                 if (navigator.share) {
                   navigator.share({
-                    title: 'Cricket – Swing Sports',
+                    title: gameOverData.isCrazyGames ? 'Cricket on CrazyGames' : 'Cricket – Swing Sports',
                     text: shareText
                   }).catch(e => {
                     console.log('Share failed:', e);

@@ -1,42 +1,26 @@
-=== SERVER START 2026-07-07T20:12:35.497Z ===
+=== SERVER START 2026-07-07T20:47:16.760Z ===
 [LOG] Generating self-signed SSL certificate for local HTTPS...
 [LOG] -----------------------------------------------------
 [LOG] Socket.IO Server running in development mode
 [LOG] Server URL: https://192.168.1.6:3001
 [LOG] Health check: https://192.168.1.6:3001/health
 [LOG] -----------------------------------------------------
-[LOG] Socket connected: vpe4zHt9K5drXRGNAAAC
-[LOG] Room created: 2976 by desktop vpe4zHt9K5drXRGNAAAC
-[LOG] [SERVER] broadcastRoomState called for roomCode=2976. Room found: true
-[LOG] [SERVER] broadcastRoomState called for roomCode=2976. Room found: true
-[LOG] [SERVER] broadcastRoomState called for roomCode=2976. Room found: true
-[LOG] Generated alphabetic duelCode UQJN for room 2976
-[LOG] [SERVER] broadcastRoomState called for roomCode=2976. Room found: true
-[LOG] [SERVER] broadcastRoomState called for roomCode=2976. Room found: true
-[LOG] [SERVER DISCONNECTING] Desktop Slot 1 disconnected. roomCode=2976 socketId=vpe4zHt9K5drXRGNAAAC reason=transport close timestamp=1783455786286
-[LOG] [SERVER DISCONNECTING] Both desktops disconnected. Deleting room: 2976
-[LOG] Socket disconnected: vpe4zHt9K5drXRGNAAAC reason: transport close timestamp: 1783455786288
-[LOG] Socket connected: YaervCzPm1M3PWZ9AAAF
-[LOG] Room created: 6643 by desktop YaervCzPm1M3PWZ9AAAF
-[LOG] [SERVER] broadcastRoomState called for roomCode=6643. Room found: true
-[LOG] [SERVER] broadcastRoomState called for roomCode=6643. Room found: true
-[LOG] [SERVER] broadcastRoomState called for roomCode=6643. Room found: true
-[LOG] Generated alphabetic duelCode BRBP for room 6643
-[LOG] [SERVER] broadcastRoomState called for roomCode=6643. Room found: true
-[LOG] [SERVER] broadcastRoomState called for roomCode=6643. Room found: true
-[LOG] [SERVER] broadcastRoomState called for roomCode=6643. Room found: true
-[LOG] [SERVER] broadcastRoomState called for roomCode=6643. Room found: true
-[LOG] [SERVER] broadcastRoomState called for roomCode=6643. Room found: true
-[LOG] [SERVER] broadcastRoomState called for roomCode=6643. Room found: true
-[LOG] [SERVER] broadcastRoomState called for roomCode=6643. Room found: true
-[LOG] [SERVER] broadcastRoomState called for roomCode=6643. Room found: true
-[LOG] [SERVER] broadcastRoomState called for roomCode=6643. Room found: true
-[LOG] [SERVER] broadcastRoomState called for roomCode=6643. Room found: true
-[LOG] [SERVER] broadcastRoomState called for roomCode=6643. Room found: true
-[LOG] [SERVER] broadcastRoomState called for roomCode=6643. Room found: true
-[LOG] [SERVER] broadcastRoomState called for roomCode=6643. Room found: true
-[LOG] [SERVER] broadcastRoomState called for roomCode=6643. Room found: true
-[LOG] [SERVER] broadcastRoomState called for roomCode=6643. Room found: true
-[LOG] [SERVER] broadcastRoomState called for roomCode=6643. Room found: true
-[LOG] [SERVER] broadcastRoomState called for roomCode=6643. Room found: true
-[LOG] [SERVER] broadcastRoomState called for roomCode=6643. Room found: true
+[LOG] Socket connected: AGG-mjEfvj2iybrkAAAC
+[LOG] Room created: 4722 by desktop AGG-mjEfvj2iybrkAAAC
+[LOG] [SERVER DISCONNECTING] Single Desktop Slot 1 disconnected. roomCode=4722 socketId=AGG-mjEfvj2iybrkAAAC reason=transport close timestamp=1783457248099
+[LOG] Socket disconnected: AGG-mjEfvj2iybrkAAAC reason: transport close timestamp: 1783457248101
+[LOG] Socket connected: WwnRmNqau66a64CgAAAF
+[LOG] Room created: 1601 by desktop WwnRmNqau66a64CgAAAF
+[LOG] Socket connected: N1cCJFUoQDDodCVGAAAJ
+[LOG] [SERVER] Mobile Join room request for: 1601 from mobile N1cCJFUoQDDodCVGAAAJ
+[LOG] [SERVER] Mobile N1cCJFUoQDDodCVGAAAJ joined room 1601 as slot1 (playerA) with desktopIp 192.168.1.6
+[LOG] [SERVER] broadcastRoomState called for roomCode=1601. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=1601. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=1601. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=1601. Room found: true
+[LOG] Generated alphabetic duelCode KFFU for room 1601
+[LOG] [SERVER] broadcastRoomState called for roomCode=1601. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=1601. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=1601. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=1601. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=1601. Room found: true
