@@ -29,6 +29,15 @@ function App() {
   const [isDarkMode, setIsDarkMode] = useState(true);
   const [menuInitialMode, setMenuInitialMode] = useState('practice');
   const [gameSessionId, setGameSessionId] = useState(0);
+  const [hasInviteParam, setHasInviteParam] = useState(() => {
+    if (typeof window !== 'undefined') {
+      const params = new URLSearchParams(window.location.search);
+      return params.has('room') || params.has('roomID');
+    }
+    return false;
+  });
+  const [isSdkInitialized, setIsSdkInitialized] = useState(false);
+  const [sdkInviteUrl, setSdkInviteUrl] = useState('');
   
   // Feedback System States
   const [showFeedbackModal, setShowFeedbackModal] = useState(null); // null, 'feature', or 'bug'
@@ -157,16 +166,21 @@ function App() {
       window.CrazyGames.SDK.init()
         .then(() => {
           console.log("[CrazyGames SDK] Initialized successfully");
+          window.isCrazyGamesSdkInitialized = true;
+          setIsSdkInitialized(true);
           if (window.CrazyGames.SDK.game) {
             try {
               const sdkRoom = window.CrazyGames.SDK.game.getInviteParam('room');
               if (sdkRoom) {
                 setRoomCode(sdkRoom);
+                setHasInviteParam(true);
               }
             } catch (e) {}
           }
         })
-        .catch(err => console.error("[CrazyGames SDK] Initialization failed", err));
+        .catch(err => {
+          console.warn("[CrazyGames SDK] Initialization failed or was blocked by client:", err);
+        });
     }
 
     return () => window.removeEventListener('resize', checkDevice);
@@ -296,26 +310,39 @@ function App() {
     };
   }, [isMobile]);
 
+  // Fetch pairing URL asynchronously from CrazyGames SDK if initialized
+  useEffect(() => {
+    if (!roomCode || !isSdkInitialized) {
+      setSdkInviteUrl('');
+      return;
+    }
+    if (typeof window !== 'undefined' && window.CrazyGames && window.CrazyGames.SDK && window.CrazyGames.SDK.game) {
+      window.CrazyGames.SDK.game.inviteLink({ room: roomCode })
+        .then(link => {
+          if (link) {
+            console.log("[CrazyGames SDK] Generated invite link:", link);
+            setSdkInviteUrl(link);
+          }
+        })
+        .catch(err => {
+          console.warn("[CrazyGames SDK] inviteLink failed/rejected:", err);
+        });
+    }
+  }, [roomCode, isSdkInitialized]);
+
   // Compute pairing URL dynamically based on roomCode and localIp
   const pairingUrl = useMemo(() => {
     if (!roomCode) return '';
-    if (typeof window !== 'undefined' && window.CrazyGames && window.CrazyGames.SDK && window.CrazyGames.SDK.game) {
-      try {
-        const sdkLink = window.CrazyGames.SDK.game.inviteLink({ room: roomCode });
-        if (sdkLink) return sdkLink;
-      } catch (e) {
-        console.error("[CrazyGames SDK] inviteLink failed:", e);
-      }
+    if (sdkInviteUrl) {
+      return sdkInviteUrl;
     }
     if (localIp && (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')) {
       return `${window.location.protocol}//${localIp}:${window.location.port}/cricket.html?room=${roomCode}`;
     }
     return `${window.location.origin}/cricket.html?room=${roomCode}`;
-  }, [roomCode, localIp]);
+  }, [roomCode, localIp, sdkInviteUrl]);
 
 
-  const urlParams = new URLSearchParams(window.location.search);
-  const hasRoomParam = urlParams.has('room') || urlParams.has('roomID');
 
   const handleBackToMenu = useCallback(() => {
     if (socket) {
@@ -324,11 +351,11 @@ function App() {
     setView('landing');
   }, [socket]);
 
-  const isMobileDirect = isMobile && !hasRoomParam;
+  const isMobileDirect = isMobile && !hasInviteParam;
 
   return (
     <div className={`w-full h-full flex flex-col ${isMobile ? '' : 'justify-center items-center'}`}>
-      {isMobile && hasRoomParam ? (
+      {isMobile && hasInviteParam ? (
         <ControllerScreen initialRoomCode={roomCode} />
       ) : view === 'landing' || isMobile ? (
         <LandingPage 
@@ -365,7 +392,7 @@ function App() {
           localIp={localIp}
           pairingUrl={pairingUrl}
           controllerConnected={controllerConnected}
-          isMobileDirect={isMobile && !hasRoomParam}
+          isMobileDirect={isMobile && !hasInviteParam}
           onOpenFeedback={openFeedbackModal}
           isDarkMode={isDarkMode}
           setIsDarkMode={setIsDarkMode}

@@ -773,6 +773,38 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
   useEffect(() => {
     roomStateRef.current = roomState;
   }, [roomState]);
+
+  const [sdkInviteUrl, setSdkInviteUrl] = useState('');
+
+  useEffect(() => {
+    if (!initialRoomCode) {
+      setSdkInviteUrl('');
+      return;
+    }
+    if (typeof window !== 'undefined' && window.CrazyGames && window.CrazyGames.SDK && window.CrazyGames.SDK.game) {
+      const getLink = () => {
+        window.CrazyGames.SDK.game.inviteLink({ room: initialRoomCode, role: gameModeConfig?.role || 'host' })
+          .then(link => {
+            if (link) setSdkInviteUrl(link);
+          })
+          .catch(err => {
+            console.warn("[CrazyGames SDK] GameScreen inviteLink failed:", err);
+          });
+      };
+
+      if (window.isCrazyGamesSdkInitialized) {
+        getLink();
+      } else {
+        const interval = setInterval(() => {
+          if (window.isCrazyGamesSdkInitialized) {
+            getLink();
+            clearInterval(interval);
+          }
+        }, 100);
+        return () => clearInterval(interval);
+      }
+    }
+  }, [initialRoomCode, gameModeConfig?.role]);
   // Telemetry sliding windows and metrics calculation
   const phoneTelemetryRef = useRef({
     sensorHz: 0,
@@ -4131,14 +4163,8 @@ Confidence: ${avgConf}%`;
 
 
   const pairingUrl = roomCode ? (
-    (typeof window !== 'undefined' && window.CrazyGames && window.CrazyGames.SDK && window.CrazyGames.SDK.game)
-      ? (() => {
-          try {
-            return window.CrazyGames.SDK.game.inviteLink({ room: roomCode, role: role });
-          } catch (e) {
-            console.error("[CrazyGames SDK] inviteLink failed:", e);
-          }
-        })() || `${window.location.origin}/cricket.html?room=${roomCode}&role=${role}`
+    sdkInviteUrl
+      ? sdkInviteUrl
       : localIp && (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')
         ? `${window.location.protocol}//${localIp}:${window.location.port}/cricket.html?room=${roomCode}&role=${role}`
         : `${window.location.origin}/cricket.html?room=${roomCode}&role=${role}`
