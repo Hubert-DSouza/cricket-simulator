@@ -161,21 +161,115 @@ function App() {
       setPlayerRole(roleParam);
     }
 
+    // Logger helper that only prints in developer preview, QA tool, local host, or simulated environments
+    const cgLog = (...args) => {
+      const isCgPreview = typeof window !== 'undefined' && (
+        window.location.search.includes('sdk_debug') || 
+        window.location.search.includes('qaTool') ||
+        window.location.search.includes('sim_crazygames') ||
+        window.location.hostname === 'localhost' ||
+        window.location.hostname.includes('192.168.')
+      );
+      if (isCgPreview) {
+        console.log("[CG]", ...args);
+      }
+    };
+
+    // Setup Mock for local simulation if ?sim_crazygames=true is present
+    const search = window.location.search;
+    if (search.includes('sim_crazygames') && typeof window !== 'undefined') {
+      cgLog("Simulating CrazyGames environment (Mock SDK)");
+      const mockSdk = {
+        init: () => {
+          cgLog("init success");
+          return Promise.resolve();
+        },
+        game: {
+          isInstantMultiplayer: search.includes('isInstantMultiplayer'),
+          inviteLink: (params, callback) => {
+            const link = `${window.location.origin}/cricket.html?room=${params.room}`;
+            cgLog("inviteLink generated:", link);
+            if (callback) callback(null, link);
+            return Promise.resolve(link);
+          },
+          getInviteParam: (paramName) => {
+            const p = new URLSearchParams(window.location.search);
+            return p.get(paramName);
+          },
+          updateRoom: (options) => {
+            cgLog(`updateRoom roomId=${options.roomId} joinable=${options.isJoinable}`, options.inviteParams);
+          },
+          leftRoom: () => {
+            cgLog("leftRoom");
+          },
+          addJoinRoomListener: (callback) => {
+            cgLog("addJoinRoomListener registered");
+            window.simulateJoinRoom = (roomId) => {
+              cgLog("joinRoomListener fired");
+              callback({ room: roomId });
+            };
+          }
+        }
+      };
+
+      window.CrazyGames = window.CrazyGames || {};
+      Object.defineProperty(window.CrazyGames, 'SDK', {
+        get: () => mockSdk,
+        set: () => {},
+        configurable: true
+      });
+    }
+
+    const triggerInstantMultiplayer = () => {
+      cgLog("isInstantMultiplayer detected. Auto-creating Duel room...");
+      setLocalSlot(1);
+      setPlayerRole('host');
+      setGameModeConfig({ mode: 'duel', role: 'host', overs: '3' });
+      setGameSessionId(id => id + 1);
+      setView('game');
+    };
+
     // Initialize CrazyGames SDK v3
     if (typeof window !== 'undefined' && window.CrazyGames && window.CrazyGames.SDK) {
       window.CrazyGames.SDK.init()
         .then(() => {
-          console.log("[CrazyGames SDK] Initialized successfully");
+          cgLog("init success");
           window.isCrazyGamesSdkInitialized = true;
           setIsSdkInitialized(true);
           if (window.CrazyGames.SDK.game) {
             try {
               const sdkRoom = window.CrazyGames.SDK.game.getInviteParam('room');
               if (sdkRoom) {
+                cgLog("Invite room detected in SDK params:", sdkRoom);
                 setRoomCode(sdkRoom);
                 setHasInviteParam(true);
+              } else if (window.CrazyGames.SDK.game.isInstantMultiplayer) {
+                cgLog("isInstantMultiplayer is true. Initiating auto-host...");
+                triggerInstantMultiplayer();
               }
-            } catch (e) {}
+
+              // Register live join room listener
+              if (window.CrazyGames.SDK.game.addJoinRoomListener) {
+                window.CrazyGames.SDK.game.addJoinRoomListener((params) => {
+                  cgLog("joinRoomListener fired with params:", params);
+                  if (params && params.room) {
+                    setLocalSlot(2);
+                    setPlayerRole('guest');
+                    setRoomCode(params.room);
+                    
+                    // Trigger Socket.io join if socket is connected
+                    if (socket && socket.connected) {
+                      const name = (localStorage.getItem('cricket_leaderboard_player_name') || 'GUEST').toUpperCase();
+                      cgLog("Emitting join-room-desktop from joinRoomListener for room:", params.room);
+                      socket.emit('join-room-desktop', { roomCode: params.room, playerName: name });
+                    }
+                  }
+                });
+                cgLog("addJoinRoomListener registered");
+              }
+            } catch (e) {
+              console.error("[CrazyGames SDK] Error during SDK param check / listener registration:", e);
+            }
           }
         })
         .catch(err => {
@@ -354,6 +448,21 @@ function App() {
   const handleBackToMenu = useCallback(() => {
     if (socket) {
       socket.emit('exit-to-menu');
+    }
+    if (typeof window !== 'undefined' && window.CrazyGames && window.CrazyGames.SDK && window.CrazyGames.SDK.game) {
+      try {
+        if (window.isCrazyGamesSdkInitialized && window.CrazyGames.SDK.game.leftRoom) {
+          window.CrazyGames.SDK.game.leftRoom();
+          const isCgPreview = (
+            window.location.search.includes('sdk_debug') || 
+            window.location.search.includes('qaTool') ||
+            window.location.search.includes('sim_crazygames') ||
+            window.location.hostname === 'localhost' ||
+            window.location.hostname.includes('192.168.')
+          );
+          if (isCgPreview) console.log("[CG] leftRoom");
+        }
+      } catch (e) {}
     }
     setView('landing');
   }, [socket]);

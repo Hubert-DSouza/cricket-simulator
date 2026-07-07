@@ -812,6 +812,7 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
       }
     }
   }, [initialRoomCode, gameModeConfig?.role]);
+
   // Telemetry sliding windows and metrics calculation
   const phoneTelemetryRef = useRef({
     sensorHz: 0,
@@ -1147,6 +1148,8 @@ Confidence: ${avgConf}%`;
     if (s < 100) return 'WORLD CLASS';
     return 'LEGENDARY';
   };
+
+
 
   useEffect(() => {
     const interval = setInterval(() => {
@@ -1502,6 +1505,38 @@ Confidence: ${avgConf}%`;
 
   const socketRef = useRef(null);
   const soundProcessedBallIndexRef = useRef({ slot1: -1, slot2: -1 });
+
+  // Notify CrazyGames of room status updates in Duel Mode (Lobby vs Match Start)
+  useEffect(() => {
+    if (mode === 'duel' && role === 'host' && roomCode) {
+      if (typeof window !== 'undefined' && window.isCrazyGamesSdkInitialized && window.CrazyGames && window.CrazyGames.SDK) {
+        try {
+          if (window.CrazyGames.SDK.game && window.CrazyGames.SDK.game.updateRoom) {
+            const isJoinable = roomState.matchState === 'lobby' && duelState === 'lobby';
+            window.CrazyGames.SDK.game.updateRoom({
+              roomId: roomCode,
+              isJoinable: isJoinable,
+              inviteParams: {
+                room: roomCode
+              }
+            });
+            const isCgPreview = (
+              window.location.search.includes('sdk_debug') || 
+              window.location.search.includes('qaTool') ||
+              window.location.search.includes('sim_crazygames') ||
+              window.location.hostname === 'localhost' ||
+              window.location.hostname.includes('192.168.')
+            );
+            if (isCgPreview) {
+              console.log(`[CG] updateRoom roomId=${roomCode} joinable=${isJoinable}`, { room: roomCode });
+            }
+          }
+        } catch (e) {
+          console.warn("[CrazyGames SDK] updateRoom error:", e);
+        }
+      }
+    }
+  }, [roomCode, role, mode, roomState.matchState, duelState]);
   
   // ThreeJS Refs
   const gameContainerRef = useRef(null);

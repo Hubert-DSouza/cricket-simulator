@@ -1,17 +1,113 @@
-=== SERVER START 2026-07-07T12:45:14.735Z ===
+=== SERVER START 2026-07-07T13:50:10.321Z ===
 [LOG] Generating self-signed SSL certificate for local HTTPS...
 [LOG] -----------------------------------------------------
 [LOG] Socket.IO Server running in development mode
 [LOG] Server URL: https://192.168.1.6:3001
 [LOG] Health check: https://192.168.1.6:3001/health
 [LOG] -----------------------------------------------------
-[LOG] Socket connected: E84JkTLyr0np4pOLAAAC
-[LOG] Room created: 8946 by desktop E84JkTLyr0np4pOLAAAC
-[LOG] [SERVER DISCONNECTING] Single Desktop Slot 1 disconnected. roomCode=8946 socketId=E84JkTLyr0np4pOLAAAC reason=transport close timestamp=1783428547330
-[LOG] Socket disconnected: E84JkTLyr0np4pOLAAAC reason: transport close timestamp: 1783428547331
-[LOG] Socket connected: uWDWbzLw7dIY9qHXAAAF
-[LOG] Room created: 2722 by desktop uWDWbzLw7dIY9qHXAAAF
-[LOG] [SERVER DISCONNECTING] Single Desktop Slot 1 disconnected. roomCode=2722 socketId=uWDWbzLw7dIY9qHXAAAF reason=transport close timestamp=1783428562234
-[LOG] Socket disconnected: uWDWbzLw7dIY9qHXAAAF reason: transport close timestamp: 1783428562234
-[LOG] Socket connected: tIUg5q04O5AAxUQcAAAI
-[LOG] Room created: 7270 by desktop tIUg5q04O5AAxUQcAAAI
+[LOG] Socket connected: F_yXXMLlrn-3Ln-DAAAC
+[LOG] Room created: 4886 by desktop F_yXXMLlrn-3Ln-DAAAC
+[LOG] [SERVER DISCONNECTING] Single Desktop Slot 1 disconnected. roomCode=4886 socketId=F_yXXMLlrn-3Ln-DAAAC reason=transport close timestamp=1783432240778
+[LOG] Socket disconnected: F_yXXMLlrn-3Ln-DAAAC reason: transport close timestamp: 1783432240779
+[LOG] Socket connected: umpPGmntWQ1u-hERAAAF
+[LOG] Room created: 7878 by desktop umpPGmntWQ1u-hERAAAF
+[LOG] [SERVER DISCONNECTING] Single Desktop Slot 1 disconnected. roomCode=7878 socketId=umpPGmntWQ1u-hERAAAF reason=transport close timestamp=1783432264470
+[LOG] Socket disconnected: umpPGmntWQ1u-hERAAAF reason: transport close timestamp: 1783432264471
+[LOG] Socket connected: BJdT6S_x8lst4DefAAAI
+[LOG] Room created: 9453 by desktop BJdT6S_x8lst4DefAAAI
+[LOG] [SERVER DISCONNECTING] Single Desktop Slot 1 disconnected. roomCode=9453 socketId=BJdT6S_x8lst4DefAAAI reason=transport close timestamp=1783432336137
+[LOG] Socket disconnected: BJdT6S_x8lst4DefAAAI reason: transport close timestamp: 1783432336138
+[LOG] Socket connected: i42KS0QP0yd4SUakAAAL
+[LOG] Room created: 5539 by desktop i42KS0QP0yd4SUakAAAL
+[LOG] [CLIENT] {"type":"js_error","message":"Uncaught ReferenceError: Cannot access 'roomCode' before initialization","filename":"https://192.168.1.6:3000/src/components/GameScreen.jsx","lineno":1288,"colno":3,"stack":"ReferenceError: Cannot access 'roomCode' before initialization\n    at GameScreen (https://192.168.1.6:3000/src/components/GameScreen.jsx:1288:3)\n    at Object.react_stack_bottom_frame (https://192.168.1.6:3000/node_modules/.vite/deps/react-dom_client.js?v=f34116b1:12868:12)\n    at renderWithHooks (https://192.168.1.6:3000/node_modules/.vite/deps/react-dom_client.js?v=f34116b1:4213:19)\n    at updateFunctionComponent (https://192.168.1.6:3000/node_modules/.vite/deps/react-dom_client.js?v=f34116b1:5569:16)\n    at beginWork (https://192.168.1.6:3000/node_modules/.vite/deps/react-dom_client.js?v=f34116b1:6140:20)\n    at runWithFiberInDEV (https://192.168.1.6:3000/node_modules/.vite/deps/react-dom_client.js?v=f34116b1:851:66)\n    at performUnitOfWork (https://192.168.1.6:3000/node_modules/.vite/deps/react-dom_client.js?v=f34116b1:8429:92)\n    at workLoopSync (https://192.168.1.6:3000/node_modules/.vite/deps/react-dom_client.js?v=f34116b1:8325:37)\n    at renderRootSync (https://192.168.1.6:3000/node_modules/.vite/deps/react-dom_client.js?v=f34116b1:8309:6)\n    at performWorkOnRoot (https://192.168.1.6:3000/node_modules/.vite/deps/react-dom_client.js?v=f34116b1:7994:27)","browser":{"ua":"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/150.0.0.0 Safari/537.36 Edg/150.0.0.0","platform":"Win32","width":1302,"height":732},"timestamp":"2026-07-07T13:52:48.289Z"}
+[LOG] [SERVER DISCONNECTING] Single Desktop Slot 1 disconnected. roomCode=5539 socketId=i42KS0QP0yd4SUakAAAL reason=client namespace disconnect timestamp=1783432368292
+[LOG] Socket disconnected: i42KS0QP0yd4SUakAAAL reason: client namespace disconnect timestamp: 1783432368292
+[LOG] Socket connected: OGB3HHk1tJWKNrguAAAO
+[LOG] Room created: 6240 by desktop OGB3HHk1tJWKNrguAAAO
+[LOG] [CLEANUP] Pruned stale inactive room: 6240
+[LOG] Socket disconnected: OGB3HHk1tJWKNrguAAAO reason: transport close timestamp: 1783451362331
+[LOG] Socket connected: I6KA4ep1-UDHrvylAAAR
+[LOG] Room created: 6418 by desktop I6KA4ep1-UDHrvylAAAR
+[LOG] [CLIENT] {"type":"js_error","message":"Uncaught ReferenceError: Cannot access 'duelState' before initialization","filename":"https://192.168.1.6:3000/src/components/GameScreen.jsx?t=1783432410832","lineno":1606,"colno":3,"stack":"ReferenceError: Cannot access 'duelState' before initialization\n    at GameScreen (https://192.168.1.6:3000/src/components/GameScreen.jsx?t=1783432410832:1606:3)\n    at Object.react_stack_bottom_frame (https://192.168.1.6:3000/node_modules/.vite/deps/react-dom_client.js?v=f34116b1:12868:12)\n    at renderWithHooks (https://192.168.1.6:3000/node_modules/.vite/deps/react-dom_client.js?v=f34116b1:4213:19)\n    at updateFunctionComponent (https://192.168.1.6:3000/node_modules/.vite/deps/react-dom_client.js?v=f34116b1:5569:16)\n    at beginWork (https://192.168.1.6:3000/node_modules/.vite/deps/react-dom_client.js?v=f34116b1:6140:20)\n    at runWithFiberInDEV (https://192.168.1.6:3000/node_modules/.vite/deps/react-dom_client.js?v=f34116b1:851:66)\n    at performUnitOfWork (https://192.168.1.6:3000/node_modules/.vite/deps/react-dom_client.js?v=f34116b1:8429:92)\n    at workLoopSync (https://192.168.1.6:3000/node_modules/.vite/deps/react-dom_client.js?v=f34116b1:8325:37)\n    at renderRootSync (https://192.168.1.6:3000/node_modules/.vite/deps/react-dom_client.js?v=f34116b1:8309:6)\n    at performWorkOnRoot (https://192.168.1.6:3000/node_modules/.vite/deps/react-dom_client.js?v=f34116b1:7994:27)","browser":{"ua":"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/150.0.0.0 Safari/537.36 Edg/150.0.0.0","platform":"Win32","width":1302,"height":732},"timestamp":"2026-07-07T19:09:29.212Z"}
+[LOG] [SERVER DISCONNECTING] Single Desktop Slot 1 disconnected. roomCode=6418 socketId=I6KA4ep1-UDHrvylAAAR reason=client namespace disconnect timestamp=1783451369217
+[LOG] Socket disconnected: I6KA4ep1-UDHrvylAAAR reason: client namespace disconnect timestamp: 1783451369218
+[LOG] Socket connected: ePCWiQrq6oGn-XrqAAAU
+[LOG] Room created: 2264 by desktop ePCWiQrq6oGn-XrqAAAU
+[LOG] [CLIENT] {"type":"js_error","message":"Uncaught ReferenceError: Cannot access 'duelState' before initialization","filename":"https://192.168.1.6:3000/src/components/GameScreen.jsx?t=1783432410832","lineno":1606,"colno":3,"stack":"ReferenceError: Cannot access 'duelState' before initialization\n    at GameScreen (https://192.168.1.6:3000/src/components/GameScreen.jsx?t=1783432410832:1606:3)\n    at Object.react_stack_bottom_frame (https://192.168.1.6:3000/node_modules/.vite/deps/react-dom_client.js?v=f34116b1:12868:12)\n    at renderWithHooks (https://192.168.1.6:3000/node_modules/.vite/deps/react-dom_client.js?v=f34116b1:4213:19)\n    at updateFunctionComponent (https://192.168.1.6:3000/node_modules/.vite/deps/react-dom_client.js?v=f34116b1:5569:16)\n    at beginWork (https://192.168.1.6:3000/node_modules/.vite/deps/react-dom_client.js?v=f34116b1:6140:20)\n    at runWithFiberInDEV (https://192.168.1.6:3000/node_modules/.vite/deps/react-dom_client.js?v=f34116b1:851:66)\n    at performUnitOfWork (https://192.168.1.6:3000/node_modules/.vite/deps/react-dom_client.js?v=f34116b1:8429:92)\n    at workLoopSync (https://192.168.1.6:3000/node_modules/.vite/deps/react-dom_client.js?v=f34116b1:8325:37)\n    at renderRootSync (https://192.168.1.6:3000/node_modules/.vite/deps/react-dom_client.js?v=f34116b1:8309:6)\n    at performWorkOnRoot (https://192.168.1.6:3000/node_modules/.vite/deps/react-dom_client.js?v=f34116b1:7994:27)","browser":{"ua":"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/150.0.0.0 Safari/537.36 Edg/150.0.0.0","platform":"Win32","width":1302,"height":732},"timestamp":"2026-07-07T19:09:50.475Z"}
+[LOG] [SERVER DISCONNECTING] Single Desktop Slot 1 disconnected. roomCode=2264 socketId=ePCWiQrq6oGn-XrqAAAU reason=client namespace disconnect timestamp=1783451390478
+[LOG] Socket disconnected: ePCWiQrq6oGn-XrqAAAU reason: client namespace disconnect timestamp: 1783451390480
+[LOG] Socket connected: Vb2DDwCjhUyxniLbAAAX
+[LOG] Room created: 2407 by desktop Vb2DDwCjhUyxniLbAAAX
+[LOG] [SERVER DISCONNECTING] Single Desktop Slot 1 disconnected. roomCode=2407 socketId=Vb2DDwCjhUyxniLbAAAX reason=transport close timestamp=1783451633653
+[LOG] Socket disconnected: Vb2DDwCjhUyxniLbAAAX reason: transport close timestamp: 1783451633654
+[LOG] Socket connected: wIFX3nz8msShwCyaAAAa
+[LOG] Room created: 9661 by desktop wIFX3nz8msShwCyaAAAa
+[LOG] [CLIENT] {"type":"js_error","message":"Uncaught [object Object]","filename":"https://192.168.1.6:3000/node_modules/.vite/deps/react-dom_client.js?v=f34116b1","lineno":5257,"colno":4,"browser":{"ua":"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/150.0.0.0 Safari/537.36 Edg/150.0.0.0","platform":"Win32","width":1302,"height":732},"timestamp":"2026-07-07T19:14:02.520Z"}
+[LOG] [CLIENT] {"type":"js_error","message":"Uncaught [object Object]","filename":"https://192.168.1.6:3000/node_modules/.vite/deps/react-dom_client.js?v=f34116b1","lineno":5257,"colno":4,"browser":{"ua":"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/150.0.0.0 Safari/537.36 Edg/150.0.0.0","platform":"Win32","width":1302,"height":732},"timestamp":"2026-07-07T19:14:02.522Z"}
+[LOG] [SERVER DISCONNECTING] Single Desktop Slot 1 disconnected. roomCode=9661 socketId=wIFX3nz8msShwCyaAAAa reason=client namespace disconnect timestamp=1783451642527
+[LOG] Socket disconnected: wIFX3nz8msShwCyaAAAa reason: client namespace disconnect timestamp: 1783451642528
+[LOG] Socket connected: dvnP4kVtDDWVs5IZAAAd
+[LOG] Room created: 9094 by desktop dvnP4kVtDDWVs5IZAAAd
+[LOG] [SERVER DISCONNECTING] Single Desktop Slot 1 disconnected. roomCode=9094 socketId=dvnP4kVtDDWVs5IZAAAd reason=transport close timestamp=1783451740722
+[LOG] Socket disconnected: dvnP4kVtDDWVs5IZAAAd reason: transport close timestamp: 1783451740724
+[LOG] Socket connected: xdUVhVLJv5_2mC8GAAAg
+[LOG] Room created: 7963 by desktop xdUVhVLJv5_2mC8GAAAg
+[LOG] [CLIENT] {"type":"js_error","message":"Uncaught [object Object]","filename":"https://192.168.1.6:3000/node_modules/.vite/deps/react-dom_client.js?v=f34116b1","lineno":5257,"colno":4,"browser":{"ua":"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/150.0.0.0 Safari/537.36 Edg/150.0.0.0","platform":"Win32","width":1302,"height":732},"timestamp":"2026-07-07T19:15:44.164Z"}
+[LOG] [CLIENT] {"type":"js_error","message":"Uncaught [object Object]","filename":"https://192.168.1.6:3000/node_modules/.vite/deps/react-dom_client.js?v=f34116b1","lineno":5257,"colno":4,"browser":{"ua":"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/150.0.0.0 Safari/537.36 Edg/150.0.0.0","platform":"Win32","width":1302,"height":732},"timestamp":"2026-07-07T19:15:44.166Z"}
+[LOG] [SERVER DISCONNECTING] Single Desktop Slot 1 disconnected. roomCode=7963 socketId=xdUVhVLJv5_2mC8GAAAg reason=client namespace disconnect timestamp=1783451744172
+[LOG] Socket disconnected: xdUVhVLJv5_2mC8GAAAg reason: client namespace disconnect timestamp: 1783451744173
+[LOG] Socket connected: xyYPxPCo_RPIblziAAAj
+[LOG] Room created: 2082 by desktop xyYPxPCo_RPIblziAAAj
+[LOG] [SERVER DISCONNECTING] Single Desktop Slot 1 disconnected. roomCode=2082 socketId=xyYPxPCo_RPIblziAAAj reason=transport close timestamp=1783451808819
+[LOG] Socket disconnected: xyYPxPCo_RPIblziAAAj reason: transport close timestamp: 1783451808821
+[LOG] Socket connected: d9rDokmF2iy2yhlrAAAm
+[LOG] Room created: 7700 by desktop d9rDokmF2iy2yhlrAAAm
+[LOG] [CLIENT] {"type":"js_error","message":"Uncaught [object Object]","filename":"https://192.168.1.6:3000/node_modules/.vite/deps/react-dom_client.js?v=f34116b1","lineno":5257,"colno":4,"browser":{"ua":"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/150.0.0.0 Safari/537.36 Edg/150.0.0.0","platform":"Win32","width":1302,"height":732},"timestamp":"2026-07-07T19:16:52.280Z"}
+[LOG] [CLIENT] {"type":"js_error","message":"Uncaught [object Object]","filename":"https://192.168.1.6:3000/node_modules/.vite/deps/react-dom_client.js?v=f34116b1","lineno":5257,"colno":4,"browser":{"ua":"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/150.0.0.0 Safari/537.36 Edg/150.0.0.0","platform":"Win32","width":1302,"height":732},"timestamp":"2026-07-07T19:16:52.282Z"}
+[LOG] [SERVER DISCONNECTING] Single Desktop Slot 1 disconnected. roomCode=7700 socketId=d9rDokmF2iy2yhlrAAAm reason=client namespace disconnect timestamp=1783451812288
+[LOG] Socket disconnected: d9rDokmF2iy2yhlrAAAm reason: client namespace disconnect timestamp: 1783451812289
+[LOG] Socket connected: qkXSr7gH3MkPvymWAAAp
+[LOG] Room created: 7578 by desktop qkXSr7gH3MkPvymWAAAp
+[LOG] [CLIENT] {"type":"js_error","message":"Uncaught [object Object]","filename":"https://192.168.1.6:3000/node_modules/.vite/deps/react-dom_client.js?v=f34116b1","lineno":5257,"colno":4,"browser":{"ua":"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/150.0.0.0 Safari/537.36 Edg/150.0.0.0","platform":"Win32","width":1302,"height":732},"timestamp":"2026-07-07T19:17:01.319Z"}
+[LOG] [CLIENT] {"type":"js_error","message":"Uncaught [object Object]","filename":"https://192.168.1.6:3000/node_modules/.vite/deps/react-dom_client.js?v=f34116b1","lineno":5257,"colno":4,"browser":{"ua":"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/150.0.0.0 Safari/537.36 Edg/150.0.0.0","platform":"Win32","width":1302,"height":732},"timestamp":"2026-07-07T19:17:01.321Z"}
+[LOG] [SERVER DISCONNECTING] Single Desktop Slot 1 disconnected. roomCode=7578 socketId=qkXSr7gH3MkPvymWAAAp reason=client namespace disconnect timestamp=1783451821327
+[LOG] Socket disconnected: qkXSr7gH3MkPvymWAAAp reason: client namespace disconnect timestamp: 1783451821328
+[LOG] Socket connected: 6XtuPi0RM-hE7PiKAAAs
+[LOG] Room created: 4096 by desktop 6XtuPi0RM-hE7PiKAAAs
+[LOG] [SERVER DISCONNECTING] Single Desktop Slot 1 disconnected. roomCode=4096 socketId=6XtuPi0RM-hE7PiKAAAs reason=transport close timestamp=1783452233095
+[LOG] Socket disconnected: 6XtuPi0RM-hE7PiKAAAs reason: transport close timestamp: 1783452233097
+[LOG] Socket connected: 0iMKMCY1ztV3yjXjAAAv
+[LOG] Room created: 3316 by desktop 0iMKMCY1ztV3yjXjAAAv
+[LOG] [SERVER] broadcastRoomState called for roomCode=3316. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=3316. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=3316. Room found: true
+[LOG] Generated alphabetic duelCode MVKQ for room 3316
+[LOG] [SERVER] broadcastRoomState called for roomCode=3316. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=3316. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=3316. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=3316. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=3316. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=3316. Room found: true
+[LOG] [SERVER DISCONNECTING] Desktop Slot 1 disconnected. roomCode=3316 socketId=0iMKMCY1ztV3yjXjAAAv reason=transport close timestamp=1783452401089
+[LOG] [SERVER DISCONNECTING] Both desktops disconnected. Deleting room: 3316
+[LOG] Socket disconnected: 0iMKMCY1ztV3yjXjAAAv reason: transport close timestamp: 1783452401091
+[LOG] Socket connected: YfR97E7Vpvpj40rZAAAy
+[LOG] Room created: 6768 by desktop YfR97E7Vpvpj40rZAAAy
+[LOG] [SERVER DISCONNECTING] Single Desktop Slot 1 disconnected. roomCode=6768 socketId=YfR97E7Vpvpj40rZAAAy reason=transport close timestamp=1783452406387
+[LOG] Socket disconnected: YfR97E7Vpvpj40rZAAAy reason: transport close timestamp: 1783452406388
+[LOG] Socket connected: 7tM0kG4Wb7IsfCOXAAA1
+[LOG] Room created: 7650 by desktop 7tM0kG4Wb7IsfCOXAAA1
+[LOG] [SERVER DISCONNECTING] Single Desktop Slot 1 disconnected. roomCode=7650 socketId=7tM0kG4Wb7IsfCOXAAA1 reason=transport close timestamp=1783452441541
+[LOG] Socket disconnected: 7tM0kG4Wb7IsfCOXAAA1 reason: transport close timestamp: 1783452441542
+[LOG] Socket connected: qY71Ul6DrJpDVWXgAAA4
+[LOG] Room created: 1857 by desktop qY71Ul6DrJpDVWXgAAA4
+[LOG] [SERVER] broadcastRoomState called for roomCode=1857. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=1857. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=1857. Room found: true
+[LOG] Generated alphabetic duelCode EVIZ for room 1857
+[LOG] [SERVER] broadcastRoomState called for roomCode=1857. Room found: true
+[LOG] [SERVER DISCONNECTING] Desktop Slot 1 disconnected. roomCode=1857 socketId=qY71Ul6DrJpDVWXgAAA4 reason=transport close timestamp=1783452484726
+[LOG] [SERVER DISCONNECTING] Both desktops disconnected. Deleting room: 1857
+[LOG] Socket disconnected: qY71Ul6DrJpDVWXgAAA4 reason: transport close timestamp: 1783452484728
+[LOG] Socket connected: o16YwmfVDbx7LTYGAAA7
+[LOG] Room created: 3254 by desktop o16YwmfVDbx7LTYGAAA7
