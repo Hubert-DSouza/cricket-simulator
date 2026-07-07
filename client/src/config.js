@@ -36,24 +36,31 @@ export const isCrazyGames = () => {
 
 export const getCrazyGamesFallbackUrl = (roomCode, role = '') => {
   if (typeof window === 'undefined') return '';
-  const referrer = document.referrer || '';
+  const searchParams = new URLSearchParams(window.location.search);
+  const submissionId = searchParams.get('submissionId');
+  const gameBuildId = searchParams.get('gameBuildId');
+  
   let baseUrl = 'https://www.crazygames.com/game/swing-cricket';
   
-  if (
-    referrer.includes('crazygames.com/preview/') || 
-    referrer.includes('crazy.games/preview/') ||
-    referrer.includes('crazygames.com/game/') || 
-    referrer.includes('crazy.games/game/')
-  ) {
-    baseUrl = referrer;
+  // If we are in the CrazyGames developer preview, we will have submissionId in the iframe URL
+  if (submissionId) {
+    baseUrl = `https://www.crazygames.com/preview/${submissionId}`;
   }
   
   try {
     const urlObj = new URL(baseUrl);
     urlObj.searchParams.set('room', roomCode);
+    
+    if (submissionId && gameBuildId) {
+      urlObj.searchParams.set('gameBuildId', gameBuildId);
+      urlObj.searchParams.set('qaTool', 'true');
+      urlObj.searchParams.set('role', 'developer');
+    }
+    
     if (role) {
       urlObj.searchParams.set('role', role);
     }
+    
     return urlObj.toString();
   } catch (e) {
     const separator = baseUrl.includes('?') ? '&' : '?';
