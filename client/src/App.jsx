@@ -7,7 +7,7 @@ import MainMenu from './components/MainMenu';
 import { trackScreen, identifyUser, trackEvent } from './utils/analytics';
 import { log, setSocketForLogging, updateDebugState, debugLog } from './utils/logger';
 import { supabase } from './lib/supabaseClient';
-import { BACKEND_URL } from './config';
+import { BACKEND_URL, isCrazyGames, getCrazyGamesBaseUrl } from './config';
 import { Analytics } from '@vercel/analytics/react';
 
 function App() {
@@ -247,8 +247,10 @@ function App() {
         }
       );
       const matchOvers = matchLength ? Math.floor(matchLength / 6) : 1;
-      setGameModeConfig({ mode: 'duel', role: assignedRole, overs: matchOvers.toString() });
-      setView('game');
+      if (viewRef.current === 'landing' && assignedRole === 'guest') {
+        setGameModeConfig({ mode: 'duel', role: assignedRole, overs: matchOvers.toString() });
+        setView('game');
+      }
       trackEvent('duel_opponent_joined', {
         room_code: resolvedRoomCode || roomCodeRef.current,
         role: assignedRole,
@@ -280,6 +282,9 @@ function App() {
   // Compute pairing URL dynamically based on roomCode and localIp
   const pairingUrl = useMemo(() => {
     if (!roomCode) return '';
+    if (isCrazyGames()) {
+      return `${getCrazyGamesBaseUrl()}?room=${roomCode}`;
+    }
     if (localIp && (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')) {
       return `${window.location.protocol}//${localIp}:${window.location.port}/cricket.html?room=${roomCode}`;
     }
