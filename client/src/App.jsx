@@ -316,17 +316,23 @@ function App() {
       setSdkInviteUrl('');
       return;
     }
-    if (typeof window !== 'undefined' && window.CrazyGames && window.CrazyGames.SDK && window.CrazyGames.SDK.game) {
-      window.CrazyGames.SDK.game.inviteLink({ room: roomCode })
-        .then(link => {
-          if (link) {
-            console.log("[CrazyGames SDK] Generated invite link:", link);
-            setSdkInviteUrl(link);
-          }
-        })
-        .catch(err => {
-          console.warn("[CrazyGames SDK] inviteLink failed/rejected:", err);
-        });
+    if (typeof window !== 'undefined' && window.CrazyGames && window.CrazyGames.SDK) {
+      try {
+        if (window.CrazyGames.SDK.game) {
+          window.CrazyGames.SDK.game.inviteLink({ room: roomCode })
+            .then(link => {
+              if (link) {
+                console.log("[CrazyGames SDK] Generated invite link:", link);
+                setSdkInviteUrl(link);
+              }
+            })
+            .catch(err => {
+              console.warn("[CrazyGames SDK] inviteLink failed/rejected:", err);
+            });
+        }
+      } catch (e) {
+        console.warn("[CrazyGames SDK] Failed to access SDK game module:", e);
+      }
     }
   }, [roomCode, isSdkInitialized]);
 

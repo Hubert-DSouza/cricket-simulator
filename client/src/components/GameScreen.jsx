@@ -781,15 +781,21 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
       setSdkInviteUrl('');
       return;
     }
-    if (typeof window !== 'undefined' && window.CrazyGames && window.CrazyGames.SDK && window.CrazyGames.SDK.game) {
+    if (typeof window !== 'undefined' && window.CrazyGames && window.CrazyGames.SDK) {
       const getLink = () => {
-        window.CrazyGames.SDK.game.inviteLink({ room: initialRoomCode, role: gameModeConfig?.role || 'host' })
-          .then(link => {
-            if (link) setSdkInviteUrl(link);
-          })
-          .catch(err => {
-            console.warn("[CrazyGames SDK] GameScreen inviteLink failed:", err);
-          });
+        try {
+          if (window.CrazyGames.SDK.game) {
+            window.CrazyGames.SDK.game.inviteLink({ room: initialRoomCode, role: gameModeConfig?.role || 'host' })
+              .then(link => {
+                if (link) setSdkInviteUrl(link);
+              })
+              .catch(err => {
+                console.warn("[CrazyGames SDK] GameScreen inviteLink failed:", err);
+              });
+          }
+        } catch (e) {
+          console.warn("[CrazyGames SDK] GameScreen failed to access game/inviteLink:", e);
+        }
       };
 
       if (window.isCrazyGamesSdkInitialized) {

@@ -1,135 +1,18 @@
-=== SERVER START 2026-07-07T06:23:43.419Z ===
+=== SERVER START 2026-07-07T12:15:10.678Z ===
 [LOG] Generating self-signed SSL certificate for local HTTPS...
 [LOG] -----------------------------------------------------
 [LOG] Socket.IO Server running in development mode
 [LOG] Server URL: https://192.168.1.6:3001
 [LOG] Health check: https://192.168.1.6:3001/health
 [LOG] -----------------------------------------------------
-[LOG] Socket connected: _3Om3cAK8a0fzB_CAAAC
-[LOG] Room created: 8352 by desktop _3Om3cAK8a0fzB_CAAAC
-[LOG] [SERVER DISCONNECTING] Single Desktop Slot 1 disconnected. roomCode=8352 socketId=_3Om3cAK8a0fzB_CAAAC reason=transport close timestamp=1783408391929
-[LOG] Socket disconnected: _3Om3cAK8a0fzB_CAAAC reason: transport close timestamp: 1783408391933
-[LOG] Socket connected: TpxCITrK0iiEg8hAAAAF
-[LOG] Room created: 7909 by desktop TpxCITrK0iiEg8hAAAAF
-[LOG] [SERVER DISCONNECTING] Single Desktop Slot 1 disconnected. roomCode=7909 socketId=TpxCITrK0iiEg8hAAAAF reason=transport close timestamp=1783409096644
-[LOG] Socket disconnected: TpxCITrK0iiEg8hAAAAF reason: transport close timestamp: 1783409096646
-[LOG] Socket connected: B9ffIahKM_0QpIG7AAAI
-[LOG] Room created: 9587 by desktop B9ffIahKM_0QpIG7AAAI
-[LOG] [SERVER DISCONNECTING] Single Desktop Slot 1 disconnected. roomCode=9587 socketId=B9ffIahKM_0QpIG7AAAI reason=client namespace disconnect timestamp=1783409100889
-[LOG] Socket disconnected: B9ffIahKM_0QpIG7AAAI reason: client namespace disconnect timestamp: 1783409100900
-[LOG] Socket connected: eEuF5HqeofqYnf2jAAAK
-[LOG] [SERVER] Re-creating missing room 9587 for reconnecting host eEuF5HqeofqYnf2jAAAK
-[LOG] [SERVER] broadcastRoomState called for roomCode=9587. Room found: true
-[LOG] [SERVER] broadcastRoomState called for roomCode=9587. Room found: true
-[LOG] [SERVER] broadcastRoomState called for roomCode=9587. Room found: true
-[LOG] [SERVER] broadcastRoomState called for roomCode=9587. Room found: true
-[LOG] Generated alphabetic duelCode JZZV for room 9587
-[LOG] [SERVER] broadcastRoomState called for roomCode=9587. Room found: true
-[LOG] [SERVER] broadcastRoomState called for roomCode=9587. Room found: true
-[LOG] [SERVER] broadcastRoomState called for roomCode=9587. Room found: true
-[LOG] [SERVER] broadcastRoomState called for roomCode=9587. Room found: true
-[LOG] [SERVER] broadcastRoomState called for roomCode=9587. Room found: true
-[LOG] [SERVER DISCONNECTING] Desktop Slot 1 disconnected. roomCode=9587 socketId=eEuF5HqeofqYnf2jAAAK reason=transport close timestamp=1783409116823
-[LOG] [SERVER DISCONNECTING] Both desktops disconnected. Deleting room: 9587
-[LOG] Socket disconnected: eEuF5HqeofqYnf2jAAAK reason: transport close timestamp: 1783409116825
-[LOG] Socket connected: jKNjcPxSGvpH0F9rAAAN
-[LOG] Room created: 4877 by desktop jKNjcPxSGvpH0F9rAAAN
-[LOG] [SERVER DISCONNECTING] Single Desktop Slot 1 disconnected. roomCode=4877 socketId=jKNjcPxSGvpH0F9rAAAN reason=client namespace disconnect timestamp=1783409121973
-[LOG] Socket disconnected: jKNjcPxSGvpH0F9rAAAN reason: client namespace disconnect timestamp: 1783409121975
-[LOG] Socket connected: X-PvCo2PNKDsIYdTAAAP
-[LOG] [SERVER] Re-creating missing room 4877 for reconnecting host X-PvCo2PNKDsIYdTAAAP
-[LOG] [SERVER] broadcastRoomState called for roomCode=4877. Room found: true
-[LOG] [SERVER] broadcastRoomState called for roomCode=4877. Room found: true
-[LOG] [SERVER] broadcastRoomState called for roomCode=4877. Room found: true
-[LOG] [SERVER] broadcastRoomState called for roomCode=4877. Room found: true
-[LOG] Generated alphabetic duelCode GOEQ for room 4877
-[LOG] [SERVER] broadcastRoomState called for roomCode=4877. Room found: true
-[LOG] [SERVER] broadcastRoomState called for roomCode=4877. Room found: true
-[LOG] [SERVER] broadcastRoomState called for roomCode=4877. Room found: true
-[LOG] [SERVER] broadcastRoomState called for roomCode=4877. Room found: true
-[LOG] [SERVER] broadcastRoomState called for roomCode=4877. Room found: true
-[LOG] [SERVER DISCONNECTING] Desktop Slot 1 disconnected. roomCode=4877 socketId=X-PvCo2PNKDsIYdTAAAP reason=client namespace disconnect timestamp=1783409134566
-[LOG] [SERVER DISCONNECTING] Both desktops disconnected. Deleting room: 4877
-[LOG] Socket disconnected: X-PvCo2PNKDsIYdTAAAP reason: client namespace disconnect timestamp: 1783409134579
-[LOG] Socket connected: YstDmHWL5IzpRhQGAAAR
-[LOG] [SERVER] broadcastRoomState called for roomCode=4877. Room found: false
-[LOG] [SERVER] Creating missing room 4877 during duel-init for socket YstDmHWL5IzpRhQGAAAR
-[LOG] Generated alphabetic duelCode HMNQ for room 4877
-[LOG] [SERVER] broadcastRoomState called for roomCode=4877. Room found: true
-[LOG] [SERVER] broadcastRoomState called for roomCode=4877. Room found: true
-[LOG] [SERVER DISCONNECTING] Desktop Slot 1 disconnected. roomCode=4877 socketId=YstDmHWL5IzpRhQGAAAR reason=transport close timestamp=1783409139068
-[LOG] [SERVER DISCONNECTING] Both desktops disconnected. Deleting room: 4877
-[LOG] Socket disconnected: YstDmHWL5IzpRhQGAAAR reason: transport close timestamp: 1783409139070
-[LOG] Socket connected: f_7QrIqsx9YGLQUMAAAU
-[LOG] Room created: 3050 by desktop f_7QrIqsx9YGLQUMAAAU
-[LOG] [SERVER DISCONNECTING] Single Desktop Slot 1 disconnected. roomCode=3050 socketId=f_7QrIqsx9YGLQUMAAAU reason=transport close timestamp=1783409151484
-[LOG] Socket disconnected: f_7QrIqsx9YGLQUMAAAU reason: transport close timestamp: 1783409151484
-[LOG] Socket connected: Yd_PVbcpS38NI_GyAAAX
-[LOG] Room created: 1403 by desktop Yd_PVbcpS38NI_GyAAAX
-[LOG] [SERVER DISCONNECTING] Single Desktop Slot 1 disconnected. roomCode=1403 socketId=Yd_PVbcpS38NI_GyAAAX reason=client namespace disconnect timestamp=1783409155914
-[LOG] Socket disconnected: Yd_PVbcpS38NI_GyAAAX reason: client namespace disconnect timestamp: 1783409155915
-[LOG] Socket connected: AY0FBAg3GrGFIOy2AAAZ
-[LOG] [SERVER] Re-creating missing room 1403 for reconnecting host AY0FBAg3GrGFIOy2AAAZ
-[LOG] [SERVER] broadcastRoomState called for roomCode=1403. Room found: true
-[LOG] [SERVER] broadcastRoomState called for roomCode=1403. Room found: true
-[LOG] [SERVER] broadcastRoomState called for roomCode=1403. Room found: true
-[LOG] [SERVER] broadcastRoomState called for roomCode=1403. Room found: true
-[LOG] Generated alphabetic duelCode RLXD for room 1403
-[LOG] [SERVER] broadcastRoomState called for roomCode=1403. Room found: true
-[LOG] [SERVER] broadcastRoomState called for roomCode=1403. Room found: true
-[LOG] [SERVER] broadcastRoomState called for roomCode=1403. Room found: true
-[LOG] [SERVER] broadcastRoomState called for roomCode=1403. Room found: true
-[LOG] [SERVER] broadcastRoomState called for roomCode=1403. Room found: true
-[LOG] [SERVER DISCONNECTING] Desktop Slot 1 disconnected. roomCode=1403 socketId=AY0FBAg3GrGFIOy2AAAZ reason=transport close timestamp=1783409284425
-[LOG] [SERVER DISCONNECTING] Both desktops disconnected. Deleting room: 1403
-[LOG] Socket disconnected: AY0FBAg3GrGFIOy2AAAZ reason: transport close timestamp: 1783409284427
-[LOG] Socket connected: z-y4K4Ac2pzwuf2EAAAc
-[LOG] Room created: 2941 by desktop z-y4K4Ac2pzwuf2EAAAc
-[LOG] [SERVER DISCONNECTING] Single Desktop Slot 1 disconnected. roomCode=2941 socketId=z-y4K4Ac2pzwuf2EAAAc reason=ping timeout timestamp=1783409606253
-[LOG] Socket disconnected: z-y4K4Ac2pzwuf2EAAAc reason: ping timeout timestamp: 1783409606254
-[LOG] Socket connected: oTlUX048YI5NJOFyAAAe
-[LOG] [SERVER] Re-creating missing room 2941 for reconnecting host oTlUX048YI5NJOFyAAAe
-[LOG] [SERVER] broadcastRoomState called for roomCode=2941. Room found: true
-[LOG] [SERVER DISCONNECTING] Single Desktop Slot 1 disconnected. roomCode=2941 socketId=oTlUX048YI5NJOFyAAAe reason=ping timeout timestamp=1783410575054
-[LOG] Socket disconnected: oTlUX048YI5NJOFyAAAe reason: ping timeout timestamp: 1783410575055
-[LOG] Socket connected: 0apKEWMRu5caFUOmAAAg
-[LOG] [SERVER] Re-creating missing room 2941 for reconnecting host 0apKEWMRu5caFUOmAAAg
-[LOG] [SERVER] broadcastRoomState called for roomCode=2941. Room found: true
-[LOG] [SERVER DISCONNECTING] Single Desktop Slot 1 disconnected. roomCode=2941 socketId=0apKEWMRu5caFUOmAAAg reason=client namespace disconnect timestamp=1783413693339
-[LOG] Socket disconnected: 0apKEWMRu5caFUOmAAAg reason: client namespace disconnect timestamp: 1783413693340
-[LOG] Socket connected: fxTiuI679RyJKjwbAAAi
-[LOG] [SERVER] Re-creating missing room 2941 for reconnecting host fxTiuI679RyJKjwbAAAi
-[LOG] [SERVER] broadcastRoomState called for roomCode=2941. Room found: true
-[LOG] [SERVER DISCONNECTING] Single Desktop Slot 1 disconnected. roomCode=2941 socketId=fxTiuI679RyJKjwbAAAi reason=client namespace disconnect timestamp=1783413695449
-[LOG] Socket disconnected: fxTiuI679RyJKjwbAAAi reason: client namespace disconnect timestamp: 1783413695450
-[LOG] Socket connected: LKQVW4hOXqb4MOYFAAAk
-[LOG] [SERVER] Re-creating missing room 2941 for reconnecting host LKQVW4hOXqb4MOYFAAAk
-[LOG] [SERVER] broadcastRoomState called for roomCode=2941. Room found: true
-[LOG] [SERVER DISCONNECTING] Single Desktop Slot 1 disconnected. roomCode=2941 socketId=LKQVW4hOXqb4MOYFAAAk reason=transport close timestamp=1783413705409
-[LOG] Socket disconnected: LKQVW4hOXqb4MOYFAAAk reason: transport close timestamp: 1783413705409
-[LOG] Socket connected: Cd5BWFt6SH6MAUEaAAAn
-[LOG] Room created: 8002 by desktop Cd5BWFt6SH6MAUEaAAAn
-[LOG] [SERVER DISCONNECTING] Single Desktop Slot 1 disconnected. roomCode=8002 socketId=Cd5BWFt6SH6MAUEaAAAn reason=client namespace disconnect timestamp=1783413761448
-[LOG] Socket disconnected: Cd5BWFt6SH6MAUEaAAAn reason: client namespace disconnect timestamp: 1783413761449
-[LOG] Socket connected: gdHZFH8hD7oxxUnwAAAp
-[LOG] [SERVER] Re-creating missing room 8002 for reconnecting host gdHZFH8hD7oxxUnwAAAp
-[LOG] [SERVER] broadcastRoomState called for roomCode=8002. Room found: true
-[LOG] [SERVER DISCONNECTING] Single Desktop Slot 1 disconnected. roomCode=8002 socketId=gdHZFH8hD7oxxUnwAAAp reason=ping timeout timestamp=1783414107263
-[LOG] Socket disconnected: gdHZFH8hD7oxxUnwAAAp reason: ping timeout timestamp: 1783414107264
-[LOG] Socket connected: roXQV-CRD4E8LtBHAAAr
-[LOG] [SERVER] Re-creating missing room 8002 for reconnecting host roXQV-CRD4E8LtBHAAAr
-[LOG] [SERVER] broadcastRoomState called for roomCode=8002. Room found: true
-[LOG] [SERVER DISCONNECTING] Single Desktop Slot 1 disconnected. roomCode=8002 socketId=roXQV-CRD4E8LtBHAAAr reason=ping timeout timestamp=1783414297395
-[LOG] Socket disconnected: roXQV-CRD4E8LtBHAAAr reason: ping timeout timestamp: 1783414297396
-[LOG] Socket connected: m-ji0c8gaIbKfey6AAAt
-[LOG] [SERVER] Re-creating missing room 8002 for reconnecting host m-ji0c8gaIbKfey6AAAt
-[LOG] [SERVER] broadcastRoomState called for roomCode=8002. Room found: true
-[LOG] [SERVER] broadcastRoomState called for roomCode=8002. Room found: true
-[LOG] [SERVER] broadcastRoomState called for roomCode=8002. Room found: true
-[LOG] [SERVER] broadcastRoomState called for roomCode=8002. Room found: true
-[LOG] Generated alphabetic duelCode REOB for room 8002
-[LOG] [SERVER] broadcastRoomState called for roomCode=8002. Room found: true
-[LOG] [SERVER] broadcastRoomState called for roomCode=8002. Room found: true
-[LOG] [SERVER] broadcastRoomState called for roomCode=8002. Room found: true
-[LOG] [SERVER] broadcastRoomState called for roomCode=8002. Room found: true
-[LOG] [SERVER] broadcastRoomState called for roomCode=8002. Room found: true
+[LOG] Socket connected: FlRdVkJlj6SSoBKfAAAC
+[LOG] Room created: 4027 by desktop FlRdVkJlj6SSoBKfAAAC
+[LOG] [CLIENT] {"type":"js_error","message":"Uncaught [object Object]","filename":"https://192.168.1.6:3000/node_modules/.vite/deps/react-dom_client.js?v=f34116b1","lineno":5257,"colno":4,"browser":{"ua":"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/150.0.0.0 Safari/537.36 Edg/150.0.0.0","platform":"Win32","width":1302,"height":732},"timestamp":"2026-07-07T12:15:29.935Z"}
+[LOG] [SERVER DISCONNECTING] Single Desktop Slot 1 disconnected. roomCode=4027 socketId=FlRdVkJlj6SSoBKfAAAC reason=client namespace disconnect timestamp=1783426529943
+[LOG] Socket disconnected: FlRdVkJlj6SSoBKfAAAC reason: client namespace disconnect timestamp: 1783426529945
+[LOG] Socket connected: l9pu-4XHFBD2jAFnAAAF
+[LOG] Room created: 3638 by desktop l9pu-4XHFBD2jAFnAAAF
+[LOG] [SERVER DISCONNECTING] Single Desktop Slot 1 disconnected. roomCode=3638 socketId=l9pu-4XHFBD2jAFnAAAF reason=transport close timestamp=1783426690132
+[LOG] Socket disconnected: l9pu-4XHFBD2jAFnAAAF reason: transport close timestamp: 1783426690303
+[LOG] Socket connected: OyAte2Jijcbav6-SAAAI
+[LOG] Room created: 3212 by desktop OyAte2Jijcbav6-SAAAI
