@@ -1018,7 +1018,7 @@ Confidence: ${avgConf}%`;
     socketRef.current?.emit('duel-init', { roomCode, matchLength: parseInt(newOvers) * 6 });
   };
   const handleCopy = () => {
-    const textToCopy = pairingUrl || 'https://swing.gg';
+    const textToCopy = phonePairingUrl || 'https://swing.gg';
     if (navigator.clipboard && window.isSecureContext) {
       navigator.clipboard.writeText(textToCopy)
         .then(() => {
@@ -4208,14 +4208,18 @@ Confidence: ${avgConf}%`;
 
 
 
+  const phonePairingUrl = roomCode ? (
+    localIp && (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1' || window.location.hostname.includes('192.168.'))
+      ? `${window.location.protocol}//${localIp}:${window.location.port}/cricket.html?room=${roomCode}&role=${role}`
+      : `${window.location.origin}/cricket.html?room=${roomCode}&role=${role}`
+  ) : '';
+
   const pairingUrl = roomCode ? (
     sdkInviteUrl
       ? sdkInviteUrl
       : isCrazyGames()
         ? getCrazyGamesFallbackUrl(roomCode, role)
-        : localIp && (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')
-          ? `${window.location.protocol}//${localIp}:${window.location.port}/cricket.html?room=${roomCode}&role=${role}`
-          : `${window.location.origin}/cricket.html?room=${roomCode}&role=${role}`
+        : phonePairingUrl
   ) : '';
   
   const wickets = mode === 'duel' ? duelWickets[role] : runsLog.filter(x => x === 'W').length;
@@ -4856,7 +4860,7 @@ Confidence: ${avgConf}%`;
                             boxSizing: 'border-box'
                           }}>
                             <QRCodeCanvas 
-                              value={pairingUrl || 'https://swing.gg'} 
+                              value={phonePairingUrl || 'https://swing.gg'} 
                               size={96} 
                               bgColor="#ffffff" 
                               fgColor="#000000" 
@@ -4928,9 +4932,9 @@ Confidence: ${avgConf}%`;
                               maxWidth: '170px',
                               display: 'inline-block'
                             }}
-                            title={pairingUrl}
+                            title={phonePairingUrl}
                           >
-                            {pairingUrl ? pairingUrl.substring(pairingUrl.indexOf('//') + 2) : 'swing.gg'}
+                            {phonePairingUrl ? phonePairingUrl.substring(phonePairingUrl.indexOf('//') + 2) : 'swing.gg'}
                           </span>
                         </div>
                         <button 
@@ -5381,7 +5385,9 @@ Confidence: ${avgConf}%`;
                     <button
                       onClick={() => {
                         const duelCode = roomState?.duelCode || roomCode;
-                        const shareUrl = `${window.location.origin}/?duel=${duelCode}`;
+                        const shareUrl = isCrazyGames()
+                          ? (sdkInviteUrl || getCrazyGamesFallbackUrl(duelCode, 'guest'))
+                          : `${window.location.origin}/?duel=${duelCode}`;
                         if (navigator.clipboard && window.isSecureContext) {
                           navigator.clipboard.writeText(shareUrl)
                             .then(() => {
@@ -5852,7 +5858,7 @@ Confidence: ${avgConf}%`;
 
             {/* QR Code — white bg, black code */}
             <div style={{ backgroundColor: '#ffffff', padding: '12px', display: 'inline-flex' }}>
-              <QRCodeCanvas value={pairingUrl} size={150} bgColor="#ffffff" fgColor="#000000" />
+              <QRCodeCanvas value={phonePairingUrl} size={150} bgColor="#ffffff" fgColor="#000000" />
             </div>
 
             {roomCode && (
@@ -6414,7 +6420,7 @@ Confidence: ${avgConf}%`;
                           justifyContent: 'center',
                           boxShadow: '0 3px 0px #cbd5e1'
                         }}>
-                          <QRCodeCanvas value={pairingUrl} size={80} bgColor="#ffffff" fgColor="#000000" />
+                          <QRCodeCanvas value={phonePairingUrl} size={80} bgColor="#ffffff" fgColor="#000000" />
                         </div>
                         <p style={{ fontSize: 'clamp(0.7rem, 1.6vh, 0.8rem)', fontWeight: '700', color: '#475569', margin: 0, lineHeight: '1.2' }}>
                           Scan to connect phone
@@ -8240,7 +8246,7 @@ Confidence: ${avgConf}%`;
                                 className="text-[9px] font-mono break-all select-all text-left" 
                                 style={{ wordBreak: 'break-all', display: 'block', maxWidth: '320px', color: isDarkMode ? '#94a3b8' : '#475569', fontSize: 'var(--settings-url-size)' }}
                               >
-                                {pairingUrl.replace(/^https?:\/\//i, '').substring(0, 36) + (pairingUrl.length > 36 ? '...' : '')}
+                                {phonePairingUrl.replace(/^https?:\/\//i, '').substring(0, 36) + (phonePairingUrl.length > 36 ? '...' : '')}
                               </span>
                             </div>
                             
@@ -8255,7 +8261,7 @@ Confidence: ${avgConf}%`;
                                 height: 'var(--settings-qr-size)'
                               }}
                             >
-                              <QRCodeCanvas value={pairingUrl} size={120} style={{ width: '100%', height: '100%' }} bgColor="#ffffff" fgColor="#000000" />
+                              <QRCodeCanvas value={phonePairingUrl} size={120} style={{ width: '100%', height: '100%' }} bgColor="#ffffff" fgColor="#000000" />
                             </div>
                           </div>
                         </div>

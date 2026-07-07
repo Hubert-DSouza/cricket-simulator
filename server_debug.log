@@ -1,54 +1,42 @@
-=== SERVER START 2026-07-07T19:47:08.830Z ===
+=== SERVER START 2026-07-07T20:12:35.497Z ===
 [LOG] Generating self-signed SSL certificate for local HTTPS...
 [LOG] -----------------------------------------------------
 [LOG] Socket.IO Server running in development mode
 [LOG] Server URL: https://192.168.1.6:3001
 [LOG] Health check: https://192.168.1.6:3001/health
 [LOG] -----------------------------------------------------
-[LOG] Socket connected: fF4ZPTX9LHj1ycpOAAAC
-[LOG] Room created: 8493 by desktop fF4ZPTX9LHj1ycpOAAAC
-[LOG] [SERVER DISCONNECTING] Single Desktop Slot 1 disconnected. roomCode=8493 socketId=fF4ZPTX9LHj1ycpOAAAC reason=transport close timestamp=1783454026398
-[LOG] Socket disconnected: fF4ZPTX9LHj1ycpOAAAC reason: transport close timestamp: 1783454026401
-[LOG] Socket connected: wMcSRX5uO18IaiOfAAAF
-[LOG] Room created: 2100 by desktop wMcSRX5uO18IaiOfAAAF
-[LOG] [CLIENT] {"type":"js_error","message":"Uncaught ReferenceError: Cannot access 'roomCode' before initialization","filename":"https://192.168.1.6:3000/src/components/GameScreen.jsx?t=1783453833635","lineno":1266,"colno":3,"stack":"ReferenceError: Cannot access 'roomCode' before initialization\n    at GameScreen (https://192.168.1.6:3000/src/components/GameScreen.jsx?t=1783453833635:1266:3)\n    at Object.react_stack_bottom_frame (https://192.168.1.6:3000/node_modules/.vite/deps/react-dom_client.js?v=f34116b1:12868:12)\n    at renderWithHooks (https://192.168.1.6:3000/node_modules/.vite/deps/react-dom_client.js?v=f34116b1:4213:19)\n    at updateFunctionComponent (https://192.168.1.6:3000/node_modules/.vite/deps/react-dom_client.js?v=f34116b1:5569:16)\n    at beginWork (https://192.168.1.6:3000/node_modules/.vite/deps/react-dom_client.js?v=f34116b1:6140:20)\n    at runWithFiberInDEV (https://192.168.1.6:3000/node_modules/.vite/deps/react-dom_client.js?v=f34116b1:851:66)\n    at performUnitOfWork (https://192.168.1.6:3000/node_modules/.vite/deps/react-dom_client.js?v=f34116b1:8429:92)\n    at workLoopSync (https://192.168.1.6:3000/node_modules/.vite/deps/react-dom_client.js?v=f34116b1:8325:37)\n    at renderRootSync (https://192.168.1.6:3000/node_modules/.vite/deps/react-dom_client.js?v=f34116b1:8309:6)\n    at performWorkOnRoot (https://192.168.1.6:3000/node_modules/.vite/deps/react-dom_client.js?v=f34116b1:7994:27)","browser":{"ua":"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/150.0.0.0 Safari/537.36 Edg/150.0.0.0","platform":"Win32","width":1302,"height":732},"timestamp":"2026-07-07T19:55:40.228Z"}
-[LOG] [SERVER DISCONNECTING] Single Desktop Slot 1 disconnected. roomCode=2100 socketId=wMcSRX5uO18IaiOfAAAF reason=client namespace disconnect timestamp=1783454140230
-[LOG] Socket disconnected: wMcSRX5uO18IaiOfAAAF reason: client namespace disconnect timestamp: 1783454140231
-[LOG] Socket connected: -PVYYuDQM_o7QEyvAAAI
-[LOG] Room created: 4901 by desktop -PVYYuDQM_o7QEyvAAAI
-[LOG] [CLIENT] {"type":"js_error","message":"Uncaught ReferenceError: Cannot access 'roomCode' before initialization","filename":"https://192.168.1.6:3000/src/components/GameScreen.jsx?t=1783453833635","lineno":1266,"colno":3,"stack":"ReferenceError: Cannot access 'roomCode' before initialization\n    at GameScreen (https://192.168.1.6:3000/src/components/GameScreen.jsx?t=1783453833635:1266:3)\n    at Object.react_stack_bottom_frame (https://192.168.1.6:3000/node_modules/.vite/deps/react-dom_client.js?v=f34116b1:12868:12)\n    at renderWithHooks (https://192.168.1.6:3000/node_modules/.vite/deps/react-dom_client.js?v=f34116b1:4213:19)\n    at updateFunctionComponent (https://192.168.1.6:3000/node_modules/.vite/deps/react-dom_client.js?v=f34116b1:5569:16)\n    at beginWork (https://192.168.1.6:3000/node_modules/.vite/deps/react-dom_client.js?v=f34116b1:6140:20)\n    at runWithFiberInDEV (https://192.168.1.6:3000/node_modules/.vite/deps/react-dom_client.js?v=f34116b1:851:66)\n    at performUnitOfWork (https://192.168.1.6:3000/node_modules/.vite/deps/react-dom_client.js?v=f34116b1:8429:92)\n    at workLoopSync (https://192.168.1.6:3000/node_modules/.vite/deps/react-dom_client.js?v=f34116b1:8325:37)\n    at renderRootSync (https://192.168.1.6:3000/node_modules/.vite/deps/react-dom_client.js?v=f34116b1:8309:6)\n    at performWorkOnRoot (https://192.168.1.6:3000/node_modules/.vite/deps/react-dom_client.js?v=f34116b1:7994:27)","browser":{"ua":"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/150.0.0.0 Safari/537.36 Edg/150.0.0.0","platform":"Win32","width":1302,"height":732},"timestamp":"2026-07-07T19:55:50.161Z"}
-[LOG] [SERVER DISCONNECTING] Single Desktop Slot 1 disconnected. roomCode=4901 socketId=-PVYYuDQM_o7QEyvAAAI reason=client namespace disconnect timestamp=1783454150165
-[LOG] Socket disconnected: -PVYYuDQM_o7QEyvAAAI reason: client namespace disconnect timestamp: 1783454150166
-[LOG] Socket connected: XXIMS18VILK1l6I2AAAL
-[LOG] Room created: 3489 by desktop XXIMS18VILK1l6I2AAAL
-[LOG] [SERVER DISCONNECTING] Single Desktop Slot 1 disconnected. roomCode=3489 socketId=XXIMS18VILK1l6I2AAAL reason=transport close timestamp=1783454257811
-[LOG] Socket disconnected: XXIMS18VILK1l6I2AAAL reason: transport close timestamp: 1783454257813
-[LOG] Socket connected: FOYx_1q_lsl0gqs4AAAO
-[LOG] Room created: 3008 by desktop FOYx_1q_lsl0gqs4AAAO
-[LOG] [SERVER] broadcastRoomState called for roomCode=3008. Room found: true
-[LOG] [SERVER] broadcastRoomState called for roomCode=3008. Room found: true
-[LOG] [SERVER] broadcastRoomState called for roomCode=3008. Room found: true
-[LOG] Generated alphabetic duelCode RYFR for room 3008
-[LOG] [SERVER] broadcastRoomState called for roomCode=3008. Room found: true
-[LOG] [SERVER] broadcastRoomState called for roomCode=3008. Room found: true
-[LOG] [SERVER] broadcastRoomState called for roomCode=3008. Room found: true
-[LOG] [SERVER] broadcastRoomState called for roomCode=3008. Room found: true
-[LOG] [SERVER] broadcastRoomState called for roomCode=3008. Room found: true
-[LOG] [SERVER] broadcastRoomState called for roomCode=3008. Room found: true
-[LOG] [SERVER] broadcastRoomState called for roomCode=3008. Room found: true
-[LOG] [SERVER] broadcastRoomState called for roomCode=3008. Room found: true
-[LOG] [SERVER] broadcastRoomState called for roomCode=3008. Room found: true
-[LOG] [SERVER] broadcastRoomState called for roomCode=3008. Room found: true
-[LOG] [SERVER] broadcastRoomState called for roomCode=3008. Room found: true
-[LOG] [SERVER] broadcastRoomState called for roomCode=3008. Room found: true
-[LOG] [SERVER] broadcastRoomState called for roomCode=3008. Room found: true
-[LOG] [SERVER DISCONNECTING] Desktop Slot 1 disconnected. roomCode=3008 socketId=FOYx_1q_lsl0gqs4AAAO reason=transport close timestamp=1783454317666
-[LOG] [SERVER DISCONNECTING] Both desktops disconnected. Deleting room: 3008
-[LOG] Socket disconnected: FOYx_1q_lsl0gqs4AAAO reason: transport close timestamp: 1783454317668
-[LOG] Socket connected: yIjCQ2Ne1I7znBqXAAAR
-[LOG] Room created: 7321 by desktop yIjCQ2Ne1I7znBqXAAAR
-[LOG] [SERVER] broadcastRoomState called for roomCode=7321. Room found: true
-[LOG] [SERVER] broadcastRoomState called for roomCode=7321. Room found: true
-[LOG] [SERVER] broadcastRoomState called for roomCode=7321. Room found: true
-[LOG] Generated alphabetic duelCode KYFG for room 7321
-[LOG] [SERVER] broadcastRoomState called for roomCode=7321. Room found: true
+[LOG] Socket connected: vpe4zHt9K5drXRGNAAAC
+[LOG] Room created: 2976 by desktop vpe4zHt9K5drXRGNAAAC
+[LOG] [SERVER] broadcastRoomState called for roomCode=2976. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=2976. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=2976. Room found: true
+[LOG] Generated alphabetic duelCode UQJN for room 2976
+[LOG] [SERVER] broadcastRoomState called for roomCode=2976. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=2976. Room found: true
+[LOG] [SERVER DISCONNECTING] Desktop Slot 1 disconnected. roomCode=2976 socketId=vpe4zHt9K5drXRGNAAAC reason=transport close timestamp=1783455786286
+[LOG] [SERVER DISCONNECTING] Both desktops disconnected. Deleting room: 2976
+[LOG] Socket disconnected: vpe4zHt9K5drXRGNAAAC reason: transport close timestamp: 1783455786288
+[LOG] Socket connected: YaervCzPm1M3PWZ9AAAF
+[LOG] Room created: 6643 by desktop YaervCzPm1M3PWZ9AAAF
+[LOG] [SERVER] broadcastRoomState called for roomCode=6643. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=6643. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=6643. Room found: true
+[LOG] Generated alphabetic duelCode BRBP for room 6643
+[LOG] [SERVER] broadcastRoomState called for roomCode=6643. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=6643. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=6643. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=6643. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=6643. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=6643. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=6643. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=6643. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=6643. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=6643. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=6643. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=6643. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=6643. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=6643. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=6643. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=6643. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=6643. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=6643. Room found: true

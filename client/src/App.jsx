@@ -470,7 +470,6 @@ function App() {
         }
       } catch (e) {}
     }
-    setRoomCode('');
     setHasInviteParam(false);
     setGameModeConfig(null);
     setView('landing');
