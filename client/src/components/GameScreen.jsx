@@ -11,6 +11,7 @@ import { log, setSocketForLogging, updateDebugState } from '../utils/logger';
 import filter from 'leo-profanity';
 import html2canvas from 'html2canvas';
 import MonthlyLeaderboard from './MonthlyLeaderboard';
+import { isCrazyGames, getCrazyGamesFallbackUrl } from '../config';
 
 // Seeded PRNG generator using a basic hashing function and LCG-like calculation
 function seededRandom(seedStr) {
@@ -4171,9 +4172,11 @@ Confidence: ${avgConf}%`;
   const pairingUrl = roomCode ? (
     sdkInviteUrl
       ? sdkInviteUrl
-      : localIp && (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')
-        ? `${window.location.protocol}//${localIp}:${window.location.port}/cricket.html?room=${roomCode}&role=${role}`
-        : `${window.location.origin}/cricket.html?room=${roomCode}&role=${role}`
+      : isCrazyGames()
+        ? getCrazyGamesFallbackUrl(roomCode, role)
+        : localIp && (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')
+          ? `${window.location.protocol}//${localIp}:${window.location.port}/cricket.html?room=${roomCode}&role=${role}`
+          : `${window.location.origin}/cricket.html?room=${roomCode}&role=${role}`
   ) : '';
   
   const wickets = mode === 'duel' ? duelWickets[role] : runsLog.filter(x => x === 'W').length;

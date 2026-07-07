@@ -1,18 +1,13 @@
-=== SERVER START 2026-07-07T12:15:10.678Z ===
+=== SERVER START 2026-07-07T12:27:49.639Z ===
 [LOG] Generating self-signed SSL certificate for local HTTPS...
 [LOG] -----------------------------------------------------
 [LOG] Socket.IO Server running in development mode
 [LOG] Server URL: https://192.168.1.6:3001
 [LOG] Health check: https://192.168.1.6:3001/health
 [LOG] -----------------------------------------------------
-[LOG] Socket connected: FlRdVkJlj6SSoBKfAAAC
-[LOG] Room created: 4027 by desktop FlRdVkJlj6SSoBKfAAAC
-[LOG] [CLIENT] {"type":"js_error","message":"Uncaught [object Object]","filename":"https://192.168.1.6:3000/node_modules/.vite/deps/react-dom_client.js?v=f34116b1","lineno":5257,"colno":4,"browser":{"ua":"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/150.0.0.0 Safari/537.36 Edg/150.0.0.0","platform":"Win32","width":1302,"height":732},"timestamp":"2026-07-07T12:15:29.935Z"}
-[LOG] [SERVER DISCONNECTING] Single Desktop Slot 1 disconnected. roomCode=4027 socketId=FlRdVkJlj6SSoBKfAAAC reason=client namespace disconnect timestamp=1783426529943
-[LOG] Socket disconnected: FlRdVkJlj6SSoBKfAAAC reason: client namespace disconnect timestamp: 1783426529945
-[LOG] Socket connected: l9pu-4XHFBD2jAFnAAAF
-[LOG] Room created: 3638 by desktop l9pu-4XHFBD2jAFnAAAF
-[LOG] [SERVER DISCONNECTING] Single Desktop Slot 1 disconnected. roomCode=3638 socketId=l9pu-4XHFBD2jAFnAAAF reason=transport close timestamp=1783426690132
-[LOG] Socket disconnected: l9pu-4XHFBD2jAFnAAAF reason: transport close timestamp: 1783426690303
-[LOG] Socket connected: OyAte2Jijcbav6-SAAAI
-[LOG] Room created: 3212 by desktop OyAte2Jijcbav6-SAAAI
+[LOG] Socket connected: 1piM0WirCLaJdpP9AAAC
+[LOG] Room created: 2126 by desktop 1piM0WirCLaJdpP9AAAC
+[LOG] [SERVER DISCONNECTING] Single Desktop Slot 1 disconnected. roomCode=2126 socketId=1piM0WirCLaJdpP9AAAC reason=transport close timestamp=1783427279697
+[LOG] Socket disconnected: 1piM0WirCLaJdpP9AAAC reason: transport close timestamp: 1783427279699
+[LOG] Socket connected: wAknu71VJQMKGkMtAAAF
+[LOG] Room created: 8512 by desktop wAknu71VJQMKGkMtAAAF

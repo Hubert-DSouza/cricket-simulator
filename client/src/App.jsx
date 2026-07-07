@@ -7,7 +7,7 @@ import MainMenu from './components/MainMenu';
 import { trackScreen, identifyUser, trackEvent } from './utils/analytics';
 import { log, setSocketForLogging, updateDebugState, debugLog } from './utils/logger';
 import { supabase } from './lib/supabaseClient';
-import { BACKEND_URL } from './config';
+import { BACKEND_URL, isCrazyGames, getCrazyGamesFallbackUrl } from './config';
 import { Analytics } from '@vercel/analytics/react';
 
 function App() {
@@ -341,6 +341,9 @@ function App() {
     if (!roomCode) return '';
     if (sdkInviteUrl) {
       return sdkInviteUrl;
+    }
+    if (isCrazyGames()) {
+      return getCrazyGamesFallbackUrl(roomCode);
     }
     if (localIp && (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')) {
       return `${window.location.protocol}//${localIp}:${window.location.port}/cricket.html?room=${roomCode}`;
