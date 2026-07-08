@@ -236,7 +236,7 @@ function App() {
     };
 
     // Initialize CrazyGames SDK v3
-    if (typeof window !== 'undefined' && window.CrazyGames && window.CrazyGames.SDK) {
+    if (typeof window !== 'undefined' && isCrazyGames() && window.CrazyGames && window.CrazyGames.SDK) {
       window.CrazyGames.SDK.init()
         .then(() => {
           cgLog("init success");
@@ -422,7 +422,7 @@ function App() {
       setSdkInviteUrl('');
       return;
     }
-    if (typeof window !== 'undefined' && window.CrazyGames && window.CrazyGames.SDK) {
+    if (typeof window !== 'undefined' && isCrazyGames() && window.CrazyGames && window.CrazyGames.SDK) {
       try {
         if (window.CrazyGames.SDK.game) {
           window.CrazyGames.SDK.game.inviteLink({ room: roomCode }, (error, link) => {

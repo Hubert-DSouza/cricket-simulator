@@ -1,26 +1,188 @@
-=== SERVER START 2026-07-07T20:47:16.760Z ===
+=== SERVER START 2026-07-08T07:06:30.936Z ===
 [LOG] Generating self-signed SSL certificate for local HTTPS...
 [LOG] -----------------------------------------------------
 [LOG] Socket.IO Server running in development mode
 [LOG] Server URL: https://192.168.1.6:3001
 [LOG] Health check: https://192.168.1.6:3001/health
 [LOG] -----------------------------------------------------
-[LOG] Socket connected: AGG-mjEfvj2iybrkAAAC
-[LOG] Room created: 4722 by desktop AGG-mjEfvj2iybrkAAAC
-[LOG] [SERVER DISCONNECTING] Single Desktop Slot 1 disconnected. roomCode=4722 socketId=AGG-mjEfvj2iybrkAAAC reason=transport close timestamp=1783457248099
-[LOG] Socket disconnected: AGG-mjEfvj2iybrkAAAC reason: transport close timestamp: 1783457248101
-[LOG] Socket connected: WwnRmNqau66a64CgAAAF
-[LOG] Room created: 1601 by desktop WwnRmNqau66a64CgAAAF
-[LOG] Socket connected: N1cCJFUoQDDodCVGAAAJ
-[LOG] [SERVER] Mobile Join room request for: 1601 from mobile N1cCJFUoQDDodCVGAAAJ
-[LOG] [SERVER] Mobile N1cCJFUoQDDodCVGAAAJ joined room 1601 as slot1 (playerA) with desktopIp 192.168.1.6
-[LOG] [SERVER] broadcastRoomState called for roomCode=1601. Room found: true
-[LOG] [SERVER] broadcastRoomState called for roomCode=1601. Room found: true
-[LOG] [SERVER] broadcastRoomState called for roomCode=1601. Room found: true
-[LOG] [SERVER] broadcastRoomState called for roomCode=1601. Room found: true
-[LOG] Generated alphabetic duelCode KFFU for room 1601
-[LOG] [SERVER] broadcastRoomState called for roomCode=1601. Room found: true
-[LOG] [SERVER] broadcastRoomState called for roomCode=1601. Room found: true
-[LOG] [SERVER] broadcastRoomState called for roomCode=1601. Room found: true
-[LOG] [SERVER] broadcastRoomState called for roomCode=1601. Room found: true
-[LOG] [SERVER] broadcastRoomState called for roomCode=1601. Room found: true
+[LOG] Socket connected: kMNZ3RWFm2hgUBcKAAAC
+[LOG] Room created: 7123 by desktop kMNZ3RWFm2hgUBcKAAAC
+[LOG] [SERVER DISCONNECTING] Single Desktop Slot 1 disconnected. roomCode=7123 socketId=kMNZ3RWFm2hgUBcKAAAC reason=transport close timestamp=1783495554920
+[LOG] Socket disconnected: kMNZ3RWFm2hgUBcKAAAC reason: transport close timestamp: 1783495554922
+[LOG] Socket connected: Y9t0Q5PKZ9ZK29pEAAAF
+[LOG] Room created: 2371 by desktop Y9t0Q5PKZ9ZK29pEAAAF
+[LOG] [CLIENT] {"type":"js_error","message":"Uncaught [object Object]","filename":"https://192.168.1.6:3000/node_modules/.vite/deps/react-dom_client.js?v=f34116b1","lineno":5257,"colno":4,"browser":{"ua":"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/150.0.0.0 Safari/537.36 Edg/150.0.0.0","platform":"Win32","width":1302,"height":732},"timestamp":"2026-07-08T07:27:08.240Z"}
+[LOG] [SERVER DISCONNECTING] Single Desktop Slot 1 disconnected. roomCode=2371 socketId=Y9t0Q5PKZ9ZK29pEAAAF reason=client namespace disconnect timestamp=1783495628246
+[LOG] Socket disconnected: Y9t0Q5PKZ9ZK29pEAAAF reason: client namespace disconnect timestamp: 1783495628247
+[LOG] Socket connected: W6zgWLqJeezcQT6OAAAI
+[LOG] [CLIENT] {"type":"js_error","message":"Uncaught [object Object]","filename":"https://192.168.1.6:3000/node_modules/.vite/deps/react-dom_client.js?v=f34116b1","lineno":5257,"colno":4,"browser":{"ua":"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/150.0.0.0 Safari/537.36 Edg/150.0.0.0","platform":"Win32","width":1302,"height":732},"timestamp":"2026-07-08T07:27:08.243Z"}
+[LOG] Room created: 4834 by desktop W6zgWLqJeezcQT6OAAAI
+[LOG] [SERVER DISCONNECTING] Single Desktop Slot 1 disconnected. roomCode=4834 socketId=W6zgWLqJeezcQT6OAAAI reason=transport close timestamp=1783495826954
+[LOG] Socket disconnected: W6zgWLqJeezcQT6OAAAI reason: transport close timestamp: 1783495826954
+[LOG] Socket connected: _eWE-CHIgJUuCmoqAAAL
+[LOG] Room created: 3758 by desktop _eWE-CHIgJUuCmoqAAAL
+[LOG] [SERVER DISCONNECTING] Single Desktop Slot 1 disconnected. roomCode=3758 socketId=_eWE-CHIgJUuCmoqAAAL reason=transport close timestamp=1783495920912
+[LOG] Socket disconnected: _eWE-CHIgJUuCmoqAAAL reason: transport close timestamp: 1783495920913
+[LOG] Socket connected: r1T0WLexVAweTeD4AAAO
+[LOG] Room created: 4564 by desktop r1T0WLexVAweTeD4AAAO
+[LOG] [SERVER DISCONNECTING] Single Desktop Slot 1 disconnected. roomCode=4564 socketId=r1T0WLexVAweTeD4AAAO reason=transport close timestamp=1783496382578
+[LOG] Socket disconnected: r1T0WLexVAweTeD4AAAO reason: transport close timestamp: 1783496382579
+[LOG] Socket connected: 5gAStZaceYfuN7FXAAAR
+[LOG] Room created: 7417 by desktop 5gAStZaceYfuN7FXAAAR
+[LOG] [SERVER DISCONNECTING] Single Desktop Slot 1 disconnected. roomCode=7417 socketId=5gAStZaceYfuN7FXAAAR reason=transport close timestamp=1783496548558
+[LOG] Socket disconnected: 5gAStZaceYfuN7FXAAAR reason: transport close timestamp: 1783496548559
+[LOG] Socket connected: g655o-5xeqNgrQB0AAAU
+[LOG] Room created: 9653 by desktop g655o-5xeqNgrQB0AAAU
+[LOG] [SERVER DISCONNECTING] Single Desktop Slot 1 disconnected. roomCode=9653 socketId=g655o-5xeqNgrQB0AAAU reason=transport close timestamp=1783496588917
+[LOG] Socket disconnected: g655o-5xeqNgrQB0AAAU reason: transport close timestamp: 1783496588918
+[LOG] Socket connected: xYlJNmoyhqxY2__uAAAX
+[LOG] Room created: 3144 by desktop xYlJNmoyhqxY2__uAAAX
+[LOG] [SERVER DISCONNECTING] Single Desktop Slot 1 disconnected. roomCode=3144 socketId=xYlJNmoyhqxY2__uAAAX reason=transport close timestamp=1783496883684
+[LOG] Socket disconnected: xYlJNmoyhqxY2__uAAAX reason: transport close timestamp: 1783496883685
+[LOG] Socket connected: cPEa1DXnhr3QsmWGAAAa
+[LOG] Room created: 9484 by desktop cPEa1DXnhr3QsmWGAAAa
+[LOG] [SERVER DISCONNECTING] Single Desktop Slot 1 disconnected. roomCode=9484 socketId=cPEa1DXnhr3QsmWGAAAa reason=transport close timestamp=1783496916288
+[LOG] Socket disconnected: cPEa1DXnhr3QsmWGAAAa reason: transport close timestamp: 1783496916289
+[LOG] Socket connected: cxUwhqXMUhN7o7UzAAAd
+[LOG] Room created: 2686 by desktop cxUwhqXMUhN7o7UzAAAd
+[LOG] [SERVER DISCONNECTING] Single Desktop Slot 1 disconnected. roomCode=2686 socketId=cxUwhqXMUhN7o7UzAAAd reason=transport close timestamp=1783496973702
+[LOG] Socket disconnected: cxUwhqXMUhN7o7UzAAAd reason: transport close timestamp: 1783496973703
+[LOG] Socket connected: NyQek1eyjUQlmKpBAAAg
+[LOG] Room created: 7268 by desktop NyQek1eyjUQlmKpBAAAg
+[LOG] [SERVER DISCONNECTING] Single Desktop Slot 1 disconnected. roomCode=7268 socketId=NyQek1eyjUQlmKpBAAAg reason=transport close timestamp=1783496990804
+[LOG] Socket disconnected: NyQek1eyjUQlmKpBAAAg reason: transport close timestamp: 1783496990805
+[LOG] Socket connected: f6UJq7oSxUkQc1hVAAAj
+[LOG] Room created: 6700 by desktop f6UJq7oSxUkQc1hVAAAj
+[LOG] [SERVER DISCONNECTING] Single Desktop Slot 1 disconnected. roomCode=6700 socketId=f6UJq7oSxUkQc1hVAAAj reason=transport close timestamp=1783497024025
+[LOG] Socket disconnected: f6UJq7oSxUkQc1hVAAAj reason: transport close timestamp: 1783497024026
+[LOG] Socket connected: OYi-sHYM14cbzPMxAAAm
+[LOG] Room created: 8188 by desktop OYi-sHYM14cbzPMxAAAm
+[LOG] [SERVER DISCONNECTING] Single Desktop Slot 1 disconnected. roomCode=8188 socketId=OYi-sHYM14cbzPMxAAAm reason=transport close timestamp=1783497061279
+[LOG] Socket disconnected: OYi-sHYM14cbzPMxAAAm reason: transport close timestamp: 1783497061280
+[LOG] Socket connected: wA7HeAydnOJCbqbeAAAp
+[LOG] Room created: 1053 by desktop wA7HeAydnOJCbqbeAAAp
+[LOG] [SERVER DISCONNECTING] Single Desktop Slot 1 disconnected. roomCode=1053 socketId=wA7HeAydnOJCbqbeAAAp reason=transport close timestamp=1783497167002
+[LOG] Socket disconnected: wA7HeAydnOJCbqbeAAAp reason: transport close timestamp: 1783497167003
+[LOG] Socket connected: kD7nYdwZQTeoJxSVAAAs
+[LOG] Room created: 6213 by desktop kD7nYdwZQTeoJxSVAAAs
+[LOG] [CLIENT] {"type":"promise_rejection","reason":"Pointer lock cannot be acquired immediately after the user has exited the lock.","browser":{"ua":"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/150.0.0.0 Safari/537.36 Edg/150.0.0.0","platform":"Win32","width":1302,"height":732},"timestamp":"2026-07-08T07:52:57.556Z"}
+[LOG] [CLIENT] {"type":"promise_rejection","reason":"Pointer lock cannot be acquired immediately after the user has exited the lock.","browser":{"ua":"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/150.0.0.0 Safari/537.36 Edg/150.0.0.0","platform":"Win32","width":1302,"height":732},"timestamp":"2026-07-08T07:57:39.321Z"}
+[LOG] Socket connected: 7PjGz_jk5xBH9iU3AAAv
+[LOG] [SERVER] Mobile Join room request for: 6213 from mobile 7PjGz_jk5xBH9iU3AAAv
+[LOG] [SERVER] Mobile 7PjGz_jk5xBH9iU3AAAv joined room 6213 as slot1 (playerA) with desktopIp 192.168.1.6
+[LOG] [SERVER] broadcastRoomState called for roomCode=6213. Room found: true
+[LOG] [CLIENT] {"type":"promise_rejection","reason":"Failed to execute 'requestPointerLock' on 'Element': Target Element removed from DOM","stack":"WrongDocumentError: Failed to execute 'requestPointerLock' on 'Element': Target Element removed from DOM\n    at https://192.168.1.6:3000/src/components/GameScreen.jsx?t=1783497476993:3975:31","browser":{"ua":"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/150.0.0.0 Safari/537.36 Edg/150.0.0.0","platform":"Win32","width":1302,"height":732},"timestamp":"2026-07-08T07:59:02.627Z"}
+[LOG] [CLIENT] {"type":"promise_rejection","reason":"Failed to execute 'requestPointerLock' on 'Element': Target Element removed from DOM","stack":"WrongDocumentError: Failed to execute 'requestPointerLock' on 'Element': Target Element removed from DOM\n    at https://192.168.1.6:3000/src/components/GameScreen.jsx?t=1783497476993:3998:37","browser":{"ua":"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/150.0.0.0 Safari/537.36 Edg/150.0.0.0","platform":"Win32","width":1302,"height":732},"timestamp":"2026-07-08T07:59:02.629Z"}
+[LOG] [SERVER DISCONNECTING] Single Phone Slot 1 disconnected. roomCode=6213 socketId=7PjGz_jk5xBH9iU3AAAv reason=client namespace disconnect timestamp=1783497574186
+[LOG] Socket disconnected: 7PjGz_jk5xBH9iU3AAAv reason: client namespace disconnect timestamp: 1783497574188
+[LOG] Socket connected: kRQhWqzR6i8OBLpGAAAx
+[LOG] [SERVER] Mobile Join room request for: 6213 from mobile kRQhWqzR6i8OBLpGAAAx
+[LOG] [SERVER] Mobile kRQhWqzR6i8OBLpGAAAx joined room 6213 as slot1 (playerA) with desktopIp 192.168.1.6
+[LOG] [SERVER] broadcastRoomState called for roomCode=6213. Room found: true
+[LOG] [SERVER DISCONNECTING] Single Phone Slot 1 disconnected. roomCode=6213 socketId=kRQhWqzR6i8OBLpGAAAx reason=client namespace disconnect timestamp=1783497578392
+[LOG] Socket disconnected: kRQhWqzR6i8OBLpGAAAx reason: client namespace disconnect timestamp: 1783497578393
+[LOG] [SERVER DISCONNECTING] Single Desktop Slot 1 disconnected. roomCode=6213 socketId=kD7nYdwZQTeoJxSVAAAs reason=transport close timestamp=1783497580057
+[LOG] Socket disconnected: kD7nYdwZQTeoJxSVAAAs reason: transport close timestamp: 1783497580058
+[LOG] Socket connected: phIyOfXxUCH6VM5WAAA0
+[LOG] Room created: 8863 by desktop phIyOfXxUCH6VM5WAAA0
+[LOG] Socket connected: Gv9MLy1eG0qIcIn8AAA2
+[LOG] [SERVER] Mobile Join room request for: 8863 from mobile Gv9MLy1eG0qIcIn8AAA2
+[LOG] [SERVER] Mobile Gv9MLy1eG0qIcIn8AAA2 joined room 8863 as slot1 (playerA) with desktopIp 192.168.1.6
+[LOG] [SERVER] broadcastRoomState called for roomCode=8863. Room found: true
+[LOG] [SERVER DISCONNECTING] Single Phone Slot 1 disconnected. roomCode=8863 socketId=Gv9MLy1eG0qIcIn8AAA2 reason=ping timeout timestamp=1783497832711
+[LOG] Socket disconnected: Gv9MLy1eG0qIcIn8AAA2 reason: ping timeout timestamp: 1783497832713
+[LOG] Socket connected: SU5qjOba4GIu1JamAAA4
+[LOG] [SERVER] Mobile Join room request for: 8863 from mobile SU5qjOba4GIu1JamAAA4
+[LOG] [SERVER] Mobile SU5qjOba4GIu1JamAAA4 joined room 8863 as slot1 (playerA) with desktopIp 192.168.1.6
+[LOG] [SERVER] broadcastRoomState called for roomCode=8863. Room found: true
+[LOG] [SERVER DISCONNECTING] Single Phone Slot 1 disconnected. roomCode=8863 socketId=SU5qjOba4GIu1JamAAA4 reason=ping timeout timestamp=1783498440363
+[LOG] Socket disconnected: SU5qjOba4GIu1JamAAA4 reason: ping timeout timestamp: 1783498440365
+[LOG] [SERVER DISCONNECTING] Single Desktop Slot 1 disconnected. roomCode=8863 socketId=phIyOfXxUCH6VM5WAAA0 reason=transport close timestamp=1783498680286
+[LOG] Socket disconnected: phIyOfXxUCH6VM5WAAA0 reason: transport close timestamp: 1783498680288
+[LOG] Socket connected: bWYlwIKorJnXXO83AAA7
+[LOG] Room created: 9580 by desktop bWYlwIKorJnXXO83AAA7
+[LOG] Socket connected: J2dHmjMWWN3PGPH2AAA9
+[LOG] [SERVER] Mobile Join room request for: 8863 from mobile J2dHmjMWWN3PGPH2AAA9
+[LOG] [SERVER] Room not found for mobile: 8863
+[LOG] Socket disconnected: J2dHmjMWWN3PGPH2AAA9 reason: client namespace disconnect timestamp: 1783498719899
+[LOG] [CLIENT] {"type":"promise_rejection","reason":"Failed to execute 'requestPointerLock' on 'Element': Target Element removed from DOM","stack":"WrongDocumentError: Failed to execute 'requestPointerLock' on 'Element': Target Element removed from DOM\n    at https://192.168.1.6:3000/src/components/GameScreen.jsx?t=1783498741450:3985:31","browser":{"ua":"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/150.0.0.0 Safari/537.36 Edg/150.0.0.0","platform":"Win32","width":1302,"height":732},"timestamp":"2026-07-08T08:45:00.371Z"}
+[LOG] [CLIENT] {"type":"promise_rejection","reason":"Failed to execute 'requestPointerLock' on 'Element': Target Element removed from DOM","stack":"WrongDocumentError: Failed to execute 'requestPointerLock' on 'Element': Target Element removed from DOM\n    at https://192.168.1.6:3000/src/components/GameScreen.jsx?t=1783498741450:4008:37","browser":{"ua":"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/150.0.0.0 Safari/537.36 Edg/150.0.0.0","platform":"Win32","width":1302,"height":732},"timestamp":"2026-07-08T08:45:00.372Z"}
+[LOG] [SERVER DISCONNECTING] Single Desktop Slot 1 disconnected. roomCode=9580 socketId=bWYlwIKorJnXXO83AAA7 reason=transport close timestamp=1783500726239
+[LOG] Socket disconnected: bWYlwIKorJnXXO83AAA7 reason: transport close timestamp: 1783500726241
+[LOG] Socket connected: FxO8Pyj_2IDtbjKkAABA
+[LOG] Room created: 9377 by desktop FxO8Pyj_2IDtbjKkAABA
+[LOG] [SERVER DISCONNECTING] Single Desktop Slot 1 disconnected. roomCode=9377 socketId=FxO8Pyj_2IDtbjKkAABA reason=transport close timestamp=1783500733388
+[LOG] Socket disconnected: FxO8Pyj_2IDtbjKkAABA reason: transport close timestamp: 1783500733396
+[LOG] Socket connected: LZsYmxFq3BtecbYAAABD
+[LOG] Room created: 9785 by desktop LZsYmxFq3BtecbYAAABD
+[LOG] [CLIENT] {"type":"promise_rejection","reason":"Failed to execute 'requestPointerLock' on 'Element': Target Element removed from DOM","stack":"WrongDocumentError: Failed to execute 'requestPointerLock' on 'Element': Target Element removed from DOM\n    at https://192.168.1.6:3000/src/components/GameScreen.jsx?t=1783500616750:3985:31","browser":{"ua":"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/150.0.0.0 Safari/537.36 Edg/150.0.0.0","platform":"Win32","width":1302,"height":732},"timestamp":"2026-07-08T08:53:59.555Z"}
+[LOG] [CLIENT] {"type":"promise_rejection","reason":"Failed to execute 'requestPointerLock' on 'Element': Target Element removed from DOM","stack":"WrongDocumentError: Failed to execute 'requestPointerLock' on 'Element': Target Element removed from DOM\n    at https://192.168.1.6:3000/src/components/GameScreen.jsx?t=1783500616750:4008:37","browser":{"ua":"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/150.0.0.0 Safari/537.36 Edg/150.0.0.0","platform":"Win32","width":1302,"height":732},"timestamp":"2026-07-08T08:53:59.557Z"}
+[LOG] [SERVER DISCONNECTING] Single Desktop Slot 1 disconnected. roomCode=9785 socketId=LZsYmxFq3BtecbYAAABD reason=transport close timestamp=1783501116187
+[LOG] Socket disconnected: LZsYmxFq3BtecbYAAABD reason: transport close timestamp: 1783501116188
+[LOG] Socket connected: NvUB288_jCoillbHAABG
+[LOG] Room created: 3797 by desktop NvUB288_jCoillbHAABG
+[LOG] [CLIENT] {"type":"promise_rejection","reason":"Failed to execute 'requestPointerLock' on 'Element': Target Element removed from DOM","stack":"WrongDocumentError: Failed to execute 'requestPointerLock' on 'Element': Target Element removed from DOM\n    at https://192.168.1.6:3000/src/components/GameScreen.jsx?t=1783501076522:3985:31","browser":{"ua":"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/150.0.0.0 Safari/537.36 Edg/150.0.0.0","platform":"Win32","width":1463,"height":823},"timestamp":"2026-07-08T08:58:40.761Z"}
+[LOG] [CLIENT] {"type":"promise_rejection","reason":"Failed to execute 'requestPointerLock' on 'Element': Target Element removed from DOM","stack":"WrongDocumentError: Failed to execute 'requestPointerLock' on 'Element': Target Element removed from DOM\n    at https://192.168.1.6:3000/src/components/GameScreen.jsx?t=1783501076522:4008:37","browser":{"ua":"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/150.0.0.0 Safari/537.36 Edg/150.0.0.0","platform":"Win32","width":1463,"height":823},"timestamp":"2026-07-08T08:58:40.764Z"}
+[LOG] Socket connected: fd9q0BAvTofFKbDsAABJ
+[LOG] Room created: 6002 by desktop fd9q0BAvTofFKbDsAABJ
+[LOG] [CLIENT] {"type":"promise_rejection","reason":"Failed to execute 'requestPointerLock' on 'Element': Target Element removed from DOM","stack":"WrongDocumentError: Failed to execute 'requestPointerLock' on 'Element': Target Element removed from DOM\n    at https://192.168.1.6:3000/src/components/GameScreen.jsx?t=1783501157466:3985:31","browser":{"ua":"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/150.0.0.0 Safari/537.36 Edg/150.0.0.0","platform":"Win32","width":1302,"height":732},"timestamp":"2026-07-08T09:03:11.708Z"}
+[LOG] [CLIENT] {"type":"promise_rejection","reason":"Failed to execute 'requestPointerLock' on 'Element': Target Element removed from DOM","stack":"WrongDocumentError: Failed to execute 'requestPointerLock' on 'Element': Target Element removed from DOM\n    at https://192.168.1.6:3000/src/components/GameScreen.jsx?t=1783501157466:4008:37","browser":{"ua":"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/150.0.0.0 Safari/537.36 Edg/150.0.0.0","platform":"Win32","width":1302,"height":732},"timestamp":"2026-07-08T09:03:11.709Z"}
+[LOG] [SERVER DISCONNECTING] Single Desktop Slot 1 disconnected. roomCode=6002 socketId=fd9q0BAvTofFKbDsAABJ reason=transport close timestamp=1783501424224
+[LOG] Socket disconnected: fd9q0BAvTofFKbDsAABJ reason: transport close timestamp: 1783501424225
+[LOG] [SERVER DISCONNECTING] Single Desktop Slot 1 disconnected. roomCode=3797 socketId=NvUB288_jCoillbHAABG reason=transport close timestamp=1783501425413
+[LOG] Socket disconnected: NvUB288_jCoillbHAABG reason: transport close timestamp: 1783501425415
+[LOG] Socket connected: pnP3E3qD-3E_KjfdAABM
+[LOG] Room created: 9439 by desktop pnP3E3qD-3E_KjfdAABM
+[LOG] [CLIENT] {"type":"promise_rejection","reason":"Failed to execute 'requestPointerLock' on 'Element': Target Element removed from DOM","stack":"WrongDocumentError: Failed to execute 'requestPointerLock' on 'Element': Target Element removed from DOM\n    at https://192.168.1.6:3000/src/components/GameScreen.jsx?t=1783501157466:3985:31","browser":{"ua":"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/150.0.0.0 Safari/537.36 Edg/150.0.0.0","platform":"Win32","width":1463,"height":823},"timestamp":"2026-07-08T09:03:49.659Z"}
+[LOG] [CLIENT] {"type":"promise_rejection","reason":"Failed to execute 'requestPointerLock' on 'Element': Target Element removed from DOM","stack":"WrongDocumentError: Failed to execute 'requestPointerLock' on 'Element': Target Element removed from DOM\n    at https://192.168.1.6:3000/src/components/GameScreen.jsx?t=1783501157466:4008:37","browser":{"ua":"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/150.0.0.0 Safari/537.36 Edg/150.0.0.0","platform":"Win32","width":1463,"height":823},"timestamp":"2026-07-08T09:03:49.663Z"}
+[LOG] Socket connected: WAmVm9duKfMhX5k0AABP
+[LOG] [SERVER] Mobile Join room request for: 9439 from mobile WAmVm9duKfMhX5k0AABP
+[LOG] [SERVER] Mobile WAmVm9duKfMhX5k0AABP joined room 9439 as slot1 (playerA) with desktopIp 192.168.1.6
+[LOG] [SERVER] broadcastRoomState called for roomCode=9439. Room found: true
+[LOG] [CLIENT] {"type":"promise_rejection","reason":"Failed to execute 'requestPointerLock' on 'Element': Target Element removed from DOM","stack":"WrongDocumentError: Failed to execute 'requestPointerLock' on 'Element': Target Element removed from DOM\n    at https://192.168.1.6:3000/src/components/GameScreen.jsx?t=1783501157466:3985:31","browser":{"ua":"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/150.0.0.0 Safari/537.36 Edg/150.0.0.0","platform":"Win32","width":1463,"height":823},"timestamp":"2026-07-08T09:05:28.888Z"}
+[LOG] [CLIENT] {"type":"promise_rejection","reason":"Failed to execute 'requestPointerLock' on 'Element': Target Element removed from DOM","stack":"WrongDocumentError: Failed to execute 'requestPointerLock' on 'Element': Target Element removed from DOM\n    at https://192.168.1.6:3000/src/components/GameScreen.jsx?t=1783501157466:4008:37","browser":{"ua":"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/150.0.0.0 Safari/537.36 Edg/150.0.0.0","platform":"Win32","width":1463,"height":823},"timestamp":"2026-07-08T09:05:28.889Z"}
+[LOG] [SERVER DISCONNECTING] Single Phone Slot 1 disconnected. roomCode=9439 socketId=WAmVm9duKfMhX5k0AABP reason=client namespace disconnect timestamp=1783501530904
+[LOG] Socket disconnected: WAmVm9duKfMhX5k0AABP reason: client namespace disconnect timestamp: 1783501530934
+[LOG] Socket connected: zI7hNaH-E4brXgqjAABR
+[LOG] [SERVER] Mobile Join room request for: 9439 from mobile zI7hNaH-E4brXgqjAABR
+[LOG] [SERVER] Mobile zI7hNaH-E4brXgqjAABR joined room 9439 as slot1 (playerA) with desktopIp 192.168.1.6
+[LOG] [SERVER] broadcastRoomState called for roomCode=9439. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=9439. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=9439. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=9439. Room found: true
+[LOG] Generated alphabetic duelCode OGMU for room 9439
+[LOG] [SERVER] broadcastRoomState called for roomCode=9439. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=9439. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=9439. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=9439. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=9439. Room found: true
+[LOG] Socket connected: P-o2DFcs5IRGWLnnAABU
+[LOG] Room created: 7869 by desktop P-o2DFcs5IRGWLnnAABU
+[LOG] Desktop Guest join room request for: OGMU from P-o2DFcs5IRGWLnnAABU
+[LOG] Resolved alphabetic room code OGMU to numeric room 9439
+[LOG] [SERVER] broadcastRoomState called for roomCode=9439. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=9439. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=9439. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=9439. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=9439. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=9439. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=9439. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=9439. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=9439. Room found: true
+[LOG] [SERVER START] Starting match in room 9439. Match length (balls) = 18
+[LOG] [SERVER] broadcastRoomState called for roomCode=9439. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=9439. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=9439. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=9439. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=9439. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=9439. Room found: true
+[LOG] [SERVER] broadcastRoomState called for roomCode=9439. Room found: true
+[LOG] [SERVER DISCONNECTING] Desktop Slot 2 disconnected. roomCode=9439 socketId=P-o2DFcs5IRGWLnnAABU reason=transport close timestamp=1783501660187
+[LOG] [SERVER] broadcastRoomState called for roomCode=9439. Room found: true
+[LOG] Socket disconnected: P-o2DFcs5IRGWLnnAABU reason: transport close timestamp: 1783501660192
+[LOG] [SERVER DISCONNECTING] Phone Slot 1 disconnected. roomCode=9439 socketId=zI7hNaH-E4brXgqjAABR reason=client namespace disconnect timestamp=1783501660775
+[LOG] [SERVER] broadcastRoomState called for roomCode=9439. Room found: true
+[LOG] Socket disconnected: zI7hNaH-E4brXgqjAABR reason: client namespace disconnect timestamp: 1783501660781
+[LOG] [SERVER DISCONNECTING] Desktop Slot 1 disconnected. roomCode=9439 socketId=pnP3E3qD-3E_KjfdAABM reason=transport close timestamp=1783501662345
+[LOG] [SERVER DISCONNECTING] Both desktops disconnected. Deleting room: 9439
+[LOG] Socket disconnected: pnP3E3qD-3E_KjfdAABM reason: transport close timestamp: 1783501662347

@@ -124,6 +124,10 @@ export class CricketGame {
     this.prevTargetEuler = new THREE.Euler(0, 0, 0, 'YXZ');
     this.targetEuler = new THREE.Euler(0, 0, 0, 'YXZ');
     this.swingSpeed = 0;
+    
+    // Mouse tracking coordinates
+    this.mouseX = 0;
+    this.mouseY = 0;
 
     // Realistic Arm Swing Arc Configuration
     this.armArcConfig = {
@@ -2652,23 +2656,57 @@ export class CricketGame {
       if (this.controlMode !== 'mouse') return;
       if (this.gameMode === 'calibration') return;
 
-      const rect = this.renderer.domElement.getBoundingClientRect();
-      const x = -(((e.clientX - rect.left) / rect.width) * 2 - 1);
-      const y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+      let x, y;
+      if (document.pointerLockElement === this.renderer.domElement) {
+        // Pointer is locked: use relative movement
+        const sensX = 0.003;
+        const sensY = 0.003;
+        // Subtract movementX to match absolute mouse behavior
+        x = Math.max(-1.0, Math.min(1.0, this.mouseX - e.movementX * sensX));
+        y = Math.max(-1.0, Math.min(1.0, this.mouseY - e.movementY * sensY));
+      } else {
+        // Fallback: use absolute positioning
+        const rect = this.renderer.domElement.getBoundingClientRect();
+        const rawX = -(((e.clientX - rect.left) / rect.width) * 2 - 1);
+        const rawY = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+
+        const sensitivityX = 1.6;
+        const sensitivityY = 4.0;
+        x = Math.max(-1.0, Math.min(1.0, rawX * sensitivityX));
+        y = Math.max(-1.0, Math.min(1.0, rawY * sensitivityY));
+      }
+
+      this.mouseX = x;
+      this.mouseY = y;
 
       this.prevTargetEuler.copy(this.targetEuler);
       this.targetEuler.set(
-        this.baseRotation.x + y * 1.0,
-        this.baseRotation.y + x * 1.5,
-        this.baseRotation.z - x * 0.4,
+        this.baseRotation.x + y * 1.0, // Back to original behavior
+        this.baseRotation.y + x * 0.8, // Gentler horizontal twist
+        this.baseRotation.z - x * 0.2, // Gentler horizontal roll
         'YXZ'
       );
       this.rawTargetQ.setFromEuler(this.targetEuler);
       this.targetQ.copy(this.rawTargetQ); // mouse is polled every frame — no buffering needed
     };
 
+    this.boundCanvasClick = () => {
+      if (this.controlMode === 'mouse' && this.renderer && this.renderer.domElement) {
+        this.renderer.domElement.requestPointerLock();
+      }
+    };
+
     this.boundKeyDown = (e) => {
       this.keys[e.code] = true;
+
+      if (e.code === 'Tab') {
+        e.preventDefault();
+        if (document.pointerLockElement === this.renderer.domElement) {
+          document.exitPointerLock();
+        } else if (this.controlMode === 'mouse' && this.renderer && this.renderer.domElement) {
+          this.renderer.domElement.requestPointerLock();
+        }
+      }
 
       // Debug hooks to toggle arm swing arc settings at runtime:
       // Ctrl + Alt + A toggles visual helpers
@@ -2698,6 +2736,9 @@ export class CricketGame {
     window.addEventListener('mousemove', this.boundMouseMove);
     window.addEventListener('keydown', this.boundKeyDown);
     window.addEventListener('keyup', this.boundKeyUp);
+    if (this.renderer && this.renderer.domElement) {
+      this.renderer.domElement.addEventListener('click', this.boundCanvasClick);
+    }
   }
 
   setControlMode(mode) {
@@ -4583,46 +4624,76 @@ export class CricketGame {
     // Compute final target position starting from base stance
     const targetHandPos = this._tmpVec3.copy(baseStance);
 
-    // 2. Compute Arm Arc Translation if enabled
-    if (this.armArcConfig && this.armArcConfig.enabled) {
-      // Define rest vector pointing down
-      this._armRest.set(0, -this.armArcConfig.armLength, 0);
+    // 2. Compute Arm Arc Translation if enabled (Bypassed in mouse mode to keep movement strictly on the XZ parabolic arc)
+    if (this.controlMode === 'mouse') {
+      const xRange = 0.85; // Increased horizontal reach
+      const zArcDepth = 0.35; // Increased depth since the center is now flat
+      
+      const mouseXOffset = -this.mouseX * xRange;
+      // Flat in the middle, curves sharply at the edges (power of 6)
+      const mouseZOffset = - (1.0 - Math.pow(Math.abs(this.mouseX), 6)) * zArcDepth;
 
-      // Rotate twist axis (local Y) using target orientation to extract swing-twist
-      this._rotatedY.copy(this._localY).applyQuaternion(this.targetQ);
-      this._qSwing.setFromUnitVectors(this._localY, this._rotatedY);
+      targetHandPos.x = mouseXOffset;
+      targetHandPos.z += mouseZOffset;
 
-      // Rotate arm rest by swing-only orientation
-      this._armCurrent.copy(this._armRest).applyQuaternion(this._qSwing);
-
-      // Get translation from rest state
-      this._armTranslation.copy(this._armCurrent).sub(this._armRest);
-
-      // Scale along individual axes
-      this._armTranslation.x *= this.armArcConfig.lateralScale;
-      this._armTranslation.y *= this.armArcConfig.verticalScale;
-      this._armTranslation.z *= this.armArcConfig.forwardScale;
-
-      // Clamp total translation to maximum reach
-      if (this._armTranslation.length() > this.armArcConfig.maxReach) {
-        this._armTranslation.setLength(this.armArcConfig.maxReach);
+      // Vertical drive parabolic translation
+      if (this.mouseY > 0) {
+        // Drive handle forward (Z axis) and upward (Y axis) in a smooth arc
+        const forwardDriveZ = -this.mouseY * 0.65; // Slightly shorter forward drive
+        const forwardDriveY = Math.sin(this.mouseY * (Math.PI / 2)) * 0.20; // Vertically flatter rise
+        
+        targetHandPos.z += forwardDriveZ;
+        targetHandPos.y += forwardDriveY;
+      } else {
+        // Pulling bat back for wind-up
+        targetHandPos.z -= this.mouseY * 0.25; // Pull back slightly
+        targetHandPos.y -= this.mouseY * 0.15; // Raise hands slightly during backlift
       }
-
-      // Smooth the translation
-      const alpha = 1 - Math.exp(-this.armArcConfig.smoothing * dt);
-      this.smoothedArmTranslation.lerp(this._armTranslation, alpha);
-
-      // Add to target position
-      targetHandPos.addScaledVector(this.smoothedArmTranslation, this.armArcConfig.strength);
-
-      // Update stable swing center (Shoulder) for debugging
-      this._swingCenter.copy(baseStance).add(new THREE.Vector3(0, this.armArcConfig.armLength, 0));
-    } else {
+      
       this.smoothedArmTranslation.set(0, 0, 0);
+    } else {
+      if (this.armArcConfig && this.armArcConfig.enabled) {
+        // Define rest vector pointing down
+        this._armRest.set(0, -this.armArcConfig.armLength, 0);
+
+        // Rotate twist axis (local Y) using target orientation to extract swing-twist
+        this._rotatedY.copy(this._localY).applyQuaternion(this.targetQ);
+        this._qSwing.setFromUnitVectors(this._localY, this._rotatedY);
+
+        // Rotate arm rest by swing-only orientation
+        this._armCurrent.copy(this._armRest).applyQuaternion(this._qSwing);
+
+        // Get translation from rest state
+        this._armTranslation.copy(this._armCurrent).sub(this._armRest);
+
+        // Scale along individual axes
+        this._armTranslation.x *= this.armArcConfig.lateralScale;
+        this._armTranslation.y *= this.armArcConfig.verticalScale;
+        this._armTranslation.z *= this.armArcConfig.forwardScale;
+
+        // Clamp total translation to maximum reach
+        if (this._armTranslation.length() > this.armArcConfig.maxReach) {
+          this._armTranslation.setLength(this.armArcConfig.maxReach);
+        }
+
+        // Smooth the translation
+        const alpha = 1 - Math.exp(-this.armArcConfig.smoothing * dt);
+        this.smoothedArmTranslation.lerp(this._armTranslation, alpha);
+
+        // Add to target position
+        targetHandPos.addScaledVector(this.smoothedArmTranslation, this.armArcConfig.strength);
+
+        // Update stable swing center (Shoulder) for debugging
+        this._swingCenter.copy(baseStance).add(new THREE.Vector3(0, this.armArcConfig.armLength, 0));
+      } else {
+        this.smoothedArmTranslation.set(0, 0, 0);
+      }
     }
 
     // 3. Add Workspace Translations (lateral movement / stance shifting)
-    targetHandPos.x += targetPosX;
+    if (this.controlMode !== 'mouse') {
+      targetHandPos.x += targetPosX;
+    }
 
     // 4. Add Follow-through / loft offsets (from high speed swing release)
     if (this.swingSpeed > 3.2) {
@@ -5728,6 +5799,12 @@ export class CricketGame {
       clearTimeout(this.jumbotronTimeout);
     }
     if (this.renderer && this.renderer.domElement) {
+      if (this.boundCanvasClick) {
+        this.renderer.domElement.removeEventListener('click', this.boundCanvasClick);
+      }
+      if (document.pointerLockElement === this.renderer.domElement) {
+        document.exitPointerLock();
+      }
       this.container.removeChild(this.renderer.domElement);
       this.renderer.domElement.remove();
     }

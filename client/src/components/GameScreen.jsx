@@ -795,6 +795,14 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
 
   const updatePhoneTelemetry = (data) => {
     if (!data) return;
+    
+    // Auto-recover connection: if we receive live sensor data, the phone is unequivocally connected
+    if (!controllerConnectedRef.current) {
+      setControllerConnected(true);
+      setControlMode('phone');
+      setStatus('playing');
+    }
+
     const now = Date.now();
     const tel = phoneTelemetryRef.current;
     tel.lastArrival = now;
@@ -1047,6 +1055,10 @@ Confidence: ${avgConf}%`;
   const [status, setStatus] = useState('playing'); // directly starts in playing mode
   const [controlMode, setControlMode] = useState(initialControllerConnected ? 'phone' : 'mouse'); // phone, mouse, keyboard
   const [controllerConnected, setControllerConnected] = useState(initialControllerConnected);
+  const controllerConnectedRef = useRef(initialControllerConnected);
+  useEffect(() => {
+    controllerConnectedRef.current = controllerConnected;
+  }, [controllerConnected]);
   
   const mode = gameModeConfig?.mode || 'practice';
 
@@ -1103,6 +1115,12 @@ Confidence: ${avgConf}%`;
   const [currentScoreRank, setCurrentScoreRank] = useState(null);
   const [isNewHighScore, setIsNewHighScore] = useState(false);
   const [showScorecard, setShowScorecard] = useState(false);
+
+  const [autoBowlEnabled, setAutoBowlEnabled] = useState(false);
+  const autoBowlEnabledRef = useRef(false);
+  useEffect(() => {
+    autoBowlEnabledRef.current = autoBowlEnabled;
+  }, [autoBowlEnabled]);
 
   // Share Score States
   const [shareSuccess, setShareSuccess] = useState(false);
@@ -1396,7 +1414,9 @@ Confidence: ${avgConf}%`;
         ones: runsLog.filter(x => x === 1).length,
         twos: runsLog.filter(x => x === 2).length,
         dots: runsLog.filter(x => x === 0).length,
-        dismissal_type: descriptiveDismissal
+        dismissal_type: descriptiveDismissal,
+        control_mode: controlMode,
+        controlMode: controlMode
       });
       const { data, error } = await supabase.functions.invoke('submit-score', {
         body: {
@@ -1413,7 +1433,9 @@ Confidence: ${avgConf}%`;
           ones: runsLog.filter(x => x === 1).length,
           twos: runsLog.filter(x => x === 2).length,
           dots: runsLog.filter(x => x === 0).length,
-          dismissal_type: descriptiveDismissal
+          dismissal_type: descriptiveDismissal,
+          control_mode: controlMode,
+          controlMode: controlMode
         }
       });
       if (error) {
@@ -1480,7 +1502,7 @@ Confidence: ${avgConf}%`;
   const triggerGameplayStart = () => {
     if (isGameplayActiveRef.current) return;
     isGameplayActiveRef.current = true;
-    if (typeof window !== 'undefined' && window.CrazyGames && window.CrazyGames.SDK && window.CrazyGames.SDK.game) {
+    if (typeof window !== 'undefined' && isCrazyGames() && window.CrazyGames && window.CrazyGames.SDK && window.CrazyGames.SDK.game) {
       try {
         if (typeof window.CrazyGames.SDK.game.gameplayStart === 'function') {
           window.CrazyGames.SDK.game.gameplayStart();
@@ -1502,7 +1524,7 @@ Confidence: ${avgConf}%`;
   const triggerGameplayStop = () => {
     if (!isGameplayActiveRef.current) return;
     isGameplayActiveRef.current = false;
-    if (typeof window !== 'undefined' && window.CrazyGames && window.CrazyGames.SDK && window.CrazyGames.SDK.game) {
+    if (typeof window !== 'undefined' && isCrazyGames() && window.CrazyGames && window.CrazyGames.SDK && window.CrazyGames.SDK.game) {
       try {
         if (typeof window.CrazyGames.SDK.game.gameplayStop === 'function') {
           window.CrazyGames.SDK.game.gameplayStop();
@@ -1527,7 +1549,7 @@ Confidence: ${avgConf}%`;
       setSdkInviteUrl('');
       return;
     }
-    if (typeof window !== 'undefined' && window.CrazyGames && window.CrazyGames.SDK) {
+    if (typeof window !== 'undefined' && isCrazyGames() && window.CrazyGames && window.CrazyGames.SDK) {
       const getLink = () => {
         try {
           if (window.isCrazyGamesSdkInitialized && window.CrazyGames.SDK.game) {
@@ -1562,7 +1584,7 @@ Confidence: ${avgConf}%`;
   // Notify CrazyGames of room status updates in Duel Mode (Lobby vs Match Start)
   useEffect(() => {
     if (mode === 'duel' && role === 'host' && roomCode) {
-      if (typeof window !== 'undefined' && window.isCrazyGamesSdkInitialized && window.CrazyGames && window.CrazyGames.SDK) {
+      if (typeof window !== 'undefined' && isCrazyGames() && window.isCrazyGamesSdkInitialized && window.CrazyGames && window.CrazyGames.SDK) {
         try {
           if (window.CrazyGames.SDK.game && window.CrazyGames.SDK.game.updateRoom) {
             const isJoinable = roomState.matchState === 'lobby' && duelState === 'lobby';
@@ -3556,10 +3578,13 @@ Confidence: ${avgConf}%`;
       gameRef.current = game;
       window.__debugGame = game;
 
-      // Prepare initial ball (index 0)
+      // Prepare initial ball (index 0) and auto-lock pointer if using mouse
       setTimeout(() => {
         if (prepareNextBallRef.current) {
           prepareNextBallRef.current(0);
+        }
+        if (controlMode === 'mouse' && game.renderer && game.renderer.domElement) {
+          game.renderer.domElement.requestPointerLock();
         }
       }, 100);
     }
@@ -3581,6 +3606,17 @@ Confidence: ${avgConf}%`;
     const localGame = mode === 'duel' ? gameLeftRef.current : gameRef.current;
     if (localGame) {
       localGame.setControlMode(controlMode);
+      if (controlMode === 'mouse' && localGame.renderer && localGame.renderer.domElement) {
+        setTimeout(() => {
+          if (localGame.renderer && localGame.renderer.domElement) {
+            localGame.renderer.domElement.requestPointerLock();
+          }
+        }, 100);
+      } else {
+        if (typeof document !== 'undefined' && document.pointerLockElement) {
+          document.exitPointerLock();
+        }
+      }
     }
   }, [controlMode, mode, role]);
 
@@ -3750,18 +3786,35 @@ Confidence: ${avgConf}%`;
     };
   }, []);
 
-  // Bind Space key for manual trigger
+  // Bind Space key for manual trigger and A key for autobowl toggle
   useEffect(() => {
     const handleKeyDown = (e) => {
+      if (document.activeElement.tagName === 'INPUT' || document.activeElement.tagName === 'TEXTAREA') {
+        return;
+      }
+
       if (e.code === 'Space') {
-        if (document.activeElement.tagName === 'INPUT' || document.activeElement.tagName === 'TEXTAREA') {
-          return;
-        }
         e.preventDefault();
         if (mode === 'duel') {
           // Do nothing - automatic progression
         } else {
           triggerBowlSingle();
+        }
+      }
+
+      if (e.code === 'KeyA') {
+        e.preventDefault();
+        if (mode !== 'duel') {
+          setAutoBowlEnabled(prev => {
+            const next = !prev;
+            if (next) {
+              // Start autobowling immediately on toggle ON
+              setTimeout(() => {
+                triggerBowlSingle();
+              }, 50);
+            }
+            return next;
+          });
         }
       }
     };
@@ -4261,6 +4314,14 @@ Confidence: ${avgConf}%`;
     if (!gameIsOver && socketRef.current && socketRef.current.connected) {
       socketRef.current.emit('next-ball-ready', { index: nextIndex });
     }
+
+    if (!gameIsOver && autoBowlEnabledRef.current && mode !== 'duel') {
+      setTimeout(() => {
+        if (autoBowlEnabledRef.current) {
+          triggerBowlSingle();
+        }
+      }, 1000);
+    }
   };
 
   prepareNextBallRef.current = prepareNextBall;
@@ -4315,6 +4376,15 @@ Confidence: ${avgConf}%`;
       setShowScorecard(false);
     }
   }, [isGameOver]);
+
+  // Free the mouse cursor automatically if the player gets out or the game ends
+  useEffect(() => {
+    if (wicketDetails || isGameOver) {
+      if (typeof document !== 'undefined' && document.pointerLockElement) {
+        document.exitPointerLock();
+      }
+    }
+  }, [wicketDetails, isGameOver]);
 
   // Track game completion in single player, fetch rank, and autosubmit
   useEffect(() => {
@@ -4400,8 +4470,47 @@ Confidence: ${avgConf}%`;
         hostScore: duelScores.host,
         guestScore: duelScores.guest
       });
+
+      // Record multiplayer match to Supabase (Host authoritatively submits to prevent duplicates)
+      if (supabase && role === 'host') {
+        const p1Name = roomState?.slot1?.playerName || 'HOST';
+        const p2Name = roomState?.slot2?.playerName || 'CHALLENGER';
+        const hScore = duelScores.host;
+        const gScore = duelScores.guest;
+        
+        let winnerName = 'TIE';
+        if (hScore > gScore) winnerName = 'HOST';
+        else if (gScore > hScore) winnerName = 'GUEST';
+
+        supabase
+          .from('multiplayer_match_history')
+          .insert([
+            {
+              room_code: roomState?.duelCode || roomCode,
+              host_name: p1Name,
+              guest_name: p2Name,
+              host_score: hScore,
+              guest_score: gScore,
+              host_balls: duelBallsProgress.host,
+              guest_balls: duelBallsProgress.guest,
+              host_wickets: duelWickets.host,
+              guest_wickets: duelWickets.guest,
+              overs_limit: parseInt(oversLimit) || 0,
+              winner: winnerName,
+              host_control_mode: roomState?.slot1?.controlMode || null,
+              guest_control_mode: roomState?.slot2?.controlMode || null
+            }
+          ])
+          .then(({ error }) => {
+            if (error) console.error("[Supabase] Error inserting multiplayer match history:", error);
+            else console.log("[Supabase] Multiplayer match history inserted successfully.");
+          })
+          .catch(err => {
+            console.error("[Supabase] Error calling insert:", err);
+          });
+      }
     }
-  }, [duelState]);
+  }, [duelState, role, duelScores, duelBallsProgress, duelWickets, roomState, roomCode, oversLimit]);
 
   // Lead calculation helper for duel HUD
   const getLeadText = () => {
@@ -6910,7 +7019,7 @@ Confidence: ${avgConf}%`;
                 onClick={triggerBowlSingle}
                 className="transition hover:opacity-90 active:translate-y-[1px] flex items-center justify-center gap-1"
                 style={{ 
-                  backgroundColor: 'var(--green)', 
+                  backgroundColor: autoBowlEnabled ? '#ef4444' : 'var(--green)', 
                   color: '#ffffff', 
                   padding: '14px 16px', 
                   fontSize: '1.1rem', 
@@ -6926,7 +7035,10 @@ Confidence: ${avgConf}%`;
                   textTransform: 'uppercase'
                 }}
               >
-                PITCH BALL (SPACE)
+                <div className="flex flex-col items-center leading-tight">
+                  <div>BOWL (SPACE)</div>
+                  <div className="text-[0.75rem] font-bold opacity-90 tracking-widest mt-1">AUTOBOWL (A)</div>
+                </div>
               </button>
             </div>
           )}
@@ -7015,9 +7127,9 @@ Confidence: ${avgConf}%`;
                   onClick={triggerBowlSingle}
                   className="px-6 flex items-center justify-center gap-1 font-black uppercase transition border-l-2 border-black hover:opacity-90 active:opacity-95"
                   style={{
-                    backgroundColor: 'var(--green)',
+                    backgroundColor: autoBowlEnabled ? '#ef4444' : 'var(--green)',
                     color: '#ffffff',
-                    fontSize: '1rem',
+                    fontSize: '0.95rem',
                     fontFamily: "'Space Grotesk', sans-serif",
                     fontWeight: 900,
                     cursor: 'pointer',
@@ -7027,7 +7139,10 @@ Confidence: ${avgConf}%`;
                     height: '100%'
                   }}
                 >
-                  PITCH BALL (SPACE)
+                  <div className="flex flex-col items-center leading-tight">
+                    <div>BOWL (SPACE)</div>
+                    <div className="text-[0.65rem] font-bold opacity-90 tracking-wider mt-0.5">AUTOBOWL (A)</div>
+                  </div>
                 </button>
               )}
             </div>
@@ -7914,10 +8029,21 @@ Confidence: ${avgConf}%`;
                   <button onClick={() => setShowSettings(true)} className="settings-trigger-btn">SETTINGS</button>
                   <button onClick={() => setShowGuide(true)} className="settings-trigger-btn">CALIBRATION GUIDE</button>
                 </div>
-
-
-
-
+                {controlMode === 'mouse' && (
+                  <div style={{ 
+                    color: '#ffffff', 
+                    opacity: 0.8, 
+                    fontSize: '0.7rem', 
+                    fontFamily: "'Space Grotesk', sans-serif", 
+                    fontWeight: 700, 
+                    letterSpacing: '0.05em', 
+                    textTransform: 'uppercase', 
+                    textShadow: '0 2px 4px rgba(0,0,0,0.5)',
+                    marginTop: '4px'
+                  }}>
+                    Press TAB to free cursor
+                  </div>
+                )}
               </div>
 
               {/* Field Map Radar (Top Right) */}
