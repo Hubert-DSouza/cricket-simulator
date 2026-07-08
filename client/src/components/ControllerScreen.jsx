@@ -411,6 +411,10 @@ function ControllerScreen({ initialRoomCode }) {
       setTransportMode(mode);
     });
 
+    socket.on('sync-autobowl', (enabled) => {
+      setIsAutoMode(enabled);
+    });
+
     // Listen for direct streaming changes from desktop
     socket.on('change-direct-streaming', (enabled) => {
       debugLog('Mobile switching direct streaming to:', enabled);
@@ -1029,7 +1033,11 @@ function ControllerScreen({ initialRoomCode }) {
           <div className="flex flex-col gap-6 items-center justify-center w-full max-w-md mx-auto" style={{ boxSizing: 'border-box' }}>
             {/* Auto Mode Toggle Button */}
             <button
-              onClick={() => setIsAutoMode(prev => !prev)}
+              onClick={() => setIsAutoMode(prev => {
+                const next = !prev;
+                if (socketRef.current) socketRef.current.emit('sync-autobowl', next);
+                return next;
+              })}
               className="w-full py-4 text-base font-black uppercase transition-all duration-100 flex items-center justify-center gap-2"
               style={{
                 backgroundColor: isAutoMode ? theme.green : theme.cardBg,

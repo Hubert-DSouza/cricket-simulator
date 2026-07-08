@@ -457,6 +457,14 @@ function App() {
 
 
 
+  const handleRegenerateRoom = useCallback(() => {
+    if (socket && socket.connected) {
+      const name = (localStorage.getItem('cricket_leaderboard_player_name') || 'GUEST').toUpperCase();
+      setControllerConnected(false);
+      socket.emit('create-room', { playerName: name });
+    }
+  }, [socket]);
+
   const handleBackToMenu = useCallback(() => {
     if (socket) {
       socket.emit('exit-to-menu');
@@ -489,6 +497,7 @@ function App() {
         <ControllerScreen initialRoomCode={roomCode} />
       ) : view === 'landing' || isMobile ? (
         <LandingPage 
+          onRegenerateRoom={handleRegenerateRoom}
           onPlayNow={(config) => {
             if (config) {
               const savedName = (localStorage.getItem('cricket_leaderboard_player_name') || 'GUEST').toUpperCase();

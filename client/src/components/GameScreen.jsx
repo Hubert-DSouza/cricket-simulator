@@ -2700,7 +2700,11 @@ Confidence: ${avgConf}%`;
       }
     };
 
-     socket.on('controller-connected', ({ role: controllerRole }) => {
+    socket.on('sync-autobowl', (enabled) => {
+      setAutoBowlEnabled(enabled);
+    });
+
+     const onControllerConnected = ({ role: controllerRole }) => {
        console.log(`[DESKTOP_SOCKET] controller-connected received! controllerRole=${controllerRole}. Local role=${role}`);
        // Normalize server-sent 'playerA'/'playerB' to 'host'/'guest' for comparison
        let normalizedControllerRole = controllerRole;
@@ -2721,16 +2725,19 @@ Confidence: ${avgConf}%`;
        
        socket.emit('change-transport', transportModeRef.current);
        socket.emit('change-direct-streaming', directStreamingRef.current);
+       socket.emit('sync-autobowl', autoBowlEnabledRef.current);
        initiateWebRTC();
-      });
+      };
+      socket.on('controller-connected', onControllerConnected);
  
      if (initialControllerConnected) {
        socket.emit('change-transport', transportModeRef.current);
        socket.emit('change-direct-streaming', directStreamingRef.current);
+       socket.emit('sync-autobowl', autoBowlEnabledRef.current);
        initiateWebRTC();
      }
  
-     socket.on('controller-disconnected', ({ role: controllerRole } = {}) => {
+     const onControllerDisconnected = ({ role: controllerRole } = {}) => {
         console.log(`[DESKTOP_SOCKET] controller-disconnected received! controllerRole=${controllerRole}. Local role=${role}`);
         // In duel mode, ignore disconnect events from the opponent's controller
         if (mode === 'duel' && controllerRole) {
@@ -2755,7 +2762,8 @@ Confidence: ${avgConf}%`;
           webrtcPingIntervalRef.current = null;
         }
         setWebrtcState('Signaling Connected');
-      });
+      };
+      socket.on('controller-disconnected', onControllerDisconnected);
 
     // Receive WebRTC signaling updates
     socket.on('webrtc-signal', async (data) => {
@@ -3363,8 +3371,8 @@ Confidence: ${avgConf}%`;
       window.removeEventListener('keydown', handleGlobalKeyDown);
       
       // Clean up socket event listeners to prevent memory leaks and duplicate handler bindings
-      socket.off('controller-connected');
-      socket.off('controller-disconnected');
+      socket.off('controller-connected', onControllerConnected);
+      socket.off('controller-disconnected', onControllerDisconnected);
       socket.off('bat-motion');
       socket.off('bat-calibrate');
       socket.off('desktop-startrunup');
@@ -3583,8 +3591,8 @@ Confidence: ${avgConf}%`;
         if (prepareNextBallRef.current) {
           prepareNextBallRef.current(0);
         }
-        if (controlMode === 'mouse' && game.renderer && game.renderer.domElement) {
-          game.renderer.domElement.requestPointerLock();
+        if (controlMode === 'mouse' && game.renderer && game.renderer.domElement && document.body.contains(game.renderer.domElement)) {
+          game.renderer.domElement.requestPointerLock().catch(e => console.warn("Pointer lock failed:", e));
         }
       }, 100);
     }
@@ -3608,8 +3616,8 @@ Confidence: ${avgConf}%`;
       localGame.setControlMode(controlMode);
       if (controlMode === 'mouse' && localGame.renderer && localGame.renderer.domElement) {
         setTimeout(() => {
-          if (localGame.renderer && localGame.renderer.domElement) {
-            localGame.renderer.domElement.requestPointerLock();
+          if (localGame.renderer && localGame.renderer.domElement && document.body.contains(localGame.renderer.domElement)) {
+            localGame.renderer.domElement.requestPointerLock().catch(e => console.warn("Pointer lock failed:", e));
           }
         }, 100);
       } else {
@@ -3807,6 +3815,7 @@ Confidence: ${avgConf}%`;
         if (mode !== 'duel') {
           setAutoBowlEnabled(prev => {
             const next = !prev;
+            if (socketRef.current) socketRef.current.emit('sync-autobowl', next);
             if (next) {
               // Start autobowling immediately on toggle ON
               setTimeout(() => {
@@ -5011,35 +5020,26 @@ Confidence: ${avgConf}%`;
                         </div>
                       </div>
                       
-                      {/* QR Code Discord-Style invite card */}
-                      <div style={{ display: 'flex', justifyContent: 'center', padding: '2px 0' }}>
+                      {/* QR Code and Room Code Section */}
+                      <div style={{ display: 'flex', width: '100%', gap: '12px', padding: '4px 0' }}>
+                        {/* Left Side: QR Code */}
                         <div style={{
                           display: 'flex',
                           flexDirection: 'column',
                           backgroundColor: '#ffffff',
                           borderRadius: '8px',
                           overflow: 'hidden',
-                          width: '120px', // 96px QR + 12px padding on each side
+                          flex: 1,
                           boxShadow: '0 4px 10px rgba(0,0,0,0.15)',
                           boxSizing: 'border-box'
                         }}>
-                          {roomCode && (
-                            <div style={{
-                              padding: '1px 0',
-                              borderBottom: '1px solid #f0f0f0',
-                              textAlign: 'center',
-                              backgroundColor: '#fafafa',
-                              userSelect: 'none'
-                            }}>
-                              <span style={{ color: '#ff4d5a', fontFamily: "'Bungee', sans-serif", fontSize: '1.4rem', letterSpacing: '0.05em' }}>{roomCode}</span>
-                            </div>
-                          )}
                           <div style={{
                             display: 'flex',
                             justifyContent: 'center',
                             alignItems: 'center',
                             padding: '10px 12px',
-                            boxSizing: 'border-box'
+                            boxSizing: 'border-box',
+                            height: '100%'
                           }}>
                             <QRCodeCanvas 
                               value={phonePairingUrl || 'https://swing.gg'} 
@@ -5050,12 +5050,72 @@ Confidence: ${avgConf}%`;
                             />
                           </div>
                         </div>
+
+                        {/* Right Side: Room Code & Regenerate Button */}
+                        <div style={{
+                          display: 'flex',
+                          flexDirection: 'column',
+                          justifyContent: 'space-between',
+                          flex: 1,
+                          gap: '8px'
+                        }}>
+                          {roomCode && (
+                            <div style={{
+                              display: 'flex',
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                              backgroundColor: '#ffffff',
+                              borderRadius: '8px',
+                              padding: '10px 16px',
+                              flex: 1,
+                              boxShadow: '0 4px 10px rgba(0,0,0,0.15)',
+                              userSelect: 'none'
+                            }}>
+                              <span style={{ color: '#ff4d5a', fontFamily: "'Bungee', sans-serif", fontSize: '2rem', letterSpacing: '0.05em' }}>
+                                {roomCode}
+                              </span>
+                            </div>
+                          )}
+                          <button
+                            onClick={() => {
+                              if (socketRef.current) {
+                                const name = (localStorage.getItem('cricket_leaderboard_player_name') || 'GUEST').toUpperCase();
+                                socketRef.current.emit('create-room', { playerName: name });
+                              }
+                            }}
+                            style={{
+                              display: 'flex',
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                              gap: '6px',
+                              backgroundColor: 'rgba(255, 255, 255, 0.1)',
+                              border: '1px solid rgba(255, 255, 255, 0.2)',
+                              borderRadius: '6px',
+                              color: '#fff',
+                              padding: '6px 12px',
+                              fontSize: '0.8rem',
+                              fontFamily: "'Space Grotesk', sans-serif",
+                              cursor: 'pointer',
+                              transition: 'all 0.2s',
+                              outline: 'none'
+                            }}
+                            onMouseOver={(e) => {
+                              e.currentTarget.style.backgroundColor = 'rgba(255, 255, 255, 0.2)';
+                            }}
+                            onMouseOut={(e) => {
+                              e.currentTarget.style.backgroundColor = 'rgba(255, 255, 255, 0.1)';
+                            }}
+                          >
+                            <span style={{ fontSize: '1.2rem', lineHeight: '1' }}>↻</span>
+                            Regenerate
+                          </button>
+                        </div>
                       </div>
                       {!controllerConnected && (
                         <div style={{
                           display: 'flex',
                           alignItems: 'flex-start',
-                          fontSize: '10.5px',
+                          fontSize: '12.5px',
                           color: 'rgba(255, 255, 255, 0.65)',
                           textAlign: 'left',
                           fontFamily: "'Space Grotesk', sans-serif",
@@ -5063,18 +5123,18 @@ Confidence: ${avgConf}%`;
                           lineHeight: '1.3',
                           width: '100%',
                           boxSizing: 'border-box',
-                          padding: '0 8px',
-                          margin: '2px 0 2px 0'
+                          padding: '0',
+                          margin: '6px 0 2px 0'
                         }}>
                           <span style={{
                             display: 'inline-flex',
                             alignItems: 'center',
                             justifyContent: 'center',
-                            width: '13px',
-                            height: '13px',
+                            width: '16px',
+                            height: '16px',
                             borderRadius: '50%',
                             border: '1px solid rgba(255, 255, 255, 0.55)',
-                            fontSize: '9px',
+                            fontSize: '11px',
                             fontFamily: 'system-ui, -apple-system, sans-serif',
                             fontWeight: 'bold',
                             marginRight: '8px',
@@ -5082,7 +5142,23 @@ Confidence: ${avgConf}%`;
                             flexShrink: 0
                           }}>i</span>
                           <span style={{ flex: 1 }}>
-                            Having trouble pairing? Refresh both devices and try again.
+                            Having trouble pairing? Refresh both devices or{' '}
+                            <span 
+                              onClick={() => {
+                                if (socketRef.current) {
+                                  const name = (localStorage.getItem('cricket_leaderboard_player_name') || 'GUEST').toUpperCase();
+                                  socketRef.current.emit('create-room', { playerName: name });
+                                }
+                              }}
+                              style={{ 
+                                color: '#ff4d5a', 
+                                textDecoration: 'underline', 
+                                cursor: 'pointer',
+                                fontWeight: 'bold'
+                              }}
+                            >
+                              regenerate the room code
+                            </span>.
                           </span>
                         </div>
                       )}
