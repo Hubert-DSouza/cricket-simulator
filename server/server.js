@@ -372,9 +372,9 @@ io.on('connection', (socket) => {
   });
 
   // Join room (Mobile)
-  socket.on('join-room', (roomCode) => {
+  socket.on('join-room', (roomCode, requestedRole) => {
     console.log(`\n--- [SERVER] MOBILE JOIN-ROOM INITIATED ---`);
-    console.log(`[SERVER] Mobile ${socket.id} requested to join room: ${roomCode}`);
+    console.log(`[SERVER] Mobile ${socket.id} requested to join room: ${roomCode} with role: ${requestedRole}`);
     
     // Resolve 4-letter alphabetic duelCode to the actual numeric room code if applicable
     let resolvedRoomCode = roomCode;
@@ -401,19 +401,50 @@ io.on('connection', (socket) => {
           }
         );
       }
-      // Auto slot assignment
+      // Slot assignment logic
       let targetSlot = 'slot1';
       let targetRole = 'playerA';
-      if (room.slot1.phoneSocketId && room.slot1.phoneSocketId !== socket.id) {
-        // slot1 taken by another phone — try slot2
-        if (room.slot2.phoneSocketId && room.slot2.phoneSocketId !== socket.id) {
-          // Both phone slots are already occupied — reject
-          socket.emit('error-msg', 'Room is full');
-          console.log(`[SERVER] Room ${roomCode} is full (both phone slots occupied). Rejecting mobile ${socket.id}`);
-          return;
+      
+      if (room.type === 'single') {
+        // Single player mode: Always overwrite slot1 to prevent dead sockets from blocking connection
+        if (room.slot1.phoneSocketId && room.slot1.phoneSocketId !== socket.id) {
+          console.log(`[SERVER] Single player mode: overwriting dead phone socket ${room.slot1.phoneSocketId} with new phone ${socket.id}`);
+          const oldPhoneSocket = io.sockets.sockets.get(room.slot1.phoneSocketId);
+          if (oldPhoneSocket) {
+            oldPhoneSocket.emit('error-msg', 'Another device connected');
+            oldPhoneSocket.disconnect();
+          }
         }
-        targetSlot = 'slot2';
-        targetRole = 'playerB';
+      } else {
+        // Duel mode: Use requestedRole if provided to overwrite the specific slot
+        if (requestedRole === 'host' || requestedRole === 'playerA') {
+          targetSlot = 'slot1';
+          targetRole = 'playerA';
+        } else if (requestedRole === 'guest' || requestedRole === 'playerB') {
+          targetSlot = 'slot2';
+          targetRole = 'playerB';
+        } else {
+          // Fallback to auto slot assignment
+          if (room.slot1.phoneSocketId && room.slot1.phoneSocketId !== socket.id) {
+            if (room.slot2.phoneSocketId && room.slot2.phoneSocketId !== socket.id) {
+              socket.emit('error-msg', 'Room is full');
+              console.log(`[SERVER] Room ${roomCode} is full. Rejecting mobile ${socket.id}`);
+              return;
+            }
+            targetSlot = 'slot2';
+            targetRole = 'playerB';
+          }
+        }
+        
+        // Overwrite the specific target slot if it's already occupied by a different socket
+        if (room[targetSlot].phoneSocketId && room[targetSlot].phoneSocketId !== socket.id) {
+          console.log(`[SERVER] Duel mode: overwriting dead phone socket ${room[targetSlot].phoneSocketId} for slot ${targetSlot} with new phone ${socket.id}`);
+          const oldPhoneSocket = io.sockets.sockets.get(room[targetSlot].phoneSocketId);
+          if (oldPhoneSocket) {
+            oldPhoneSocket.emit('error-msg', 'Another device connected');
+            oldPhoneSocket.disconnect();
+          }
+        }
       }
 
       room[targetSlot].phoneSocketId = socket.id;
