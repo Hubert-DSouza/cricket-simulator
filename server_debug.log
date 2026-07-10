@@ -1,55 +1,98 @@
-=== SERVER START 2026-07-10T12:53:47.174Z ===
+=== SERVER START 2026-07-10T15:49:10.229Z ===
 [LOG] Generating self-signed SSL certificate for local HTTPS...
 [LOG] -----------------------------------------------------
 [LOG] Socket.IO Server running in development mode
 [LOG] Server URL: https://192.168.1.6:3001
 [LOG] Health check: https://192.168.1.6:3001/health
 [LOG] -----------------------------------------------------
-[LOG] Socket connected: K8AG5feSmxo47m-UAAAC
+[LOG] Socket connected: HfsVIwUOsP1Si_LTAAAC
 [LOG] 
---- [SERVER] CREATE-ROOM INITIATED by socket: K8AG5feSmxo47m-UAAAC ---
-[LOG] [SERVER] Current rooms for socket: ["K8AG5feSmxo47m-UAAAC"]
-[LOG] [SERVER] Desktop K8AG5feSmxo47m-UAAAC joined new room 3537
-[LOG] [SERVER] Emitted room-created to Desktop K8AG5feSmxo47m-UAAAC
-[LOG] --- [SERVER] CREATE-ROOM COMPLETE for 3537 ---
+--- [SERVER] CREATE-ROOM INITIATED by socket: HfsVIwUOsP1Si_LTAAAC ---
+[LOG] [SERVER] Current rooms for socket: ["HfsVIwUOsP1Si_LTAAAC"]
+[LOG] [SERVER] Desktop HfsVIwUOsP1Si_LTAAAC joined new room 7414
+[LOG] [SERVER] Emitted room-created to Desktop HfsVIwUOsP1Si_LTAAAC
+[LOG] --- [SERVER] CREATE-ROOM COMPLETE for 7414 ---
 
-[LOG] [SERVER DISCONNECTING] Single Desktop Slot 1 disconnected. roomCode=3537 socketId=K8AG5feSmxo47m-UAAAC reason=transport close timestamp=1783688401397
-[LOG] Socket disconnected: K8AG5feSmxo47m-UAAAC reason: transport close timestamp: 1783688401399
-[LOG] Socket connected: 58ifmLnFVUdKyDRiAAAF
+[LOG] Socket connected: 8rwzWZF3M8bJm1D9AAAE
 [LOG] 
---- [SERVER] CREATE-ROOM INITIATED by socket: 58ifmLnFVUdKyDRiAAAF ---
-[LOG] [SERVER] Current rooms for socket: ["58ifmLnFVUdKyDRiAAAF"]
-[LOG] [SERVER] Desktop 58ifmLnFVUdKyDRiAAAF joined new room 5258
-[LOG] [SERVER] Emitted room-created to Desktop 58ifmLnFVUdKyDRiAAAF
-[LOG] --- [SERVER] CREATE-ROOM COMPLETE for 5258 ---
+--- [SERVER] MOBILE JOIN-ROOM INITIATED ---
+[LOG] [SERVER] Mobile 8rwzWZF3M8bJm1D9AAAE requested to join room: 7414 with role: host
+[LOG] [SERVER] desktopSocketId found: HfsVIwUOsP1Si_LTAAAC. Emitting 'controller-connected' to desktop...
+[LOG] [SERVER] Emitted 'controller-connected' to HfsVIwUOsP1Si_LTAAAC
+[LOG] [SERVER] Mobile 8rwzWZF3M8bJm1D9AAAE successfully joined room 7414 as slot1 (playerA) with desktopIp 192.168.1.6
+[LOG] --- [SERVER] MOBILE JOIN-ROOM COMPLETE ---
 
-[LOG] [SERVER DISCONNECTING] Single Desktop Slot 1 disconnected. roomCode=5258 socketId=58ifmLnFVUdKyDRiAAAF reason=transport close timestamp=1783688527432
-[LOG] Socket disconnected: 58ifmLnFVUdKyDRiAAAF reason: transport close timestamp: 1783688527433
-[LOG] Socket connected: DJlYSZKJrlcD8lUuAAAI
+[LOG] [SERVER] broadcastRoomState called for roomCode=7414. Room found: true
+[LOG] [SERVER DISCONNECTING] Single Desktop Slot 1 disconnected. roomCode=7414 socketId=HfsVIwUOsP1Si_LTAAAC reason=transport close timestamp=1783698787731
+[LOG] Socket disconnected: HfsVIwUOsP1Si_LTAAAC reason: transport close timestamp: 1783698787733
+[LOG] Socket disconnected: 8rwzWZF3M8bJm1D9AAAE reason: client namespace disconnect timestamp: 1783698787806
+[LOG] Socket connected: omlkMzS6zWMmGeU0AAAH
 [LOG] 
---- [SERVER] CREATE-ROOM INITIATED by socket: DJlYSZKJrlcD8lUuAAAI ---
-[LOG] [SERVER] Current rooms for socket: ["DJlYSZKJrlcD8lUuAAAI"]
-[LOG] [SERVER] Desktop DJlYSZKJrlcD8lUuAAAI joined new room 5628
-[LOG] [SERVER] Emitted room-created to Desktop DJlYSZKJrlcD8lUuAAAI
-[LOG] --- [SERVER] CREATE-ROOM COMPLETE for 5628 ---
+--- [SERVER] CREATE-ROOM INITIATED by socket: omlkMzS6zWMmGeU0AAAH ---
+[LOG] [SERVER] Current rooms for socket: ["omlkMzS6zWMmGeU0AAAH"]
+[LOG] [SERVER] Desktop omlkMzS6zWMmGeU0AAAH joined new room 1893
+[LOG] [SERVER] Emitted room-created to Desktop omlkMzS6zWMmGeU0AAAH
+[LOG] --- [SERVER] CREATE-ROOM COMPLETE for 1893 ---
 
-[LOG] [SERVER DISCONNECTING] Single Desktop Slot 1 disconnected. roomCode=5628 socketId=DJlYSZKJrlcD8lUuAAAI reason=transport close timestamp=1783688619704
-[LOG] Socket disconnected: DJlYSZKJrlcD8lUuAAAI reason: transport close timestamp: 1783688619705
-[LOG] Socket connected: D1qxHxENfbFf0sUXAAAL
+[LOG] Socket connected: 0YKg76DPVUJWPO-WAAAJ
 [LOG] 
---- [SERVER] CREATE-ROOM INITIATED by socket: D1qxHxENfbFf0sUXAAAL ---
-[LOG] [SERVER] Current rooms for socket: ["D1qxHxENfbFf0sUXAAAL"]
-[LOG] [SERVER] Desktop D1qxHxENfbFf0sUXAAAL joined new room 5574
-[LOG] [SERVER] Emitted room-created to Desktop D1qxHxENfbFf0sUXAAAL
-[LOG] --- [SERVER] CREATE-ROOM COMPLETE for 5574 ---
+--- [SERVER] MOBILE JOIN-ROOM INITIATED ---
+[LOG] [SERVER] Mobile 0YKg76DPVUJWPO-WAAAJ requested to join room: 1893 with role: playerA
+[LOG] [SERVER] desktopSocketId found: omlkMzS6zWMmGeU0AAAH. Emitting 'controller-connected' to desktop...
+[LOG] [SERVER] Emitted 'controller-connected' to omlkMzS6zWMmGeU0AAAH
+[LOG] [SERVER] Mobile 0YKg76DPVUJWPO-WAAAJ successfully joined room 1893 as slot1 (playerA) with desktopIp 192.168.1.6
+[LOG] --- [SERVER] MOBILE JOIN-ROOM COMPLETE ---
 
-[LOG] [SERVER DISCONNECTING] Single Desktop Slot 1 disconnected. roomCode=5574 socketId=D1qxHxENfbFf0sUXAAAL reason=transport close timestamp=1783688705101
-[LOG] Socket disconnected: D1qxHxENfbFf0sUXAAAL reason: transport close timestamp: 1783688705102
-[LOG] Socket connected: HNmxf626s1Y1lwtpAAAO
+[LOG] [SERVER] broadcastRoomState called for roomCode=1893. Room found: true
+[LOG] [SERVER DISCONNECTING] Single Phone Slot 1 disconnected. roomCode=1893 socketId=0YKg76DPVUJWPO-WAAAJ reason=ping timeout timestamp=1783698994863
+[LOG] Socket disconnected: 0YKg76DPVUJWPO-WAAAJ reason: ping timeout timestamp: 1783698994865
+[LOG] [SERVER DISCONNECTING] Single Desktop Slot 1 disconnected. roomCode=1893 socketId=omlkMzS6zWMmGeU0AAAH reason=transport close timestamp=1783699072553
+[LOG] Socket disconnected: omlkMzS6zWMmGeU0AAAH reason: transport close timestamp: 1783699072555
+[LOG] Socket connected: Zzvadk9pQ3d5BOyoAAAM
 [LOG] 
---- [SERVER] CREATE-ROOM INITIATED by socket: HNmxf626s1Y1lwtpAAAO ---
-[LOG] [SERVER] Current rooms for socket: ["HNmxf626s1Y1lwtpAAAO"]
-[LOG] [SERVER] Desktop HNmxf626s1Y1lwtpAAAO joined new room 3907
-[LOG] [SERVER] Emitted room-created to Desktop HNmxf626s1Y1lwtpAAAO
-[LOG] --- [SERVER] CREATE-ROOM COMPLETE for 3907 ---
+--- [SERVER] CREATE-ROOM INITIATED by socket: Zzvadk9pQ3d5BOyoAAAM ---
+[LOG] [SERVER] Current rooms for socket: ["Zzvadk9pQ3d5BOyoAAAM"]
+[LOG] [SERVER] Desktop Zzvadk9pQ3d5BOyoAAAM joined new room 9574
+[LOG] [SERVER] Emitted room-created to Desktop Zzvadk9pQ3d5BOyoAAAM
+[LOG] --- [SERVER] CREATE-ROOM COMPLETE for 9574 ---
 
+[LOG] Socket connected: IQmZin-XShTJQtysAAAO
+[LOG] 
+--- [SERVER] MOBILE JOIN-ROOM INITIATED ---
+[LOG] [SERVER] Mobile IQmZin-XShTJQtysAAAO requested to join room: 1893 with role: playerA
+[LOG] [SERVER] Room not found for mobile: 1893
+[LOG] Socket disconnected: IQmZin-XShTJQtysAAAO reason: client namespace disconnect timestamp: 1783699075769
+[LOG] Socket connected: JzYVOSXxH8FbggjmAAAQ
+[LOG] 
+--- [SERVER] MOBILE JOIN-ROOM INITIATED ---
+[LOG] [SERVER] Mobile JzYVOSXxH8FbggjmAAAQ requested to join room: 9574 with role: playerA
+[LOG] [SERVER] desktopSocketId found: Zzvadk9pQ3d5BOyoAAAM. Emitting 'controller-connected' to desktop...
+[LOG] [SERVER] Emitted 'controller-connected' to Zzvadk9pQ3d5BOyoAAAM
+[LOG] [SERVER] Mobile JzYVOSXxH8FbggjmAAAQ successfully joined room 9574 as slot1 (playerA) with desktopIp 192.168.1.6
+[LOG] --- [SERVER] MOBILE JOIN-ROOM COMPLETE ---
+
+[LOG] [SERVER] broadcastRoomState called for roomCode=9574. Room found: true
+[LOG] [SERVER DISCONNECTING] Single Desktop Slot 1 disconnected. roomCode=9574 socketId=Zzvadk9pQ3d5BOyoAAAM reason=transport close timestamp=1783699108792
+[LOG] Socket disconnected: Zzvadk9pQ3d5BOyoAAAM reason: transport close timestamp: 1783699108793
+[LOG] Socket disconnected: JzYVOSXxH8FbggjmAAAQ reason: client namespace disconnect timestamp: 1783699108807
+[LOG] Socket connected: fyPyaTNOiJSMVvwSAAAT
+[LOG] 
+--- [SERVER] CREATE-ROOM INITIATED by socket: fyPyaTNOiJSMVvwSAAAT ---
+[LOG] [SERVER] Current rooms for socket: ["fyPyaTNOiJSMVvwSAAAT"]
+[LOG] [SERVER] Desktop fyPyaTNOiJSMVvwSAAAT joined new room 6743
+[LOG] [SERVER] Emitted room-created to Desktop fyPyaTNOiJSMVvwSAAAT
+[LOG] --- [SERVER] CREATE-ROOM COMPLETE for 6743 ---
+
+[LOG] Socket connected: PPGBjH7Fx31qrhPRAAAV
+[LOG] 
+--- [SERVER] MOBILE JOIN-ROOM INITIATED ---
+[LOG] [SERVER] Mobile PPGBjH7Fx31qrhPRAAAV requested to join room: 6743 with role: playerA
+[LOG] [SERVER] desktopSocketId found: fyPyaTNOiJSMVvwSAAAT. Emitting 'controller-connected' to desktop...
+[LOG] [SERVER] Emitted 'controller-connected' to fyPyaTNOiJSMVvwSAAAT
+[LOG] [SERVER] Mobile PPGBjH7Fx31qrhPRAAAV successfully joined room 6743 as slot1 (playerA) with desktopIp 192.168.1.6
+[LOG] --- [SERVER] MOBILE JOIN-ROOM COMPLETE ---
+
+[LOG] [SERVER] broadcastRoomState called for roomCode=6743. Room found: true
+[LOG] [SERVER DISCONNECTING] Single Desktop Slot 1 disconnected. roomCode=6743 socketId=fyPyaTNOiJSMVvwSAAAT reason=transport close timestamp=1783699121783
+[LOG] Socket disconnected: fyPyaTNOiJSMVvwSAAAT reason: transport close timestamp: 1783699121784
+[LOG] Socket disconnected: PPGBjH7Fx31qrhPRAAAV reason: client namespace disconnect timestamp: 1783699121795

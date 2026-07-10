@@ -1053,7 +1053,7 @@ Confidence: ${avgConf}%`;
   }, [initialRoomCode]);
   const [localIp, setLocalIp] = useState(initialLocalIp || '');
   const [status, setStatus] = useState('playing'); // directly starts in playing mode
-  const [controlMode, setControlMode] = useState(isCrazyGames() ? 'mouse' : (initialControllerConnected ? 'phone' : 'mouse')); // phone, mouse, keyboard
+  const [controlMode, setControlMode] = useState(gameModeConfig?.controlMode || (isCrazyGames() ? 'mouse' : (initialControllerConnected ? 'phone' : 'mouse'))); // phone, mouse, keyboard
   const [controllerConnected, setControllerConnected] = useState(initialControllerConnected);
   const controllerConnectedRef = useRef(initialControllerConnected);
   useEffect(() => {

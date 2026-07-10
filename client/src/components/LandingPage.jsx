@@ -54,6 +54,12 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
   const [isTransitioning, setIsTransitioning] = useState(false);
 
   useEffect(() => {
+    if (controllerConnected) {
+      setActiveControlMode('phone');
+    }
+  }, [controllerConnected]);
+
+  useEffect(() => {
     setIsTransitioning(true);
     const timer = setTimeout(() => {
       setIsTransitioning(false);
