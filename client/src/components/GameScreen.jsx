@@ -1072,6 +1072,8 @@ Confidence: ${avgConf}%`;
     };
   }, [mode]);
 
+
+
   const role = localSlot === 1 ? 'host' : 'guest'; // 'host' or 'guest', derived from localSlot
   const [calibratedSuccess, setCalibratedSuccess] = useState(false);
   const initialOversLimit = (mode === 'chase' || mode === 'duel') ? (gameModeConfig?.overs || '1') : 'unlimited';
@@ -1084,6 +1086,7 @@ Confidence: ${avgConf}%`;
   const [hitSpeed, setHitSpeed] = useState('');
   const [runsLog, setRunsLog] = useState([]);
   const [assistEnabled, setAssistEnabled] = useState(true);
+  const [shotTiming, setShotTiming] = useState(null);
 
   const toggleAssist = () => {
     setAssistEnabled(prev => {
@@ -3493,6 +3496,7 @@ Confidence: ${avgConf}%`;
           }
         }
         if (event === 'hit-speed') setHitSpeed(value);
+        if (event === 'shot-timing') setShotTiming(value);
         if (event === 'runs-log') {
           setRunsLog([...value]);
           updateBowlerMemoryForRunsLog(value);
@@ -3559,11 +3563,14 @@ Confidence: ${avgConf}%`;
 
             if (!gameIsOver) {
               const isCaughtOut = game.wicketType === 'caught';
+              const lastOutcome = game.runsLog ? game.runsLog[game.runsLog.length - 1] : null;
+              const isBoundary = lastOutcome === 6 || lastOutcome === 4;
+              
               setTimeout(() => {
                 if (prepareNextBallRef.current) {
                   prepareNextBallRef.current(ballsRef.current);
                 }
-              }, isCaughtOut ? 1200 : 400);
+              }, isBoundary ? 2800 : isCaughtOut ? 1200 : 400);
             }
           }
         }
@@ -3645,6 +3652,7 @@ Confidence: ${avgConf}%`;
           }
         }
         if (event === 'hit-speed') setHitSpeed(value);
+        if (event === 'shot-timing') setShotTiming(value);
         if (event === 'runs-log') {
           setRunsLog([...value]);
           updateBowlerMemoryForRunsLog(value);
@@ -4006,6 +4014,7 @@ Confidence: ${avgConf}%`;
       }
 
       setHitSpeed('');
+      setShotTiming(null);
       
       let speedKmH = slidersRef.current.speed;
       let lengthParam = slidersRef.current.length;
@@ -4047,6 +4056,7 @@ Confidence: ${avgConf}%`;
       hasTrackedGameStartRef.current = true;
     }
     setHitSpeed('');
+    setShotTiming(null);
 
     // Use refs instead of state values to avoid stale closure bug.
     // startCountdown captures triggerBowl inside a setInterval — by the time it
@@ -8127,6 +8137,56 @@ Confidence: ${avgConf}%`;
                 <div style={{ position: 'fixed', top: '24px', right: '24px', zIndex: isGameOver ? 40 : 10000 }}>
                   <div className="field-map-container">
                     <canvas ref={radarCanvasRef} width="120" height="120" className="rounded-full" />
+                  </div>
+                </div>
+              )}
+
+              {/* Timing HUD Overlay (under field map) */}
+              {status === 'playing' && shotTiming && (
+                <div style={{ 
+                  position: 'fixed', 
+                  top: (mode !== 'duel' && mode !== 'practice') ? '180px' : '24px', 
+                  right: '24px', 
+                  zIndex: isGameOver ? 40 : 10000,
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '12px',
+                  background: 'transparent',
+                  padding: '8px'
+                }}>
+                  {/* Vertical bar */}
+                  <div style={{ position: 'relative', width: '8px', height: '120px', background: 'rgba(255,255,255,0.2)', borderRadius: '0' }}>
+                    {/* Perfect zone (Green) in the middle */}
+                    <div style={{ position: 'absolute', bottom: '38%', top: '38%', width: '100%', background: 'rgba(16, 185, 129, 0.65)', borderRadius: '0' }} />
+                    {/* Needle representing timingOffset */}
+                    {/* Early (negative offset) is at the bottom, Late (positive offset) is at the top */}
+                    <div style={{ 
+                      position: 'absolute', 
+                      bottom: `${Math.max(5, Math.min(95, 50 + (shotTiming.timingOffset / 0.15) * 50))}%`, 
+                      left: '-4px', 
+                      width: '16px', 
+                      height: '4px', 
+                      background: '#ffffff', 
+                      borderRadius: '0'
+                    }} />
+                  </div>
+                  
+                  {/* Labels stacked vertically next to the bar */}
+                  <div style={{ 
+                    display: 'flex', 
+                    flexDirection: 'column', 
+                    justifyContent: 'space-between', 
+                    height: '120px', 
+                    fontSize: '0.62rem', 
+                    color: '#e2e8f0', 
+                    fontFamily: "'Bungee', sans-serif",
+                    fontWeight: 'normal',
+                    opacity: 0.9,
+                    lineHeight: '1'
+                  }}>
+                    <span>LATE</span>
+                    <span>PERFECT</span>
+                    <span>EARLY</span>
                   </div>
                 </div>
               )}

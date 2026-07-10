@@ -128,6 +128,18 @@ export class CricketGame {
     // Mouse tracking coordinates
     this.mouseX = 0;
     this.mouseY = 0;
+    this.mouseVelocityX = 0;
+    this.mouseVelocityY = 0;
+    this.lastRawX = 0;
+    this.lastRawY = 0;
+    this.mouseBatVelocity = new THREE.Vector3(0, 0, 0);
+    this.jumbotronFreezeTimer = 0;
+    this.frozenJumbotronDist = 0;
+    this.frozenJumbotronSpeed = 0;
+    this.confetti3DActive = false;
+    this.confettiParticles = [];
+    this.confettiMesh = null;
+    this.ballMaxHeight = 0;
 
     // Realistic Arm Swing Arc Configuration
     this.armArcConfig = {
@@ -1889,6 +1901,12 @@ export class CricketGame {
   updateJumbotron(forceStandard = false) {
     if (!this.sCtx || !this.screenTex) return;
 
+    // If freeze timer is active, freeze the screen on the final shot distance/speed
+    if (this.jumbotronFreezeTimer > 0 && !forceStandard) {
+      this.drawJumbotronDistance(this.frozenJumbotronDist, this.frozenJumbotronSpeed);
+      return;
+    }
+
     // Get last ball outcome
     const lastOutcome = forceStandard ? null : (this.runsLog.length > 0 ? this.runsLog[this.runsLog.length - 1] : null);
 
@@ -2061,6 +2079,134 @@ export class CricketGame {
 
     // Flag Three.js texture for update
     this.screenTex.needsUpdate = true;
+  }
+
+  drawJumbotronDistance(dist) {
+    if (!this.sCtx || !this.screenTex) return;
+
+    // Background: dark slate gray
+    this.sCtx.fillStyle = '#1e293b';
+    this.sCtx.fillRect(0, 0, 512, 256);
+
+    // Glowing border (arcade yellow/cyan)
+    this.sCtx.strokeStyle = '#f59e0b';
+    this.sCtx.lineWidth = 10;
+    this.sCtx.strokeRect(5, 5, 502, 246);
+
+    this.sCtx.textAlign = 'center';
+    this.sCtx.textBaseline = 'middle';
+
+    // Title text
+    this.sCtx.fillStyle = '#94a3b8';
+    this.sCtx.font = 'bold 22px sans-serif';
+    this.sCtx.fillText('SHOT DISTANCE', 256, 45);
+
+    // Dynamic counting numbers (Mapped to realistic scale of 2.2x for display)
+    const displayDist = dist * 2.2;
+    this.sCtx.fillStyle = '#fef08a';
+    this.sCtx.font = '900 italic 82px sans-serif';
+    this.sCtx.fillText(displayDist.toFixed(1) + ' m', 256, 130);
+
+    // Extra details (speed)
+    const speedKmH = this.ballVelocity.length() * 3.6;
+    this.sCtx.fillStyle = '#38bdf8';
+    this.sCtx.font = 'bold 24px sans-serif';
+    this.sCtx.fillText('BALL SPEED: ' + speedKmH.toFixed(1) + ' km/h', 256, 205);
+
+    // AO/Gradient Overlay
+    const jGrad = this.sCtx.createLinearGradient(0, 0, 0, 256);
+    jGrad.addColorStop(0, 'rgba(0, 0, 0, 0.4)');
+    jGrad.addColorStop(0.12, 'rgba(0, 0, 0, 0)');
+    jGrad.addColorStop(0.88, 'rgba(0, 0, 0, 0)');
+    jGrad.addColorStop(1, 'rgba(0, 0, 0, 0.5)');
+    this.sCtx.fillStyle = jGrad;
+    this.sCtx.fillRect(0, 0, 512, 256);
+
+    this.screenTex.needsUpdate = true;
+  }
+
+  spawnConfetti3D() {
+    if (this.confettiMesh) {
+      this.scene.remove(this.confettiMesh);
+      this.confettiMesh.geometry.dispose();
+      this.confettiMesh = null;
+    }
+
+    const count = 300;
+    const geo = new THREE.PlaneGeometry(0.18, 0.09);
+    const mat = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, transparent: true, opacity: 1.0 });
+    this.confettiMesh = new THREE.InstancedMesh(geo, mat, count);
+
+    this.confettiParticles = [];
+    const colors = [
+      new THREE.Color('#ff007f'),
+      new THREE.Color('#00f0ff'),
+      new THREE.Color('#00ff66'),
+      new THREE.Color('#ffb700'),
+      new THREE.Color('#9d00ff'),
+      new THREE.Color('#ffffff')
+    ];
+
+    const tempObj = new THREE.Object3D();
+
+    for (let i = 0; i < count; i++) {
+      let px, py, pz;
+      let vx, vy, vz;
+
+      // 50% spawn from behind/above Jumbotron; 50% from the side stands
+      if (Math.random() > 0.5) {
+        // Jumbotron: centered at (0, 8, -32.5). Spawn slightly behind (z = -33.5) and above (y = 11.5)
+        px = (Math.random() - 0.5) * 14.0;
+        py = 11.5 + Math.random() * 2.0;
+        pz = -33.5;
+
+        // Shoot up and forward (towards pitch)
+        vx = (Math.random() - 0.5) * 6.0;
+        vy = 8.0 + Math.random() * 8.0;
+        vz = 12.0 + Math.random() * 12.0;
+      } else {
+        // From the stands: circle of radius ~34 meters around (0, 0, 4)
+        const angle = Math.random() * Math.PI * 2;
+        const r = 34.0;
+        px = r * Math.sin(angle);
+        pz = 4.0 + r * Math.cos(angle);
+        py = 4.0 + Math.random() * 8.0;
+
+        // Shoot towards the pitch center (0, 0, 8.84) and upwards
+        const dir = new THREE.Vector3(0, 1.5, 8.84).sub(new THREE.Vector3(px, py, pz)).normalize();
+        const speed = 10.0 + Math.random() * 10.0;
+        vx = dir.x * speed + (Math.random() - 0.5) * 3.0;
+        vy = 6.0 + Math.random() * 8.0;
+        vz = dir.z * speed + (Math.random() - 0.5) * 3.0;
+      }
+
+      this.confettiParticles.push({
+        position: new THREE.Vector3(px, py, pz),
+        velocity: new THREE.Vector3(vx, vy, vz),
+        rotation: new THREE.Vector3(Math.random() * Math.PI, Math.random() * Math.PI, 0),
+        rotVel: new THREE.Vector3(
+          (Math.random() - 0.5) * 10,
+          (Math.random() - 0.5) * 10,
+          (Math.random() - 0.5) * 10
+        ),
+        color: colors[Math.floor(Math.random() * colors.length)]
+      });
+
+      tempObj.position.set(px, py, pz);
+      tempObj.rotation.set(Math.random() * Math.PI, Math.random() * Math.PI, 0);
+      tempObj.updateMatrix();
+      this.confettiMesh.setMatrixAt(i, tempObj.matrix);
+      this.confettiMesh.setColorAt(i, this.confettiParticles[i].color);
+    }
+
+    this.confettiMesh.instanceMatrix.needsUpdate = true;
+    if (this.confettiMesh.instanceColor) {
+      this.confettiMesh.instanceColor.needsUpdate = true;
+    }
+
+    this.scene.add(this.confettiMesh);
+    this.confetti3DActive = true;
+    this.confetti3DElapsed = 0;
   }
 
   getAnticipatedTarget(fielderPos, fielderSpeed) {
@@ -2657,10 +2803,14 @@ export class CricketGame {
       if (this.gameMode === 'calibration') return;
 
       let x, y;
+      let movX = 0;
+      let movY = 0;
       if (document.pointerLockElement === this.renderer.domElement) {
         // Pointer is locked: use relative movement
         const sensX = 0.003;
         const sensY = 0.003;
+        movX = e.movementX;
+        movY = -e.movementY; // Positive when moving mouse up
         // Subtract movementX to match absolute mouse behavior
         x = Math.max(-1.0, Math.min(1.0, this.mouseX - e.movementX * sensX));
         y = Math.max(-1.0, Math.min(1.0, this.mouseY - e.movementY * sensY));
@@ -2674,10 +2824,23 @@ export class CricketGame {
         const sensitivityY = 4.0;
         x = Math.max(-1.0, Math.min(1.0, rawX * sensitivityX));
         y = Math.max(-1.0, Math.min(1.0, rawY * sensitivityY));
+
+        if (this.lastRawX !== undefined) {
+          movX = (rawX - this.lastRawX) * 100;
+        }
+        if (this.lastRawY !== undefined) {
+          movY = (rawY - this.lastRawY) * 100;
+        }
+        this.lastRawX = rawX;
+        this.lastRawY = rawY;
       }
 
       this.mouseX = x;
       this.mouseY = y;
+
+      // Track mouse velocity
+      this.mouseVelocityX = this.mouseVelocityX * 0.5 + movX * 0.5;
+      this.mouseVelocityY = this.mouseVelocityY * 0.5 + movY * 0.5;
 
       this.prevTargetEuler.copy(this.targetEuler);
       this.targetEuler.set(
@@ -3130,7 +3293,6 @@ export class CricketGame {
     if (this.incomingArrow) this.incomingArrow.visible = false;
     if (this.outgoingArrow) this.outgoingArrow.visible = false;
     if (this.ballSweptPathLine) this.ballSweptPathLine.visible = false;
-
     // Unfreeze ball
     this.ballFrozen = false;
 
@@ -3540,8 +3702,9 @@ export class CricketGame {
 
     this.lastLaunchVelocity = null;
     this.lastLaunchPosition = null;
+    this.ballMaxHeight = 0;
 
-    this.updateJumbotron();
+    this.updateJumbotron(true);
   }
 
   applyOpponentCatch(catchFielderId, catchPosition) {
@@ -3620,10 +3783,15 @@ export class CricketGame {
   }
 
   _getDistanceToBatLocal(P) {
-    const xHalf = 0.0925; // Rendered blade half-width is 0.0625 + 30mm tolerance (wider hitbox)
+    let xHalf = 0.0925; // Rendered blade half-width is 0.0625 + 30mm tolerance (wider hitbox)
     const yMin = -0.95;   // Extended tip slightly lower
     const yMax = -0.10;   // Extended shoulder slightly higher
-    const zHalf = 0.035;  // Slightly thicker (from 0.029 to 0.035) for better contact reliability
+    let zHalf = 0.035;  // Slightly thicker (from 0.029 to 0.035) for better contact reliability
+
+    if (this.controlMode === 'mouse') {
+      xHalf = 0.16; // Expand horizontal hit window for mouse
+      zHalf = 0.14; // Expand contact depth/timing window for mouse (total 28cm thickness)
+    }
 
     // Closest point on the AABB to P
     const cx = Math.max(-xHalf, Math.min(xHalf, P.x));
@@ -3953,13 +4121,27 @@ export class CricketGame {
         timingMsg = 'Leading Edge!';
       }
 
+      if (this.onGameEvent) {
+        // Calculate timingOffset directly from connectionQuality error so it matches gameplay runs/speed
+        const timingOffsetValue = (1.0 - connectionQuality) * (ballLocal.z > 0 ? 0.15 : -0.15);
+        this.onGameEvent('shot-timing', {
+          timingMsg,
+          connectionQuality,
+          timingOffset: timingOffsetValue,
+          timingMultiplier
+        });
+      }
+
       // Clamp swing power to realistic levels (8 m/s to 22 m/s)
       const normalizedSwing = Math.min(1.0, this.swingSpeed / 8.0); 
       const basePushSpeed = 8.0 + normalizedSwing * 14.0; 
       
       // Scaling swing push speed by timing-based multiplier and overall swing speed multiplier
       // If timing is exceptional ("Sweet Spot!"), use a 1.32 multiplier; otherwise use the standard 1.05 multiplier.
-      const speedMult = (timingMultiplier >= 1.37) ? 1.32 : this.swingSpeedMultiplier;
+      let speedMult = (timingMultiplier >= 1.37) ? 1.32 : this.swingSpeedMultiplier;
+      if (this.controlMode === 'mouse') {
+        speedMult *= 1.50; // Increased mouse speed boost from 1.20 to 1.50 to make boundaries more reachable
+      }
       const swingPushSpeed = basePushSpeed * timingMultiplier * speedMult;
       const swingPush = batNormal.clone().multiplyScalar(swingPushSpeed);
 
@@ -3967,14 +4149,18 @@ export class CricketGame {
       
       let finalVel = reflectedVel.add(swingPush).multiplyScalar(0.99); // Increased power imparted by 10% (0.90 * 1.1 = 0.99)
       
-      // Classifications (Balanced thresholds for Sixes)
-      const isWellSwung = effectiveSwingSpeed >= 4.75;
-      const isMediumSwing = effectiveSwingSpeed >= 2.4 && effectiveSwingSpeed < 4.75;
-      const isVeryWellSwung = effectiveSwingSpeed >= 5.9;
+      // Classifications (Lowered speed thresholds for mouse play to make Sixes achievable)
+      const wellSwungThreshold = this.controlMode === 'mouse' ? 3.0 : 4.75;
+      const veryWellSwungThreshold = this.controlMode === 'mouse' ? 4.0 : 5.9;
+      const perfectMiddleThreshold = this.controlMode === 'mouse' ? 2.2 : 3.5;
+
+      const isWellSwung = effectiveSwingSpeed >= wellSwungThreshold;
+      const isMediumSwing = effectiveSwingSpeed >= (wellSwungThreshold * 0.5) && effectiveSwingSpeed < wellSwungThreshold;
+      const isVeryWellSwung = effectiveSwingSpeed >= veryWellSwungThreshold;
       const isSuperSweet = hitZone === 'sweet' && distX < 0.032 && distY <= -0.40 && distY >= -0.58;
       const isPerfectMiddle = hitZone === 'sweet' && distX < 0.022 && distY <= -0.43 && distY >= -0.55;
       
-      const isSix = (isVeryWellSwung && isSuperSweet) || (isPerfectMiddle && effectiveSwingSpeed >= 3.5) || (isWellSwung && hitZone === 'sweet');
+      const isSix = (isVeryWellSwung && isSuperSweet) || (isPerfectMiddle && effectiveSwingSpeed >= perfectMiddleThreshold) || (isWellSwung && hitZone === 'sweet');
 
       if (hitZone === 'edge') {
         const edgeSide = ballLocal.x > 0 ? 1.0 : -1.0;
@@ -4050,9 +4236,9 @@ export class CricketGame {
           }
         } else {
           timingMsg = 'MONSTER SIX! Out of the park!';
-          // TIER C (Mouse fallback)
-          finalVel.y = Math.max(8.5, finalVel.y);
-          finalVel.setLength(Math.max(17.5, finalVel.length()));
+          // TIER C (Mouse fallback - Boosted Vertical)
+          finalVel.y = Math.max(14.5, finalVel.y);
+          finalVel.setLength(Math.max(24.0, finalVel.length()));
         }
       } else if (isPerfectMiddle && effectiveSwingSpeed >= 2.7) {
         // Perfectly Middled! SIX!
@@ -4073,9 +4259,9 @@ export class CricketGame {
           }
         } else {
           timingMsg = 'Perfectly Middled! SIX!';
-          // TIER B (Mouse fallback)
-          finalVel.y = Math.max(5.5, finalVel.y);
-          finalVel.setLength(Math.max(13.5, finalVel.length()));
+          // TIER B (Mouse fallback - Boosted Vertical)
+          finalVel.y = Math.max(11.5, finalVel.y);
+          finalVel.setLength(Math.max(19.0, finalVel.length()));
         }
       } else if (isWellSwung && hitZone === 'sweet') {
         // Guarantee SIX
@@ -4096,9 +4282,9 @@ export class CricketGame {
           }
         } else {
           timingMsg = 'Sweet Spot! SIX!';
-          // TIER A (Mouse fallback)
-          finalVel.y = Math.max(4.2, finalVel.y);
-          finalVel.setLength(Math.max(11.5, finalVel.length()));
+          // TIER A (Mouse fallback - Boosted Vertical)
+          finalVel.y = Math.max(9.0, finalVel.y);
+          finalVel.setLength(Math.max(16.0, finalVel.length()));
         }
       } else if ((isMediumSwing && hitZone === 'sweet') || (isWellSwung && hitZone === 'decent')) {
         // Guarantee FOUR
@@ -4187,8 +4373,8 @@ export class CricketGame {
       this.lastLaunchVelocity = finalVel.clone();
       this.lastLaunchPosition = this.ball.position.clone();
       
-      // Trigger a very subtle, satisfying camera rumble upon bat-ball contact
-      this.screenShake = normalizedSwing * 0.03;
+      // Trigger a very satisfying camera rumble upon bat-ball contact (disabled for mouse batting)
+      this.screenShake = this.controlMode === 'mouse' ? 0 : (normalizedSwing * 0.03);
 
       this.gameStatus = 'hit';
       this.onGameEvent('status', timingMsg);
@@ -4231,6 +4417,13 @@ export class CricketGame {
 
       if (isSix) {
         this.gameStatus = 'six';
+        this.spawnConfetti3D(); // Trigger the 3D confetti blast!
+        
+        // Freeze the Jumbotron showing the final distance and speed for 1.0 seconds
+        this.frozenJumbotronDist = distance;
+        this.frozenJumbotronSpeed = this.ballVelocity.length() * 3.6;
+        this.jumbotronFreezeTimer = 1.0;
+
         if (this.gameMode !== 'duel') {
           this.score += 6;
         }
@@ -4331,6 +4524,61 @@ export class CricketGame {
     }
 
     const dt = Math.min(this.clock.getDelta(), 0.05);
+
+    // 3D Confetti Particle Physics Update
+    if (this.confetti3DActive && this.confettiMesh) {
+      this.confetti3DElapsed += dt;
+      const tempObj = new THREE.Object3D();
+      let active = false;
+
+      for (let i = 0; i < this.confettiParticles.length; i++) {
+        const p = this.confettiParticles[i];
+        
+        p.velocity.y -= this.gravity * 0.4 * dt; // slightly floaty gravity
+        p.velocity.x *= Math.exp(-0.8 * dt);
+        p.velocity.z *= Math.exp(-0.8 * dt);
+        p.velocity.y *= Math.exp(-0.8 * dt);
+
+        p.position.addScaledVector(p.velocity, dt);
+
+        p.rotation.x += p.rotVel.x * dt;
+        p.rotation.y += p.rotVel.y * dt;
+        p.rotation.z += p.rotVel.z * dt;
+
+        tempObj.position.copy(p.position);
+        tempObj.rotation.set(p.rotation.x, p.rotation.y, p.rotation.z);
+        tempObj.updateMatrix();
+        this.confettiMesh.setMatrixAt(i, tempObj.matrix);
+
+        if (p.position.y > 0.05) {
+          active = true;
+        }
+      }
+
+      this.confettiMesh.instanceMatrix.needsUpdate = true;
+
+      // Fade out opacity at the end of the duration
+      if (this.confetti3DElapsed > 2.5) {
+        const opacity = Math.max(0, 1.0 - (this.confetti3DElapsed - 2.5) / 1.0);
+        this.confettiMesh.material.opacity = opacity;
+      }
+
+      if (!active || this.confetti3DElapsed > 3.5) {
+        this.confetti3DActive = false;
+        this.scene.remove(this.confettiMesh);
+        this.confettiMesh.geometry.dispose();
+        this.confettiMesh = null;
+      }
+    }
+
+    // Decrement Jumbotron freeze timer
+    if (this.jumbotronFreezeTimer > 0) {
+      this.jumbotronFreezeTimer -= dt;
+      if (this.jumbotronFreezeTimer <= 0) {
+        this.jumbotronFreezeTimer = 0;
+        this.updateJumbotron(); // Show the giant "6" celebration screen now
+      }
+    }
  
     // Animate LED ribbon boards scrolling over time (costs zero compile/render overhead)
     if (this.boardTex) {
@@ -4404,6 +4652,44 @@ export class CricketGame {
       
       this.renderer.render(this.scene, this.camera);
       return;
+    }
+
+    if (this.controlMode === 'mouse') {
+      // Decay velocity over time when mouse stops moving
+      this.mouseVelocityX *= Math.exp(-15 * dt);
+      this.mouseVelocityY *= Math.exp(-15 * dt);
+
+      let autoTilt = 0;
+      const isMoving = Math.abs(this.mouseVelocityX) > 0.05 || Math.abs(this.mouseVelocityY) > 0.05;
+      if (this.ball && this.ballInFlight && !this.collisionDetected && isMoving) {
+        const dist = this.batGroup.position.distanceTo(this.ball.position);
+        if (dist < 4.0) {
+          const blend = 1.0 - (dist / 4.0);
+          const relX = this.ball.position.x - this.batGroup.position.x;
+          // Apply auto-tilt: positive relX (ball to the right of bat) -> positive tilt (roll right)
+          autoTilt = relX * 1.6 * blend;
+        }
+      }
+
+      // Calculate dynamic swing tilt based on mouse velocity
+      const dynamicTiltLimit = 0.8;
+      const tiltSensitivity = 0.015;
+      const dynamicTilt = Math.max(-dynamicTiltLimit, Math.min(dynamicTiltLimit, this.mouseVelocityX * tiltSensitivity));
+
+      // Calculate dynamic loft based on vertical velocity (pitch axis)
+      const dynamicLoftLimit = 0.6;
+      const loftSensitivity = 0.015;
+      const dynamicLoft = Math.max(-dynamicLoftLimit, Math.min(dynamicLoftLimit, this.mouseVelocityY * loftSensitivity));
+
+      this.prevTargetEuler.copy(this.targetEuler);
+      this.targetEuler.set(
+        this.baseRotation.x + this.mouseY * 1.0 - dynamicLoft, // Pitch (base + mouse position - dynamic loft)
+        this.baseRotation.y + this.mouseX * 0.8, // Yaw
+        this.baseRotation.z - this.mouseX * 0.2 + autoTilt + dynamicTilt, // Roll
+        'YXZ'
+      );
+      this.rawTargetQ.setFromEuler(this.targetEuler);
+      this.targetQ.copy(this.rawTargetQ);
     }
 
     if (this.controlMode === 'keyboard') {
@@ -4558,8 +4844,8 @@ export class CricketGame {
         this.targetQ.copy(this._predictedTargetQ);
       }
 
-      // Smoothly slerp local bat rotation toward target pose at 25 rad/s to remove jitter
-      const slerpFactor = 1 - Math.exp(-25 * dt);
+      // Smoothly slerp local bat rotation toward target pose to remove jitter
+      const slerpFactor = 1 - Math.exp(-18.0 * dt);
       this.batGroup.quaternion.slerp(this.targetQ, slerpFactor);
     }
 
@@ -4626,21 +4912,23 @@ export class CricketGame {
 
     // 2. Compute Arm Arc Translation if enabled (Bypassed in mouse mode to keep movement strictly on the XZ parabolic arc)
     if (this.controlMode === 'mouse') {
-      const xRange = 0.85; // Increased horizontal reach
+      const xRange = 1.30; // Increased horizontal reach from 0.85 to 1.30
       const zArcDepth = 0.35; // Increased depth since the center is now flat
       
-      const mouseXOffset = -this.mouseX * xRange;
-      // Flat in the middle, curves sharply at the edges (power of 6)
-      const mouseZOffset = - (1.0 - Math.pow(Math.abs(this.mouseX), 6)) * zArcDepth;
+      // S-curve shaping: high precision in the center, full reach at edges
+      const shapedX = Math.pow(Math.abs(this.mouseX), 1.5) * Math.sign(this.mouseX);
+      const mouseXOffset = -shapedX * xRange;
+      // Curve forward at the edges (bowl-shaped arc matching the red lines)
+      const mouseZOffset = - Math.pow(Math.abs(shapedX), 2.0) * zArcDepth;
 
       targetHandPos.x = mouseXOffset;
       targetHandPos.z += mouseZOffset;
 
       // Vertical drive parabolic translation
       if (this.mouseY > 0) {
-        // Drive handle forward (Z axis) and upward (Y axis) in a smooth arc
-        const forwardDriveZ = -this.mouseY * 0.65; // Slightly shorter forward drive
-        const forwardDriveY = Math.sin(this.mouseY * (Math.PI / 2)) * 0.20; // Vertically flatter rise
+        // Drive handle further forward (Z axis) and upward (Y axis) in a smooth arc
+        const forwardDriveZ = -this.mouseY * 1.25; // Increased forward reach from 0.65 to 1.25
+        const forwardDriveY = Math.sin(this.mouseY * (Math.PI / 2)) * 0.25; // Slightly higher vertical rise
         
         targetHandPos.z += forwardDriveZ;
         targetHandPos.y += forwardDriveY;
@@ -4648,6 +4936,35 @@ export class CricketGame {
         // Pulling bat back for wind-up
         targetHandPos.z -= this.mouseY * 0.25; // Pull back slightly
         targetHandPos.y -= this.mouseY * 0.15; // Raise hands slightly during backlift
+      }
+
+      // 1. Dynamic Follow-Through & Lunge based on swing velocity
+      if (this.swingSpeed > 2.0) {
+        const mouseSwingPower = Math.min(1.0, (this.swingSpeed - 2.0) / 6.0);
+        targetHandPos.z -= mouseSwingPower * 0.45; // Increased swing lunge forward from 0.25 to 0.45
+        targetHandPos.y += (this.mouseY > 0 ? 1 : -0.5) * mouseSwingPower * 0.15; // Lift/drop bat into swing path
+      }
+
+      // 2. Position Magnetism (Aim Assist) to pull bat into ball path
+      if (this.ball && this.ballInFlight && !this.collisionDetected) {
+        const distZ = Math.abs(this.ball.position.z - targetHandPos.z);
+        if (distZ < 3.0) {
+          const magnetismWeight = 1.0 - (distZ / 3.0);
+          
+          const idealX = this.ball.position.x;
+          // The bat blade sweet spot is at y = -0.54 relative to hand pivot
+          const idealY = this.ball.position.y + 0.54;
+
+          const diffX = idealX - targetHandPos.x;
+          const diffY = idealY - targetHandPos.y;
+
+          const maxAssist = 0.18; // Max nudge range of 18cm
+          const assistX = Math.max(-maxAssist, Math.min(maxAssist, diffX)) * magnetismWeight * 0.7;
+          const assistY = Math.max(-maxAssist, Math.min(maxAssist, diffY)) * magnetismWeight * 0.7;
+
+          targetHandPos.x += assistX;
+          targetHandPos.y += assistY;
+        }
       }
       
       this.smoothedArmTranslation.set(0, 0, 0);
@@ -4702,8 +5019,9 @@ export class CricketGame {
       targetHandPos.y += swingPower * 0.10;
     }
 
-    // Position Smoothing using modern frame-rate independent exponential decay
-    const posLerpFactor = 1 - Math.exp(-20 * dt);
+    // Position Smoothing: critically damped spring-damper (inertia) for mouse; exponential decay for others
+    const decaySpeed = 15.0; // Set to 15.0 for all modes (mouse and phone) for smooth visual follow
+    const posLerpFactor = 1 - Math.exp(-decaySpeed * dt);
     this.batGroup.position.x += (targetHandPos.x - this.batGroup.position.x) * posLerpFactor;
     this.batGroup.position.y += (targetHandPos.y - this.batGroup.position.y) * posLerpFactor;
     this.batGroup.position.z += (targetHandPos.z - this.batGroup.position.z) * posLerpFactor;
@@ -4983,6 +5301,8 @@ export class CricketGame {
         }
       }
 
+      if (!this.ballInFlight) return;
+
       // Calculate batting assist multiplier (time dilation factor) - DEACTIVATED
       let ballDt = dt;
       this.currentAssistMultiplier = 1.0;
@@ -4993,6 +5313,17 @@ export class CricketGame {
       this.prevBallPos.copy(this.ball.position);
 
       this.integrateBallPhysics(this.ball.position, this.ballVelocity, ballDt, false, true);
+      this.ballMaxHeight = Math.max(this.ballMaxHeight || 0, this.ball.position.y);
+
+      if (this.collisionDetected && this.ballInFlight && this.controlMode === 'mouse' && !this.postStrikeBounced) {
+        // Only activate if the ball has climbed high in the air (height >= 2.0m), indicating a likely six
+        if (this.ball.position.y >= 2.0) {
+          const dX = this.ball.position.x;
+          const dZ = this.ball.position.z - 4.0;
+          const dist = Math.sqrt(dX * dX + dZ * dZ);
+          this.drawJumbotronDistance(dist);
+        }
+      }
 
       // Dynamic Readability Adjustments (Contact Shadow & Proximity Scaling)
       if (this.ballShadow && this.ball) {
