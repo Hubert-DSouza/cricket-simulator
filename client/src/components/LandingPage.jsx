@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { supabase } from '../lib/supabaseClient';
 import MonthlyLeaderboard from './MonthlyLeaderboard';
 import { trackEvent } from '../utils/analytics';
+import { isCrazyGames } from '../config';
 
 const VideoPreview = ({ src, objectFit = 'cover' }) => {
   const videoRef = useRef(null);
@@ -48,7 +49,7 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
   const [showDuelModal, setShowDuelModal] = useState(false);
   const [duelModalStep, setDuelModalStep] = useState('menu'); // 'menu' or 'join'
   const [joinRoomCode, setJoinRoomCode] = useState('');
-  const [activeControlMode, setActiveControlMode] = useState('phone'); // 'phone', 'mouse'
+  const [activeControlMode, setActiveControlMode] = useState(isCrazyGames() ? 'mouse' : 'phone'); // 'phone', 'mouse'
   const [activeModeIndex, setActiveModeIndex] = useState(1); // Default to Survival Mode (index 1)
   const [isTransitioning, setIsTransitioning] = useState(false);
 

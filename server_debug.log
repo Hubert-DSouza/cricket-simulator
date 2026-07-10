@@ -1,37 +1,55 @@
-=== SERVER START 2026-07-10T12:46:42.944Z ===
+=== SERVER START 2026-07-10T12:53:47.174Z ===
 [LOG] Generating self-signed SSL certificate for local HTTPS...
 [LOG] -----------------------------------------------------
 [LOG] Socket.IO Server running in development mode
 [LOG] Server URL: https://192.168.1.6:3001
 [LOG] Health check: https://192.168.1.6:3001/health
 [LOG] -----------------------------------------------------
-[LOG] Socket connected: eJm0mBA9sip-ie4VAAAC
+[LOG] Socket connected: K8AG5feSmxo47m-UAAAC
 [LOG] 
---- [SERVER] CREATE-ROOM INITIATED by socket: eJm0mBA9sip-ie4VAAAC ---
-[LOG] [SERVER] Current rooms for socket: ["eJm0mBA9sip-ie4VAAAC"]
-[LOG] [SERVER] Desktop eJm0mBA9sip-ie4VAAAC joined new room 1246
-[LOG] [SERVER] Emitted room-created to Desktop eJm0mBA9sip-ie4VAAAC
-[LOG] --- [SERVER] CREATE-ROOM COMPLETE for 1246 ---
+--- [SERVER] CREATE-ROOM INITIATED by socket: K8AG5feSmxo47m-UAAAC ---
+[LOG] [SERVER] Current rooms for socket: ["K8AG5feSmxo47m-UAAAC"]
+[LOG] [SERVER] Desktop K8AG5feSmxo47m-UAAAC joined new room 3537
+[LOG] [SERVER] Emitted room-created to Desktop K8AG5feSmxo47m-UAAAC
+[LOG] --- [SERVER] CREATE-ROOM COMPLETE for 3537 ---
 
-[LOG] [CLIENT] {"type":"js_error","message":"Uncaught TypeError: isCrazyGames is not a function","filename":"https://192.168.1.6:3000/src/components/GameScreen.jsx?t=1783687694220","lineno":4676,"colno":62,"stack":"TypeError: isCrazyGames is not a function\n    at GameScreen (https://192.168.1.6:3000/src/components/GameScreen.jsx?t=1783687694220:4676:62)\n    at Object.react_stack_bottom_frame (https://192.168.1.6:3000/node_modules/.vite/deps/react-dom_client.js?v=f34116b1:12868:12)\n    at renderWithHooks (https://192.168.1.6:3000/node_modules/.vite/deps/react-dom_client.js?v=f34116b1:4213:19)\n    at updateFunctionComponent (https://192.168.1.6:3000/node_modules/.vite/deps/react-dom_client.js?v=f34116b1:5569:16)\n    at beginWork (https://192.168.1.6:3000/node_modules/.vite/deps/react-dom_client.js?v=f34116b1:6140:20)\n    at runWithFiberInDEV (https://192.168.1.6:3000/node_modules/.vite/deps/react-dom_client.js?v=f34116b1:851:66)\n    at performUnitOfWork (https://192.168.1.6:3000/node_modules/.vite/deps/react-dom_client.js?v=f34116b1:8429:92)\n    at workLoopSync (https://192.168.1.6:3000/node_modules/.vite/deps/react-dom_client.js?v=f34116b1:8325:37)\n    at renderRootSync (https://192.168.1.6:3000/node_modules/.vite/deps/react-dom_client.js?v=f34116b1:8309:6)\n    at performWorkOnRoot (https://192.168.1.6:3000/node_modules/.vite/deps/react-dom_client.js?v=f34116b1:7994:27)","browser":{"ua":"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/150.0.0.0 Safari/537.36 Edg/150.0.0.0","platform":"Win32","width":1302,"height":732},"timestamp":"2026-07-10T12:48:30.633Z"}
-[LOG] [SERVER DISCONNECTING] Single Desktop Slot 1 disconnected. roomCode=1246 socketId=eJm0mBA9sip-ie4VAAAC reason=client namespace disconnect timestamp=1783687710637
-[LOG] Socket disconnected: eJm0mBA9sip-ie4VAAAC reason: client namespace disconnect timestamp: 1783687710637
-[LOG] Socket connected: sls7Vf69ZOqxpl6DAAAF
+[LOG] [SERVER DISCONNECTING] Single Desktop Slot 1 disconnected. roomCode=3537 socketId=K8AG5feSmxo47m-UAAAC reason=transport close timestamp=1783688401397
+[LOG] Socket disconnected: K8AG5feSmxo47m-UAAAC reason: transport close timestamp: 1783688401399
+[LOG] Socket connected: 58ifmLnFVUdKyDRiAAAF
 [LOG] 
---- [SERVER] CREATE-ROOM INITIATED by socket: sls7Vf69ZOqxpl6DAAAF ---
-[LOG] [SERVER] Current rooms for socket: ["sls7Vf69ZOqxpl6DAAAF"]
-[LOG] [SERVER] Desktop sls7Vf69ZOqxpl6DAAAF joined new room 2276
-[LOG] [SERVER] Emitted room-created to Desktop sls7Vf69ZOqxpl6DAAAF
-[LOG] --- [SERVER] CREATE-ROOM COMPLETE for 2276 ---
+--- [SERVER] CREATE-ROOM INITIATED by socket: 58ifmLnFVUdKyDRiAAAF ---
+[LOG] [SERVER] Current rooms for socket: ["58ifmLnFVUdKyDRiAAAF"]
+[LOG] [SERVER] Desktop 58ifmLnFVUdKyDRiAAAF joined new room 5258
+[LOG] [SERVER] Emitted room-created to Desktop 58ifmLnFVUdKyDRiAAAF
+[LOG] --- [SERVER] CREATE-ROOM COMPLETE for 5258 ---
 
-[LOG] [CLIENT] {"type":"js_error","message":"Uncaught TypeError: isCrazyGames is not a function","filename":"https://192.168.1.6:3000/src/components/GameScreen.jsx?t=1783687694220","lineno":4676,"colno":62,"stack":"TypeError: isCrazyGames is not a function\n    at GameScreen (https://192.168.1.6:3000/src/components/GameScreen.jsx?t=1783687694220:4676:62)\n    at Object.react_stack_bottom_frame (https://192.168.1.6:3000/node_modules/.vite/deps/react-dom_client.js?v=f34116b1:12868:12)\n    at renderWithHooks (https://192.168.1.6:3000/node_modules/.vite/deps/react-dom_client.js?v=f34116b1:4213:19)\n    at updateFunctionComponent (https://192.168.1.6:3000/node_modules/.vite/deps/react-dom_client.js?v=f34116b1:5569:16)\n    at beginWork (https://192.168.1.6:3000/node_modules/.vite/deps/react-dom_client.js?v=f34116b1:6140:20)\n    at runWithFiberInDEV (https://192.168.1.6:3000/node_modules/.vite/deps/react-dom_client.js?v=f34116b1:851:66)\n    at performUnitOfWork (https://192.168.1.6:3000/node_modules/.vite/deps/react-dom_client.js?v=f34116b1:8429:92)\n    at workLoopSync (https://192.168.1.6:3000/node_modules/.vite/deps/react-dom_client.js?v=f34116b1:8325:37)\n    at renderRootSync (https://192.168.1.6:3000/node_modules/.vite/deps/react-dom_client.js?v=f34116b1:8309:6)\n    at performWorkOnRoot (https://192.168.1.6:3000/node_modules/.vite/deps/react-dom_client.js?v=f34116b1:7994:27)","browser":{"ua":"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/150.0.0.0 Safari/537.36 Edg/150.0.0.0","platform":"Win32","width":1302,"height":732},"timestamp":"2026-07-10T12:48:34.841Z"}
-[LOG] [SERVER DISCONNECTING] Single Desktop Slot 1 disconnected. roomCode=2276 socketId=sls7Vf69ZOqxpl6DAAAF reason=client namespace disconnect timestamp=1783687714843
-[LOG] Socket disconnected: sls7Vf69ZOqxpl6DAAAF reason: client namespace disconnect timestamp: 1783687714844
-[LOG] Socket connected: 6A2wgO5lup1NiHReAAAI
+[LOG] [SERVER DISCONNECTING] Single Desktop Slot 1 disconnected. roomCode=5258 socketId=58ifmLnFVUdKyDRiAAAF reason=transport close timestamp=1783688527432
+[LOG] Socket disconnected: 58ifmLnFVUdKyDRiAAAF reason: transport close timestamp: 1783688527433
+[LOG] Socket connected: DJlYSZKJrlcD8lUuAAAI
 [LOG] 
---- [SERVER] CREATE-ROOM INITIATED by socket: 6A2wgO5lup1NiHReAAAI ---
-[LOG] [SERVER] Current rooms for socket: ["6A2wgO5lup1NiHReAAAI"]
-[LOG] [SERVER] Desktop 6A2wgO5lup1NiHReAAAI joined new room 1610
-[LOG] [SERVER] Emitted room-created to Desktop 6A2wgO5lup1NiHReAAAI
-[LOG] --- [SERVER] CREATE-ROOM COMPLETE for 1610 ---
+--- [SERVER] CREATE-ROOM INITIATED by socket: DJlYSZKJrlcD8lUuAAAI ---
+[LOG] [SERVER] Current rooms for socket: ["DJlYSZKJrlcD8lUuAAAI"]
+[LOG] [SERVER] Desktop DJlYSZKJrlcD8lUuAAAI joined new room 5628
+[LOG] [SERVER] Emitted room-created to Desktop DJlYSZKJrlcD8lUuAAAI
+[LOG] --- [SERVER] CREATE-ROOM COMPLETE for 5628 ---
+
+[LOG] [SERVER DISCONNECTING] Single Desktop Slot 1 disconnected. roomCode=5628 socketId=DJlYSZKJrlcD8lUuAAAI reason=transport close timestamp=1783688619704
+[LOG] Socket disconnected: DJlYSZKJrlcD8lUuAAAI reason: transport close timestamp: 1783688619705
+[LOG] Socket connected: D1qxHxENfbFf0sUXAAAL
+[LOG] 
+--- [SERVER] CREATE-ROOM INITIATED by socket: D1qxHxENfbFf0sUXAAAL ---
+[LOG] [SERVER] Current rooms for socket: ["D1qxHxENfbFf0sUXAAAL"]
+[LOG] [SERVER] Desktop D1qxHxENfbFf0sUXAAAL joined new room 5574
+[LOG] [SERVER] Emitted room-created to Desktop D1qxHxENfbFf0sUXAAAL
+[LOG] --- [SERVER] CREATE-ROOM COMPLETE for 5574 ---
+
+[LOG] [SERVER DISCONNECTING] Single Desktop Slot 1 disconnected. roomCode=5574 socketId=D1qxHxENfbFf0sUXAAAL reason=transport close timestamp=1783688705101
+[LOG] Socket disconnected: D1qxHxENfbFf0sUXAAAL reason: transport close timestamp: 1783688705102
+[LOG] Socket connected: HNmxf626s1Y1lwtpAAAO
+[LOG] 
+--- [SERVER] CREATE-ROOM INITIATED by socket: HNmxf626s1Y1lwtpAAAO ---
+[LOG] [SERVER] Current rooms for socket: ["HNmxf626s1Y1lwtpAAAO"]
+[LOG] [SERVER] Desktop HNmxf626s1Y1lwtpAAAO joined new room 3907
+[LOG] [SERVER] Emitted room-created to Desktop HNmxf626s1Y1lwtpAAAO
+[LOG] --- [SERVER] CREATE-ROOM COMPLETE for 3907 ---
 
