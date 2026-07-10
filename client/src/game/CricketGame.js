@@ -4945,8 +4945,9 @@ export class CricketGame {
         targetHandPos.y += (this.mouseY > 0 ? 1 : -0.5) * mouseSwingPower * 0.15; // Lift/drop bat into swing path
       }
 
-      // 2. Position Magnetism (Aim Assist) to pull bat into ball path
-      if (this.ball && this.ballInFlight && !this.collisionDetected) {
+      // 2. Position Magnetism (Aim Assist) to pull bat into ball path (only active when bat is moving)
+      const isMoving = Math.abs(this.mouseVelocityX) > 0.05 || Math.abs(this.mouseVelocityY) > 0.05;
+      if (this.ball && this.ballInFlight && !this.collisionDetected && isMoving) {
         const distZ = Math.abs(this.ball.position.z - targetHandPos.z);
         if (distZ < 3.0) {
           const magnetismWeight = 1.0 - (distZ / 3.0);

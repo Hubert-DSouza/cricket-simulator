@@ -1053,7 +1053,7 @@ Confidence: ${avgConf}%`;
   }, [initialRoomCode]);
   const [localIp, setLocalIp] = useState(initialLocalIp || '');
   const [status, setStatus] = useState('playing'); // directly starts in playing mode
-  const [controlMode, setControlMode] = useState(initialControllerConnected ? 'phone' : 'mouse'); // phone, mouse, keyboard
+  const [controlMode, setControlMode] = useState(isCrazyGames() ? 'mouse' : (initialControllerConnected ? 'phone' : 'mouse')); // phone, mouse, keyboard
   const [controllerConnected, setControllerConnected] = useState(initialControllerConnected);
   const controllerConnectedRef = useRef(initialControllerConnected);
   useEffect(() => {
@@ -1653,7 +1653,7 @@ Confidence: ${avgConf}%`;
   // Duel-only: 30hz bat-state transmission timer
   const batStateIntervalRef = useRef(null);
 
-  const controlModeRef = useRef('phone');
+  const controlModeRef = useRef(isCrazyGames() ? 'mouse' : 'phone');
   useEffect(() => {
     controlModeRef.current = controlMode;
   }, [controlMode]);
