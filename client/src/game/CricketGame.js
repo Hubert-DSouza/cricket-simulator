@@ -983,7 +983,7 @@ export class CricketGame {
     this.ballMachine.add(led);
 
     this.scene.add(this.ballMachine);
-    if (this.gameMode === 'survival' || this.gameMode === 'duel' || this.gameMode === 'tutorial') {
+    if (this.gameMode === 'survival' || this.gameMode === 'duel' || this.gameMode === 'tutorial' || this.gameMode === 'chase') {
       this.ballMachine.visible = false;
     }
   }

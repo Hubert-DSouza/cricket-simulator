@@ -47,6 +47,7 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
   const [globalGamesFinished, setGlobalGamesFinished] = useState(0);
   const [showPairModal, setShowPairModal] = useState(false);
   const [showDuelModal, setShowDuelModal] = useState(false);
+  const [showChaseModal, setShowChaseModal] = useState(false);
   const [duelModalStep, setDuelModalStep] = useState('menu'); // 'menu' or 'join'
   const [joinRoomCode, setJoinRoomCode] = useState('');
   const [activeControlMode, setActiveControlMode] = useState(isCrazyGames() ? 'mouse' : 'phone'); // 'phone', 'mouse'
@@ -944,17 +945,17 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
 
   const modesList = [
     {
-      id: 'practice',
+      id: 'chase',
       badge: '01',
-      title: 'PRACTICE NETS',
-      description: 'Hone your timing with unlimited batting practice.',
-      config: { mode: 'practice', overs: 'unlimited', target: 0, submode: 'unlimited' },
+      title: 'CHASE',
+      description: 'Chase down the target as fast as possible. Wickets cost -5 runs!',
+      config: { mode: 'chase' },
       isComingSoon: false,
       svg: (
         <div style={{ width: '100%', height: '100%', position: 'relative', borderRadius: '0px', overflow: 'hidden', border: 'none', boxSizing: 'border-box' }}>
           <img 
             src="/practice_nets.png" 
-            alt="Practice Nets Gameplay Demo" 
+            alt="Chase Mode Gameplay Demo" 
             style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} 
           />
         </div>
@@ -1462,16 +1463,32 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
                 padding: '4px'
               }}>
                 <button
+                  onClick={() => setActiveModeIndex(0)}
+                  style={{
+                    flex: 1,
+                    padding: '8px 4px',
+                    border: 'none',
+                    backgroundColor: activeModeIndex === 0 ? '#ff4d5a' : 'transparent',
+                    color: activeModeIndex === 0 ? '#ffffff' : theme.textMuted,
+                    fontFamily: "'Bungee', sans-serif",
+                    fontWeight: '955',
+                    fontSize: '0.85rem',
+                    cursor: 'pointer',
+                  }}
+                >
+                  CHASE
+                </button>
+                <button
                   onClick={() => setActiveModeIndex(1)}
                   style={{
                     flex: 1,
                     padding: '8px 4px',
                     border: 'none',
-                    backgroundColor: activeModeIndex !== 2 ? '#ff4d5a' : 'transparent',
-                    color: activeModeIndex !== 2 ? '#ffffff' : theme.textMuted,
+                    backgroundColor: activeModeIndex === 1 ? '#ff4d5a' : 'transparent',
+                    color: activeModeIndex === 1 ? '#ffffff' : theme.textMuted,
                     fontFamily: "'Bungee', sans-serif",
                     fontWeight: '955',
-                    fontSize: '0.95rem',
+                    fontSize: '0.85rem',
                     cursor: 'pointer',
                   }}
                 >
@@ -1487,7 +1504,7 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
                     color: activeModeIndex === 2 ? '#ffffff' : theme.textMuted,
                     fontFamily: "'Bungee', sans-serif",
                     fontWeight: '955',
-                    fontSize: '0.95rem',
+                    fontSize: '0.85rem',
                     cursor: 'pointer',
                   }}
                 >
@@ -2171,6 +2188,9 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
                       setDuelModalStep('menu');
                       setJoinRoomCode('');
                       trackEvent('duel_modal_opened', { trigger: 'mode_card_button' });
+                    } else if (modesList[activeModeIndex].id === 'chase') {
+                      setShowChaseModal(true);
+                      trackEvent('chase_modal_opened', { trigger: 'mode_card_button' });
                     } else {
                       const finalControlMode = activeModeIndex === 0 ? 'phone' : activeControlMode;
                       onPlayNow({
@@ -2965,6 +2985,143 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
           </div>
         </div>
       )}
+      {/* CHASE TARGET SELECTION MODAL */}
+      {showChaseModal && (
+        <div style={{
+          position: 'fixed',
+          inset: 0,
+          backgroundColor: theme.modalOverlay,
+          backdropFilter: 'blur(8px)',
+          WebkitBackdropFilter: 'blur(8px)',
+          zIndex: 9999,
+          display: 'flex',
+          flexDirection: 'column',
+          alignItems: 'center',
+          justifyContent: 'center',
+          padding: '24px',
+          boxSizing: 'border-box'
+        }}>
+          <div className="pairing-card-left" style={{
+            maxWidth: '560px',
+            width: '100%',
+            backgroundColor: theme.modalBg,
+            border: '1px solid rgba(255, 255, 255, 0.1)',
+            borderRadius: '16px',
+            padding: '32px',
+            boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.3), 0 10px 10px -5px rgba(0, 0, 0, 0.3)',
+            position: 'relative',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: '24px',
+            boxSizing: 'border-box'
+          }}>
+            {/* Close Button */}
+            <button 
+              onClick={() => setShowChaseModal(false)}
+              style={{
+                position: 'absolute',
+                top: '20px',
+                right: '20px',
+                backgroundColor: '#ef4444',
+                color: '#ffffff',
+                border: 'none',
+                width: '32px',
+                height: '32px',
+                borderRadius: '50%',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                fontFamily: 'monospace',
+                fontWeight: 900,
+                fontSize: '1.25rem',
+                cursor: 'pointer',
+                boxShadow: '0 2px 4px rgba(0,0,0,0.2)',
+                zIndex: 10
+              }}
+            >
+              ×
+            </button>
+
+            <h1 style={{ fontFamily: "'Bungee', sans-serif", fontSize: '2.2rem', margin: '0 0 4px 0', textTransform: 'uppercase', color: theme.textPrimary, textAlign: 'center' }}>
+              CHASE MODE
+            </h1>
+            <p style={{ margin: '0 0 12px 0', color: theme.textSecondary, fontFamily: "'Space Grotesk', sans-serif", fontWeight: '900', textAlign: 'center', fontSize: '1rem' }}>
+              Select target to chase as fast as possible. Wicket penalty = -5 runs!
+            </p>
+
+            <div style={{ display: 'flex', flexDirection: 'row', gap: '16px', width: '100%', minHeight: '160px' }}>
+              {/* 50 Runs Option */}
+              <button 
+                onClick={() => {
+                  setShowChaseModal(false);
+                  const finalControlMode = activeModeIndex === 0 ? 'phone' : activeControlMode;
+                  onPlayNow({
+                    mode: 'chase',
+                    target: 50,
+                    controlMode: finalControlMode
+                  });
+                }}
+                style={{
+                  flex: 1,
+                  display: 'flex',
+                  flexDirection: 'column',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  backgroundColor: '#1e293b',
+                  color: '#ffffff',
+                  fontFamily: "'Bungee', sans-serif",
+                  border: 'none',
+                  borderRadius: '12px',
+                  cursor: 'pointer',
+                  transition: 'transform 0.15s, background-color 0.2s',
+                  padding: '24px 16px',
+                  boxSizing: 'border-box'
+                }}
+                onMouseEnter={(e) => { e.currentTarget.style.backgroundColor = '#ff4d5a'; e.currentTarget.style.transform = 'scale(1.03)'; }}
+                onMouseLeave={(e) => { e.currentTarget.style.backgroundColor = '#1e293b'; e.currentTarget.style.transform = 'scale(1)'; }}
+              >
+                <span style={{ fontSize: '3rem', lineHeight: 1 }}>50</span>
+                <span style={{ fontSize: '1.2rem', marginTop: '6px', opacity: 0.9 }}>RUNS</span>
+              </button>
+
+              {/* 100 Runs Option */}
+              <button 
+                onClick={() => {
+                  setShowChaseModal(false);
+                  const finalControlMode = activeModeIndex === 0 ? 'phone' : activeControlMode;
+                  onPlayNow({
+                    mode: 'chase',
+                    target: 100,
+                    controlMode: finalControlMode
+                  });
+                }}
+                style={{
+                  flex: 1,
+                  display: 'flex',
+                  flexDirection: 'column',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  backgroundColor: '#1e293b',
+                  color: '#ffffff',
+                  fontFamily: "'Bungee', sans-serif",
+                  border: 'none',
+                  borderRadius: '12px',
+                  cursor: 'pointer',
+                  transition: 'transform 0.15s, background-color 0.2s',
+                  padding: '24px 16px',
+                  boxSizing: 'border-box'
+                }}
+                onMouseEnter={(e) => { e.currentTarget.style.backgroundColor = '#4ecb71'; e.currentTarget.style.transform = 'scale(1.03)'; }}
+                onMouseLeave={(e) => { e.currentTarget.style.backgroundColor = '#1e293b'; e.currentTarget.style.transform = 'scale(1)'; }}
+              >
+                <span style={{ fontSize: '3rem', lineHeight: 1 }}>100</span>
+                <span style={{ fontSize: '1.2rem', marginTop: '6px', opacity: 0.9 }}>RUNS</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {showLeaderboard && (
         <MonthlyLeaderboard onClose={() => setShowLeaderboard(false)} isDarkMode={isDarkMode} />
       )}
