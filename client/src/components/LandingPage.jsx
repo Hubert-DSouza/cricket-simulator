@@ -2368,7 +2368,7 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
                           color: '#0f172a',
                           border: '1px solid rgba(15, 23, 42, 0.22)',
                           borderRadius: '6px',
-                          padding: '6px 10px',
+                          padding: '9px 12px',
                           fontSize: '0.82rem',
                           fontFamily: "'Space Grotesk', sans-serif",
                           fontWeight: '900',
