@@ -224,12 +224,20 @@ function App() {
         }
       };
 
-      window.CrazyGames = window.CrazyGames || {};
-      Object.defineProperty(window.CrazyGames, 'SDK', {
-        get: () => mockSdk,
-        set: () => {},
-        configurable: true
-      });
+      try {
+        if (!window.CrazyGames) window.CrazyGames = {};
+        try {
+          Object.defineProperty(window.CrazyGames, 'SDK', {
+            get: () => mockSdk,
+            set: () => {},
+            configurable: true
+          });
+        } catch (e) {
+          window.CrazyGames.SDK = mockSdk;
+        }
+      } catch (err) {
+        console.warn("[CG] Could not define mock SDK:", err);
+      }
     }
 
     const triggerInstantMultiplayer = () => {
