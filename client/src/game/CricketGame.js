@@ -3970,7 +3970,7 @@ export class CricketGame {
 
       let effectiveSwingSpeed = this.swingSpeed;
       if (this.controlMode === 'mouse') {
-        effectiveSwingSpeed = this.swingSpeed * 0.78;
+        effectiveSwingSpeed = this.swingSpeed * 0.60;
       }
       const swingScore = Math.max(0, Math.min(1.0, (effectiveSwingSpeed - 1.2) / 2.8));
       scoresBreakdown.swing = swingScore;
