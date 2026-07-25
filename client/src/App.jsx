@@ -578,6 +578,8 @@ function App() {
           onOpenFeedback={openFeedbackModal}
           isDarkMode={isDarkMode}
           setIsDarkMode={setIsDarkMode}
+          playerName={playerName}
+          setPlayerName={setPlayerName}
         />
       ) : view === 'menu' ? (
         <MainMenu 

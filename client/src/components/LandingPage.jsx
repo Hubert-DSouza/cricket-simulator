@@ -37,7 +37,27 @@ const VideoPreview = ({ src, objectFit = 'cover' }) => {
   );
 };
 
-function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isMobileDirect, onOpenFeedback, isDarkMode, setIsDarkMode, onRegenerateRoom }) {
+function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isMobileDirect, onOpenFeedback, isDarkMode, setIsDarkMode, onRegenerateRoom, playerName, setPlayerName }) {
+  const [localPlayerName, setLocalPlayerName] = useState(() => {
+    if (typeof window !== 'undefined') {
+      return (localStorage.getItem('cricket_leaderboard_player_name') || 'GUEST').toUpperCase();
+    }
+    return 'GUEST';
+  });
+
+  useEffect(() => {
+    if (playerName) {
+      setLocalPlayerName(playerName.toUpperCase());
+    }
+  }, [playerName]);
+
+  const handleNameChange = (e) => {
+    const val = e.target.value.toUpperCase();
+    setLocalPlayerName(val);
+    localStorage.setItem('cricket_leaderboard_player_name', val);
+    if (setPlayerName) setPlayerName(val);
+  };
+
   const [copied, setCopied] = useState(false);
   const [showPrivacy, setShowPrivacy] = useState(false);
   const [showFaq, setShowFaq] = useState(false);
