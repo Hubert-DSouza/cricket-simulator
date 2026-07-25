@@ -1015,6 +1015,7 @@ Confidence: ${avgConf}%`;
   const [showFaq, setShowFaq] = useState(false);
   const [localPlayerName, setLocalPlayerName] = useState(playerName || 'GUEST');
   const handleNameChange = (e) => {
+    if (isCrazyGames()) return;
     const val = e.target.value.toUpperCase();
     setLocalPlayerName(val);
     localStorage.setItem('cricket_leaderboard_player_name', val);

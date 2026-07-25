@@ -184,6 +184,12 @@ function App() {
           cgLog("init success");
           return Promise.resolve();
         },
+        user: {
+          getUser: () => {
+            cgLog("getUser called in mock SDK");
+            return Promise.resolve({ username: "CrazyGamer99", profilePictureUrl: "" });
+          }
+        },
         game: {
           isInstantMultiplayer: search.includes('isInstantMultiplayer'),
           inviteLink: (params, callback) => {
@@ -242,9 +248,28 @@ function App() {
           cgLog("init success");
           window.isCrazyGamesSdkInitialized = true;
           setIsSdkInitialized(true);
+
+          // Fetch user details via CrazyGames SDK user.getUser()
+          if (window.CrazyGames.SDK.user && typeof window.CrazyGames.SDK.user.getUser === 'function') {
+            window.CrazyGames.SDK.user.getUser()
+              .then(user => {
+                if (user && user.username) {
+                  cgLog("CrazyGames user loaded:", user.username);
+                  const cleanName = user.username.toUpperCase();
+                  setPlayerName(cleanName);
+                  localStorage.setItem('cricket_leaderboard_player_name', cleanName);
+                }
+              })
+              .catch(err => {
+                cgLog("getUser error / not logged in:", err);
+              });
+          }
+
           if (window.CrazyGames.SDK.game) {
             try {
               const sdkRoom = window.CrazyGames.SDK.game.getInviteParam('room');
+              const isInstant = window.CrazyGames.SDK.game.isInstantMultiplayer;
+              
               if (sdkRoom) {
                 cgLog("Invite room detected in SDK params:", sdkRoom);
                 setRoomCode(sdkRoom);
@@ -255,9 +280,19 @@ function App() {
                 setGameModeConfig({ mode: 'duel', role: 'guest', overs: '3' });
                 setGameSessionId(id => id + 1);
                 setView('game');
-              } else if (window.CrazyGames.SDK.game.isInstantMultiplayer) {
+              } else if (isInstant) {
                 cgLog("isInstantMultiplayer is true. Initiating auto-host...");
                 triggerInstantMultiplayer();
+              } else {
+                // First load auto-start check for new players on CrazyGames
+                const hasPlayed = localStorage.getItem('cricket_has_played_before');
+                if (!hasPlayed) {
+                  cgLog("New CrazyGames player detected on first load. Bypassing menu directly to gameplay...");
+                  localStorage.setItem('cricket_has_played_before', 'true');
+                  setGameModeConfig({ mode: 'survival', controlMode: 'mouse' });
+                  setGameSessionId(id => id + 1);
+                  setView('game');
+                }
               }
 
               // Register live join room listener
