@@ -2472,20 +2472,34 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
                     display: 'flex', 
                     flexDirection: 'column', 
                     alignItems: 'center', 
-                    gap: '6px', 
-                    padding: '4px 0',
-                    textAlign: 'center',
+                    gap: '10px', 
+                    width: '100%',
+                    boxSizing: 'border-box',
                     flex: 1,
                     justifyContent: 'center'
                   }}>
-                    <span style={{ fontSize: '1.7rem', lineHeight: 1 }}>🖱️</span>
-                    <strong style={{ color: theme.textPrimary, fontSize: '1.05rem', fontFamily: "'Space Grotesk', sans-serif", textTransform: 'uppercase', fontWeight: '955' }}>
-                      Desktop Mouse Mode
-                    </strong>
-                    <p style={{ fontSize: '0.82rem', color: theme.textSecondary, margin: 0, fontWeight: '900', lineHeight: '1.3' }}>
-                      Play using your mouse. Move cursor side to side to swing the bat.
-                    </p>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                      <span style={{ fontSize: '1.4rem', lineHeight: 1 }}>🖱️</span>
+                      <strong style={{ color: theme.textPrimary, fontSize: '1.05rem', fontFamily: "'Bungee', sans-serif", textTransform: 'uppercase', fontWeight: '955', letterSpacing: '0.05em' }}>
+                        DESKTOP MOUSE MODE
+                      </strong>
+                    </div>
+
+                    <div style={{ 
+                      width: '100%', 
+                      backgroundColor: 'rgba(255, 255, 255, 0.05)', 
+                      border: '1px solid rgba(255, 255, 255, 0.12)', 
+                      borderRadius: '0px', 
+                      padding: '12px 14px', 
+                      boxSizing: 'border-box', 
+                      textAlign: 'center' 
+                    }}>
+                      <p style={{ fontSize: '0.85rem', color: theme.textSecondary, margin: 0, fontWeight: '900', lineHeight: '1.4', fontFamily: "'Space Grotesk', sans-serif" }}>
+                        Play using your mouse. Move cursor side to side to swing the bat.
+                      </p>
+                    </div>
                   </div>
+
                   <div style={{
                     display: 'flex',
                     alignItems: 'center',
