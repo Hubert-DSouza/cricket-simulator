@@ -1072,9 +1072,9 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
           justify-content: center;
           align-items: center;
           width: 100%;
-          padding: 10px 4% 30px 4%;
+          padding: 10px 20px 30px 20px;
           box-sizing: border-box;
-          gap: 32px;
+          gap: 24px;
           flex: 1;
           z-index: 10;
           position: relative;
@@ -1083,9 +1083,9 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
         }
 
         .side-panel-card {
-          width: 320px;
-          height: 440px;
-          max-height: calc(100vh - 150px);
+          width: 300px;
+          height: 480px;
+          max-height: calc(100vh - 120px);
           background-color: ${theme.cardBg};
           backdrop-filter: blur(12px);
           color: ${theme.cardColor};
@@ -1099,21 +1099,20 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
           z-index: 10;
           position: relative;
           overflow-y: auto;
+          flex-shrink: 0;
         }
 
         .side-panel-card.left {
           border-radius: 0px;
-          overflow-y: hidden;
         }
 
         .side-panel-card.right {
           border-radius: 0px;
-          overflow-y: hidden;
         }
 
         .middle-column-container {
           flex: 1;
-          max-width: 580px;
+          max-width: 540px;
           display: flex;
           flex-direction: column;
           gap: 20px;
@@ -1123,60 +1122,40 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
           position: relative;
         }
 
-        @media (min-width: 1000px) {
-          .side-panel-card.left {
-            position: fixed;
-            left: 0;
-            top: 50%;
-            transform: translateY(-50%);
-            border: none;
-            border-radius: 0px !important;
-          }
-          .side-panel-card.right {
-            position: fixed;
-            right: 0;
-            top: 50%;
-            transform: translateY(-50%);
-            border: none;
-            border-radius: 0px !important;
-          }
-        }
-
-/* Compact desktop (CrazyGames / smaller desktop windows) */
-@media (max-width: 1400px) and (min-width: 981px) {
-
-  .main-layout-container{
-    gap:12px;
-    padding:10px 8px 24px;
+/* Compact desktop (CrazyGames / smaller desktop windows / zoom in) */
+@media (max-width: 1200px) and (min-width: 981px) {
+  .main-layout-container {
+    gap: 16px;
+    padding: 10px 12px 24px;
   }
 
-  .side-panel-card{
-    width:280px;
-    height:480px;
+  .side-panel-card {
+    width: 270px;
+    height: 480px;
+    max-height: calc(100vh - 120px);
   }
 
-  .middle-column-container{
-    flex:1;
-    max-width:520px;
-    max-height: calc(100vh - 150px);
-    min-width:0;
+  .middle-column-container {
+    flex: 1;
+    max-width: 480px;
+    min-width: 0;
   }
-
 }
 
-/* Existing stacked layout */
+/* Stacked layout for tablet/mobile */
 @media (max-width: 980px) {
   .main-layout-container {
     flex-direction: column;
     align-items: center;
-    gap: 32px;
-    padding: 20px 20px 80px;
+    gap: 24px;
+    padding: 20px 16px 80px;
   }
 
   .side-panel-card {
     width: 100%;
-    max-width: 580px;
+    max-width: 540px;
     height: auto;
+    max-height: none;
   }
 
   .middle-column-container {
