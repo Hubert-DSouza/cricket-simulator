@@ -1685,7 +1685,7 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
                 )}
               </div>
 
-              {/* SECTION 2: DAILY SHOT HIGHSCORES (Placeholder) */}
+              {/* SECTION 2: DAILY SHOT HIGHSCORES (Top 1 Only) */}
               <h3 style={{
                 fontFamily: "'Bungee', sans-serif",
                 fontWeight: '955',
@@ -1696,7 +1696,7 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
                 letterSpacing: '0.05em',
                 textAlign: 'center'
               }}>
-                DAILY SHOT TOP 3
+                DAILY SHOT #1
               </h3>
 
               <div style={{ 
@@ -1713,15 +1713,13 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
 
               <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
                 {[
-                  { rank: 1, name: 'DAILY CHAMP', runs: 240, color: '#ffc93c' },
-                  { rank: 2, name: 'PRO BATTER', runs: 215, color: '#e2e8f0' },
-                  { rank: 3, name: 'CRICKET KING', runs: 190, color: '#ff9f43' }
+                  { rank: 1, name: 'DAILY CHAMP', runs: 240, color: '#ffc93c' }
                 ].map((item) => (
                   <div key={item.rank} style={{
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'space-between',
-                    padding: '6px 10px',
+                    padding: '8px 12px',
                     border: 'none',
                     borderRadius: '0px',
                     backgroundColor: item.color,
