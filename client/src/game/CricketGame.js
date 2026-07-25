@@ -2273,7 +2273,7 @@ export class CricketGame {
       { name: 'Cover Point', angle: Math.PI / 2.3, radius: 12.0 },
       { name: 'Deep Cover', angle: Math.PI / 2.8, radius: 32.0 },
       { name: 'Extra Cover', angle: Math.PI / 4.5, radius: 14.0 },
-      { name: 'Long Off', angle: Math.PI / 10, radius: 32.0 },
+      { name: 'Long Off', angle: Math.PI / 25, radius: 32.0 },
       { name: 'Mid Wicket', angle: -Math.PI / 2.2, radius: 14.0 },
       { name: 'Mid On', angle: -Math.PI / 4, radius: 17.0 },
       { name: 'Long On', angle: -Math.PI / 6.5, radius: 32.0 },
