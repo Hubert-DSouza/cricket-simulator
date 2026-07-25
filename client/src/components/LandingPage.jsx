@@ -1603,6 +1603,149 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
                   fontWeight: '955',
                   fontSize: '1.15rem',
                   padding: '12px',
+                  border: 'none',
+                  borderRadius: '0px',
+                  textTransform: 'uppercase',
+                  width: '100%',
+                  cursor: 'pointer',
+                  boxShadow: '0 6px 20px rgba(0,0,0,0.3)'
+                }}
+              >
+                LEADERBOARD
+              </button>
+            </div>
+          </div>
+        ) : (
+          <>
+            {/* LEFT COLUMN: Highscores Box */}
+            <div className="side-panel-card left" id="leaderboard-section" style={{ padding: '18px 16px', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
+              {/* SECTION 1: SURVIVAL HIGHSCORES */}
+              <div>
+                <h3 style={{
+                  fontFamily: "'Bungee', sans-serif",
+                  fontWeight: '955',
+                  fontSize: '1.2rem',
+                  color: theme.textPrimary,
+                  margin: '0',
+                  textTransform: 'uppercase',
+                  letterSpacing: '0.05em',
+                  textAlign: 'center'
+                }}>
+                  SURVIVAL HIGHSCORES
+                </h3>
+
+                <div style={{ 
+                  textAlign: 'center', 
+                  color: '#ffc93c', 
+                  fontFamily: "'Space Grotesk', sans-serif", 
+                  fontWeight: '955',
+                  fontSize: '0.75rem', 
+                  margin: '2px 0 8px 0', 
+                  letterSpacing: '0.08em' 
+                }}>
+                  RESETS IN {timeLeft}
+                </div>
+
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                  {isLoadingTopThree ? (
+                    <div style={{ textAlign: 'center', padding: '16px 10px', color: theme.textMuted, fontSize: '0.85rem', fontWeight: '900' }}>
+                      Connecting to global leaderboard...
+                    </div>
+                  ) : topThree && topThree.length > 0 ? (
+                    <>
+                      {topThree.map((player, index) => {
+                        const localPlayerId = typeof window !== 'undefined' ? localStorage.getItem('cricket_leaderboard_player_id') : null;
+                        const isLocalPlayer = localPlayerId && player.player_id === localPlayerId;
+                        return (
+                          <div key={index} style={{
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'space-between',
+                            padding: '7px 10px',
+                            border: 'none',
+                            borderRadius: '0px',
+                            backgroundColor: index === 0 ? '#ffc93c' : index === 1 ? '#e2e8f0' : '#ff9f43',
+                            color: '#000000',
+                            boxShadow: 'none',
+                            boxSizing: 'border-box'
+                          }}>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                              <span style={{ fontWeight: '955', fontSize: '1.05rem', color: '#000000', fontFamily: "'Space Grotesk', sans-serif" }}>
+                                #{index + 1}
+                              </span>
+                              <span style={{ fontWeight: '955', fontSize: '0.92rem', color: '#000000', textTransform: 'uppercase', fontFamily: "'Space Grotesk', sans-serif" }}>
+                                {player.player_name || 'Anonymous'} {isLocalPlayer && <span style={{ color: '#ff4d5a', fontSize: '0.75rem', fontWeight: '955', marginLeft: '2px' }}>(YOU)</span>}
+                              </span>
+                            </div>
+                            <span style={{ fontWeight: '955', fontSize: '0.95rem', color: '#000000', fontFamily: "'Space Grotesk', sans-serif" }}>
+                              {player.runs} RUNS
+                            </span>
+                          </div>
+                        );
+                      })}
+                    </>
+                  ) : (
+                    <div style={{ textAlign: 'center', padding: '12px 10px', color: theme.textMuted, fontSize: '0.85rem', fontWeight: '900', fontFamily: "'Space Grotesk', sans-serif" }}>
+                      NO DAILY SCORES YET
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {/* SECTION 2: DAILY SHOT HIGHSCORE (Top 1 Only) */}
+              <div>
+                <h3 style={{
+                  fontFamily: "'Bungee', sans-serif",
+                  fontWeight: '955',
+                  fontSize: '1.2rem',
+                  color: theme.textPrimary,
+                  margin: '0',
+                  textTransform: 'uppercase',
+                  letterSpacing: '0.05em',
+                  textAlign: 'center'
+                }}>
+                  DAILY SHOT TOPPER
+                </h3>
+
+                <div style={{ 
+                  textAlign: 'center', 
+                  color: '#38bdf8', 
+                  fontFamily: "'Space Grotesk', sans-serif", 
+                  fontWeight: '955',
+                  fontSize: '0.75rem', 
+                  margin: '2px 0 8px 0', 
+                  letterSpacing: '0.08em' 
+                }}>
+                  RESETS IN {timeLeft}
+                </div>
+
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                  {[
+                    { name: 'DAILY CHAMP', runs: 240, color: '#38bdf8' }
+                  ].map((item, idx) => (
+                    <div key={idx} style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      padding: '9px 12px',
+                      border: 'none',
+                      borderRadius: '0px',
+                      backgroundColor: item.color,
+                      color: '#0f172a',
+                      boxShadow: 'none',
+                      boxSizing: 'border-box'
+                    }}>
+                      <span style={{ fontWeight: '955', fontSize: '0.95rem', color: '#0f172a', textTransform: 'uppercase', fontFamily: "'Space Grotesk', sans-serif" }}>
+                        👑 {item.name}
+                      </span>
+                      <span style={{ fontWeight: '955', fontSize: '1rem', color: '#0f172a', fontFamily: "'Space Grotesk', sans-serif" }}>
+                        {item.runs} PTS
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
             {/* MIDDLE COLUMN: Level Selector Carousel */}
             <div className="middle-column-container">
               
