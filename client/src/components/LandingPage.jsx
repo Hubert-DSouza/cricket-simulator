@@ -283,11 +283,17 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
   };
 
   useEffect(() => {
+    if (playerName) {
+      setLocalPlayerName(playerName.toUpperCase());
+    }
+  }, [playerName]);
+
+  useEffect(() => {
     if (typeof window !== 'undefined') {
       setLocalBestRuns(localStorage.getItem('cricket_best_survival_runs') || '0');
       setLocalBestBalls(localStorage.getItem('cricket_best_survival_balls') || '0');
 
-      if (isCrazyGames() && window.CrazyGames && window.CrazyGames.SDK && window.CrazyGames.SDK.user) {
+      if (isCrazyGames() && window.isCrazyGamesSdkInitialized && window.CrazyGames && window.CrazyGames.SDK && window.CrazyGames.SDK.user) {
         try {
           window.CrazyGames.SDK.user.getUser()
             .then(user => {
@@ -296,17 +302,17 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
                 setLocalPlayerName(cgName);
                 localStorage.setItem('cricket_leaderboard_player_name', cgName);
               } else {
-                setLocalPlayerName((localStorage.getItem('cricket_leaderboard_player_name') || '').toUpperCase());
+                setLocalPlayerName((localStorage.getItem('cricket_leaderboard_player_name') || 'GUEST').toUpperCase());
               }
             })
             .catch(() => {
-              setLocalPlayerName((localStorage.getItem('cricket_leaderboard_player_name') || '').toUpperCase());
+              setLocalPlayerName((localStorage.getItem('cricket_leaderboard_player_name') || 'GUEST').toUpperCase());
             });
         } catch (e) {
-          setLocalPlayerName((localStorage.getItem('cricket_leaderboard_player_name') || '').toUpperCase());
+          setLocalPlayerName((localStorage.getItem('cricket_leaderboard_player_name') || 'GUEST').toUpperCase());
         }
       } else {
-        setLocalPlayerName((localStorage.getItem('cricket_leaderboard_player_name') || '').toUpperCase());
+        setLocalPlayerName((localStorage.getItem('cricket_leaderboard_player_name') || 'GUEST').toUpperCase());
       }
     }
   }, []);
