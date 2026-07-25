@@ -2314,58 +2314,43 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
                     Scan QR code to pair phone as bat.
                   </div>
                   
-                  {/* QR Code and Room Code Section */}
-                  <div style={{ display: 'flex', width: '100%', gap: '10px', alignItems: 'stretch', flex: 1 }}>
+                  {/* Unified Big White Card containing QR Code, Room Code, and Regenerate Button */}
+                  <div style={{
+                    display: 'flex',
+                    width: '100%',
+                    gap: '12px',
+                    alignItems: 'center',
+                    backgroundColor: '#ffffff',
+                    borderRadius: '10px',
+                    padding: '10px 12px',
+                    boxShadow: '0 4px 12px rgba(0,0,0,0.15)',
+                    boxSizing: 'border-box',
+                    flex: 1
+                  }}>
                     {/* Left Side: QR Code */}
-                    <div style={{
-                      display: 'flex',
-                      flexDirection: 'column',
-                      backgroundColor: 'transparent',
-                      borderRadius: '0px',
-                      overflow: 'hidden',
-                      flexShrink: 0,
-                      boxSizing: 'border-box',
-                      justifyContent: 'center',
-                      alignItems: 'center'
-                    }}>
-                      <div style={{
-                        display: 'flex',
-                        justifyContent: 'center',
-                        alignItems: 'center',
-                        padding: '4px',
-                        boxSizing: 'border-box'
-                      }}>
-                        <QRCodeCanvas 
-                          value={pairingUrl || 'https://swing.gg'} 
-                          size={102} 
-                          bgColor="transparent" 
-                          fgColor={isDarkMode ? "#ffffff" : "#000000"} 
-                          level="M"
-                        />
-                      </div>
+                    <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', flexShrink: 0 }}>
+                      <QRCodeCanvas 
+                        value={pairingUrl || 'https://swing.gg'} 
+                        size={100} 
+                        bgColor="#ffffff" 
+                        fgColor="#000000" 
+                        level="M"
+                      />
                     </div>
 
                     {/* Right Side: Room Code & Regenerate Button */}
                     <div style={{
                       display: 'flex',
                       flexDirection: 'column',
-                      justifyContent: 'space-between',
+                      justifyContent: 'center',
+                      alignItems: 'center',
                       flex: 1,
-                      gap: '8px'
+                      gap: '6px',
+                      height: '100%'
                     }}>
                       {roomCode && (
-                        <div style={{
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'center',
-                          backgroundColor: '#ffffff',
-                          borderRadius: '10px',
-                          padding: '6px 10px',
-                          flex: 1,
-                          boxShadow: '0 4px 10px rgba(0, 0, 0, 0.15)',
-                          userSelect: 'none'
-                        }}>
-                          <span style={{ color: '#ff4d5a', fontFamily: "'Bungee', sans-serif", fontSize: '2.5rem', letterSpacing: '0.12em' }}>
+                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', flex: 1 }}>
+                          <span style={{ color: '#ff4d5a', fontFamily: "'Bungee', sans-serif", fontSize: '2.5rem', letterSpacing: '0.1em', lineHeight: '1' }}>
                             {roomCode}
                           </span>
                         </div>
@@ -2379,19 +2364,23 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
                           alignItems: 'center',
                           justifyContent: 'center',
                           gap: '6px',
-                          backgroundColor: 'rgba(255, 255, 255, 0.1)',
-                          border: '1px solid rgba(255, 255, 255, 0.2)',
-                          borderRadius: '8px',
-                          color: '#fff',
-                          padding: '8px 10px',
-                          fontSize: '0.82rem',
+                          backgroundColor: '#1e293b',
+                          color: '#ffffff',
+                          border: 'none',
+                          borderRadius: '6px',
+                          padding: '7px 10px',
+                          fontSize: '0.8rem',
                           fontFamily: "'Space Grotesk', sans-serif",
                           fontWeight: '900',
                           cursor: 'pointer',
-                          outline: 'none'
+                          outline: 'none',
+                          width: '100%',
+                          boxSizing: 'border-box',
+                          textTransform: 'uppercase',
+                          letterSpacing: '0.04em'
                         }}
                       >
-                        <span style={{ fontSize: '1.1rem', lineHeight: '1' }}>↻</span>
+                        <span style={{ fontSize: '1rem', lineHeight: '1' }}>↻</span>
                         Regenerate
                       </button>
                     </div>
