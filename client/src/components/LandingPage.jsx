@@ -2506,7 +2506,7 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
                       Desktop Mouse Mode
                     </strong>
                     <p style={{ fontSize: '0.95rem', color: theme.textSecondary, margin: 0, fontWeight: '900', lineHeight: '1.4', padding: '0 6px' }}>
-                      Play using your mouse. Move cursor side to side to swing the bat.
+                      Play using your mouse. Move your cursor side to side to swing the virtual bat on screen.
                     </p>
                   </div>
                   <div style={{
