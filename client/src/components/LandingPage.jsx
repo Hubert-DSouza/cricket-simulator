@@ -1618,7 +1618,7 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
         ) : (
           <>
             {/* LEFT COLUMN: Highscores Box */}
-            <div className="side-panel-card left" id="leaderboard-section" style={{ padding: '18px 16px', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
+            <div className="side-panel-card left" id="leaderboard-section" style={{ padding: '18px 16px', display: 'flex', flexDirection: 'column', gap: '14px', justifyContent: 'space-between' }}>
               {/* SECTION 1: SURVIVAL HIGHSCORES */}
               <div>
                 <h3 style={{
@@ -1692,7 +1692,62 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
                 </div>
               </div>
 
-              {/* SECTION 2: DAILY SHOT HIGHSCORE (Top 1 Only) */}
+              {/* SECTION 2: YOUR HIGHSCORE SECTION */}
+              {userRank && (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', width: '100%', boxSizing: 'border-box' }}>
+                  <div style={{ fontSize: '0.78rem', fontWeight: '955', color: theme.textMuted, textTransform: 'uppercase', textAlign: 'center', letterSpacing: '0.05em' }}>
+                    YOUR HIGHSCORE
+                  </div>
+
+                  <div style={{ width: '100%' }}>
+                    {userRank.unranked ? (
+                      <div style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        padding: '7px 10px',
+                        backgroundColor: theme.subBg,
+                        color: theme.textPrimary,
+                        borderRadius: '0px',
+                        boxSizing: 'border-box',
+                        fontWeight: '900',
+                        fontSize: '0.88rem'
+                      }}>
+                        <span style={{ textTransform: 'uppercase', fontFamily: "'Space Grotesk', sans-serif" }}>
+                          YOUR RANK:
+                        </span>
+                        <span style={{ color: theme.textMuted, fontFamily: "'Space Grotesk', sans-serif" }}>
+                          UNRANKED
+                        </span>
+                      </div>
+                    ) : (
+                      <div style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        padding: '7px 10px',
+                        backgroundColor: isDarkMode ? '#1e3a8a' : '#e0f2fe',
+                        color: isDarkMode ? '#ffffff' : '#000000',
+                        borderRadius: '0px',
+                        boxSizing: 'border-box',
+                        fontWeight: '955',
+                        fontSize: '0.92rem'
+                      }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                          <span style={{ fontWeight: '955', fontSize: '0.95rem', color: isDarkMode ? '#ffffff' : '#000000', textTransform: 'uppercase', fontFamily: "'Space Grotesk', sans-serif" }}>
+                            {userRank.name || 'Anonymous'} <span style={{ color: '#ff4d5a', fontSize: '0.75rem', fontWeight: '955', marginLeft: '2px' }}>(YOU)</span>
+                          </span>
+                        </div>
+                        <span style={{ fontWeight: '955', fontSize: '1rem', color: isDarkMode ? '#ffffff' : '#000000', fontFamily: "'Space Grotesk', sans-serif" }}>
+                          {userRank.runs} RUNS
+                        </span>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )}
+
+              {/* SECTION 3: DAILY SHOT HIGHSCORE (Top 1 Only) */}
               <div>
                 <h3 style={{
                   fontFamily: "'Bungee', sans-serif",
@@ -1704,7 +1759,7 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
                   letterSpacing: '0.05em',
                   textAlign: 'center'
                 }}>
-                  DAILY SHOT TOPPER
+                  DAILY SHOT HIGHSCORE
                 </h3>
 
                 <div style={{ 
@@ -1736,7 +1791,7 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
                       boxSizing: 'border-box'
                     }}>
                       <span style={{ fontWeight: '955', fontSize: '0.95rem', color: '#0f172a', textTransform: 'uppercase', fontFamily: "'Space Grotesk', sans-serif" }}>
-                        👑 {item.name}
+                        {item.name}
                       </span>
                       <span style={{ fontWeight: '955', fontSize: '1rem', color: '#0f172a', fontFamily: "'Space Grotesk', sans-serif" }}>
                         {item.runs} PTS
@@ -2097,61 +2152,6 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
                 </svg>
               )}
             </div>
-
-            {/* YOUR HIGHSCORE SECTION */}
-            {userRank && (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', width: '100%', boxSizing: 'border-box' }}>
-                <div style={{ fontSize: '0.78rem', fontWeight: '955', color: theme.textMuted, textTransform: 'uppercase', textAlign: 'center', letterSpacing: '0.05em' }}>
-                  YOUR HIGHSCORE
-                </div>
-
-                <div style={{ width: '100%' }}>
-                  {userRank.unranked ? (
-                    <div style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      padding: '7px 10px',
-                      backgroundColor: theme.subBg,
-                      color: theme.textPrimary,
-                      borderRadius: '0px',
-                      boxSizing: 'border-box',
-                      fontWeight: '900',
-                      fontSize: '0.88rem'
-                    }}>
-                      <span style={{ textTransform: 'uppercase', fontFamily: "'Space Grotesk', sans-serif" }}>
-                        YOUR RANK:
-                      </span>
-                      <span style={{ color: theme.textMuted, fontFamily: "'Space Grotesk', sans-serif" }}>
-                        UNRANKED
-                      </span>
-                    </div>
-                  ) : (
-                    <div style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      padding: '7px 10px',
-                      backgroundColor: isDarkMode ? '#1e3a8a' : '#e0f2fe',
-                      color: isDarkMode ? '#ffffff' : '#000000',
-                      borderRadius: '0px',
-                      boxSizing: 'border-box',
-                      fontWeight: '955',
-                      fontSize: '0.92rem'
-                    }}>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                        <span style={{ fontWeight: '955', fontSize: '0.95rem', color: isDarkMode ? '#ffffff' : '#000000', textTransform: 'uppercase', fontFamily: "'Space Grotesk', sans-serif" }}>
-                          {userRank.name || 'Anonymous'} <span style={{ color: '#ff4d5a', fontSize: '0.75rem', fontWeight: '955', marginLeft: '2px' }}>(YOU)</span>
-                        </span>
-                      </div>
-                      <span style={{ fontWeight: '955', fontSize: '1rem', color: isDarkMode ? '#ffffff' : '#000000', fontFamily: "'Space Grotesk', sans-serif" }}>
-                        {userRank.runs} RUNS
-                      </span>
-                    </div>
-                  )}
-                </div>
-              </div>
-            )}
 
             {/* CONTROL MODE CONTAINER BOX (Nests Tab Selector at top) */}
             <div style={{
