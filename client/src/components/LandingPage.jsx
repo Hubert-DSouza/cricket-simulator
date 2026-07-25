@@ -2366,7 +2366,7 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
                           boxShadow: '0 4px 12px rgba(0, 0, 0, 0.25)',
                           userSelect: 'none'
                         }}>
-                          <span style={{ color: '#ffffff', fontFamily: "'Bungee', sans-serif", fontSize: '1.9rem', letterSpacing: '0.12em' }}>
+                          <span style={{ color: '#ff4d5a', fontFamily: "'Bungee', sans-serif", fontSize: '1.9rem', letterSpacing: '0.12em' }}>
                             {roomCode}
                           </span>
                         </div>
