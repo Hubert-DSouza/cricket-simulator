@@ -2177,15 +2177,17 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
             <div style={{
               display: 'flex',
               flexDirection: 'column',
-              gap: '0px',
-              height: '265px',
-              minHeight: '265px',
-              maxHeight: '265px',
+              gap: '10px',
+              flex: 1,
               backgroundColor: 'rgba(255, 255, 255, 0.03)',
               borderRadius: '0px',
+              padding: '0 0 10px 0',
               border: '1px solid rgba(255, 255, 255, 0.08)',
-              overflow: 'hidden',
-              boxSizing: 'border-box'
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              width: '100%',
+              boxSizing: 'border-box',
+              overflow: 'hidden'
             }}>
               {/* Mouse/Phone tab selector inside box header */}
               <div style={{
@@ -2502,7 +2504,7 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
                     fontFamily: "'Space Grotesk', sans-serif"
                   }}>
                     <span className="led-glow-green" />
-                    <span>Mouse Controls Ready</span>
+                    <span>MOUSE CONTROLS READY</span>
                   </div>
                 </div>
               )}
