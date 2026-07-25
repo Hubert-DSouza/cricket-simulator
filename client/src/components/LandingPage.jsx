@@ -273,6 +273,7 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
   const [localBestBalls, setLocalBestBalls] = useState('0');
   const [localPlayerName, setLocalPlayerName] = useState('');
   const [copiedLink, setCopiedLink] = useState(false);
+  const [showPairTooltip, setShowPairTooltip] = useState(false);
 
   const handleCopyLink = () => {
     const urlToCopy = pairingUrl || 'https://swingsports.online/cricket.html';
@@ -2302,19 +2303,80 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
                 <div style={{
                   display: 'flex',
                   flexDirection: 'column',
-                  gap: '12px',
+                  gap: '10px',
                   flex: 1,
-                  padding: '12px 10px 0 10px',
+                  padding: '12px 10px',
                   justifyContent: 'space-between',
                   width: '100%',
                   boxSizing: 'border-box'
                 }}>
-                  <div style={{ fontSize: '0.85rem', color: theme.textSecondary, fontWeight: '900', textAlign: 'center', lineHeight: '1.3' }}>
-                    Scan QR code to pair phone as bat.
+                  {/* Header + Subtle Info Tooltip Icon */}
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px', position: 'relative' }}>
+                    <span style={{ fontSize: '0.82rem', color: theme.textSecondary, fontWeight: '900', textAlign: 'center', lineHeight: '1.2' }}>
+                      Scan QR code to pair phone as bat.
+                    </span>
+                    <button
+                      onClick={() => setShowPairTooltip(!showPairTooltip)}
+                      title="Pairing Help"
+                      style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        width: '16px',
+                        height: '16px',
+                        borderRadius: '50%',
+                        border: '1px solid rgba(255, 255, 255, 0.4)',
+                        backgroundColor: showPairTooltip ? '#ff4d5a' : 'transparent',
+                        color: showPairTooltip ? '#ffffff' : theme.textMuted,
+                        fontSize: '10px',
+                        fontFamily: 'sans-serif',
+                        fontWeight: 'bold',
+                        cursor: 'pointer',
+                        padding: 0,
+                        lineHeight: 1,
+                        flexShrink: 0,
+                        outline: 'none'
+                      }}
+                    >
+                      i
+                    </button>
+
+                    {/* Subtle Tooltip Overlay */}
+                    {showPairTooltip && (
+                      <div style={{
+                        position: 'absolute',
+                        top: '100%',
+                        left: '50%',
+                        transform: 'translateX(-50%)',
+                        marginTop: '6px',
+                        backgroundColor: '#1e293b',
+                        border: '1px solid rgba(255, 255, 255, 0.2)',
+                        borderRadius: '0px',
+                        padding: '8px 10px',
+                        fontSize: '0.72rem',
+                        color: '#ffffff',
+                        zIndex: 10,
+                        width: '90%',
+                        boxShadow: '0 6px 16px rgba(0,0,0,0.5)',
+                        lineHeight: '1.3',
+                        textAlign: 'center'
+                      }}>
+                        Having trouble pairing? Refresh both devices or{' '}
+                        <span 
+                          onClick={() => {
+                            if (onRegenerateRoom) onRegenerateRoom();
+                            setShowPairTooltip(false);
+                          }}
+                          style={{ color: '#ff4d5a', textDecoration: 'underline', cursor: 'pointer', fontWeight: 'bold' }}
+                        >
+                          regenerate room code
+                        </span>.
+                      </div>
+                    )}
                   </div>
                   
                   {/* QR Code and Room Code Section */}
-                  <div style={{ display: 'flex', width: '100%', gap: '12px', alignItems: 'stretch', flex: 1 }}>
+                  <div style={{ display: 'flex', width: '100%', gap: '10px', alignItems: 'stretch', flex: 1 }}>
                     {/* Left Side: QR Code */}
                     <div style={{
                       display: 'flex',
@@ -2398,96 +2460,62 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
                     </div>
                   </div>
 
-                  {/* Troubleshooting info note */}
-                  <div style={{
-                    display: 'flex',
-                    alignItems: 'flex-start',
-                    gap: '6px',
-                    fontSize: '0.72rem',
-                    color: theme.textMuted,
-                    lineHeight: '1.3',
-                    width: '100%',
-                    boxSizing: 'border-box',
-                    padding: '2px 0'
-                  }}>
-                    <span style={{
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      width: '14px',
-                      height: '14px',
-                      borderRadius: '50%',
-                      border: '1px solid rgba(255, 255, 255, 0.4)',
-                      fontSize: '9px',
-                      fontFamily: 'sans-serif',
-                      fontWeight: 'bold',
-                      flexShrink: 0,
-                      marginTop: '1px'
-                    }}>i</span>
-                    <span style={{ flex: 1, textAlign: 'left' }}>
-                      Having trouble pairing? Refresh both devices or{' '}
-                      <span 
-                        onClick={() => onRegenerateRoom && onRegenerateRoom()}
-                        style={{ color: '#ff4d5a', textDecoration: 'underline', cursor: 'pointer', fontWeight: 'bold' }}
-                      >
-                        regenerate the room code
-                      </span>.
-                    </span>
-                  </div>
+                  {/* Action Buttons Section */}
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', width: '100%', boxSizing: 'border-box' }}>
+                    {/* Copy link button */}
+                    <button 
+                      onClick={handleCopyLink}
+                      style={{
+                        backgroundColor: copiedLink ? '#4ecb71' : '#ff4d5a',
+                        color: '#ffffff',
+                        border: 'none',
+                        borderRadius: '0px',
+                        padding: '9px 12px',
+                        fontFamily: "'Space Grotesk', sans-serif",
+                        fontWeight: '955',
+                        fontSize: '0.85rem',
+                        textTransform: 'uppercase',
+                        cursor: 'pointer',
+                        letterSpacing: '0.05em',
+                        width: '100%',
+                        boxSizing: 'border-box',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        gap: '6px',
+                        transition: 'background-color 0.15s'
+                      }}
+                    >
+                      <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                        <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
+                        <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+                      </svg>
+                      {copiedLink ? 'LINK COPIED!' : 'COPY LINK'}
+                    </button>
 
-                  {/* Copy link button */}
-                  <button 
-                    onClick={handleCopyLink}
-                    style={{
-                      backgroundColor: copiedLink ? '#4ecb71' : '#ff4d5a',
-                      color: '#ffffff',
-                      border: 'none',
-                      borderRadius: '0px',
-                      padding: '8px 12px',
-                      fontFamily: "'Space Grotesk', sans-serif",
-                      fontWeight: '955',
-                      fontSize: '0.85rem',
-                      textTransform: 'uppercase',
-                      cursor: 'pointer',
-                      letterSpacing: '0.05em',
-                      width: '100%',
-                      boxSizing: 'border-box',
+                    {/* Status Indicator */}
+                    <div style={{
                       display: 'flex',
                       alignItems: 'center',
                       justifyContent: 'center',
                       gap: '6px',
-                      transition: 'background-color 0.15s'
-                    }}
-                  >
-                    <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                      <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
-                      <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
-                    </svg>
-                    {copiedLink ? 'LINK COPIED!' : 'COPY LINK'}
-                  </button>
-
-                  {/* Status Indicator */}
-                  <div style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    gap: '6px',
-                    padding: '8px 10px',
-                    borderRadius: '0px',
-                    border: 'none',
-                    backgroundColor: controllerConnected ? '#4ecb71' : '#ffc93c',
-                    color: '#000000',
-                    fontWeight: '955',
-                    fontSize: '0.85rem',
-                    textTransform: 'uppercase',
-                    width: '100%',
-                    boxSizing: 'border-box',
-                    fontFamily: "'Space Grotesk', sans-serif"
-                  }}>
-                    <span className={controllerConnected ? "led-glow-green" : "led-glow-yellow"} />
-                    <span>
-                      {controllerConnected ? 'Phone Connected' : 'Waiting for phone'}
-                    </span>
+                      padding: '9px 12px',
+                      borderRadius: '0px',
+                      border: 'none',
+                      backgroundColor: controllerConnected ? '#4ecb71' : '#ffc93c',
+                      color: '#000000',
+                      fontWeight: '955',
+                      fontSize: '0.85rem',
+                      textTransform: 'uppercase',
+                      width: '100%',
+                      boxSizing: 'border-box',
+                      fontFamily: "'Space Grotesk', sans-serif"
+                    }}>
+                      <span className={controllerConnected ? "led-glow-green" : "led-glow-yellow"} />
+                      <span>
+                        {controllerConnected ? 'Phone Connected' : 'Waiting for phone'}
+                      </span>
+                    </div>
                   </div>
                 </div>
               ) : (
