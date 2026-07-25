@@ -292,9 +292,9 @@ function App() {
                 cgLog("isInstantMultiplayer is true. Initiating auto-host...");
                 triggerInstantMultiplayer();
               } else {
-                // First load auto-start check for new players on CrazyGames
+                // First load auto-start check for new players on CrazyGames (skip auto-start when in dev simulation mode)
                 const hasPlayed = localStorage.getItem('cricket_has_played_before');
-                if (!hasPlayed) {
+                if (!hasPlayed && !search.includes('sim_crazygames')) {
                   cgLog("New CrazyGames player detected on first load. Bypassing menu directly to gameplay...");
                   localStorage.setItem('cricket_has_played_before', 'true');
                   setGameModeConfig({ mode: 'survival', controlMode: 'mouse' });
