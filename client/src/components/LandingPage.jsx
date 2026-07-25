@@ -2177,17 +2177,15 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
             <div style={{
               display: 'flex',
               flexDirection: 'column',
-              gap: '10px',
-              flex: 1,
+              gap: '0px',
+              height: '265px',
+              minHeight: '265px',
+              maxHeight: '265px',
               backgroundColor: 'rgba(255, 255, 255, 0.03)',
               borderRadius: '0px',
-              padding: '0 0 10px 0',
               border: '1px solid rgba(255, 255, 255, 0.08)',
-              justifyContent: 'space-between',
-              alignItems: 'center',
-              width: '100%',
-              boxSizing: 'border-box',
-              overflow: 'hidden'
+              overflow: 'hidden',
+              boxSizing: 'border-box'
             }}>
               {/* Mouse/Phone tab selector inside box header */}
               <div style={{
@@ -2462,7 +2460,7 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
                   flexDirection: 'column',
                   gap: '10px',
                   flex: 1,
-                  padding: '4px 10px 0 10px',
+                  padding: '12px 10px',
                   justifyContent: 'space-between',
                   alignItems: 'center',
                   width: '100%',
@@ -2491,13 +2489,13 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
                     alignItems: 'center',
                     justifyContent: 'center',
                     gap: '6px',
-                    padding: '7px 10px',
+                    padding: '9px 12px',
                     borderRadius: '0px',
                     border: 'none',
                     backgroundColor: '#4ecb71',
                     color: '#000000',
                     fontWeight: '955',
-                    fontSize: '0.8rem',
+                    fontSize: '0.85rem',
                     textTransform: 'uppercase',
                     width: '100%',
                     boxSizing: 'border-box',
