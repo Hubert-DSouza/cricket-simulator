@@ -1618,13 +1618,13 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
         ) : (
           <>
             {/* LEFT COLUMN: Highscores Box */}
-            <div className="side-panel-card left" id="leaderboard-section" style={{ padding: '18px 16px', display: 'flex', flexDirection: 'column', gap: '14px', justifyContent: 'space-between' }}>
+            <div className="side-panel-card left" id="leaderboard-section" style={{ padding: '18px 16px', display: 'flex', flexDirection: 'column', gap: '12px', justifyContent: 'space-between' }}>
               {/* SECTION 1: SURVIVAL HIGHSCORES */}
               <div>
                 <h3 style={{
                   fontFamily: "'Bungee', sans-serif",
                   fontWeight: '955',
-                  fontSize: '1.2rem',
+                  fontSize: '1.15rem',
                   color: theme.textPrimary,
                   margin: '0',
                   textTransform: 'uppercase',
@@ -1639,8 +1639,8 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
                   color: '#ffc93c', 
                   fontFamily: "'Space Grotesk', sans-serif", 
                   fontWeight: '955',
-                  fontSize: '0.75rem', 
-                  margin: '2px 0 8px 0', 
+                  fontSize: '0.72rem', 
+                  margin: '2px 0 6px 0', 
                   letterSpacing: '0.08em' 
                 }}>
                   RESETS IN {timeLeft}
@@ -1661,7 +1661,7 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
                             display: 'flex',
                             alignItems: 'center',
                             justifyContent: 'space-between',
-                            padding: '7px 10px',
+                            padding: '8px 12px',
                             border: 'none',
                             borderRadius: '0px',
                             backgroundColor: index === 0 ? '#ffc93c' : index === 1 ? '#e2e8f0' : '#ff9f43',
@@ -1694,10 +1694,19 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
 
               {/* SECTION 2: YOUR HIGHSCORE SECTION */}
               {userRank && (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', width: '100%', boxSizing: 'border-box' }}>
-                  <div style={{ fontSize: '0.78rem', fontWeight: '955', color: theme.textMuted, textTransform: 'uppercase', textAlign: 'center', letterSpacing: '0.05em' }}>
+                <div>
+                  <h3 style={{
+                    fontFamily: "'Bungee', sans-serif",
+                    fontWeight: '955',
+                    fontSize: '1.15rem',
+                    color: theme.textPrimary,
+                    margin: '0 0 6px 0',
+                    textTransform: 'uppercase',
+                    letterSpacing: '0.05em',
+                    textAlign: 'center'
+                  }}>
                     YOUR HIGHSCORE
-                  </div>
+                  </h3>
 
                   <div style={{ width: '100%' }}>
                     {userRank.unranked ? (
@@ -1705,13 +1714,13 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'space-between',
-                        padding: '7px 10px',
+                        padding: '8px 12px',
                         backgroundColor: theme.subBg,
                         color: theme.textPrimary,
                         borderRadius: '0px',
                         boxSizing: 'border-box',
-                        fontWeight: '900',
-                        fontSize: '0.88rem'
+                        fontWeight: '955',
+                        fontSize: '0.92rem'
                       }}>
                         <span style={{ textTransform: 'uppercase', fontFamily: "'Space Grotesk', sans-serif" }}>
                           YOUR RANK:
@@ -1725,7 +1734,7 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'space-between',
-                        padding: '7px 10px',
+                        padding: '8px 12px',
                         backgroundColor: isDarkMode ? '#1e3a8a' : '#e0f2fe',
                         color: isDarkMode ? '#ffffff' : '#000000',
                         borderRadius: '0px',
@@ -1734,11 +1743,11 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
                         fontSize: '0.92rem'
                       }}>
                         <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                          <span style={{ fontWeight: '955', fontSize: '0.95rem', color: isDarkMode ? '#ffffff' : '#000000', textTransform: 'uppercase', fontFamily: "'Space Grotesk', sans-serif" }}>
+                          <span style={{ fontWeight: '955', fontSize: '0.92rem', color: isDarkMode ? '#ffffff' : '#000000', textTransform: 'uppercase', fontFamily: "'Space Grotesk', sans-serif" }}>
                             {userRank.name || 'Anonymous'} <span style={{ color: '#ff4d5a', fontSize: '0.75rem', fontWeight: '955', marginLeft: '2px' }}>(YOU)</span>
                           </span>
                         </div>
-                        <span style={{ fontWeight: '955', fontSize: '1rem', color: isDarkMode ? '#ffffff' : '#000000', fontFamily: "'Space Grotesk', sans-serif" }}>
+                        <span style={{ fontWeight: '955', fontSize: '0.95rem', color: isDarkMode ? '#ffffff' : '#000000', fontFamily: "'Space Grotesk', sans-serif" }}>
                           {userRank.runs} RUNS
                         </span>
                       </div>
@@ -1752,7 +1761,7 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
                 <h3 style={{
                   fontFamily: "'Bungee', sans-serif",
                   fontWeight: '955',
-                  fontSize: '1.2rem',
+                  fontSize: '1.15rem',
                   color: theme.textPrimary,
                   margin: '0',
                   textTransform: 'uppercase',
@@ -1767,8 +1776,8 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
                   color: '#38bdf8', 
                   fontFamily: "'Space Grotesk', sans-serif", 
                   fontWeight: '955',
-                  fontSize: '0.75rem', 
-                  margin: '2px 0 8px 0', 
+                  fontSize: '0.72rem', 
+                  margin: '2px 0 6px 0', 
                   letterSpacing: '0.08em' 
                 }}>
                   RESETS IN {timeLeft}
@@ -1782,7 +1791,7 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
                       display: 'flex',
                       alignItems: 'center',
                       justifyContent: 'space-between',
-                      padding: '9px 12px',
+                      padding: '8px 12px',
                       border: 'none',
                       borderRadius: '0px',
                       backgroundColor: item.color,
@@ -1790,10 +1799,10 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
                       boxShadow: 'none',
                       boxSizing: 'border-box'
                     }}>
-                      <span style={{ fontWeight: '955', fontSize: '0.95rem', color: '#0f172a', textTransform: 'uppercase', fontFamily: "'Space Grotesk', sans-serif" }}>
+                      <span style={{ fontWeight: '955', fontSize: '0.92rem', color: '#0f172a', textTransform: 'uppercase', fontFamily: "'Space Grotesk', sans-serif" }}>
                         {item.name}
                       </span>
-                      <span style={{ fontWeight: '955', fontSize: '1rem', color: '#0f172a', fontFamily: "'Space Grotesk', sans-serif" }}>
+                      <span style={{ fontWeight: '955', fontSize: '0.95rem', color: '#0f172a', fontFamily: "'Space Grotesk', sans-serif" }}>
                         {item.runs} PTS
                       </span>
                     </div>
