@@ -2156,295 +2156,306 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
               </div>
             )}
 
-            {/* Mouse/Phone tab selector */}
+            {/* CONTROL MODE CONTAINER BOX (Nests Tab Selector at top) */}
             <div style={{
               display: 'flex',
-              border: '2px solid rgba(255,255,255,0.18)',
+              flexDirection: 'column',
+              gap: '10px',
+              flex: 1,
+              backgroundColor: 'rgba(255, 255, 255, 0.03)',
               borderRadius: '0px',
-              overflow: 'hidden',
-              flexShrink: 0,
+              padding: '0 0 10px 0',
+              border: '1px solid rgba(255, 255, 255, 0.08)',
+              justifyContent: 'space-between',
+              alignItems: 'center',
               width: '100%',
-              boxSizing: 'border-box'
+              boxSizing: 'border-box',
+              overflow: 'hidden'
             }}>
-              {isCrazyGames() ? (
-                <>
-                  <button
-                    onClick={() => setActiveControlMode('mouse')}
-                    style={{
-                      flex: 1,
-                      width: '50%',
-                      boxSizing: 'border-box',
-                      padding: '9px 6px',
-                      backgroundColor: activeControlMode === 'mouse' ? '#ff4d5a' : 'rgba(255,255,255,0.05)',
-                      color: activeControlMode === 'mouse' ? '#ffffff' : 'rgba(255,255,255,0.6)',
-                      fontWeight: '955',
-                      fontFamily: "'Bungee', sans-serif",
-                      fontSize: '0.95rem',
-                      border: 'none',
-                      borderRight: '1px solid rgba(255,255,255,0.18)',
-                      borderRadius: '0px',
-                      cursor: 'pointer',
-                      outline: 'none',
-                      transition: 'background-color 0.15s, color 0.15s',
-                      letterSpacing: '0.05em',
-                    }}
-                  >
-                    MOUSE
-                  </button>
-                  <button
-                    onClick={() => setActiveControlMode('phone')}
-                    style={{
-                      flex: 1,
-                      width: '50%',
-                      boxSizing: 'border-box',
-                      padding: '9px 6px',
-                      backgroundColor: activeControlMode === 'phone' ? '#ff4d5a' : 'rgba(255,255,255,0.05)',
-                      color: activeControlMode === 'phone' ? '#ffffff' : 'rgba(255,255,255,0.6)',
-                      fontWeight: '955',
-                      fontFamily: "'Bungee', sans-serif",
-                      fontSize: '0.95rem',
-                      border: 'none',
-                      borderRadius: '0px',
-                      cursor: 'pointer',
-                      outline: 'none',
-                      transition: 'background-color 0.15s, color 0.15s',
-                      letterSpacing: '0.05em',
-                    }}
-                  >
-                    PHONE
-                  </button>
-                </>
-              ) : (
-                <>
-                  <button
-                    onClick={() => setActiveControlMode('phone')}
-                    style={{
-                      flex: 1,
-                      width: '50%',
-                      boxSizing: 'border-box',
-                      padding: '9px 6px',
-                      backgroundColor: activeControlMode === 'phone' ? '#ff4d5a' : 'rgba(255,255,255,0.05)',
-                      color: activeControlMode === 'phone' ? '#ffffff' : 'rgba(255,255,255,0.6)',
-                      fontWeight: '955',
-                      fontFamily: "'Bungee', sans-serif",
-                      fontSize: '0.95rem',
-                      border: 'none',
-                      borderRight: '1px solid rgba(255,255,255,0.18)',
-                      borderRadius: '0px',
-                      cursor: 'pointer',
-                      outline: 'none',
-                      transition: 'background-color 0.15s, color 0.15s',
-                      letterSpacing: '0.05em',
-                    }}
-                  >
-                    PHONE
-                  </button>
-                  <button
-                    onClick={() => setActiveControlMode('mouse')}
-                    style={{
-                      flex: 1,
-                      width: '50%',
-                      boxSizing: 'border-box',
-                      padding: '9px 6px',
-                      backgroundColor: activeControlMode === 'mouse' ? '#ff4d5a' : 'rgba(255,255,255,0.05)',
-                      color: activeControlMode === 'mouse' ? '#ffffff' : 'rgba(255,255,255,0.6)',
-                      fontWeight: '955',
-                      fontFamily: "'Bungee', sans-serif",
-                      fontSize: '0.95rem',
-                      border: 'none',
-                      borderRadius: '0px',
-                      cursor: 'pointer',
-                      outline: 'none',
-                      transition: 'background-color 0.15s, color 0.15s',
-                      letterSpacing: '0.05em',
-                    }}
-                  >
-                    MOUSE
-                  </button>
-                </>
-              )}
-            </div>
-
-            {/* Selector Contents */}
-            {activeControlMode === 'phone' ? (
+              {/* Mouse/Phone tab selector inside box header */}
               <div style={{
                 display: 'flex',
-                flexDirection: 'column',
-                gap: '10px',
-                flex: 1,
-                backgroundColor: 'rgba(255, 255, 255, 0.03)',
+                borderBottom: '1px solid rgba(255,255,255,0.18)',
                 borderRadius: '0px',
-                padding: '10px',
-                border: '1px solid rgba(255, 255, 255, 0.06)',
-                justifyContent: 'space-between',
+                overflow: 'hidden',
+                flexShrink: 0,
                 width: '100%',
                 boxSizing: 'border-box'
               }}>
-                <div style={{ fontSize: '0.75rem', color: theme.textSecondary, fontWeight: '900', textAlign: 'center', lineHeight: '1.2' }}>
-                  Scan QR code to pair phone as bat.
-                </div>
-                
-                {/* QR Code and Room Code Section */}
-                <div style={{ display: 'flex', width: '100%', gap: '10px', alignItems: 'center' }}>
-                  {/* Left Side: QR Code */}
-                  <div style={{
-                    display: 'flex',
-                    flexDirection: 'column',
-                    backgroundColor: '#ffffff',
-                    borderRadius: '0px',
-                    overflow: 'hidden',
-                    flexShrink: 0,
-                    boxShadow: '0 4px 10px rgba(0,0,0,0.15)',
-                    boxSizing: 'border-box'
-                  }}>
+                {isCrazyGames() ? (
+                  <>
+                    <button
+                      onClick={() => setActiveControlMode('mouse')}
+                      style={{
+                        flex: 1,
+                        width: '50%',
+                        boxSizing: 'border-box',
+                        padding: '9px 6px',
+                        backgroundColor: activeControlMode === 'mouse' ? '#ff4d5a' : 'transparent',
+                        color: activeControlMode === 'mouse' ? '#ffffff' : 'rgba(255,255,255,0.6)',
+                        fontWeight: '955',
+                        fontFamily: "'Bungee', sans-serif",
+                        fontSize: '0.95rem',
+                        border: 'none',
+                        borderRight: '1px solid rgba(255,255,255,0.18)',
+                        borderRadius: '0px',
+                        cursor: 'pointer',
+                        outline: 'none',
+                        transition: 'background-color 0.15s, color 0.15s',
+                        letterSpacing: '0.05em',
+                      }}
+                    >
+                      MOUSE
+                    </button>
+                    <button
+                      onClick={() => setActiveControlMode('phone')}
+                      style={{
+                        flex: 1,
+                        width: '50%',
+                        boxSizing: 'border-box',
+                        padding: '9px 6px',
+                        backgroundColor: activeControlMode === 'phone' ? '#ff4d5a' : 'transparent',
+                        color: activeControlMode === 'phone' ? '#ffffff' : 'rgba(255,255,255,0.6)',
+                        fontWeight: '955',
+                        fontFamily: "'Bungee', sans-serif",
+                        fontSize: '0.95rem',
+                        border: 'none',
+                        borderRadius: '0px',
+                        cursor: 'pointer',
+                        outline: 'none',
+                        transition: 'background-color 0.15s, color 0.15s',
+                        letterSpacing: '0.05em',
+                      }}
+                    >
+                      PHONE
+                    </button>
+                  </>
+                ) : (
+                  <>
+                    <button
+                      onClick={() => setActiveControlMode('phone')}
+                      style={{
+                        flex: 1,
+                        width: '50%',
+                        boxSizing: 'border-box',
+                        padding: '9px 6px',
+                        backgroundColor: activeControlMode === 'phone' ? '#ff4d5a' : 'transparent',
+                        color: activeControlMode === 'phone' ? '#ffffff' : 'rgba(255,255,255,0.6)',
+                        fontWeight: '955',
+                        fontFamily: "'Bungee', sans-serif",
+                        fontSize: '0.95rem',
+                        border: 'none',
+                        borderRight: '1px solid rgba(255,255,255,0.18)',
+                        borderRadius: '0px',
+                        cursor: 'pointer',
+                        outline: 'none',
+                        transition: 'background-color 0.15s, color 0.15s',
+                        letterSpacing: '0.05em',
+                      }}
+                    >
+                      PHONE
+                    </button>
+                    <button
+                      onClick={() => setActiveControlMode('mouse')}
+                      style={{
+                        flex: 1,
+                        width: '50%',
+                        boxSizing: 'border-box',
+                        padding: '9px 6px',
+                        backgroundColor: activeControlMode === 'mouse' ? '#ff4d5a' : 'transparent',
+                        color: activeControlMode === 'mouse' ? '#ffffff' : 'rgba(255,255,255,0.6)',
+                        fontWeight: '955',
+                        fontFamily: "'Bungee', sans-serif",
+                        fontSize: '0.95rem',
+                        border: 'none',
+                        borderRadius: '0px',
+                        cursor: 'pointer',
+                        outline: 'none',
+                        transition: 'background-color 0.15s, color 0.15s',
+                        letterSpacing: '0.05em',
+                      }}
+                    >
+                      MOUSE
+                    </button>
+                  </>
+                )}
+              </div>
+
+              {/* Selector Contents */}
+              {activeControlMode === 'phone' ? (
+                <div style={{
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: '10px',
+                  flex: 1,
+                  padding: '4px 10px 0 10px',
+                  justifyContent: 'space-between',
+                  width: '100%',
+                  boxSizing: 'border-box'
+                }}>
+                  <div style={{ fontSize: '0.75rem', color: theme.textSecondary, fontWeight: '900', textAlign: 'center', lineHeight: '1.2' }}>
+                    Scan QR code to pair phone as bat.
+                  </div>
+                  
+                  {/* QR Code and Room Code Section */}
+                  <div style={{ display: 'flex', width: '100%', gap: '10px', alignItems: 'center' }}>
+                    {/* Left Side: QR Code */}
                     <div style={{
                       display: 'flex',
-                      justifyContent: 'center',
-                      alignItems: 'center',
-                      padding: '6px',
+                      flexDirection: 'column',
+                      backgroundColor: '#ffffff',
+                      borderRadius: '0px',
+                      overflow: 'hidden',
+                      flexShrink: 0,
+                      boxShadow: '0 4px 10px rgba(0,0,0,0.15)',
                       boxSizing: 'border-box'
                     }}>
-                      <QRCodeCanvas 
-                        value={pairingUrl || 'https://swing.gg'} 
-                        size={72} 
-                        bgColor="#ffffff" 
-                        fgColor="#000000" 
-                        level="M"
-                      />
+                      <div style={{
+                        display: 'flex',
+                        justifyContent: 'center',
+                        alignItems: 'center',
+                        padding: '6px',
+                        boxSizing: 'border-box'
+                      }}>
+                        <QRCodeCanvas 
+                          value={pairingUrl || 'https://swing.gg'} 
+                          size={72} 
+                          bgColor="#ffffff" 
+                          fgColor="#000000" 
+                          level="M"
+                        />
+                      </div>
+                    </div>
+
+                    {/* Right Side: Room Code & Regenerate Button */}
+                    <div style={{
+                      display: 'flex',
+                      flexDirection: 'column',
+                      justifyContent: 'space-between',
+                      flex: 1,
+                      gap: '6px',
+                      height: '100%'
+                    }}>
+                      {roomCode && (
+                        <div style={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          backgroundColor: '#ffffff',
+                          borderRadius: '0px',
+                          padding: '6px 10px',
+                          flex: 1,
+                          boxShadow: '0 4px 10px rgba(0,0,0,0.15)',
+                          userSelect: 'none'
+                        }}>
+                          <span style={{ color: '#ff4d5a', fontFamily: "'Bungee', sans-serif", fontSize: '1.5rem', letterSpacing: '0.05em' }}>
+                            {roomCode}
+                          </span>
+                        </div>
+                      )}
+                      <button
+                        onClick={() => {
+                          if (onRegenerateRoom) onRegenerateRoom();
+                        }}
+                        style={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          gap: '4px',
+                          backgroundColor: 'rgba(255, 255, 255, 0.1)',
+                          border: '1px solid rgba(255, 255, 255, 0.2)',
+                          borderRadius: '0px',
+                          color: '#fff',
+                          padding: '4px 8px',
+                          fontSize: '0.75rem',
+                          fontFamily: "'Space Grotesk', sans-serif",
+                          cursor: 'pointer',
+                          outline: 'none'
+                        }}
+                      >
+                        <span style={{ fontSize: '1rem', lineHeight: '1' }}>↻</span>
+                        Regenerate
+                      </button>
                     </div>
                   </div>
 
-                  {/* Right Side: Room Code & Regenerate Button */}
+                  {/* Status Indicator */}
                   <div style={{
                     display: 'flex',
-                    flexDirection: 'column',
-                    justifyContent: 'space-between',
-                    flex: 1,
+                    alignItems: 'center',
+                    justifyContent: 'center',
                     gap: '6px',
-                    height: '100%'
+                    padding: '7px 10px',
+                    borderRadius: '0px',
+                    border: 'none',
+                    backgroundColor: controllerConnected ? '#4ecb71' : '#ffc93c',
+                    color: '#000000',
+                    fontWeight: '955',
+                    fontSize: '0.8rem',
+                    textTransform: 'uppercase',
+                    width: '100%',
+                    boxSizing: 'border-box',
+                    fontFamily: "'Space Grotesk', sans-serif"
                   }}>
-                    {roomCode && (
-                      <div style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        backgroundColor: '#ffffff',
-                        borderRadius: '0px',
-                        padding: '6px 10px',
-                        flex: 1,
-                        boxShadow: '0 4px 10px rgba(0,0,0,0.15)',
-                        userSelect: 'none'
-                      }}>
-                        <span style={{ color: '#ff4d5a', fontFamily: "'Bungee', sans-serif", fontSize: '1.5rem', letterSpacing: '0.05em' }}>
-                          {roomCode}
-                        </span>
-                      </div>
-                    )}
-                    <button
-                      onClick={() => {
-                        if (onRegenerateRoom) onRegenerateRoom();
-                      }}
-                      style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        gap: '4px',
-                        backgroundColor: 'rgba(255, 255, 255, 0.1)',
-                        border: '1px solid rgba(255, 255, 255, 0.2)',
-                        borderRadius: '0px',
-                        color: '#fff',
-                        padding: '4px 8px',
-                        fontSize: '0.75rem',
-                        fontFamily: "'Space Grotesk', sans-serif",
-                        cursor: 'pointer',
-                        outline: 'none'
-                      }}
-                    >
-                      <span style={{ fontSize: '1rem', lineHeight: '1' }}>↻</span>
-                      Regenerate
-                    </button>
+                    <span className={controllerConnected ? "led-glow-green" : "led-glow-yellow"} />
+                    <span>
+                      {controllerConnected ? 'Phone Connected' : 'Waiting for phone'}
+                    </span>
                   </div>
                 </div>
-
-                {/* Status Indicator */}
+              ) : (
                 <div style={{
                   display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  gap: '6px',
-                  padding: '7px 10px',
-                  borderRadius: '0px',
-                  border: 'none',
-                  backgroundColor: controllerConnected ? '#4ecb71' : '#ffc93c',
-                  color: '#000000',
-                  fontWeight: '955',
-                  fontSize: '0.8rem',
-                  textTransform: 'uppercase',
-                  width: '100%',
-                  boxSizing: 'border-box',
-                  fontFamily: "'Space Grotesk', sans-serif"
-                }}>
-                  <span className={controllerConnected ? "led-glow-green" : "led-glow-yellow"} />
-                  <span>
-                    {controllerConnected ? 'Phone Connected' : 'Waiting for phone'}
-                  </span>
-                </div>
-              </div>
-            ) : (
-              <div style={{
-                display: 'flex',
-                flexDirection: 'column',
-                gap: '10px',
-                flex: 1,
-                backgroundColor: 'rgba(255, 255, 255, 0.03)',
-                borderRadius: '0px',
-                padding: '12px 10px',
-                border: '1px solid rgba(255, 255, 255, 0.06)',
-                justifyContent: 'space-between',
-                alignItems: 'center',
-                width: '100%',
-                boxSizing: 'border-box'
-              }}>
-                <div style={{ 
-                  display: 'flex', 
-                  flexDirection: 'column', 
-                  alignItems: 'center', 
-                  gap: '6px', 
-                  padding: '4px 0',
-                  textAlign: 'center',
+                  flexDirection: 'column',
+                  gap: '10px',
                   flex: 1,
-                  justifyContent: 'center'
-                }}>
-                  <span style={{ fontSize: '1.7rem', lineHeight: 1 }}>🖱️</span>
-                  <strong style={{ color: theme.textPrimary, fontSize: '1.05rem', fontFamily: "'Space Grotesk', sans-serif", textTransform: 'uppercase', fontWeight: '955' }}>
-                    Desktop Mouse Mode
-                  </strong>
-                  <p style={{ fontSize: '0.82rem', color: theme.textSecondary, margin: 0, fontWeight: '900', lineHeight: '1.3' }}>
-                    Play using your mouse. Move cursor side to side to swing the bat.
-                  </p>
-                </div>
-                <div style={{
-                  display: 'flex',
+                  padding: '4px 10px 0 10px',
+                  justifyContent: 'space-between',
                   alignItems: 'center',
-                  justifyContent: 'center',
-                  gap: '6px',
-                  padding: '7px 10px',
-                  borderRadius: '0px',
-                  border: 'none',
-                  backgroundColor: '#4ecb71',
-                  color: '#000000',
-                  fontWeight: '955',
-                  fontSize: '0.8rem',
-                  textTransform: 'uppercase',
                   width: '100%',
-                  boxSizing: 'border-box',
-                  fontFamily: "'Space Grotesk', sans-serif"
+                  boxSizing: 'border-box'
                 }}>
-                  <span className="led-glow-green" />
-                  <span>Mouse Controls Ready</span>
+                  <div style={{ 
+                    display: 'flex', 
+                    flexDirection: 'column', 
+                    alignItems: 'center', 
+                    gap: '6px', 
+                    padding: '4px 0',
+                    textAlign: 'center',
+                    flex: 1,
+                    justifyContent: 'center'
+                  }}>
+                    <span style={{ fontSize: '1.7rem', lineHeight: 1 }}>🖱️</span>
+                    <strong style={{ color: theme.textPrimary, fontSize: '1.05rem', fontFamily: "'Space Grotesk', sans-serif", textTransform: 'uppercase', fontWeight: '955' }}>
+                      Desktop Mouse Mode
+                    </strong>
+                    <p style={{ fontSize: '0.82rem', color: theme.textSecondary, margin: 0, fontWeight: '900', lineHeight: '1.3' }}>
+                      Play using your mouse. Move cursor side to side to swing the bat.
+                    </p>
+                  </div>
+                  <div style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: '6px',
+                    padding: '7px 10px',
+                    borderRadius: '0px',
+                    border: 'none',
+                    backgroundColor: '#4ecb71',
+                    color: '#000000',
+                    fontWeight: '955',
+                    fontSize: '0.8rem',
+                    textTransform: 'uppercase',
+                    width: '100%',
+                    boxSizing: 'border-box',
+                    fontFamily: "'Space Grotesk', sans-serif"
+                  }}>
+                    <span className="led-glow-green" />
+                    <span>Mouse Controls Ready</span>
+                  </div>
                 </div>
-              </div>
-            )}
+              )}
+            </div>
           </div>
             </>
           )}
