@@ -2045,14 +2045,15 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
           </div>
 
           {/* RIGHT COLUMN: User Profile & Control Selector Box */}
-          <div className="side-panel-card right" style={{ display: 'flex', flexDirection: 'column', gap: '12px', padding: '16px' }}>
+          <div className="side-panel-card right" style={{ display: 'flex', flexDirection: 'column', gap: '12px', padding: '16px', boxSizing: 'border-box', width: '100%' }}>
             {/* USER PROFILE NAME INPUT */}
             <div style={{
               display: 'flex',
               alignItems: 'center',
               backgroundColor: 'rgba(255, 255, 255, 0.05)',
-              borderRadius: '6px',
+              borderRadius: '0px',
               padding: '2px 10px',
+              width: '100%',
               boxSizing: 'border-box',
               border: `2px solid ${isDarkMode ? 'rgba(255, 255, 255, 0.25)' : 'rgba(0, 0, 0, 0.8)'}`,
             }}>
@@ -2104,9 +2105,11 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
             <div style={{
               display: 'flex',
               border: '2px solid rgba(255,255,255,0.18)',
-              borderRadius: '6px',
+              borderRadius: '0px',
               overflow: 'hidden',
               flexShrink: 0,
+              width: '100%',
+              boxSizing: 'border-box'
             }}>
               {isCrazyGames() ? (
                 <>
@@ -2114,6 +2117,8 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
                     onClick={() => setActiveControlMode('mouse')}
                     style={{
                       flex: 1,
+                      width: '50%',
+                      boxSizing: 'border-box',
                       padding: '9px 6px',
                       backgroundColor: activeControlMode === 'mouse' ? '#ff4d5a' : 'rgba(255,255,255,0.05)',
                       color: activeControlMode === 'mouse' ? '#ffffff' : 'rgba(255,255,255,0.6)',
@@ -2122,6 +2127,7 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
                       fontSize: '0.95rem',
                       border: 'none',
                       borderRight: '1px solid rgba(255,255,255,0.18)',
+                      borderRadius: '0px',
                       cursor: 'pointer',
                       outline: 'none',
                       transition: 'background-color 0.15s, color 0.15s',
@@ -2134,6 +2140,8 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
                     onClick={() => setActiveControlMode('phone')}
                     style={{
                       flex: 1,
+                      width: '50%',
+                      boxSizing: 'border-box',
                       padding: '9px 6px',
                       backgroundColor: activeControlMode === 'phone' ? '#ff4d5a' : 'rgba(255,255,255,0.05)',
                       color: activeControlMode === 'phone' ? '#ffffff' : 'rgba(255,255,255,0.6)',
@@ -2141,6 +2149,7 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
                       fontFamily: "'Bungee', sans-serif",
                       fontSize: '0.95rem',
                       border: 'none',
+                      borderRadius: '0px',
                       cursor: 'pointer',
                       outline: 'none',
                       transition: 'background-color 0.15s, color 0.15s',
@@ -2156,6 +2165,8 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
                     onClick={() => setActiveControlMode('phone')}
                     style={{
                       flex: 1,
+                      width: '50%',
+                      boxSizing: 'border-box',
                       padding: '9px 6px',
                       backgroundColor: activeControlMode === 'phone' ? '#ff4d5a' : 'rgba(255,255,255,0.05)',
                       color: activeControlMode === 'phone' ? '#ffffff' : 'rgba(255,255,255,0.6)',
@@ -2164,6 +2175,7 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
                       fontSize: '0.95rem',
                       border: 'none',
                       borderRight: '1px solid rgba(255,255,255,0.18)',
+                      borderRadius: '0px',
                       cursor: 'pointer',
                       outline: 'none',
                       transition: 'background-color 0.15s, color 0.15s',
@@ -2176,6 +2188,8 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
                     onClick={() => setActiveControlMode('mouse')}
                     style={{
                       flex: 1,
+                      width: '50%',
+                      boxSizing: 'border-box',
                       padding: '9px 6px',
                       backgroundColor: activeControlMode === 'mouse' ? '#ff4d5a' : 'rgba(255,255,255,0.05)',
                       color: activeControlMode === 'mouse' ? '#ffffff' : 'rgba(255,255,255,0.6)',
@@ -2183,6 +2197,7 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
                       fontFamily: "'Bungee', sans-serif",
                       fontSize: '0.95rem',
                       border: 'none',
+                      borderRadius: '0px',
                       cursor: 'pointer',
                       outline: 'none',
                       transition: 'background-color 0.15s, color 0.15s',
@@ -2203,10 +2218,12 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
                 gap: '10px',
                 flex: 1,
                 backgroundColor: 'rgba(255, 255, 255, 0.03)',
-                borderRadius: '6px',
+                borderRadius: '0px',
                 padding: '10px',
                 border: '1px solid rgba(255, 255, 255, 0.06)',
-                justifyContent: 'space-between'
+                justifyContent: 'space-between',
+                width: '100%',
+                boxSizing: 'border-box'
               }}>
                 <div style={{ fontSize: '0.75rem', color: theme.textSecondary, fontWeight: '900', textAlign: 'center', lineHeight: '1.2' }}>
                   Scan QR code to pair phone as bat.
@@ -2219,7 +2236,7 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
                     display: 'flex',
                     flexDirection: 'column',
                     backgroundColor: '#ffffff',
-                    borderRadius: '6px',
+                    borderRadius: '0px',
                     overflow: 'hidden',
                     flexShrink: 0,
                     boxShadow: '0 4px 10px rgba(0,0,0,0.15)',
@@ -2257,7 +2274,7 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
                         alignItems: 'center',
                         justifyContent: 'center',
                         backgroundColor: '#ffffff',
-                        borderRadius: '6px',
+                        borderRadius: '0px',
                         padding: '6px 10px',
                         flex: 1,
                         boxShadow: '0 4px 10px rgba(0,0,0,0.15)',
@@ -2279,7 +2296,7 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
                         gap: '4px',
                         backgroundColor: 'rgba(255, 255, 255, 0.1)',
                         border: '1px solid rgba(255, 255, 255, 0.2)',
-                        borderRadius: '6px',
+                        borderRadius: '0px',
                         color: '#fff',
                         padding: '4px 8px',
                         fontSize: '0.75rem',
@@ -2301,7 +2318,7 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
                   justifyContent: 'center',
                   gap: '6px',
                   padding: '7px 10px',
-                  borderRadius: '6px',
+                  borderRadius: '0px',
                   border: 'none',
                   backgroundColor: controllerConnected ? '#4ecb71' : '#ffc93c',
                   color: '#000000',
@@ -2325,11 +2342,13 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
                 gap: '10px',
                 flex: 1,
                 backgroundColor: 'rgba(255, 255, 255, 0.03)',
-                borderRadius: '6px',
+                borderRadius: '0px',
                 padding: '12px 10px',
                 border: '1px solid rgba(255, 255, 255, 0.06)',
                 justifyContent: 'space-between',
-                alignItems: 'center'
+                alignItems: 'center',
+                width: '100%',
+                boxSizing: 'border-box'
               }}>
                 <div style={{ 
                   display: 'flex', 
@@ -2355,7 +2374,7 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
                   justifyContent: 'center',
                   gap: '6px',
                   padding: '7px 10px',
-                  borderRadius: '6px',
+                  borderRadius: '0px',
                   border: 'none',
                   backgroundColor: '#4ecb71',
                   color: '#000000',
@@ -2388,7 +2407,7 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
                       padding: '7px 10px',
                       backgroundColor: theme.subBg,
                       color: theme.textPrimary,
-                      borderRadius: '6px',
+                      borderRadius: '0px',
                       boxSizing: 'border-box',
                       fontWeight: '900',
                       fontSize: '0.88rem'
@@ -2408,7 +2427,7 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
                       padding: '7px 10px',
                       backgroundColor: isDarkMode ? '#1e3a8a' : '#e0f2fe',
                       color: isDarkMode ? '#ffffff' : '#000000',
-                      borderRadius: '6px',
+                      borderRadius: '0px',
                       boxSizing: 'border-box',
                       fontWeight: '955',
                       fontSize: '0.92rem'
