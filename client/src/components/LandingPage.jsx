@@ -2320,11 +2320,10 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
                     <div style={{
                       display: 'flex',
                       flexDirection: 'column',
-                      backgroundColor: '#ffffff',
-                      borderRadius: '10px',
+                      backgroundColor: 'transparent',
+                      borderRadius: '0px',
                       overflow: 'hidden',
                       flexShrink: 0,
-                      boxShadow: '0 4px 10px rgba(0,0,0,0.15)',
                       boxSizing: 'border-box',
                       justifyContent: 'center',
                       alignItems: 'center'
@@ -2333,14 +2332,14 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
                         display: 'flex',
                         justifyContent: 'center',
                         alignItems: 'center',
-                        padding: '6px',
+                        padding: '4px',
                         boxSizing: 'border-box'
                       }}>
                         <QRCodeCanvas 
                           value={pairingUrl || 'https://swing.gg'} 
                           size={102} 
-                          bgColor="#ffffff" 
-                          fgColor="#000000" 
+                          bgColor="transparent" 
+                          fgColor={isDarkMode ? "#ffffff" : "#000000"} 
                           level="M"
                         />
                       </div>
