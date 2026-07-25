@@ -2359,15 +2359,15 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
                           display: 'flex',
                           alignItems: 'center',
                           justifyContent: 'center',
-                          backgroundColor: '#f8fafc',
-                          border: '1px solid #cbd5e1',
+                          backgroundColor: '#e2e8f0',
+                          border: '1px solid #94a3b8',
                           borderRadius: '0px',
-                          padding: '10px',
+                          padding: '6px 10px',
                           flex: 1,
                           boxShadow: '0 4px 10px rgba(0, 0, 0, 0.15)',
                           userSelect: 'none'
                         }}>
-                          <span style={{ color: '#ff4d5a', fontFamily: "'Bungee', sans-serif", fontSize: '1.9rem', letterSpacing: '0.12em' }}>
+                          <span style={{ color: '#ff4d5a', fontFamily: "'Bungee', sans-serif", fontSize: '2.5rem', letterSpacing: '0.12em' }}>
                             {roomCode}
                           </span>
                         </div>
