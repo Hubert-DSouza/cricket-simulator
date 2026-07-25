@@ -990,6 +990,23 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
           />
         </div>
       )
+    },
+    {
+      id: 'daily',
+      badge: '04',
+      title: 'DAILY',
+      description: 'Daily challenge with fresh rules every 24 hours.',
+      config: { mode: 'daily' },
+      isComingSoon: true,
+      svg: (
+        <div style={{ width: '100%', height: '100%', position: 'relative', borderRadius: '0px', overflow: 'hidden', border: 'none', boxSizing: 'border-box' }}>
+          <img 
+            src="/practice_nets.png" 
+            alt="Daily Challenge Gameplay Demo" 
+            style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} 
+          />
+        </div>
+      )
     }
   ];
 
@@ -1937,246 +1954,239 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
               position: 'relative'
             }}>
               
-              {/* Level selector Header */}
+              {/* Level selector Header Bar */}
               <div style={{ 
                 display: 'flex', 
-                justifyContent: 'space-between', 
+                justifyContent: 'center', 
                 alignItems: 'center', 
                 padding: '14px 20px',
-                backgroundColor: 'transparent'
+                backgroundColor: 'transparent',
+                borderBottom: `1px solid ${theme.textMuted}20`
               }}>
-                {/* Index badge */}
-                <div style={{
-                  backgroundColor: '#ff4d5a',
-                  color: '#ffffff',
-                  padding: '6px 16px',
-                  borderRadius: '0px',
-                  fontFamily: "'Bungee', sans-serif",
-                  fontWeight: '955',
-                  fontSize: '1.15rem'
-                }}>
-                  {modesList[activeModeIndex].badge}
-                </div>
-
-                {/* Level Title */}
                 <h2 style={{
                   fontFamily: "'Bungee', sans-serif",
                   fontWeight: '955',
-                  fontSize: '2rem',
+                  fontSize: '1.8rem',
                   color: theme.textPrimary,
                   margin: 0,
                   textTransform: 'uppercase',
-                  letterSpacing: '0.02em',
-                  textAlign: 'right'
+                  letterSpacing: '0.05em',
+                  textAlign: 'center'
                 }}>
-                  {modesList[activeModeIndex].id === 'practice' ? 'NETS' : modesList[activeModeIndex].id === 'survival' ? 'SURVIVAL' : modesList[activeModeIndex].id === 'chase' ? 'CHASE' : 'DUEL'}
+                  GAMEMODES
                 </h2>
               </div>
 
-              {/* Main carousel viewport */}
-              <div style={{ 
-                position: 'relative', 
-                width: '100%', 
-                height: '290px', 
-                backgroundColor: 'transparent',
+              {/* Gamemodes Grid Container (Full-bleed outer edges, slanted middle divider) */}
+              <div style={{
                 display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                perspective: '1000px',
-                overflow: 'hidden',
-                zIndex: 4
-              }}>
-                {modesList.map((m, idx) => {
-                  let offset = idx - activeModeIndex;
-                  if (offset === -2) offset = 1;
-                  if (offset === 2) offset = -1;
-
-                  let transform = 'translate3d(0, 0, 0) scale(1.0) rotateY(0deg)';
-                  let opacity = 1;
-                  let zIndex = 3;
-                  let cursor = 'default';
-                  let filter = 'none';
-
-                  if (offset === -1) {
-                    transform = 'translate3d(-54%, 0, -100px) scale(0.82) rotateY(10deg)';
-                    opacity = 0.55;
-                    zIndex = 1;
-                    cursor = 'pointer';
-                    filter = 'blur(0.8px) brightness(0.9) saturate(1.1)';
-                  } else if (offset === 1) {
-                    transform = 'translate3d(54%, 0, -100px) scale(0.82) rotateY(-10deg)';
-                    opacity = 0.55;
-                    zIndex = 1;
-                    cursor = 'pointer';
-                    filter = 'blur(0.8px) brightness(0.9) saturate(1.1)';
-                  }
-
-                  return (
-                    <div
-                      key={m.id}
-                      onClick={() => {
-                        if (offset === -1) handlePrev();
-                        if (offset === 1) handleNext();
-                      }}
-                      style={{
-                        position: 'absolute',
-                        width: '78%',
-                        height: '100%',
-                        transform,
-                        opacity,
-                        zIndex,
-                        cursor,
-                        filter,
-                        transition: 'transform 0.4s cubic-bezier(0.25, 0.8, 0.25, 1), opacity 0.4s ease, z-index 0.4s ease, filter 0.4s ease',
-                        transformStyle: 'preserve-3d',
-                        boxShadow: offset === 0 ? '0 8px 24px rgba(0,0,0,0.3)' : '0 4px 12px rgba(0,0,0,0.15)',
-                        border: 'none',
-                        borderRadius: '0px',
-                        overflow: 'hidden'
-                      }}
-                    >
-                      <div style={{ position: 'relative', width: '100%', height: '100%' }}>
-                        <div style={{ width: '100%', height: '100%', transform: offset !== 0 ? 'scale(1.15)' : 'scale(1.0)', transition: 'transform 0.4s ease' }}>
-                          {m.svg}
-                        </div>
-                      </div>
-                    </div>
-                  );
-                })}
-
-                {/* Edge gradient overlays */}
-                <div style={{
-                  position: 'absolute',
-                  left: 0,
-                  top: 0,
-                  height: '100%',
-                  width: '11%',
-                  background: `linear-gradient(to left, rgba(15, 23, 42, 0.6), transparent)`,
-                  pointerEvents: 'none',
-                  zIndex: 2,
-                  opacity: isTransitioning ? 0 : 1,
-                  transition: isTransitioning ? 'none' : 'opacity 0.12s ease'
-                }} />
-                <div style={{
-                  position: 'absolute',
-                  right: 0,
-                  top: 0,
-                  height: '100%',
-                  width: '11%',
-                  background: `linear-gradient(to right, rgba(15, 23, 42, 0.6), transparent)`,
-                  pointerEvents: 'none',
-                  zIndex: 2,
-                  opacity: isTransitioning ? 0 : 1,
-                  transition: isTransitioning ? 'none' : 'opacity 0.12s ease'
-                }} />
-
-                {/* Left navigation arrow button */}
-                <button 
-                  onClick={handlePrev}
-                  style={{
-                    position: 'absolute',
-                    left: 'calc(11% - 40px)',
-                    top: '50%',
-                    transform: 'translateY(-50%)',
-                    backgroundColor: theme.navBtnBg,
-                    color: theme.textPrimary,
-                    border: 'none',
-                    borderRadius: '0px',
-                    width: '40px',
-                    height: '40px',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    fontWeight: '955',
-                    fontSize: '1.5rem',
-                    cursor: 'pointer',
-                    boxShadow: '0 4px 10px rgba(0,0,0,0.3)',
-                    zIndex: 10,
-                    outline: 'none'
-                  }}
-                >
-                  ◀
-                </button>
-
-                {/* Right navigation arrow button */}
-                <button 
-                  onClick={handleNext}
-                  style={{
-                    position: 'absolute',
-                    right: 'calc(11% - 40px)',
-                    top: '50%',
-                    transform: 'translateY(-50%)',
-                    backgroundColor: theme.navBtnBg,
-                    color: theme.textPrimary,
-                    border: 'none',
-                    borderRadius: '0px',
-                    width: '40px',
-                    height: '40px',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    fontWeight: '955',
-                    fontSize: '1.5rem',
-                    cursor: 'pointer',
-                    boxShadow: '0 4px 10px rgba(0,0,0,0.3)',
-                    zIndex: 10,
-                    outline: 'none'
-                  }}
-                >
-                  ▶
-                </button>
-              </div>
-
-              {/* Description box */}
-              <div style={{ 
-                padding: '10px 20px', 
-                backgroundColor: 'transparent',
-                textAlign: 'center',
-                fontSize: '1.05rem',
-                fontWeight: '955',
-                fontFamily: "'Space Grotesk', sans-serif",
-                color: theme.textF8,
-                lineHeight: '1.4'
-              }}>
-                {modesList[activeModeIndex].description}
-              </div>
-
-              {/* Active Gamemodes Highlighting selector Indicator row */}
-              <div style={{ 
-                display: 'flex', 
-                backgroundColor: theme.subBg, 
-                width: '100%',
+                gap: '0px',
+                padding: '0px',
+                height: '350px',
                 boxSizing: 'border-box',
-                padding: '4px'
+                width: '100%',
+                overflow: 'hidden',
+                position: 'relative'
               }}>
-                {modesList.map((m, index) => {
-                  const isSelected = activeModeIndex === index;
-                  return (
-                    <button
-                      key={index}
-                      onClick={() => setActiveModeIndex(index)}
-                      style={{
-                        flex: 1,
-                        padding: '8px 4px',
-                        border: 'none',
-                        borderRadius: '0px',
-                        backgroundColor: isSelected ? '#ff4d5a' : 'transparent',
-                        color: isSelected ? '#ffffff' : 'rgba(255, 255, 255, 0.88)',
-                        fontFamily: "'Bungee', sans-serif",
-                        fontWeight: '955',
-                        fontSize: '1.05rem',
-                        cursor: 'pointer',
-                        textAlign: 'center',
-                        textTransform: 'uppercase',
-                        letterSpacing: '0.05em',
-                        transition: 'background-color 0.15s, color 0.15s',
-                        outline: 'none'
-                      }}
-                    >
-                      {m.id === 'practice' ? 'NETS' : m.id === 'survival' ? 'SURVIVAL' : m.id === 'chase' ? 'CHASE' : 'DUEL'}
-                    </button>
-                  );
-                })}
+                
+                {/* LEFT SIDE: SURVIVAL (BIG FEATURED TALL CARD) */}
+                <button
+                  onClick={() => setActiveModeIndex(1)}
+                  style={{
+                    flex: 1.5,
+                    height: '100%',
+                    backgroundColor: 'transparent',
+                    border: 'none',
+                    borderRadius: '0px',
+                    position: 'relative',
+                    overflow: 'hidden',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    justifyContent: 'flex-end',
+                    padding: '20px',
+                    cursor: 'pointer',
+                    boxSizing: 'border-box',
+                    zIndex: 2,
+                    transition: 'all 0.2s cubic-bezier(0.25, 0.8, 0.25, 1)'
+                  }}
+                >
+                  <div style={{
+                    position: 'absolute',
+                    inset: 0,
+                    backgroundImage: 'url(/swingsports_gameplay_screenshot.png)',
+                    backgroundSize: 'cover',
+                    backgroundPosition: 'center',
+                    opacity: activeModeIndex === 1 ? 0.95 : 0.4,
+                    filter: activeModeIndex === 1 ? 'none' : 'grayscale(35%) contrast(90%)',
+                    transition: 'opacity 0.2s, filter 0.2s',
+                    pointerEvents: 'none'
+                  }} />
+                  <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(to top, rgba(0,0,0,0.85) 0%, rgba(0,0,0,0.1) 45%, transparent 100%)', pointerEvents: 'none' }} />
+                  
+                  {/* Selected Vignette Glow Overlay */}
+                  {activeModeIndex === 1 && (
+                    <div style={{
+                      position: 'absolute',
+                      inset: 0,
+                      boxShadow: 'inset 0 0 35px rgba(255, 77, 90, 0.45), inset 0 0 12px rgba(255, 77, 90, 0.6)',
+                      pointerEvents: 'none',
+                      zIndex: 3
+                    }} />
+                  )}
+
+                  <div style={{ position: 'relative', zIndex: 4, textAlign: 'left' }}>
+                    <div style={{ fontFamily: "'Bungee', sans-serif", fontSize: '1.9rem', color: activeModeIndex === 1 ? '#ff4d5a' : '#ffffff', lineHeight: 1, textShadow: '0 2px 8px rgba(0,0,0,0.9)' }}>SURVIVAL</div>
+                    <div style={{ fontFamily: "'Space Grotesk', sans-serif", fontSize: '0.85rem', fontWeight: '900', color: '#ffffff', marginTop: '6px', lineHeight: '1.3', textShadow: '0 2px 6px rgba(0,0,0,0.95)' }}>
+                      1 Wicket. How many runs can you score?
+                    </div>
+                  </div>
+                </button>
+
+                {/* RIGHT SIDE: STACKED (CHASE, DUEL, DAILY) */}
+                <div style={{ flex: 1, height: '100%', display: 'flex', flexDirection: 'column', gap: '0px', position: 'relative', zIndex: 1, backgroundColor: '#000000' }}>
+                  
+                  {/* CHASE */}
+                  <button
+                    onClick={() => setActiveModeIndex(0)}
+                    style={{
+                      flex: 1,
+                      width: '100%',
+                      backgroundColor: 'transparent',
+                      border: 'none',
+                      borderRadius: '0px',
+                      position: 'relative',
+                      overflow: 'hidden',
+                      display: 'flex',
+                      alignItems: 'center',
+                      padding: '12px 20px',
+                      cursor: 'pointer',
+                      boxSizing: 'border-box',
+                      transition: 'all 0.2s ease'
+                    }}
+                  >
+                    <div style={{
+                      position: 'absolute',
+                      inset: 0,
+                      backgroundImage: 'url(/practice_nets.png)',
+                      backgroundSize: 'cover',
+                      backgroundPosition: 'center',
+                      opacity: activeModeIndex === 0 ? 0.95 : 0.4,
+                      filter: activeModeIndex === 0 ? 'none' : 'grayscale(35%) contrast(90%)',
+                      transition: 'opacity 0.2s, filter 0.2s',
+                      pointerEvents: 'none'
+                    }} />
+                    <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(to right, rgba(0,0,0,0.75) 0%, rgba(0,0,0,0.15) 100%)', pointerEvents: 'none' }} />
+                    
+                    {/* Selected Vignette Glow Overlay */}
+                    {activeModeIndex === 0 && (
+                      <div style={{
+                        position: 'absolute',
+                        inset: 0,
+                        boxShadow: 'inset 0 0 35px rgba(255, 77, 90, 0.45), inset 0 0 12px rgba(255, 77, 90, 0.65)',
+                        pointerEvents: 'none',
+                        zIndex: 3
+                      }} />
+                    )}
+
+                    <div style={{ position: 'relative', zIndex: 4, textAlign: 'left' }}>
+                      <div style={{ fontFamily: "'Bungee', sans-serif", fontSize: '1.2rem', color: activeModeIndex === 0 ? '#ff4d5a' : '#ffffff', lineHeight: 1, textShadow: '0 2px 6px rgba(0,0,0,0.9)' }}>CHASE</div>
+                      <div style={{ fontFamily: "'Space Grotesk', sans-serif", fontSize: '0.68rem', fontWeight: '900', color: '#ffffff', marginTop: '3px', textShadow: '0 1px 4px rgba(0,0,0,0.95)' }}>50 / 100 Runs Target</div>
+                    </div>
+                  </button>
+
+                  {/* DUEL */}
+                  <button
+                    onClick={() => setActiveModeIndex(2)}
+                    style={{
+                      flex: 1,
+                      width: '100%',
+                      backgroundColor: 'transparent',
+                      border: 'none',
+                      borderRadius: '0px',
+                      position: 'relative',
+                      overflow: 'hidden',
+                      display: 'flex',
+                      alignItems: 'center',
+                      padding: '12px 20px',
+                      cursor: 'pointer',
+                      boxSizing: 'border-box',
+                      marginTop: '-1px',
+                      transition: 'all 0.2s ease'
+                    }}
+                  >
+                    <div style={{
+                      position: 'absolute',
+                      inset: 0,
+                      backgroundImage: 'url(/duel_preview.png)',
+                      backgroundSize: 'cover',
+                      backgroundPosition: 'center',
+                      opacity: activeModeIndex === 2 ? 0.95 : 0.4,
+                      filter: activeModeIndex === 2 ? 'none' : 'grayscale(35%) contrast(90%)',
+                      transition: 'opacity 0.2s, filter 0.2s',
+                      pointerEvents: 'none'
+                    }} />
+                    <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(to right, rgba(0,0,0,0.75) 0%, rgba(0,0,0,0.15) 100%)', pointerEvents: 'none' }} />
+                    
+                    {/* Selected Vignette Glow Overlay */}
+                    {activeModeIndex === 2 && (
+                      <div style={{
+                        position: 'absolute',
+                        inset: 0,
+                        boxShadow: 'inset 0 0 35px rgba(255, 77, 90, 0.45), inset 0 0 12px rgba(255, 77, 90, 0.65)',
+                        pointerEvents: 'none',
+                        zIndex: 3
+                      }} />
+                    )}
+
+                    <div style={{ position: 'relative', zIndex: 4, textAlign: 'left' }}>
+                      <div style={{ fontFamily: "'Bungee', sans-serif", fontSize: '1.2rem', color: activeModeIndex === 2 ? '#ff4d5a' : '#ffffff', lineHeight: 1, textShadow: '0 2px 6px rgba(0,0,0,0.9)' }}>DUEL</div>
+                      <div style={{ fontFamily: "'Space Grotesk', sans-serif", fontSize: '0.68rem', fontWeight: '900', color: '#ffffff', marginTop: '3px', textShadow: '0 1px 4px rgba(0,0,0,0.95)' }}>1v1 Online PvP</div>
+                    </div>
+                  </button>
+
+                  {/* DAILY */}
+                  <button
+                    onClick={() => setActiveModeIndex(3)}
+                    style={{
+                      flex: 1,
+                      width: '100%',
+                      backgroundColor: 'transparent',
+                      border: 'none',
+                      borderRadius: '0px',
+                      position: 'relative',
+                      overflow: 'hidden',
+                      display: 'flex',
+                      alignItems: 'center',
+                      padding: '12px 20px',
+                      cursor: 'pointer',
+                      boxSizing: 'border-box',
+                      marginTop: '-1px',
+                      opacity: 0.85,
+                      transition: 'all 0.2s ease'
+                    }}
+                  >
+                    <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(to right, rgba(0,0,0,0.75) 0%, rgba(0,0,0,0.15) 100%)', pointerEvents: 'none' }} />
+                    
+                    {/* Selected Vignette Glow Overlay */}
+                    {activeModeIndex === 3 && (
+                      <div style={{
+                        position: 'absolute',
+                        inset: 0,
+                        boxShadow: 'inset 0 0 35px rgba(255, 77, 90, 0.45), inset 0 0 12px rgba(255, 77, 90, 0.65)',
+                        pointerEvents: 'none',
+                        zIndex: 3
+                      }} />
+                    )}
+
+                    <div style={{ position: 'relative', zIndex: 4, textAlign: 'left', width: '100%' }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', width: '100%' }}>
+                        <span style={{ fontFamily: "'Bungee', sans-serif", fontSize: '1.2rem', color: activeModeIndex === 3 ? '#ff4d5a' : '#ffffff', lineHeight: 1, textShadow: '0 2px 6px rgba(0,0,0,0.9)' }}>DAILY</span>
+                        <span style={{ fontSize: '0.55rem', fontFamily: "'Bungee', sans-serif", backgroundColor: '#f59e0b', color: '#000', padding: '1px 5px', borderRadius: '3px' }}>SOON</span>
+                      </div>
+                      <div style={{ fontFamily: "'Space Grotesk', sans-serif", fontSize: '0.68rem', fontWeight: '900', color: '#ffffff', marginTop: '3px', textShadow: '0 1px 4px rgba(0,0,0,0.95)' }}>Daily Challenge</div>
+                    </div>
+                  </button>
+                </div>
               </div>
 
               {/* Big Green Play Now Button */}
@@ -2213,7 +2223,8 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
                   boxSizing: 'border-box',
                   color: modesList[activeModeIndex].isComingSoon ? '#64748b' : (isDarkMode ? '#ffffff' : '#000000'),
                   cursor: modesList[activeModeIndex].isComingSoon ? 'not-allowed' : 'pointer',
-                  opacity: modesList[activeModeIndex].isComingSoon ? 0.6 : 1
+                  opacity: modesList[activeModeIndex].isComingSoon ? 0.6 : 1,
+                  borderRadius: '12px'
                 }}
               >
                 {modesList[activeModeIndex].isComingSoon ? 'COMING SOON' : 'PLAY'}
@@ -3046,7 +3057,7 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
               CHASE MODE
             </h1>
             <p style={{ margin: '0 0 12px 0', color: theme.textSecondary, fontFamily: "'Space Grotesk', sans-serif", fontWeight: '900', textAlign: 'center', fontSize: '1rem' }}>
-              Select target to chase as fast as possible. Wicket penalty = -5 runs!
+              Chase the target as fast as possible. Wickets cost you 5 runs!
             </p>
 
             <div style={{ display: 'flex', flexDirection: 'row', gap: '16px', width: '100%', minHeight: '160px' }}>
