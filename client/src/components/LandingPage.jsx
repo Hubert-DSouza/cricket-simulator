@@ -2501,11 +2501,11 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
                     flex: 1,
                     justifyContent: 'center'
                   }}>
-                    <span style={{ fontSize: '1.7rem', lineHeight: 1 }}>🖱️</span>
-                    <strong style={{ color: theme.textPrimary, fontSize: '1.05rem', fontFamily: "'Bungee', sans-serif", textTransform: 'uppercase', fontWeight: '955', letterSpacing: '0.05em' }}>
+                    <span style={{ fontSize: '2.2rem', lineHeight: 1 }}>🖱️</span>
+                    <strong style={{ color: theme.textPrimary, fontSize: '1.25rem', fontFamily: "'Bungee', sans-serif", textTransform: 'uppercase', fontWeight: '955', letterSpacing: '0.05em', margin: '4px 0 2px 0' }}>
                       Desktop Mouse Mode
                     </strong>
-                    <p style={{ fontSize: '0.82rem', color: theme.textSecondary, margin: 0, fontWeight: '900', lineHeight: '1.3' }}>
+                    <p style={{ fontSize: '0.95rem', color: theme.textSecondary, margin: 0, fontWeight: '900', lineHeight: '1.4', padding: '0 6px' }}>
                       Play using your mouse. Move cursor side to side to swing the bat.
                     </p>
                   </div>
