@@ -2045,7 +2045,7 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
           </div>
 
           {/* RIGHT COLUMN: User Profile & Control Selector Box */}
-          <div className="side-panel-card right" style={{ display: 'flex', flexDirection: 'column', gap: '12px', padding: '16px', boxSizing: 'border-box', width: '100%' }}>
+          <div className="side-panel-card right">
             {/* USER PROFILE NAME INPUT */}
             <div style={{
               display: 'flex',
