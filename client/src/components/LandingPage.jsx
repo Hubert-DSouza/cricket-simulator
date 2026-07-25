@@ -2358,12 +2358,12 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
                           display: 'flex',
                           alignItems: 'center',
                           justifyContent: 'center',
-                          backgroundColor: '#1e293b',
-                          border: '1px solid rgba(255, 255, 255, 0.18)',
+                          backgroundColor: '#f8fafc',
+                          border: '1px solid #cbd5e1',
                           borderRadius: '0px',
                           padding: '10px',
                           flex: 1,
-                          boxShadow: '0 4px 12px rgba(0, 0, 0, 0.25)',
+                          boxShadow: '0 4px 10px rgba(0, 0, 0, 0.15)',
                           userSelect: 'none'
                         }}>
                           <span style={{ color: '#ff4d5a', fontFamily: "'Bungee', sans-serif", fontSize: '1.9rem', letterSpacing: '0.12em' }}>
