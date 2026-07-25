@@ -2310,69 +2310,8 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
                   width: '100%',
                   boxSizing: 'border-box'
                 }}>
-                  {/* Header + Subtle Info Tooltip Icon */}
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px', position: 'relative' }}>
-                    <span style={{ fontSize: '0.82rem', color: theme.textSecondary, fontWeight: '900', textAlign: 'center', lineHeight: '1.2' }}>
-                      Scan QR code to pair phone as bat.
-                    </span>
-                    <button
-                      onClick={() => setShowPairTooltip(!showPairTooltip)}
-                      title="Pairing Help"
-                      style={{
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        width: '16px',
-                        height: '16px',
-                        borderRadius: '50%',
-                        border: '1px solid rgba(255, 255, 255, 0.4)',
-                        backgroundColor: showPairTooltip ? '#ff4d5a' : 'transparent',
-                        color: showPairTooltip ? '#ffffff' : theme.textMuted,
-                        fontSize: '10px',
-                        fontFamily: 'sans-serif',
-                        fontWeight: 'bold',
-                        cursor: 'pointer',
-                        padding: 0,
-                        lineHeight: 1,
-                        flexShrink: 0,
-                        outline: 'none'
-                      }}
-                    >
-                      i
-                    </button>
-
-                    {/* Subtle Tooltip Overlay */}
-                    {showPairTooltip && (
-                      <div style={{
-                        position: 'absolute',
-                        top: '100%',
-                        left: '50%',
-                        transform: 'translateX(-50%)',
-                        marginTop: '6px',
-                        backgroundColor: '#1e293b',
-                        border: '1px solid rgba(255, 255, 255, 0.2)',
-                        borderRadius: '0px',
-                        padding: '8px 10px',
-                        fontSize: '0.72rem',
-                        color: '#ffffff',
-                        zIndex: 10,
-                        width: '90%',
-                        boxShadow: '0 6px 16px rgba(0,0,0,0.5)',
-                        lineHeight: '1.3',
-                        textAlign: 'center'
-                      }}>
-                        Having trouble pairing? Refresh both devices or{' '}
-                        <span 
-                          onClick={() => {
-                            if (onRegenerateRoom) onRegenerateRoom();
-                            setShowPairTooltip(false);
-                          }}
-                          style={{ color: '#ff4d5a', textDecoration: 'underline', cursor: 'pointer', fontWeight: 'bold' }}
-                        >
-                          regenerate room code
-                        </span>.
-                      </div>
-                    )}
+                  <div style={{ fontSize: '0.85rem', color: theme.textSecondary, fontWeight: '900', textAlign: 'center', lineHeight: '1.2' }}>
+                    Scan QR code to pair phone as bat.
                   </div>
                   
                   {/* QR Code and Room Code Section */}
