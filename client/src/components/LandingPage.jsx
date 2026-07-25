@@ -2292,19 +2292,19 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
                 <div style={{
                   display: 'flex',
                   flexDirection: 'column',
-                  gap: '10px',
+                  gap: '12px',
                   flex: 1,
-                  padding: '4px 10px 0 10px',
+                  padding: '12px 10px 0 10px',
                   justifyContent: 'space-between',
                   width: '100%',
                   boxSizing: 'border-box'
                 }}>
-                  <div style={{ fontSize: '0.75rem', color: theme.textSecondary, fontWeight: '900', textAlign: 'center', lineHeight: '1.2' }}>
+                  <div style={{ fontSize: '0.85rem', color: theme.textSecondary, fontWeight: '900', textAlign: 'center', lineHeight: '1.3' }}>
                     Scan QR code to pair phone as bat.
                   </div>
                   
                   {/* QR Code and Room Code Section */}
-                  <div style={{ display: 'flex', width: '100%', gap: '10px', alignItems: 'center' }}>
+                  <div style={{ display: 'flex', width: '100%', gap: '12px', alignItems: 'stretch', flex: 1 }}>
                     {/* Left Side: QR Code */}
                     <div style={{
                       display: 'flex',
@@ -2314,7 +2314,9 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
                       overflow: 'hidden',
                       flexShrink: 0,
                       boxShadow: '0 4px 10px rgba(0,0,0,0.15)',
-                      boxSizing: 'border-box'
+                      boxSizing: 'border-box',
+                      justifyContent: 'center',
+                      alignItems: 'center'
                     }}>
                       <div style={{
                         display: 'flex',
@@ -2325,7 +2327,7 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
                       }}>
                         <QRCodeCanvas 
                           value={pairingUrl || 'https://swing.gg'} 
-                          size={72} 
+                          size={102} 
                           bgColor="#ffffff" 
                           fgColor="#000000" 
                           level="M"
@@ -2339,8 +2341,7 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
                       flexDirection: 'column',
                       justifyContent: 'space-between',
                       flex: 1,
-                      gap: '6px',
-                      height: '100%'
+                      gap: '8px'
                     }}>
                       {roomCode && (
                         <div style={{
@@ -2349,12 +2350,12 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
                           justifyContent: 'center',
                           backgroundColor: '#ffffff',
                           borderRadius: '0px',
-                          padding: '6px 10px',
+                          padding: '10px',
                           flex: 1,
                           boxShadow: '0 4px 10px rgba(0,0,0,0.15)',
                           userSelect: 'none'
                         }}>
-                          <span style={{ color: '#ff4d5a', fontFamily: "'Bungee', sans-serif", fontSize: '1.5rem', letterSpacing: '0.05em' }}>
+                          <span style={{ color: '#ff4d5a', fontFamily: "'Bungee', sans-serif", fontSize: '1.8rem', letterSpacing: '0.05em' }}>
                             {roomCode}
                           </span>
                         </div>
@@ -2367,19 +2368,20 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
                           display: 'flex',
                           alignItems: 'center',
                           justifyContent: 'center',
-                          gap: '4px',
+                          gap: '6px',
                           backgroundColor: 'rgba(255, 255, 255, 0.1)',
                           border: '1px solid rgba(255, 255, 255, 0.2)',
                           borderRadius: '0px',
                           color: '#fff',
-                          padding: '4px 8px',
-                          fontSize: '0.75rem',
+                          padding: '8px 10px',
+                          fontSize: '0.82rem',
                           fontFamily: "'Space Grotesk', sans-serif",
+                          fontWeight: '900',
                           cursor: 'pointer',
                           outline: 'none'
                         }}
                       >
-                        <span style={{ fontSize: '1rem', lineHeight: '1' }}>↻</span>
+                        <span style={{ fontSize: '1.1rem', lineHeight: '1' }}>↻</span>
                         Regenerate
                       </button>
                     </div>
@@ -2391,13 +2393,13 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
                     alignItems: 'center',
                     justifyContent: 'center',
                     gap: '6px',
-                    padding: '7px 10px',
+                    padding: '8px 10px',
                     borderRadius: '0px',
                     border: 'none',
                     backgroundColor: controllerConnected ? '#4ecb71' : '#ffc93c',
                     color: '#000000',
                     fontWeight: '955',
-                    fontSize: '0.8rem',
+                    fontSize: '0.85rem',
                     textTransform: 'uppercase',
                     width: '100%',
                     boxSizing: 'border-box',
