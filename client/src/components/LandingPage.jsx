@@ -2364,24 +2364,22 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
                           alignItems: 'center',
                           justifyContent: 'center',
                           gap: '6px',
-                          backgroundColor: '#1e293b',
-                          color: '#ffffff',
-                          border: 'none',
+                          backgroundColor: 'rgba(15, 23, 42, 0.06)',
+                          color: '#0f172a',
+                          border: '1px solid rgba(15, 23, 42, 0.22)',
                           borderRadius: '6px',
                           padding: '6px 10px',
-                          fontSize: '0.78rem',
+                          fontSize: '0.82rem',
                           fontFamily: "'Space Grotesk', sans-serif",
                           fontWeight: '900',
                           cursor: 'pointer',
                           outline: 'none',
                           width: '100%',
                           boxSizing: 'border-box',
-                          textTransform: 'uppercase',
-                          letterSpacing: '0.04em',
                           marginBottom: '0px'
                         }}
                       >
-                        <span style={{ fontSize: '0.95rem', lineHeight: '1' }}>↻</span>
+                        <span style={{ fontSize: '1rem', lineHeight: '1', fontWeight: 'bold' }}>↻</span>
                         Regenerate
                       </button>
                     </div>
