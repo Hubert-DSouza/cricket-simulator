@@ -2319,7 +2319,7 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
                     display: 'flex',
                     width: '100%',
                     gap: '12px',
-                    alignItems: 'center',
+                    alignItems: 'stretch',
                     backgroundColor: '#ffffff',
                     borderRadius: '10px',
                     padding: '10px 12px',
@@ -2342,15 +2342,14 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
                     <div style={{
                       display: 'flex',
                       flexDirection: 'column',
-                      justifyContent: 'center',
+                      justifyContent: 'space-between',
                       alignItems: 'center',
                       flex: 1,
-                      gap: '6px',
-                      height: '100%'
+                      gap: '4px'
                     }}>
                       {roomCode && (
-                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', flex: 1 }}>
-                          <span style={{ color: '#ff4d5a', fontFamily: "'Bungee', sans-serif", fontSize: '2.5rem', letterSpacing: '0.1em', lineHeight: '1' }}>
+                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', flex: 1, padding: '2px 0' }}>
+                          <span style={{ color: '#ff4d5a', fontFamily: "'Bungee', sans-serif", fontSize: '2.3rem', letterSpacing: '0.08em', lineHeight: '1' }}>
                             {roomCode}
                           </span>
                         </div>
@@ -2368,8 +2367,8 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
                           color: '#ffffff',
                           border: 'none',
                           borderRadius: '6px',
-                          padding: '7px 10px',
-                          fontSize: '0.8rem',
+                          padding: '6px 10px',
+                          fontSize: '0.78rem',
                           fontFamily: "'Space Grotesk', sans-serif",
                           fontWeight: '900',
                           cursor: 'pointer',
@@ -2380,7 +2379,7 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
                           letterSpacing: '0.04em'
                         }}
                       >
-                        <span style={{ fontSize: '1rem', lineHeight: '1' }}>↻</span>
+                        <span style={{ fontSize: '0.95rem', lineHeight: '1' }}>↻</span>
                         Regenerate
                       </button>
                     </div>
