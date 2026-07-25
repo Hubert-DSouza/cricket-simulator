@@ -1215,7 +1215,7 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
         {!isMobileDirect && (
         <header style={{ 
           width: '100%', 
-          padding: '12px 4%', 
+          padding: '12px 16px', 
           boxSizing: 'border-box', 
           display: 'flex', 
           flexDirection: 'row', 
@@ -2546,8 +2546,8 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
         width: '100%',
         paddingTop: isMobileDirect ? '16px' : '10px',
         paddingBottom: isMobileDirect ? 'calc(16px + env(safe-area-inset-bottom))' : 'calc(10px + env(safe-area-inset-bottom))',
-        paddingLeft: '4%',
-        paddingRight: '4%',
+        paddingLeft: '16px',
+        paddingRight: '16px',
         backgroundColor: theme.cardBg,
         borderTop: 'none',
         display: 'flex',
