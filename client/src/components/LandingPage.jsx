@@ -1072,9 +1072,9 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
           justify-content: center;
           align-items: center;
           width: 100%;
-          padding: 10px 20px 30px 20px;
+          padding: 10px 4% 30px 4%;
           box-sizing: border-box;
-          gap: 24px;
+          gap: 32px;
           flex: 1;
           z-index: 10;
           position: relative;
@@ -1083,9 +1083,9 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
         }
 
         .side-panel-card {
-          width: 300px;
-          height: 480px;
-          max-height: calc(100vh - 120px);
+          width: 320px;
+          height: 440px;
+          max-height: calc(100vh - 150px);
           background-color: ${theme.cardBg};
           backdrop-filter: blur(12px);
           color: ${theme.cardColor};
@@ -1099,20 +1099,21 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
           z-index: 10;
           position: relative;
           overflow-y: auto;
-          flex-shrink: 0;
         }
 
         .side-panel-card.left {
           border-radius: 0px;
+          overflow-y: hidden;
         }
 
         .side-panel-card.right {
           border-radius: 0px;
+          overflow-y: hidden;
         }
 
         .middle-column-container {
           flex: 1;
-          max-width: 540px;
+          max-width: 580px;
           display: flex;
           flex-direction: column;
           gap: 20px;
@@ -1122,40 +1123,60 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
           position: relative;
         }
 
-/* Compact desktop (CrazyGames / smaller desktop windows / zoom in) */
-@media (max-width: 1200px) and (min-width: 981px) {
-  .main-layout-container {
-    gap: 16px;
-    padding: 10px 12px 24px;
+        @media (min-width: 1000px) {
+          .side-panel-card.left {
+            position: fixed;
+            left: 0;
+            top: 50%;
+            transform: translateY(-50%);
+            border: none;
+            border-radius: 0px !important;
+          }
+          .side-panel-card.right {
+            position: fixed;
+            right: 0;
+            top: 50%;
+            transform: translateY(-50%);
+            border: none;
+            border-radius: 0px !important;
+          }
+        }
+
+/* Compact desktop (CrazyGames / smaller desktop windows) */
+@media (max-width: 1400px) and (min-width: 981px) {
+
+  .main-layout-container{
+    gap:12px;
+    padding:10px 8px 24px;
   }
 
-  .side-panel-card {
-    width: 270px;
-    height: 480px;
-    max-height: calc(100vh - 120px);
+  .side-panel-card{
+    width:280px;
+    height:480px;
   }
 
-  .middle-column-container {
-    flex: 1;
-    max-width: 480px;
-    min-width: 0;
+  .middle-column-container{
+    flex:1;
+    max-width:520px;
+    max-height: calc(100vh - 150px);
+    min-width:0;
   }
+
 }
 
-/* Stacked layout for tablet/mobile */
+/* Existing stacked layout */
 @media (max-width: 980px) {
   .main-layout-container {
     flex-direction: column;
     align-items: center;
-    gap: 24px;
-    padding: 20px 16px 80px;
+    gap: 32px;
+    padding: 20px 20px 80px;
   }
 
   .side-panel-card {
     width: 100%;
-    max-width: 540px;
+    max-width: 580px;
     height: auto;
-    max-height: none;
   }
 
   .middle-column-container {
@@ -1657,17 +1678,29 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
                             backgroundColor: index === 0 ? '#ffc93c' : index === 1 ? '#e2e8f0' : '#ff9f43',
                             color: '#000000',
                             boxShadow: 'none',
-                            boxSizing: 'border-box'
+                            boxSizing: 'border-box',
+                            gap: '8px'
                           }}>
-                            <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                              <span style={{ fontWeight: '955', fontSize: '1.08rem', color: '#000000', fontFamily: "'Space Grotesk', sans-serif" }}>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '6px', overflow: 'hidden', flex: 1, minWidth: 0 }}>
+                              <span style={{ fontWeight: '955', fontSize: '1.08rem', color: '#000000', fontFamily: "'Space Grotesk', sans-serif", flexShrink: 0 }}>
                                 #{index + 1}
                               </span>
-                              <span style={{ fontWeight: '955', fontSize: '0.95rem', color: '#000000', textTransform: 'uppercase', fontFamily: "'Space Grotesk', sans-serif" }}>
+                              <span style={{ 
+                                fontWeight: '955', 
+                                fontSize: '0.95rem', 
+                                color: '#000000', 
+                                textTransform: 'uppercase', 
+                                fontFamily: "'Space Grotesk', sans-serif",
+                                whiteSpace: 'nowrap',
+                                overflow: 'hidden',
+                                textOverflow: 'ellipsis',
+                                flex: 1,
+                                minWidth: 0
+                              }} title={player.player_name}>
                                 {player.player_name || 'Anonymous'} {isLocalPlayer && <span style={{ color: '#ff4d5a', fontSize: '0.75rem', fontWeight: '955', marginLeft: '2px' }}>(YOU)</span>}
                               </span>
                             </div>
-                            <span style={{ fontWeight: '955', fontSize: '0.98rem', color: '#000000', fontFamily: "'Space Grotesk', sans-serif" }}>
+                            <span style={{ fontWeight: '955', fontSize: '0.98rem', color: '#000000', fontFamily: "'Space Grotesk', sans-serif", flexShrink: 0 }}>
                               {player.runs} RUNS
                             </span>
                           </div>
@@ -1730,14 +1763,26 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
                         borderRadius: '0px',
                         boxSizing: 'border-box',
                         fontWeight: '955',
-                        fontSize: '0.95rem'
+                        fontSize: '0.95rem',
+                        gap: '8px'
                       }}>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                          <span style={{ fontWeight: '955', fontSize: '0.95rem', color: isDarkMode ? '#ffffff' : '#000000', textTransform: 'uppercase', fontFamily: "'Space Grotesk', sans-serif" }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '6px', overflow: 'hidden', flex: 1, minWidth: 0 }}>
+                          <span style={{ 
+                            fontWeight: '955', 
+                            fontSize: '0.95rem', 
+                            color: isDarkMode ? '#ffffff' : '#000000', 
+                            textTransform: 'uppercase', 
+                            fontFamily: "'Space Grotesk', sans-serif",
+                            whiteSpace: 'nowrap',
+                            overflow: 'hidden',
+                            textOverflow: 'ellipsis',
+                            flex: 1,
+                            minWidth: 0
+                          }} title={userRank.name}>
                             {userRank.name || 'Anonymous'} <span style={{ color: '#ff4d5a', fontSize: '0.75rem', fontWeight: '955', marginLeft: '2px' }}>(YOU)</span>
                           </span>
                         </div>
-                        <span style={{ fontWeight: '955', fontSize: '0.98rem', color: isDarkMode ? '#ffffff' : '#000000', fontFamily: "'Space Grotesk', sans-serif" }}>
+                        <span style={{ fontWeight: '955', fontSize: '0.98rem', color: isDarkMode ? '#ffffff' : '#000000', fontFamily: "'Space Grotesk', sans-serif", flexShrink: 0 }}>
                           {userRank.runs} RUNS
                         </span>
                       </div>
@@ -1787,12 +1832,24 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
                       backgroundColor: item.color,
                       color: '#0f172a',
                       boxShadow: 'none',
-                      boxSizing: 'border-box'
+                      boxSizing: 'border-box',
+                      gap: '8px'
                     }}>
-                      <span style={{ fontWeight: '955', fontSize: '0.95rem', color: '#0f172a', textTransform: 'uppercase', fontFamily: "'Space Grotesk', sans-serif" }}>
+                      <span style={{ 
+                        fontWeight: '955', 
+                        fontSize: '0.95rem', 
+                        color: '#0f172a', 
+                        textTransform: 'uppercase', 
+                        fontFamily: "'Space Grotesk', sans-serif",
+                        whiteSpace: 'nowrap',
+                        overflow: 'hidden',
+                        textOverflow: 'ellipsis',
+                        flex: 1,
+                        minWidth: 0
+                      }} title={item.name}>
                         {item.name}
                       </span>
-                      <span style={{ fontWeight: '955', fontSize: '0.98rem', color: '#0f172a', fontFamily: "'Space Grotesk', sans-serif" }}>
+                      <span style={{ fontWeight: '955', fontSize: '0.98rem', color: '#0f172a', fontFamily: "'Space Grotesk', sans-serif", flexShrink: 0 }}>
                         {item.runs} PTS
                       </span>
                     </div>
