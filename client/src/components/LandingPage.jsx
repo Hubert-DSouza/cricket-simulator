@@ -272,6 +272,16 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
   const [localBestRuns, setLocalBestRuns] = useState('0');
   const [localBestBalls, setLocalBestBalls] = useState('0');
   const [localPlayerName, setLocalPlayerName] = useState('');
+  const [copiedLink, setCopiedLink] = useState(false);
+
+  const handleCopyLink = () => {
+    const urlToCopy = pairingUrl || 'https://swingsports.online/cricket.html';
+    if (navigator.clipboard) {
+      navigator.clipboard.writeText(urlToCopy);
+      setCopiedLink(true);
+      setTimeout(() => setCopiedLink(false), 2000);
+    }
+  };
 
   const handleNameChange = (e) => {
     if (isCrazyGames()) return; // Lock username when playing on CrazyGames
@@ -2385,6 +2395,94 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
                         Regenerate
                       </button>
                     </div>
+                  </div>
+
+                  {/* Troubleshooting info note */}
+                  <div style={{
+                    display: 'flex',
+                    alignItems: 'flex-start',
+                    gap: '6px',
+                    fontSize: '0.72rem',
+                    color: theme.textMuted,
+                    lineHeight: '1.3',
+                    width: '100%',
+                    boxSizing: 'border-box',
+                    padding: '2px 0'
+                  }}>
+                    <span style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      width: '14px',
+                      height: '14px',
+                      borderRadius: '50%',
+                      border: '1px solid rgba(255, 255, 255, 0.4)',
+                      fontSize: '9px',
+                      fontFamily: 'sans-serif',
+                      fontWeight: 'bold',
+                      flexShrink: 0,
+                      marginTop: '1px'
+                    }}>i</span>
+                    <span style={{ flex: 1, textAlign: 'left' }}>
+                      Having trouble pairing? Refresh both devices or{' '}
+                      <span 
+                        onClick={() => onRegenerateRoom && onRegenerateRoom()}
+                        style={{ color: '#ff4d5a', textDecoration: 'underline', cursor: 'pointer', fontWeight: 'bold' }}
+                      >
+                        regenerate the room code
+                      </span>.
+                    </span>
+                  </div>
+
+                  {/* Copy link widget */}
+                  <div style={{ 
+                    display: 'flex', 
+                    alignItems: 'center', 
+                    justifyContent: 'space-between', 
+                    width: '100%', 
+                    boxSizing: 'border-box',
+                    padding: '4px 0 2px 0',
+                    borderTop: `1px solid ${theme.textMuted}30`
+                  }}>
+                    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', overflow: 'hidden', flex: 1, marginRight: '8px' }}>
+                      <span style={{ fontSize: '0.65rem', fontWeight: '955', color: theme.textMuted, textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+                        PAIRING LINK
+                      </span>
+                      <span 
+                        style={{ 
+                          fontSize: '0.8rem', 
+                          fontWeight: '955', 
+                          color: theme.textPrimary, 
+                          fontFamily: "'Space Grotesk', sans-serif",
+                          whiteSpace: 'nowrap',
+                          overflow: 'hidden',
+                          textOverflow: 'ellipsis',
+                          maxWidth: '170px'
+                        }}
+                        title={pairingUrl || 'https://swingsports.online/cricket.html'}
+                      >
+                        {pairingUrl ? pairingUrl.replace(/^https?:\/\//, '') : 'swingsports.online/cricket.html'}
+                      </span>
+                    </div>
+                    <button 
+                      onClick={handleCopyLink}
+                      style={{
+                        backgroundColor: copiedLink ? '#4ecb71' : '#ff4d5a',
+                        color: '#ffffff',
+                        border: 'none',
+                        borderRadius: '0px',
+                        padding: '5px 10px',
+                        fontFamily: "'Space Grotesk', sans-serif",
+                        fontWeight: '955',
+                        fontSize: '0.75rem',
+                        textTransform: 'uppercase',
+                        cursor: 'pointer',
+                        letterSpacing: '0.05em',
+                        flexShrink: 0
+                      }}
+                    >
+                      {copiedLink ? 'COPIED!' : 'COPY'}
+                    </button>
                   </div>
 
                   {/* Status Indicator */}
