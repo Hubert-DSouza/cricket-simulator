@@ -2104,45 +2104,91 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
               flexShrink: 0,
               marginBottom: '8px'
             }}>
-              <button
-                onClick={() => setActiveControlMode('phone')}
-                style={{
-                  flex: 1,
-                  padding: '8px 6px',
-                  backgroundColor: activeControlMode === 'phone' ? '#ff4d5a' : 'rgba(255,255,255,0.05)',
-                  color: activeControlMode === 'phone' ? '#ffffff' : 'rgba(255,255,255,0.6)',
-                  fontWeight: '955',
-                  fontFamily: "'Bungee', sans-serif",
-                  fontSize: '0.95rem',
-                  border: 'none',
-                  borderRight: '1px solid rgba(255,255,255,0.18)',
-                  cursor: 'pointer',
-                  outline: 'none',
-                  transition: 'background-color 0.15s, color 0.15s',
-                  letterSpacing: '0.05em',
-                }}
-              >
-                PHONE
-              </button>
-              <button
-                onClick={() => setActiveControlMode('mouse')}
-                style={{
-                  flex: 1,
-                  padding: '8px 6px',
-                  backgroundColor: activeControlMode === 'mouse' ? '#ff4d5a' : 'rgba(255,255,255,0.05)',
-                  color: activeControlMode === 'mouse' ? '#ffffff' : 'rgba(255,255,255,0.6)',
-                  fontWeight: '955',
-                  fontFamily: "'Bungee', sans-serif",
-                  fontSize: '0.95rem',
-                  border: 'none',
-                  cursor: 'pointer',
-                  outline: 'none',
-                  transition: 'background-color 0.15s, color 0.15s',
-                  letterSpacing: '0.05em',
-                }}
-              >
-                MOUSE
-              </button>
+              {isCrazyGames() ? (
+                <>
+                  <button
+                    onClick={() => setActiveControlMode('mouse')}
+                    style={{
+                      flex: 1,
+                      padding: '8px 6px',
+                      backgroundColor: activeControlMode === 'mouse' ? '#ff4d5a' : 'rgba(255,255,255,0.05)',
+                      color: activeControlMode === 'mouse' ? '#ffffff' : 'rgba(255,255,255,0.6)',
+                      fontWeight: '955',
+                      fontFamily: "'Bungee', sans-serif",
+                      fontSize: '0.95rem',
+                      border: 'none',
+                      borderRight: '1px solid rgba(255,255,255,0.18)',
+                      cursor: 'pointer',
+                      outline: 'none',
+                      transition: 'background-color 0.15s, color 0.15s',
+                      letterSpacing: '0.05em',
+                    }}
+                  >
+                    MOUSE
+                  </button>
+                  <button
+                    onClick={() => setActiveControlMode('phone')}
+                    style={{
+                      flex: 1,
+                      padding: '8px 6px',
+                      backgroundColor: activeControlMode === 'phone' ? '#ff4d5a' : 'rgba(255,255,255,0.05)',
+                      color: activeControlMode === 'phone' ? '#ffffff' : 'rgba(255,255,255,0.6)',
+                      fontWeight: '955',
+                      fontFamily: "'Bungee', sans-serif",
+                      fontSize: '0.95rem',
+                      border: 'none',
+                      cursor: 'pointer',
+                      outline: 'none',
+                      transition: 'background-color 0.15s, color 0.15s',
+                      letterSpacing: '0.05em',
+                    }}
+                  >
+                    PHONE
+                  </button>
+                </>
+              ) : (
+                <>
+                  <button
+                    onClick={() => setActiveControlMode('phone')}
+                    style={{
+                      flex: 1,
+                      padding: '8px 6px',
+                      backgroundColor: activeControlMode === 'phone' ? '#ff4d5a' : 'rgba(255,255,255,0.05)',
+                      color: activeControlMode === 'phone' ? '#ffffff' : 'rgba(255,255,255,0.6)',
+                      fontWeight: '955',
+                      fontFamily: "'Bungee', sans-serif",
+                      fontSize: '0.95rem',
+                      border: 'none',
+                      borderRight: '1px solid rgba(255,255,255,0.18)',
+                      cursor: 'pointer',
+                      outline: 'none',
+                      transition: 'background-color 0.15s, color 0.15s',
+                      letterSpacing: '0.05em',
+                    }}
+                  >
+                    PHONE
+                  </button>
+                  <button
+                    onClick={() => setActiveControlMode('mouse')}
+                    style={{
+                      flex: 1,
+                      padding: '8px 6px',
+                      backgroundColor: activeControlMode === 'mouse' ? '#ff4d5a' : 'rgba(255,255,255,0.05)',
+                      color: activeControlMode === 'mouse' ? '#ffffff' : 'rgba(255,255,255,0.6)',
+                      fontWeight: '955',
+                      fontFamily: "'Bungee', sans-serif",
+                      fontSize: '0.95rem',
+                      border: 'none',
+                      cursor: 'pointer',
+                      outline: 'none',
+                      transition: 'background-color 0.15s, color 0.15s',
+                      letterSpacing: '0.05em',
+                    }}
+                  >
+                    MOUSE
+                  </button>
+                </>
+              )}
             </div>
 
             {/* Selector Contents */}
