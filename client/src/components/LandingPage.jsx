@@ -2045,19 +2045,18 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
           </div>
 
           {/* RIGHT COLUMN: User Profile & Control Selector Box */}
-          <div className="side-panel-card right">
+          <div className="side-panel-card right" style={{ display: 'flex', flexDirection: 'column', gap: '12px', padding: '16px' }}>
             {/* USER PROFILE NAME INPUT */}
             <div style={{
               display: 'flex',
               alignItems: 'center',
-              backgroundColor: 'rgba(128, 128, 128, 0.08)',
-              borderRadius: '0px',
-              padding: '0 12px',
+              backgroundColor: 'rgba(255, 255, 255, 0.05)',
+              borderRadius: '6px',
+              padding: '2px 10px',
               boxSizing: 'border-box',
-              border: `2px solid ${isDarkMode ? '#ffffff' : '#000000'}`,
-              marginBottom: '10px'
+              border: `2px solid ${isDarkMode ? 'rgba(255, 255, 255, 0.25)' : 'rgba(0, 0, 0, 0.8)'}`,
             }}>
-              <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" style={{ color: isDarkMode ? '#ffffff' : '#000000', opacity: 0.8, marginRight: '4px', flexShrink: 0 }}>
+              <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" style={{ color: isDarkMode ? '#ffffff' : '#000000', opacity: 0.8, marginRight: '6px', flexShrink: 0 }}>
                 <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
                 <circle cx="12" cy="7" r="4"></circle>
               </svg>
@@ -2077,24 +2076,24 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
                   backgroundColor: 'transparent',
                   color: isDarkMode ? '#ffffff' : '#000000',
                   border: 'none',
-                  padding: '10px 6px',
-                  fontSize: '1.15rem',
+                  padding: '8px 4px',
+                  fontSize: '1.1rem',
                   fontWeight: '955',
                   fontFamily: "'Space Grotesk', sans-serif",
                   textTransform: 'uppercase',
                   outline: 'none',
                   boxShadow: 'none',
                   cursor: isCrazyGames() ? 'not-allowed' : 'text',
-                  opacity: isCrazyGames() ? 0.9 : 1
+                  opacity: isCrazyGames() ? 0.95 : 1
                 }}
               />
               {isCrazyGames() ? (
-                <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" style={{ color: isDarkMode ? '#ffffff' : '#000000', marginLeft: '4px', flexShrink: 0, opacity: 0.7 }}>
+                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" style={{ color: isDarkMode ? '#ffffff' : '#000000', marginLeft: '4px', flexShrink: 0, opacity: 0.7 }}>
                   <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
                   <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
                 </svg>
               ) : (
-                <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" style={{ color: isDarkMode ? '#ffffff' : '#000000', marginLeft: '4px', flexShrink: 0, opacity: 0.9 }}>
+                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" style={{ color: isDarkMode ? '#ffffff' : '#000000', marginLeft: '4px', flexShrink: 0, opacity: 0.9 }}>
                   <path d="M12 20h9"></path>
                   <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path>
                 </svg>
@@ -2108,7 +2107,6 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
               borderRadius: '6px',
               overflow: 'hidden',
               flexShrink: 0,
-              marginBottom: '8px'
             }}>
               {isCrazyGames() ? (
                 <>
@@ -2116,7 +2114,7 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
                     onClick={() => setActiveControlMode('mouse')}
                     style={{
                       flex: 1,
-                      padding: '8px 6px',
+                      padding: '9px 6px',
                       backgroundColor: activeControlMode === 'mouse' ? '#ff4d5a' : 'rgba(255,255,255,0.05)',
                       color: activeControlMode === 'mouse' ? '#ffffff' : 'rgba(255,255,255,0.6)',
                       fontWeight: '955',
@@ -2136,7 +2134,7 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
                     onClick={() => setActiveControlMode('phone')}
                     style={{
                       flex: 1,
-                      padding: '8px 6px',
+                      padding: '9px 6px',
                       backgroundColor: activeControlMode === 'phone' ? '#ff4d5a' : 'rgba(255,255,255,0.05)',
                       color: activeControlMode === 'phone' ? '#ffffff' : 'rgba(255,255,255,0.6)',
                       fontWeight: '955',
@@ -2158,7 +2156,7 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
                     onClick={() => setActiveControlMode('phone')}
                     style={{
                       flex: 1,
-                      padding: '8px 6px',
+                      padding: '9px 6px',
                       backgroundColor: activeControlMode === 'phone' ? '#ff4d5a' : 'rgba(255,255,255,0.05)',
                       color: activeControlMode === 'phone' ? '#ffffff' : 'rgba(255,255,255,0.6)',
                       fontWeight: '955',
@@ -2178,7 +2176,7 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
                     onClick={() => setActiveControlMode('mouse')}
                     style={{
                       flex: 1,
-                      padding: '8px 6px',
+                      padding: '9px 6px',
                       backgroundColor: activeControlMode === 'mouse' ? '#ff4d5a' : 'rgba(255,255,255,0.05)',
                       color: activeControlMode === 'mouse' ? '#ffffff' : 'rgba(255,255,255,0.6)',
                       fontWeight: '955',
@@ -2199,29 +2197,31 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
 
             {/* Selector Contents */}
             {activeControlMode === 'phone' ? (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', flex: 1 }}>
-                <div style={{ 
-                  display: 'flex', 
-                  flexDirection: 'column', 
-                  alignItems: 'center', 
-                  gap: '4px', 
-                  textAlign: 'center' 
-                }}>
-                  <div style={{ fontSize: '0.75rem', color: theme.textSecondary, fontWeight: '900', textAlign: 'center', lineHeight: '1.2' }}>
-                    Scan QR code to pair phone as bat.
-                  </div>
+              <div style={{
+                display: 'flex',
+                flexDirection: 'column',
+                gap: '10px',
+                flex: 1,
+                backgroundColor: 'rgba(255, 255, 255, 0.03)',
+                borderRadius: '6px',
+                padding: '10px',
+                border: '1px solid rgba(255, 255, 255, 0.06)',
+                justifyContent: 'space-between'
+              }}>
+                <div style={{ fontSize: '0.75rem', color: theme.textSecondary, fontWeight: '900', textAlign: 'center', lineHeight: '1.2' }}>
+                  Scan QR code to pair phone as bat.
                 </div>
                 
                 {/* QR Code and Room Code Section */}
-                <div style={{ display: 'flex', width: '100%', gap: '10px', padding: '2px 0' }}>
+                <div style={{ display: 'flex', width: '100%', gap: '10px', alignItems: 'center' }}>
                   {/* Left Side: QR Code */}
                   <div style={{
                     display: 'flex',
                     flexDirection: 'column',
                     backgroundColor: '#ffffff',
-                    borderRadius: '8px',
+                    borderRadius: '6px',
                     overflow: 'hidden',
-                    flex: 1,
+                    flexShrink: 0,
                     boxShadow: '0 4px 10px rgba(0,0,0,0.15)',
                     boxSizing: 'border-box'
                   }}>
@@ -2230,12 +2230,11 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
                       justifyContent: 'center',
                       alignItems: 'center',
                       padding: '6px',
-                      boxSizing: 'border-box',
-                      height: '100%'
+                      boxSizing: 'border-box'
                     }}>
                       <QRCodeCanvas 
                         value={pairingUrl || 'https://swing.gg'} 
-                        size={76} 
+                        size={72} 
                         bgColor="#ffffff" 
                         fgColor="#000000" 
                         level="M"
@@ -2249,7 +2248,8 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
                     flexDirection: 'column',
                     justifyContent: 'space-between',
                     flex: 1,
-                    gap: '6px'
+                    gap: '6px',
+                    height: '100%'
                   }}>
                     {roomCode && (
                       <div style={{
@@ -2257,7 +2257,7 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
                         alignItems: 'center',
                         justifyContent: 'center',
                         backgroundColor: '#ffffff',
-                        borderRadius: '8px',
+                        borderRadius: '6px',
                         padding: '6px 10px',
                         flex: 1,
                         boxShadow: '0 4px 10px rgba(0,0,0,0.15)',
@@ -2288,7 +2288,7 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
                         outline: 'none'
                       }}
                     >
-                      <span style={{ fontSize: '1.1rem', lineHeight: '1' }}>↻</span>
+                      <span style={{ fontSize: '1rem', lineHeight: '1' }}>↻</span>
                       Regenerate
                     </button>
                   </div>
@@ -2300,15 +2300,14 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
                   alignItems: 'center',
                   justifyContent: 'center',
                   gap: '6px',
-                  padding: '6px',
-                  borderRadius: '0px',
+                  padding: '7px 10px',
+                  borderRadius: '6px',
                   border: 'none',
                   backgroundColor: controllerConnected ? '#4ecb71' : '#ffc93c',
                   color: '#000000',
                   fontWeight: '955',
                   fontSize: '0.8rem',
                   textTransform: 'uppercase',
-                  marginTop: '4px',
                   width: '100%',
                   boxSizing: 'border-box',
                   fontFamily: "'Space Grotesk', sans-serif"
@@ -2320,25 +2319,33 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
                 </div>
               </div>
             ) : (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', flex: 1 }}>
+              <div style={{
+                display: 'flex',
+                flexDirection: 'column',
+                gap: '10px',
+                flex: 1,
+                backgroundColor: 'rgba(255, 255, 255, 0.03)',
+                borderRadius: '6px',
+                padding: '12px 10px',
+                border: '1px solid rgba(255, 255, 255, 0.06)',
+                justifyContent: 'space-between',
+                alignItems: 'center'
+              }}>
                 <div style={{ 
                   display: 'flex', 
                   flexDirection: 'column', 
                   alignItems: 'center', 
                   gap: '6px', 
-                  padding: '10px 0', 
-                  borderRadius: '0px', 
-                  backgroundColor: 'transparent', 
+                  padding: '4px 0',
                   textAlign: 'center',
                   flex: 1,
-                  justifyContent: 'center',
-                  border: 'none'
+                  justifyContent: 'center'
                 }}>
-                  <span style={{ fontSize: '1.8rem' }}>🖱️</span>
-                  <strong style={{ color: theme.textPrimary, fontSize: '1.1rem', fontFamily: "'Space Grotesk', sans-serif", textTransform: 'uppercase', fontWeight: '955' }}>
+                  <span style={{ fontSize: '1.7rem', lineHeight: 1 }}>🖱️</span>
+                  <strong style={{ color: theme.textPrimary, fontSize: '1.05rem', fontFamily: "'Space Grotesk', sans-serif", textTransform: 'uppercase', fontWeight: '955' }}>
                     Desktop Mouse Mode
                   </strong>
-                  <p style={{ fontSize: '0.85rem', color: theme.textSecondary, margin: 0, fontWeight: '900', lineHeight: '1.3' }}>
+                  <p style={{ fontSize: '0.82rem', color: theme.textSecondary, margin: 0, fontWeight: '900', lineHeight: '1.3' }}>
                     Play using your mouse. Move cursor side to side to swing the bat.
                   </p>
                 </div>
@@ -2347,13 +2354,13 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
                   alignItems: 'center',
                   justifyContent: 'center',
                   gap: '6px',
-                  padding: '8px',
-                  borderRadius: '0px',
+                  padding: '7px 10px',
+                  borderRadius: '6px',
                   border: 'none',
                   backgroundColor: '#4ecb71',
                   color: '#000000',
                   fontWeight: '955',
-                  fontSize: '0.85rem',
+                  fontSize: '0.8rem',
                   textTransform: 'uppercase',
                   width: '100%',
                   boxSizing: 'border-box',
@@ -2367,8 +2374,8 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
 
             {/* YOUR HIGHSCORE SECTION */}
             {userRank && (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', width: '100%', boxSizing: 'border-box', marginTop: 'auto', paddingTop: '8px' }}>
-                <div style={{ fontSize: '0.85rem', fontWeight: '955', color: theme.textMuted, textTransform: 'uppercase', textAlign: 'center', letterSpacing: '0.05em' }}>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', width: '100%', boxSizing: 'border-box', marginTop: 'auto' }}>
+                <div style={{ fontSize: '0.78rem', fontWeight: '955', color: theme.textMuted, textTransform: 'uppercase', textAlign: 'center', letterSpacing: '0.05em' }}>
                   YOUR HIGHSCORE
                 </div>
 
@@ -2378,13 +2385,13 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
                       display: 'flex',
                       alignItems: 'center',
                       justifyContent: 'space-between',
-                      padding: '6px 10px',
+                      padding: '7px 10px',
                       backgroundColor: theme.subBg,
                       color: theme.textPrimary,
-                      borderRadius: '0px',
+                      borderRadius: '6px',
                       boxSizing: 'border-box',
                       fontWeight: '900',
-                      fontSize: '0.9rem'
+                      fontSize: '0.88rem'
                     }}>
                       <span style={{ textTransform: 'uppercase', fontFamily: "'Space Grotesk', sans-serif" }}>
                         YOUR RANK:
@@ -2398,20 +2405,20 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
                       display: 'flex',
                       alignItems: 'center',
                       justifyContent: 'space-between',
-                      padding: '6px 10px',
+                      padding: '7px 10px',
                       backgroundColor: isDarkMode ? '#1e3a8a' : '#e0f2fe',
                       color: isDarkMode ? '#ffffff' : '#000000',
-                      borderRadius: '0px',
+                      borderRadius: '6px',
                       boxSizing: 'border-box',
                       fontWeight: '955',
-                      fontSize: '0.95rem'
+                      fontSize: '0.92rem'
                     }}>
                       <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                        <span style={{ fontWeight: '955', fontSize: '1rem', color: isDarkMode ? '#ffffff' : '#000000', textTransform: 'uppercase', fontFamily: "'Space Grotesk', sans-serif" }}>
+                        <span style={{ fontWeight: '955', fontSize: '0.95rem', color: isDarkMode ? '#ffffff' : '#000000', textTransform: 'uppercase', fontFamily: "'Space Grotesk', sans-serif" }}>
                           {userRank.name || 'Anonymous'} <span style={{ color: '#ff4d5a', fontSize: '0.75rem', fontWeight: '955', marginLeft: '2px' }}>(YOU)</span>
                         </span>
                       </div>
-                      <span style={{ fontWeight: '955', fontSize: '1.05rem', color: isDarkMode ? '#ffffff' : '#000000', fontFamily: "'Space Grotesk', sans-serif" }}>
+                      <span style={{ fontWeight: '955', fontSize: '1rem', color: isDarkMode ? '#ffffff' : '#000000', fontFamily: "'Space Grotesk', sans-serif" }}>
                         {userRank.runs} RUNS
                       </span>
                     </div>
