@@ -4946,8 +4946,10 @@ export class CricketGame {
       // S-curve shaping: high precision in the center, full reach at edges
       const shapedX = Math.pow(Math.abs(this.mouseX), 1.5) * Math.sign(this.mouseX);
       const mouseXOffset = -shapedX * xRange;
-      // Curve forward at the edges (bowl-shaped arc matching the red lines)
-      const mouseZOffset = - Math.pow(Math.abs(shapedX), 2.0) * zArcDepth;
+      // Curve forward at the edges (convex drive path, red arrows) when mouseY > 0;
+      // Curve backward (concave sweep path, blue arrows) when mouseY <= 0
+      const curveSign = this.mouseY > 0 ? -1.0 : 1.0;
+      const mouseZOffset = curveSign * Math.pow(Math.abs(shapedX), 2.0) * zArcDepth;
 
       targetHandPos.x = mouseXOffset;
       targetHandPos.z += mouseZOffset;
