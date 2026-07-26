@@ -2868,7 +2868,7 @@ export class CricketGame {
       this.prevTargetEuler.copy(this.targetEuler);
       this.targetEuler.set(
         this.baseRotation.x + unifiedPitch,
-        this.baseRotation.y + unifiedYaw,
+        this.baseRotation.y + unifiedYaw + (this.mouseVelocityX * 0.12), // Add swipe-assisted yaw rotation to help redirect shots
         this.baseRotation.z - (x * 0.40), // Tilt the bat more at the extreme horizontal ends
         'YXZ'
       );
