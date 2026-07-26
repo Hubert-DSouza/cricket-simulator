@@ -2270,12 +2270,12 @@ export class CricketGame {
     const positions = [
       { name: 'Wicketkeeper', angle: Math.PI, radius: 4.2 },
       { name: 'Short Fine Leg', angle: -3 * Math.PI / 4, radius: 12.0 },
-      { name: 'Cover Point', angle: Math.PI / 3.2, radius: 15.0 }, // Moved leftward (smaller angle) and scaled radius
+      { name: 'Cover Point', angle: Math.PI / 4.8, radius: 15.0 }, // Moved further leftward (closer to bowler)
       { name: 'Deep Cover', angle: Math.PI / 2.8, radius: 45.0 },
-      { name: 'Extra Cover', angle: Math.PI / 4.5, radius: 19.0 },
+      { name: 'Extra Cover', angle: Math.PI / 6.0, radius: 19.0 }, // Adjusted to prevent overlap and match spread
       { name: 'Long Off', angle: Math.PI / 10, radius: 45.0 },
-      { name: 'Mid Wicket', angle: -Math.PI / 2.2, radius: 19.0 },
-      { name: 'Mid On', angle: -Math.PI / 4, radius: 23.0 },
+      { name: 'Mid Wicket', angle: -Math.PI / 3.5, radius: 19.0 }, // Moved rightward (closer to bowler)
+      { name: 'Mid On', angle: -Math.PI / 5.5, radius: 23.0 }, // Adjusted to prevent overlap and match spread
       { name: 'Long On', angle: -Math.PI / 6.5, radius: 45.0 },
       { name: 'Deep Square Leg', angle: -Math.PI / 1.9, radius: 45.0 }
     ];
