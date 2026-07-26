@@ -2806,9 +2806,9 @@ export class CricketGame {
       let movX = 0;
       let movY = 0;
       if (document.pointerLockElement === this.renderer.domElement) {
-        // Pointer is locked: use relative movement
-        const sensX = 0.003;
-        const sensY = 0.003;
+        // Pointer is locked: use relative movement with reduced sensitivity
+        const sensX = 0.0016;
+        const sensY = 0.0016;
         movX = e.movementX;
         movY = -e.movementY; // Positive when moving mouse up
         // Subtract movementX to match absolute mouse behavior
@@ -2820,8 +2820,8 @@ export class CricketGame {
         const rawX = -(((e.clientX - rect.left) / rect.width) * 2 - 1);
         const rawY = -((e.clientY - rect.top) / rect.height) * 2 + 1;
 
-        const sensitivityX = 1.6;
-        const sensitivityY = 4.0;
+        const sensitivityX = 1.0;
+        const sensitivityY = 2.4;
         x = Math.max(-1.0, Math.min(1.0, rawX * sensitivityX));
         y = Math.max(-1.0, Math.min(1.0, rawY * sensitivityY));
 
