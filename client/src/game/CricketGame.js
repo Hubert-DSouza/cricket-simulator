@@ -4059,8 +4059,8 @@ export class CricketGame {
       const batNormal = this.worldContactNormal || new THREE.Vector3(0, 0, -1).applyQuaternion(this.batGroup.quaternion).normalize();
       const incomingVel = this.ballVelocity.clone();
       
-      // Ensure the bat normal points against the incoming ball velocity for symmetrical front/back faces
-      if (incomingVel.dot(batNormal) > 0) {
+      // Allow shots behind the batsman (positive Z) by only negating the normal when hitting the flat back of the bat (dot > 0.85)
+      if (incomingVel.dot(batNormal) > 0.85) {
         batNormal.negate();
       }
 
