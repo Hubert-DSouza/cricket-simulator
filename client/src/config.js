@@ -15,14 +15,19 @@ export const BACKEND_URL = backendUrl;
 export const IS_DEV = import.meta.env.DEV;
 export const IS_PROD = import.meta.env.PROD;
 
+export const isSimulatedCrazyGames = () => {
+  if (typeof window === 'undefined') return false;
+  const search = window.location.search;
+  return search.includes('sim_crazygames') || search.includes('crazy_games_sim');
+};
+
 export const isCrazyGames = () => {
   if (typeof window === 'undefined') return false;
   const hostname = window.location.hostname;
   const referrer = document.referrer || '';
-  const search = window.location.search;
 
   // Allow developer simulation via local URL query params: ?sim_crazygames=true or ?crazy_games_sim=true
-  if (search.includes('sim_crazygames') || search.includes('crazy_games_sim')) {
+  if (isSimulatedCrazyGames()) {
     return true;
   }
 

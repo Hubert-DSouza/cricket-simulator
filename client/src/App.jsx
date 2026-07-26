@@ -7,7 +7,7 @@ import MainMenu from './components/MainMenu';
 import { trackScreen, identifyUser, trackEvent } from './utils/analytics';
 import { log, setSocketForLogging, updateDebugState, debugLog } from './utils/logger';
 import { supabase } from './lib/supabaseClient';
-import { BACKEND_URL, isCrazyGames, getCrazyGamesFallbackUrl } from './config';
+import { BACKEND_URL, isCrazyGames, isSimulatedCrazyGames, getCrazyGamesFallbackUrl } from './config';
 import { Analytics } from '@vercel/analytics/react';
 
 function App() {
@@ -166,7 +166,7 @@ function App() {
       const isCgPreview = typeof window !== 'undefined' && (
         window.location.search.includes('sdk_debug') || 
         window.location.search.includes('qaTool') ||
-        window.location.search.includes('sim_crazygames') ||
+        isSimulatedCrazyGames() ||
         window.location.hostname === 'localhost' ||
         window.location.hostname.includes('192.168.')
       );
@@ -175,9 +175,8 @@ function App() {
       }
     };
 
-    // Setup Mock for local simulation if ?sim_crazygames=true is present
-    const search = window.location.search;
-    if (search.includes('sim_crazygames') && typeof window !== 'undefined') {
+    // Setup Mock for local simulation if ?sim_crazygames=true or ?crazy_games_sim=true is present
+    if (isSimulatedCrazyGames() && typeof window !== 'undefined') {
       cgLog("Simulating CrazyGames environment (Mock SDK)");
       const mockSdk = {
         init: () => {
