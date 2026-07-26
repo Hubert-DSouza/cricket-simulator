@@ -666,16 +666,26 @@ const getBallParams = (overIndex, ballIndex, seed, bowlerName, gameInstance = nu
   };
 };
 
-const calculateDeliveryParams = (speedKmH, lengthParam, lineParam, movementParam, rng) => {
+const calculateDeliveryParams = (speedKmH, lengthParam, lineParam, movementParam, rng, isMouseMode = false) => {
   const { rngX, rngY, rngSpin, lineOffset, lengthOffset } = rng;
   const speed = speedKmH / 3.6;
 
   let targetX = 0;
-  if (lineParam === 'outside-off') targetX = 0.25 + rngX * 0.11;
-  else if (lineParam === 'off') targetX = 0.11 + rngX * 0.11;
-  else if (lineParam === 'middle') targetX = -0.05 + rngX * 0.1;
-  else if (lineParam === 'leg') targetX = -0.15 - rngX * 0.15;
-  else if (lineParam === 'outside-leg') targetX = -0.35 - rngX * 0.15;
+  if (isMouseMode) {
+    // For Mouse Batting: expand leftward range all the way to the wide crease line (-1.05)
+    if (lineParam === 'outside-off') targetX = 0.35 + rngX * 0.20;
+    else if (lineParam === 'off') targetX = 0.15 + rngX * 0.18;
+    else if (lineParam === 'middle') targetX = -0.10 + rngX * 0.20;
+    else if (lineParam === 'leg') targetX = -0.30 - rngX * 0.30;
+    else if (lineParam === 'outside-leg') targetX = -0.60 - rngX * 0.45; // Pitches leftward down to wide crease (-1.05)
+  } else {
+    // Standard Phone Batting
+    if (lineParam === 'outside-off') targetX = 0.25 + rngX * 0.11;
+    else if (lineParam === 'off') targetX = 0.11 + rngX * 0.11;
+    else if (lineParam === 'middle') targetX = -0.05 + rngX * 0.1;
+    else if (lineParam === 'leg') targetX = -0.15 - rngX * 0.15;
+    else if (lineParam === 'outside-leg') targetX = -0.35 - rngX * 0.15;
+  }
   targetX += lineOffset;
 
   let targetY = 0.65;
@@ -741,7 +751,8 @@ const getDeliveryForBall = (seed, ballIndex, gameInstance = null, memory = null)
     speedOffset: ballParams.speedOffset
   };
 
-  const calculated = calculateDeliveryParams(speedKmH + speedOffset, lengthParam, lineParam, movementParam, rng);
+  const isMouseMode = gameInstance?.controlMode === 'mouse';
+  const calculated = calculateDeliveryParams(speedKmH + speedOffset, lengthParam, lineParam, movementParam, rng, isMouseMode);
 
   return {
     ...calculated,
