@@ -2842,14 +2842,18 @@ export class CricketGame {
       this.mouseVelocityX = (this.mouseVelocityX || 0) * 0.5 + movX * 0.5;
       this.mouseVelocityY = (this.mouseVelocityY || 0) * 0.5 + movY * 0.5;
 
-      // Single Unified Smooth Bat Movement + Velocity-Driven Wrist Tilt
+      // Single Unified Smooth Bat Movement + Curve-Aligned Wrist Tilt
       const uX = Math.sign(x) * Math.pow(Math.abs(x), 1.3);
       const unifiedPitch = y * 0.95;
       const unifiedYaw = uX * 0.70;
       
-      // Wrist tilt: fast horizontal swipes smoothly tilt wrists into the swing without twitching
+      // Dynamic Curve Tilt:
+      // Convex drive path (y > 0) -> tilts bat face OUTWARDS (+roll)
+      // Concave sweep path (y <= 0) -> tilts bat face INWARDS (-roll)
+      const curveFactor = Math.max(-1.0, Math.min(1.0, y * 1.25));
+      const pathTilt = uX * 0.22 * curveFactor;
       const wristTilt = Math.max(-0.25, Math.min(0.25, -this.mouseVelocityX * 0.012));
-      const unifiedRoll = uX * 0.18 + wristTilt;
+      const unifiedRoll = uX * 0.18 + wristTilt + pathTilt;
 
       this.prevTargetEuler.copy(this.targetEuler);
       this.targetEuler.set(
@@ -4857,8 +4861,11 @@ export class CricketGame {
 
           const unifiedPitch = mY * 0.95;
           const unifiedYaw = uX * 0.70;
+
+          const curveFactor = Math.max(-1.0, Math.min(1.0, mY * 1.25));
+          const pathTilt = uX * 0.22 * curveFactor;
           const wristTilt = Math.max(-0.25, Math.min(0.25, -(this.mouseVelocityX || 0) * 0.012));
-          const unifiedRoll = uX * 0.18 + wristTilt;
+          const unifiedRoll = uX * 0.18 + wristTilt + pathTilt;
 
           this.targetEuler.set(
             this.baseRotation.x + unifiedPitch,
