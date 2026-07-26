@@ -2845,11 +2845,11 @@ export class CricketGame {
       // 1. Nonlinear Yaw Curve: sign(x) * |x|^1.4 for fine center precision & fast edge rotation
       const nonlinearX = Math.sign(x) * Math.pow(Math.abs(x), 1.4);
 
-      // 2. Inertial Wrist Roll: follows inward vs. outward trajectory curve
-      const curveDirection = (0.38 - (y * 0.65));
-      const curveSign = curveDirection >= 0 ? 1.0 : -1.0;
-      const rollImpulse = movX * 0.014 * curveSign;
-      const restRoll = nonlinearX * 0.22 * curveSign;
+      // 2. Inertial Wrist Roll: smoothly transitions between outward and inward curves
+      const rawCurve = 0.38 - (y * 0.65);
+      const smoothFactor = Math.max(-0.45, Math.min(0.42, rawCurve)) / 0.38;
+      const rollImpulse = movX * 0.014 * smoothFactor;
+      const restRoll = nonlinearX * 0.22 * smoothFactor;
       this.mouseRoll = ((this.mouseRoll || 0) + rollImpulse) * 0.84 + restRoll * 0.16;
 
       this.prevTargetEuler.copy(this.targetEuler);
@@ -4855,9 +4855,9 @@ export class CricketGame {
           const mY = this.mouseY || 0;
           const mX = this.mouseX || 0;
           const nonlinearX = Math.sign(mX) * Math.pow(Math.abs(mX), 1.4);
-          const curveDirection = (0.38 - (mY * 0.65));
-          const curveSign = curveDirection >= 0 ? 1.0 : -1.0;
-          const restRoll = nonlinearX * 0.22 * curveSign;
+          const rawCurve = 0.38 - (mY * 0.65);
+          const smoothFactor = Math.max(-0.45, Math.min(0.42, rawCurve)) / 0.38;
+          const restRoll = nonlinearX * 0.22 * smoothFactor;
           this.mouseRoll = ((this.mouseRoll || 0) * 0.88) + restRoll * 0.12;
 
           this.targetEuler.set(
