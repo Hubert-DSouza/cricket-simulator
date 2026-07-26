@@ -3977,8 +3977,15 @@ export class CricketGame {
       const scoresBreakdown = { distance: distanceScore, swing: 0, direction: 0, batFace: 0 };
 
       let effectiveSwingSpeed = this.swingSpeed;
+      // Backswing & Arc Length Multiplier: rewards longer preparation swings over small wiggles
+      const rawArc = this.swingArcAccumulator || 0;
+      // Arc multiplier ranges from 0.45x (small twitch/wiggle) to 1.25x (full backswing & swing arc)
+      const arcMultiplier = Math.max(0.45, Math.min(1.25, 0.45 + (rawArc / 0.75) * 0.80));
+
       if (this.controlMode === 'mouse') {
-        effectiveSwingSpeed = this.swingSpeed * 0.50;
+        effectiveSwingSpeed = this.swingSpeed * 0.50 * arcMultiplier;
+      } else {
+        effectiveSwingSpeed = this.swingSpeed * arcMultiplier;
       }
       const swingScore = Math.max(0, Math.min(1.0, (effectiveSwingSpeed - 1.2) / 2.8));
       scoresBreakdown.swing = swingScore;
@@ -4875,6 +4882,13 @@ export class CricketGame {
     if (dt > 0.001) {
       const instantSpeed = (angleDiff / dt) * 1.54; // Boosted from 1.4x to 1.54x (10% increase) to make batting swings more lenient
       this.swingSpeed = this.swingSpeed * 0.75 + instantSpeed * 0.25;
+
+      // Track backswing & swing arc travel accumulator over recent movement window
+      if (instantSpeed > 0.6) {
+        this.swingArcAccumulator = Math.min(2.5, (this.swingArcAccumulator || 0) + angleDiff);
+      } else {
+        this.swingArcAccumulator = (this.swingArcAccumulator || 0) * 0.86;
+      }
     }
     this.prevBatQ.copy(this.batGroup.quaternion);
 
