@@ -2861,8 +2861,8 @@ export class CricketGame {
         let angleDiff = movAngle - posAngle;
         angleDiff = Math.atan2(Math.sin(angleDiff), Math.cos(angleDiff)); // Normalize to -PI to PI
         
-        // Align bat face tangentially to the movement arc (0.9 gain)
-        localSpinAngle = angleDiff * 0.90;
+        // Align bat face perfectly tangential to the end of the movement arc
+        localSpinAngle = angleDiff * 1.15;
       }
 
       this.prevTargetEuler.copy(this.targetEuler);
