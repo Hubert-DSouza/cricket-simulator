@@ -4975,28 +4975,7 @@ export class CricketGame {
         targetHandPos.y += (this.mouseY > 0 ? 1 : -0.5) * mouseSwingPower * 0.15; // Lift/drop bat into swing path
       }
 
-      // 2. Position Magnetism (Aim Assist) to pull bat into ball path (only active when bat is moving)
-      const isMoving = Math.abs(this.mouseVelocityX) > 0.05 || Math.abs(this.mouseVelocityY) > 0.05;
-      if (this.ball && this.ballInFlight && !this.collisionDetected && isMoving) {
-        const distZ = Math.abs(this.ball.position.z - targetHandPos.z);
-        if (distZ < 3.0) {
-          const magnetismWeight = 1.0 - (distZ / 3.0);
-          
-          const idealX = this.ball.position.x;
-          // The bat blade sweet spot is at y = -0.54 relative to hand pivot
-          const idealY = this.ball.position.y + 0.54;
-
-          const diffX = idealX - targetHandPos.x;
-          const diffY = idealY - targetHandPos.y;
-
-          const maxAssist = 0.18; // Max nudge range of 18cm
-          const assistX = Math.max(-maxAssist, Math.min(maxAssist, diffX)) * magnetismWeight * 0.7;
-          const assistY = Math.max(-maxAssist, Math.min(maxAssist, diffY)) * magnetismWeight * 0.7;
-
-          targetHandPos.x += assistX;
-          targetHandPos.y += assistY;
-        }
-      }
+      // Position Magnetism (Aim Assist) has been disabled per user request to allow 100% manual control.
       
       // Clamp bat handle/grip horizontal position strictly within the wide crease return markings (-1.22 to 1.22)
       targetHandPos.x = Math.max(-1.22, Math.min(1.22, targetHandPos.x));
