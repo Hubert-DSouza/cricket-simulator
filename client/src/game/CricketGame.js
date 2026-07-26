@@ -2869,7 +2869,7 @@ export class CricketGame {
       this.targetEuler.set(
         this.baseRotation.x + unifiedPitch,
         this.baseRotation.y + unifiedYaw,
-        this.baseRotation.z, // Keep base roll static
+        this.baseRotation.z - (x * 0.40), // Tilt the bat more at the extreme horizontal ends
         'YXZ'
       );
 
