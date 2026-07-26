@@ -2845,9 +2845,9 @@ export class CricketGame {
       // 1. Nonlinear Yaw Curve: sign(x) * |x|^1.4 for fine center precision & fast edge rotation
       const nonlinearX = Math.sign(x) * Math.pow(Math.abs(x), 1.4);
 
-      // 2. Inertial Wrist Roll: horizontal swipe velocity induces wrist roll impulse that damps out smoothly
-      const rollImpulse = -movX * 0.008;
-      const restRoll = -nonlinearX * 0.2;
+      // 2. Inertial Wrist Roll: bottom half (toe) leads the swing outward first
+      const rollImpulse = movX * 0.014;
+      const restRoll = nonlinearX * 0.2;
       this.mouseRoll = ((this.mouseRoll || 0) + rollImpulse) * 0.84 + restRoll * 0.16;
 
       this.prevTargetEuler.copy(this.targetEuler);
@@ -4844,7 +4844,7 @@ export class CricketGame {
       } else {
         if (this.controlMode === 'mouse') {
           const nonlinearX = Math.sign(this.mouseX || 0) * Math.pow(Math.abs(this.mouseX || 0), 1.4);
-          const restRoll = -nonlinearX * 0.2;
+          const restRoll = nonlinearX * 0.2;
           this.mouseRoll = ((this.mouseRoll || 0) * 0.88) + restRoll * 0.12;
 
           this.targetEuler.set(
