@@ -2849,21 +2849,21 @@ export class CricketGame {
       const unifiedPitch = y * 0.95;
       const unifiedYaw = uX * 0.70;
 
-      // 2. Tangential Path Spin: Zero spin on straight lines; twist tangentially on curved paths
-      let localSpinAngle = 0;
+      // 2. Tangential Path Spin: Always align bat face tangentially to the mouse arc path
       const velX = this.mouseVelocityX;
       const velY = this.mouseVelocityY;
       const speed = Math.sqrt(velX * velX + velY * velY);
       
-      if (speed > 0.08) {
+      if (speed > 0.02) {
         const movAngle = Math.atan2(velX, velY); // Direction of motion
         const posAngle = Math.atan2(x, y);       // Radial position angle
         let angleDiff = movAngle - posAngle;
         angleDiff = Math.atan2(Math.sin(angleDiff), Math.cos(angleDiff)); // Normalize to -PI to PI
         
-        // Align bat face perfectly tangential to the end of the movement arc
-        localSpinAngle = angleDiff * 1.15;
+        // Align bat face perfectly tangential to the movement arc path
+        this.lastLocalSpinAngle = angleDiff * 1.15;
       }
+      const localSpinAngle = this.lastLocalSpinAngle || 0;
 
       this.prevTargetEuler.copy(this.targetEuler);
       this.targetEuler.set(
