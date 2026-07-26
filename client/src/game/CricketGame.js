@@ -3641,6 +3641,12 @@ export class CricketGame {
   }
 
   prepareForNewBall() {
+    // Failsafe reset for any stuck state
+    this.ballInFlight = false;
+    this.ballFrozen = false;
+    this.bowlerRunupActive = false;
+    this.bowlerRunupPreloaded = false;
+    this.bowlerRunupParams = null;
     this.wicketType = null;
     this.lastDismissalType = null;
     this.catchingFielder = null;
@@ -4635,7 +4641,14 @@ export class CricketGame {
           if (this.bowlerLeftLeg) this.bowlerLeftLeg.rotation.x = 0;
           if (this.bowlerRightLeg) this.bowlerRightLeg.rotation.x = 0;
           if (this.bowlerLeftArm) this.bowlerLeftArm.rotation.x = 0;
-          // Don't set bowlerRunupActive = false yet; bowl() will handle it when params arrive
+          
+          // Failsafe: If waiting at crease for over 3.5s without params, auto-release fallback delivery to unstick the game
+          if (this.bowlerRunupTime > 3.5) {
+            console.warn("[BOWLER UNSTICK] Bowler stuck at crease for 3.5s! Forcing fallback delivery.");
+            this.bowlerRunupActive = false;
+            this.bowlerRunupPreloaded = false;
+            this.realBowl(22.2, 0.65, 0.0, 'none', 0, 'good');
+          }
         } else {
           // Reset legs/arms and trigger the actual pitch/bowl release
           this.bowlerRunupActive = false;
