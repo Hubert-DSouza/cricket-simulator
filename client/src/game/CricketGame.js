@@ -5154,15 +5154,16 @@ export class CricketGame {
 
     // ── Authoritative ball physics (local game only) ──────────────────────
     if (this.ball && this.ballInFlight) {
-      // Failsafe: if the ball has stopped moving (velocity < 0.15) for 3 seconds after being hit, force reset
+      // Failsafe: if the ball has stopped moving (velocity < 0.15) for 4 seconds after being hit, force reset and trigger dot ball
       if (this.collisionDetected && (this.ballVelocity.length() < 0.15 || this.ballState === 'snapped-to-fielder' || this.ballState === 'thrown-to-bowler')) {
         this.ballStoppedFailsafeTimer = (this.ballStoppedFailsafeTimer || 0) + dt;
-        if (this.ballStoppedFailsafeTimer >= 3.0) {
+        if (this.ballStoppedFailsafeTimer >= 4.0) {
           this.ballInFlight = false;
+          this.addRunsLog(0); // Safely registers a dot ball and notifies React to continue the match
           this.removeBall();
           this.prepareForNewBall();
           if (this.onGameEvent) {
-            this.onGameEvent('status', 'Ready');
+            this.onGameEvent('status', 'Missed (Dead Ball)');
           }
           this.ballStoppedFailsafeTimer = 0.0;
           return;
