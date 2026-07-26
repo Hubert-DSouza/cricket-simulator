@@ -3893,23 +3893,23 @@ Confidence: ${avgConf}%`;
 
       const cx = canvas.width / 2;
       const cy = canvas.height / 2;
-      const scale = canvas.width / 80; // Total diameter shown is 80 meters (radius 40)
+      const scale = canvas.width / 110; // Total diameter shown is 110 meters (radius 55)
 
       ctx.strokeStyle = '#2d2440';
       ctx.lineWidth = 2;
       ctx.beginPath();
-      ctx.arc(cx, cy, 35 * scale, 0, Math.PI * 2); // Boundary line at 35m
+      ctx.arc(cx, cy, 50 * scale, 0, Math.PI * 2); // Boundary line at 50m
       ctx.stroke();
 
       ctx.strokeStyle = 'rgba(45, 36, 64, 0.35)';
       ctx.lineWidth = 1.5;
       ctx.setLineDash([4, 4]);
       ctx.beginPath();
-      ctx.arc(cx, cy, 22 * scale, 0, Math.PI * 2); // Inner ring (2-run boundary at 22m)
+      ctx.arc(cx, cy, 32 * scale, 0, Math.PI * 2); // Inner ring (2-run boundary at 32m)
       ctx.stroke();
 
       ctx.beginPath();
-      ctx.arc(cx, cy, 6 * scale, 0, Math.PI * 2); // Close-in ring (1-run boundary at 6m)
+      ctx.arc(cx, cy, 10 * scale, 0, Math.PI * 2); // Close-in ring (1-run boundary at 10m)
       ctx.stroke();
       ctx.setLineDash([]);
 
