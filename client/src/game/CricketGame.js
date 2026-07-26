@@ -2838,7 +2838,7 @@ export class CricketGame {
       this.mouseX = x;
       this.mouseY = y;
 
-      // Track mouse velocity & acceleration (sharp directional change detector)
+      // Track mouse velocity & acceleration
       const accelX = movX - (this.lastMovX || 0);
       this.lastMovX = movX;
       this.mouseVelocityX = (this.mouseVelocityX || 0) * 0.5 + movX * 0.5;
@@ -2849,19 +2849,27 @@ export class CricketGame {
       const unifiedPitch = y * 0.95;
       const unifiedYaw = uX * 0.70;
 
-      // 2. Local Y-Axis Handle Spin: twists the bat face on its own longitudinal axis (the handle)
-      const sharpWristSnap = Math.max(-0.35, Math.min(0.35, -accelX * 0.022));
-      const smoothSwipeDamp = 1.0 / (1.0 + Math.abs(this.mouseVelocityX) * 0.05);
+      // 2. Tangential Path Spin: Zero spin on straight lines; twist tangentially on curved paths
+      let localSpinAngle = 0;
+      const velX = this.mouseVelocityX;
+      const velY = this.mouseVelocityY;
+      const speed = Math.sqrt(velX * velX + velY * velY);
       
-      const curveFactor = Math.max(-1.0, Math.min(1.0, y * 1.25));
-      const pathTilt = uX * 0.22 * curveFactor;
-      const localSpinAngle = (uX * 0.18 + pathTilt) * smoothSwipeDamp + sharpWristSnap;
+      if (speed > 0.08) {
+        const movAngle = Math.atan2(velX, velY); // Direction of motion
+        const posAngle = Math.atan2(x, y);       // Radial position angle
+        let angleDiff = movAngle - posAngle;
+        angleDiff = Math.atan2(Math.sin(angleDiff), Math.cos(angleDiff)); // Normalize to -PI to PI
+        
+        // Align bat face tangentially to the movement arc (0.9 gain)
+        localSpinAngle = angleDiff * 0.90;
+      }
 
       this.prevTargetEuler.copy(this.targetEuler);
       this.targetEuler.set(
         this.baseRotation.x + unifiedPitch,
         this.baseRotation.y + unifiedYaw,
-        this.baseRotation.z, // Keep base roll static in main Euler
+        this.baseRotation.z, // Keep base roll static
         'YXZ'
       );
 
@@ -2870,7 +2878,7 @@ export class CricketGame {
       const qSpin = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), localSpinAngle);
       this.rawTargetQ.multiply(qSpin);
 
-      this.targetQ.copy(this.rawTargetQ); // mouse is polled every frame — no buffering needed
+      this.targetQ.copy(this.rawTargetQ); // Mouse is polled every frame
     };
 
     this.boundCanvasClick = () => {
