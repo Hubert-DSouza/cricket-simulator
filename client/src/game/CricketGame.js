@@ -4948,14 +4948,16 @@ export class CricketGame {
     // 2. Compute Arm Arc Translation if enabled (Bypassed in mouse mode to keep movement strictly on the XZ parabolic arc)
     if (this.controlMode === 'mouse') {
       const xRange = 1.30;
-      const zArcDepth = 0.42; // Depth of circular arc sweep
       
       // Nonlinear S-curve shaping: high center precision, full reach at edges
       const shapedX = Math.pow(Math.abs(this.mouseX), 1.4) * Math.sign(this.mouseX);
       const mouseXOffset = -shapedX * xRange;
       
-      // Curved circular arc sweeping outward & back toward the batter at the edges (matching the RED lines)
-      const mouseZOffset = Math.pow(Math.abs(shapedX), 1.8) * zArcDepth;
+      // Dynamic Trajectory Curvature:
+      // Pushing forward (mouseY > 0) -> Inward Convex Curve (left magenta line, extending into drive)
+      // Pulling back/neutral (mouseY <= 0) -> Outward Concave Curve (right magenta line, sweeping around batter)
+      const curveDirection = (0.38 - (this.mouseY * 0.65));
+      const mouseZOffset = Math.pow(Math.abs(shapedX), 1.6) * curveDirection;
 
       targetHandPos.x = mouseXOffset;
       targetHandPos.z += mouseZOffset;
