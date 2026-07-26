@@ -2844,27 +2844,33 @@ export class CricketGame {
       this.mouseVelocityX = (this.mouseVelocityX || 0) * 0.5 + movX * 0.5;
       this.mouseVelocityY = (this.mouseVelocityY || 0) * 0.5 + movY * 0.5;
 
-      // Single Unified Smooth Bat Movement + Acceleration-Based Wrist Snap
+      // Single Unified Smooth Bat Movement + Local Handle Shaft Axial Spin
       const uX = Math.sign(x) * Math.pow(Math.abs(x), 1.3);
       const unifiedPitch = y * 0.95;
       const unifiedYaw = uX * 0.70;
-      
-      // Sharp directional change -> Strong wrist roll snap; Smooth long swipe -> Less wrist roll
-      const sharpWristSnap = Math.max(-0.35, Math.min(0.35, -accelX * 0.022));
-      const smoothSwipeDamp = 1.0 / (1.0 + Math.abs(this.mouseVelocityX) * 0.05);
 
+      // Handle shaft spin (rotating directly around local Y-axis / longitudinal bat handle axis)
+      const sharpWristSnap = Math.max(-0.35, Math.min(0.35, -accelX * 0.022));
       const curveFactor = Math.max(-1.0, Math.min(1.0, y * 1.25));
-      const pathTilt = uX * 0.22 * curveFactor;
-      const unifiedRoll = (uX * 0.18 + pathTilt) * smoothSwipeDamp + sharpWristSnap;
+      const faceTwist = uX * 0.22 * curveFactor + sharpWristSnap;
 
       this.prevTargetEuler.copy(this.targetEuler);
       this.targetEuler.set(
         this.baseRotation.x + unifiedPitch,
         this.baseRotation.y + unifiedYaw,
-        this.baseRotation.z + unifiedRoll,
+        this.baseRotation.z,
         'YXZ'
       );
       this.rawTargetQ.setFromEuler(this.targetEuler);
+
+      // Apply spin directly around the bat's handle axis (Local Y-axis: 0, 1, 0)
+      if (this._tmpHandleQuat === undefined) {
+        this._tmpHandleQuat = new THREE.Quaternion();
+        this._tmpLocalY = new THREE.Vector3(0, 1, 0);
+      }
+      this._tmpHandleQuat.setFromAxisAngle(this._tmpLocalY, faceTwist);
+      this.rawTargetQ.multiply(this._tmpHandleQuat);
+
       this.targetQ.copy(this.rawTargetQ); // Mouse is polled every frame
     };
 
@@ -4876,19 +4882,23 @@ export class CricketGame {
 
           const unifiedPitch = mY * 0.95;
           const unifiedYaw = uX * 0.70;
-
-          const smoothSwipeDamp = 1.0 / (1.0 + Math.abs(this.mouseVelocityX || 0) * 0.05);
           const curveFactor = Math.max(-1.0, Math.min(1.0, mY * 1.25));
-          const pathTilt = uX * 0.22 * curveFactor;
-          const unifiedRoll = (uX * 0.18 + pathTilt) * smoothSwipeDamp;
+          const faceTwist = uX * 0.22 * curveFactor;
 
           this.targetEuler.set(
             this.baseRotation.x + unifiedPitch,
             this.baseRotation.y + unifiedYaw,
-            this.baseRotation.z + unifiedRoll,
+            this.baseRotation.z,
             'YXZ'
           );
           this.rawTargetQ.setFromEuler(this.targetEuler);
+
+          if (this._tmpHandleQuat === undefined) {
+            this._tmpHandleQuat = new THREE.Quaternion();
+            this._tmpLocalY = new THREE.Vector3(0, 1, 0);
+          }
+          this._tmpHandleQuat.setFromAxisAngle(this._tmpLocalY, faceTwist);
+          this.rawTargetQ.multiply(this._tmpHandleQuat);
         }
         this._predictedTargetQ.copy(this.rawTargetQ);
       }
