@@ -2270,7 +2270,7 @@ export class CricketGame {
     const positions = [
       { name: 'Wicketkeeper', angle: Math.PI, radius: 4.2 },
       { name: 'Short Fine Leg', angle: -3 * Math.PI / 4, radius: 9.0 },
-      { name: 'Cover Point', angle: Math.PI / 2.3, radius: 12.0 },
+      { name: 'Cover Point', angle: Math.PI / 2.5, radius: 5.5 }, // Moved closer to the pitch/stumps
       { name: 'Deep Cover', angle: Math.PI / 2.8, radius: 32.0 },
       { name: 'Extra Cover', angle: Math.PI / 4.5, radius: 14.0 },
       { name: 'Long Off', angle: Math.PI / 10, radius: 32.0 },
