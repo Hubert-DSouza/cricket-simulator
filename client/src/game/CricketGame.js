@@ -2269,15 +2269,15 @@ export class CricketGame {
     // Angles: 0 is straight down the pitch (towards negative Z), positive is off-side (positive X)
     const positions = [
       { name: 'Wicketkeeper', angle: Math.PI, radius: 4.2 },
-      { name: 'Short Fine Leg', angle: -3 * Math.PI / 4, radius: 12.0 },
-      { name: 'Cover Point', angle: Math.PI / 4.8, radius: 15.0 }, // Moved further leftward (closer to bowler)
-      { name: 'Deep Cover', angle: Math.PI / 2.8, radius: 45.0 },
-      { name: 'Extra Cover', angle: Math.PI / 6.0, radius: 19.0 }, // Adjusted to prevent overlap and match spread
-      { name: 'Long Off', angle: Math.PI / 10, radius: 45.0 },
-      { name: 'Mid Wicket', angle: -Math.PI / 3.5, radius: 19.0 }, // Moved rightward (closer to bowler)
-      { name: 'Mid On', angle: -Math.PI / 5.5, radius: 23.0 }, // Adjusted to prevent overlap and match spread
-      { name: 'Long On', angle: -Math.PI / 6.5, radius: 45.0 },
-      { name: 'Deep Square Leg', angle: -Math.PI / 1.9, radius: 45.0 }
+      { name: 'First Slip', angle: Math.PI - 0.22, radius: 5.5 },
+      { name: 'Point', angle: Math.PI / 2.0, radius: 15.0 },
+      { name: 'Cover', angle: Math.PI / 4.0, radius: 18.0 },
+      { name: 'Deep Cover', angle: Math.PI / 2.5, radius: 45.0 },
+      { name: 'Long Off', angle: Math.PI / 10.0, radius: 45.0 },
+      { name: 'Mid On', angle: -Math.PI / 10.0, radius: 20.0 },
+      { name: 'Mid Wicket', angle: -Math.PI / 3.0, radius: 18.0 },
+      { name: 'Long On', angle: -Math.PI / 8.0, radius: 45.0 },
+      { name: 'Fine Leg', angle: -3 * Math.PI / 4.0, radius: 30.0 }
     ];
 
     const whiteMat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.6 });
