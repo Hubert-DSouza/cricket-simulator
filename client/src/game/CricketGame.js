@@ -578,9 +578,9 @@ export class CricketGame {
     const grassTex = new THREE.CanvasTexture(grassCanvas);
     grassTex.wrapS = THREE.RepeatWrapping;
     grassTex.wrapT = THREE.RepeatWrapping;
-    grassTex.repeat.set(8, 8);
+    grassTex.repeat.set(12, 12);
 
-    const grassGeo = new THREE.CircleGeometry(60, 64);
+    const grassGeo = new THREE.CircleGeometry(80, 64);
     
     // 6. Vertex colors (give grass vertices slightly different greens)
     const positionCount = grassGeo.attributes.position.count;
@@ -1604,7 +1604,7 @@ export class CricketGame {
     boardTex.repeat.set(16, 1); // Repeat around the circumference
     this.boardTex = boardTex; // Expose on class for scrolling animation
     
-    const boardGeo = new THREE.CylinderGeometry(34.9, 34.9, 0.4, 64, 1, true);
+    const boardGeo = new THREE.CylinderGeometry(49.9, 49.9, 0.4, 64, 1, true);
     const boardMat = new THREE.MeshStandardMaterial({ map: boardTex, side: THREE.DoubleSide, roughness: 0.7 });
     const boardMesh = new THREE.Mesh(boardGeo, boardMat);
     boardMesh.position.set(0, 0.2, 4.0);
@@ -1616,7 +1616,7 @@ export class CricketGame {
     const standsGroup = new THREE.Group();
  
     // Tier 1 (Lower - Y: 0 to 6)
-    const t1Geo = new THREE.CylinderGeometry(39.0, 35.0, 6.0, 64, 1, true);
+    const t1Geo = new THREE.CylinderGeometry(55.0, 50.0, 6.0, 64, 1, true);
     const t1 = new THREE.Mesh(t1Geo, t1Mat);
     t1.position.set(0, 3.0, 0); 
     t1.matrixAutoUpdate = false;
@@ -1624,7 +1624,7 @@ export class CricketGame {
     standsGroup.add(t1);
  
     // Intermediate Ad Ring 1 (between Tier 1 and Tier 2)
-    const r1Geo = new THREE.CylinderGeometry(39.02, 39.02, 0.6, 64, 1, true);
+    const r1Geo = new THREE.CylinderGeometry(55.02, 55.02, 0.6, 64, 1, true);
     const r1 = new THREE.Mesh(r1Geo, boardMat);
     r1.position.set(0, 6.2, 0);
     r1.matrixAutoUpdate = false;
@@ -1632,7 +1632,7 @@ export class CricketGame {
     standsGroup.add(r1);
  
     // Tier 2 (Upper - Y: 6.5 to 12.5)
-    const t2Geo = new THREE.CylinderGeometry(46.0, 41.0, 6.0, 64, 1, true);
+    const t2Geo = new THREE.CylinderGeometry(63.0, 57.0, 6.0, 64, 1, true);
     const t2 = new THREE.Mesh(t2Geo, t2Mat);
     t2.position.set(0, 9.5, 0); 
     t2.matrixAutoUpdate = false;
@@ -1645,7 +1645,7 @@ export class CricketGame {
     this.scene.add(standsGroup);
  
     // 1.2 Flat Circular Concrete Canopy Ring over the stands (Y = 12.5, extended width)
-    const canopyGeo = new THREE.RingGeometry(42.5, 48.0, 64);
+    const canopyGeo = new THREE.RingGeometry(59.0, 66.0, 64);
     const canopyMat = new THREE.MeshStandardMaterial({
       color: '#e2e8f0', // Modern clean concrete/white canopy
       side: THREE.DoubleSide,
@@ -1659,7 +1659,7 @@ export class CricketGame {
     this.scene.add(canopy);
  
     // Outer structural roof trim beam (aligned to outer edge of wider canopy)
-    const roofGeo = new THREE.TorusGeometry(46.3, 0.3, 8, 64);
+    const roofGeo = new THREE.TorusGeometry(63.3, 0.3, 8, 64);
     const roofMat = new THREE.MeshStandardMaterial({ color: '#94a3b8', roughness: 0.5 });
     const roof = new THREE.Mesh(roofGeo, roofMat);
     roof.rotation.x = Math.PI / 2;
@@ -1672,7 +1672,7 @@ export class CricketGame {
     const slogans = ['★ GO SIX! ★', '★ BOUNDARY! ★', '★ POWERPLAY ★', '★ CRICKET SIM ★', '★ CHASE MODE ★', '★ SURVIVAL ★'];
     for (let i = 0; i < slogans.length; i++) {
       const bAngle = (i / slogans.length) * Math.PI * 2;
-      const br = 45.8;
+      const br = 62.8;
       const bx = br * Math.sin(bAngle);
       const bz = 4.0 + br * Math.cos(bAngle);
  
@@ -1740,7 +1740,7 @@ export class CricketGame {
     const tempObject = new THREE.Object3D();
 
     angles.forEach((angle) => {
-      const r = 52.5; // Pushed outside stands (stands top is 50.0m)
+      const r = 68.5; // Pushed outside stands (stands top is 66.0m)
       const lx = r * Math.sin(angle);
       const lz = 4.0 + r * Math.cos(angle);
       
@@ -2269,15 +2269,15 @@ export class CricketGame {
     // Angles: 0 is straight down the pitch (towards negative Z), positive is off-side (positive X)
     const positions = [
       { name: 'Wicketkeeper', angle: Math.PI, radius: 4.2 },
-      { name: 'Short Fine Leg', angle: -3 * Math.PI / 4, radius: 9.0 },
-      { name: 'Cover Point', angle: Math.PI / 2.5, radius: 5.5 }, // Moved closer to the pitch/stumps
-      { name: 'Deep Cover', angle: Math.PI / 2.8, radius: 32.0 },
-      { name: 'Extra Cover', angle: Math.PI / 4.5, radius: 14.0 },
-      { name: 'Long Off', angle: Math.PI / 10, radius: 32.0 },
-      { name: 'Mid Wicket', angle: -Math.PI / 2.2, radius: 14.0 },
-      { name: 'Mid On', angle: -Math.PI / 4, radius: 17.0 },
-      { name: 'Long On', angle: -Math.PI / 6.5, radius: 32.0 },
-      { name: 'Deep Square Leg', angle: -Math.PI / 1.9, radius: 32.0 }
+      { name: 'Short Fine Leg', angle: -3 * Math.PI / 4, radius: 12.0 },
+      { name: 'Cover Point', angle: Math.PI / 3.2, radius: 15.0 }, // Moved leftward (smaller angle) and scaled radius
+      { name: 'Deep Cover', angle: Math.PI / 2.8, radius: 45.0 },
+      { name: 'Extra Cover', angle: Math.PI / 4.5, radius: 19.0 },
+      { name: 'Long Off', angle: Math.PI / 10, radius: 45.0 },
+      { name: 'Mid Wicket', angle: -Math.PI / 2.2, radius: 19.0 },
+      { name: 'Mid On', angle: -Math.PI / 4, radius: 23.0 },
+      { name: 'Long On', angle: -Math.PI / 6.5, radius: 45.0 },
+      { name: 'Deep Square Leg', angle: -Math.PI / 1.9, radius: 45.0 }
     ];
 
     const whiteMat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.6 });
@@ -4439,7 +4439,7 @@ export class CricketGame {
     const dZ = this.ball.position.z - 4.0;
     const distance = Math.sqrt(dX * dX + dZ * dZ);
 
-    if (distance >= 35) {
+    if (distance >= 50) {
       const isSix = !this.postStrikeBounced;
       this.ballInFlight = false;
 
@@ -4493,8 +4493,8 @@ export class CricketGame {
         this.ledMat.color.set('#ef4444');
 
         let runs = 0;
-        if (distance > 22) runs = 2; // Moved closer to 35m boundary
-        else if (distance > 6) runs = 1;
+        if (distance > 32) runs = 2; // Moved closer to 50m boundary
+        else if (distance > 10) runs = 1;
 
         if (this.gameMode !== 'duel') {
           this.score += runs;
@@ -5284,9 +5284,9 @@ export class CricketGame {
       // Since boundary distance is 50, safety limits should be wider (e.g. 65)
       this.ballFlightTime = (this.ballFlightTime || 0) + dt;
       if (this.ballFlightTime > 6.0 ||
-          this.ball.position.z < -35 ||
-          this.ball.position.z > 35 ||
-          Math.abs(this.ball.position.x) > 35 ||
+          this.ball.position.z < -50 ||
+          this.ball.position.z > 50 ||
+          Math.abs(this.ball.position.x) > 50 ||
           isNaN(this.ball.position.x)) {
         this.ballInFlight = false;
         this.ballFlightTime = 0;
@@ -5300,11 +5300,11 @@ export class CricketGame {
             const dZ = this.ball.position.z - 4.0;
             const distance = Math.sqrt(dX * dX + dZ * dZ);
             let runs = 0;
-            if (distance >= 35) {
+            if (distance >= 50) {
               const isSix = !this.postStrikeBounced;
               runs = isSix ? 6 : 4;
-            } else if (distance > 22) runs = 2; // Moved closer to 35m boundary
-            else if (distance > 6) runs = 1;
+            } else if (distance > 32) runs = 2; // Moved closer to 50m boundary
+            else if (distance > 10) runs = 1;
 
             if (this.gameMode !== 'duel') {
               this.score += runs;
@@ -5698,7 +5698,7 @@ export class CricketGame {
         const dX = this.ball.position.x;
         const dZ = this.ball.position.z - 4.0;
         const distance = Math.sqrt(dX * dX + dZ * dZ);
-        if (distance >= 35.0 || this.ballFlightTime > 6.0 || (this.collisionDetected && this.ballVelocity.length() < 0.15 && this.ball.position.y < 0.15)) {
+        if (distance >= 50.0 || this.ballFlightTime > 6.0 || (this.collisionDetected && this.ballVelocity.length() < 0.15 && this.ball.position.y < 0.15)) {
           this.ballInFlight = false;
           this.ballFlightTime = 0;
         }
