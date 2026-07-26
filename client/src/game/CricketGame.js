@@ -2839,14 +2839,22 @@ export class CricketGame {
       this.mouseY = y;
 
       // Track mouse velocity
-      this.mouseVelocityX = this.mouseVelocityX * 0.5 + movX * 0.5;
-      this.mouseVelocityY = this.mouseVelocityY * 0.5 + movY * 0.5;
+      this.mouseVelocityX = (this.mouseVelocityX || 0) * 0.5 + movX * 0.5;
+      this.mouseVelocityY = (this.mouseVelocityY || 0) * 0.5 + movY * 0.5;
+
+      // 1. Nonlinear Yaw Curve: sign(x) * |x|^1.4 for fine center precision & fast edge rotation
+      const nonlinearX = Math.sign(x) * Math.pow(Math.abs(x), 1.4);
+
+      // 2. Inertial Wrist Roll: horizontal swipe velocity induces wrist roll impulse that damps out smoothly
+      const rollImpulse = -movX * 0.008;
+      const restRoll = -nonlinearX * 0.2;
+      this.mouseRoll = ((this.mouseRoll || 0) + rollImpulse) * 0.84 + restRoll * 0.16;
 
       this.prevTargetEuler.copy(this.targetEuler);
       this.targetEuler.set(
-        this.baseRotation.x + y * 1.0, // Back to original behavior
-        this.baseRotation.y + x * 0.8, // Gentler horizontal twist
-        this.baseRotation.z - x * 0.2, // Gentler horizontal roll
+        this.baseRotation.x + y * 1.0,           // Pitch elevation
+        this.baseRotation.y + nonlinearX * 0.85, // Nonlinear Yaw
+        this.baseRotation.z + this.mouseRoll,    // Dynamic Inertial Wrist Roll
         'YXZ'
       );
       this.rawTargetQ.setFromEuler(this.targetEuler);
@@ -4834,6 +4842,19 @@ export class CricketGame {
           this._predictedTargetQ.copy(this.rawTargetQ).slerp(this._predictedTargetQ, confidence);
         }
       } else {
+        if (this.controlMode === 'mouse') {
+          const nonlinearX = Math.sign(this.mouseX || 0) * Math.pow(Math.abs(this.mouseX || 0), 1.4);
+          const restRoll = -nonlinearX * 0.2;
+          this.mouseRoll = ((this.mouseRoll || 0) * 0.88) + restRoll * 0.12;
+
+          this.targetEuler.set(
+            this.baseRotation.x + (this.mouseY || 0) * 1.0,
+            this.baseRotation.y + nonlinearX * 0.85,
+            this.baseRotation.z + this.mouseRoll,
+            'YXZ'
+          );
+          this.rawTargetQ.setFromEuler(this.targetEuler);
+        }
         this._predictedTargetQ.copy(this.rawTargetQ);
       }
 
