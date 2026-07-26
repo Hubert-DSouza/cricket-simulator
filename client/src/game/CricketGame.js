@@ -2842,11 +2842,14 @@ export class CricketGame {
       this.mouseVelocityX = (this.mouseVelocityX || 0) * 0.5 + movX * 0.5;
       this.mouseVelocityY = (this.mouseVelocityY || 0) * 0.5 + movY * 0.5;
 
-      // Single Unified Smooth Bat Movement (Pitch, Yaw, & Roll in 100% fluid 3D harmony)
+      // Single Unified Smooth Bat Movement + Velocity-Driven Wrist Tilt
       const uX = Math.sign(x) * Math.pow(Math.abs(x), 1.3);
       const unifiedPitch = y * 0.95;
       const unifiedYaw = uX * 0.70;
-      const unifiedRoll = uX * 0.18; // Smooth roll in natural harmony with yaw
+      
+      // Wrist tilt: fast horizontal swipes smoothly tilt wrists into the swing without twitching
+      const wristTilt = Math.max(-0.25, Math.min(0.25, -this.mouseVelocityX * 0.012));
+      const unifiedRoll = uX * 0.18 + wristTilt;
 
       this.prevTargetEuler.copy(this.targetEuler);
       this.targetEuler.set(
@@ -4854,7 +4857,8 @@ export class CricketGame {
 
           const unifiedPitch = mY * 0.95;
           const unifiedYaw = uX * 0.70;
-          const unifiedRoll = uX * 0.18;
+          const wristTilt = Math.max(-0.25, Math.min(0.25, -(this.mouseVelocityX || 0) * 0.012));
+          const unifiedRoll = uX * 0.18 + wristTilt;
 
           this.targetEuler.set(
             this.baseRotation.x + unifiedPitch,
