@@ -4168,19 +4168,19 @@ export class CricketGame {
       // If timing is exceptional ("Sweet Spot!"), use a 1.32 multiplier; otherwise use the standard 1.05 multiplier.
       let speedMult = (timingMultiplier >= 1.37) ? 1.32 : this.swingSpeedMultiplier;
       if (this.controlMode === 'mouse') {
-        speedMult *= 1.50; // Increased mouse speed boost from 1.20 to 1.50 to make boundaries more reachable
+        speedMult *= 1.25; // Balanced mouse speed boost from 1.50 to 1.25 for realistic effort
       }
       const swingPushSpeed = basePushSpeed * timingMultiplier * speedMult;
       const swingPush = batNormal.clone().multiplyScalar(swingPushSpeed);
 
       const reflectedVel = incomingVel.clone().reflect(batNormal).multiplyScalar(0.25);
       
-      let finalVel = reflectedVel.add(swingPush).multiplyScalar(0.99); // Increased power imparted by 10% (0.90 * 1.1 = 0.99)
+      let finalVel = reflectedVel.add(swingPush).multiplyScalar(0.92); // Realistic momentum transfer
       
-      // Classifications (Lowered speed thresholds for mouse play to make Sixes achievable)
-      const wellSwungThreshold = this.controlMode === 'mouse' ? 3.0 : 4.75;
-      const veryWellSwungThreshold = this.controlMode === 'mouse' ? 4.0 : 5.9;
-      const perfectMiddleThreshold = this.controlMode === 'mouse' ? 2.2 : 3.5;
+      // Classifications (Tuned thresholds for realistic effort/swing speed)
+      const wellSwungThreshold = this.controlMode === 'mouse' ? 3.8 : 4.75;
+      const veryWellSwungThreshold = this.controlMode === 'mouse' ? 5.0 : 5.9;
+      const perfectMiddleThreshold = this.controlMode === 'mouse' ? 2.8 : 3.5;
 
       const isWellSwung = effectiveSwingSpeed >= wellSwungThreshold;
       const isMediumSwing = effectiveSwingSpeed >= (wellSwungThreshold * 0.5) && effectiveSwingSpeed < wellSwungThreshold;
@@ -4265,8 +4265,8 @@ export class CricketGame {
         } else {
           timingMsg = 'MONSTER SIX! Out of the park!';
           // TIER C (Mouse fallback - Boosted Vertical)
-          finalVel.y = Math.max(14.5, finalVel.y);
-          finalVel.setLength(Math.max(24.0, finalVel.length()));
+          finalVel.y = Math.max(12.5, finalVel.y);
+          finalVel.setLength(Math.max(21.0, finalVel.length()));
         }
       } else if (isPerfectMiddle && effectiveSwingSpeed >= 2.7) {
         // Perfectly Middled! SIX!
@@ -4288,8 +4288,8 @@ export class CricketGame {
         } else {
           timingMsg = 'Perfectly Middled! SIX!';
           // TIER B (Mouse fallback - Boosted Vertical)
-          finalVel.y = Math.max(11.5, finalVel.y);
-          finalVel.setLength(Math.max(19.0, finalVel.length()));
+          finalVel.y = Math.max(10.0, finalVel.y);
+          finalVel.setLength(Math.max(17.5, finalVel.length()));
         }
       } else if (isWellSwung && hitZone === 'sweet') {
         // Guarantee SIX
@@ -4311,8 +4311,8 @@ export class CricketGame {
         } else {
           timingMsg = 'Sweet Spot! SIX!';
           // TIER A (Mouse fallback - Boosted Vertical)
-          finalVel.y = Math.max(9.0, finalVel.y);
-          finalVel.setLength(Math.max(16.0, finalVel.length()));
+          finalVel.y = Math.max(8.0, finalVel.y);
+          finalVel.setLength(Math.max(14.5, finalVel.length()));
         }
       } else if ((isMediumSwing && hitZone === 'sweet') || (isWellSwung && hitZone === 'decent')) {
         // Guarantee FOUR
