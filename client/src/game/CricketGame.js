@@ -4634,7 +4634,6 @@ export class CricketGame {
       if (this.bowlerLeftLeg) this.bowlerLeftLeg.rotation.x = legSwing;
       if (this.bowlerRightLeg) this.bowlerRightLeg.rotation.x = -legSwing;
       if (this.bowlerLeftArm) this.bowlerLeftArm.rotation.x = -legSwing;
-
       if (progress >= 1.0) {
         // Run-up complete! If params are ready, bowl now. Otherwise wait at crease.
         if (!this.bowlerRunupParams) {
@@ -4643,8 +4642,24 @@ export class CricketGame {
           if (this.bowlerLeftLeg) this.bowlerLeftLeg.rotation.x = 0;
           if (this.bowlerRightLeg) this.bowlerRightLeg.rotation.x = 0;
           if (this.bowlerLeftArm) this.bowlerLeftArm.rotation.x = 0;
-          // Don't set bowlerRunupActive = false yet; bowl() will handle it when params arrive
+          
+          // Failsafe: if the bowler is stuck at the crease for > 3.5 seconds waiting for params, auto-deliver
+          this.bowlerWaitFailsafeTimer = (this.bowlerWaitFailsafeTimer || 0) + dt;
+          if (this.bowlerWaitFailsafeTimer >= 3.5) {
+            const speedParam = 80 + Math.random() * 15;
+            const targetYParam = 0.45;
+            const targetXParam = 0.2;
+            const spinTypeParam = 'none';
+            const spinValParam = 0;
+            const lengthParam = 'good';
+            
+            this.bowlerRunupActive = false;
+            this.bowlerRunupPreloaded = false;
+            this.bowlerWaitFailsafeTimer = 0.0;
+            this.realBowl(speedParam, targetYParam, targetXParam, spinTypeParam, spinValParam, lengthParam);
+          }
         } else {
+          this.bowlerWaitFailsafeTimer = 0.0;
           // Reset legs/arms and trigger the actual pitch/bowl release
           this.bowlerRunupActive = false;
           this.bowlerRunupPreloaded = false;
