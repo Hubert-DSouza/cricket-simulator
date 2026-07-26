@@ -4168,19 +4168,19 @@ export class CricketGame {
       // If timing is exceptional ("Sweet Spot!"), use a 1.32 multiplier; otherwise use the standard 1.05 multiplier.
       let speedMult = (timingMultiplier >= 1.37) ? 1.32 : this.swingSpeedMultiplier;
       if (this.controlMode === 'mouse') {
-        speedMult *= 1.25; // Balanced mouse speed boost from 1.50 to 1.25 for realistic effort
+        speedMult *= 1.38; // Increased mouse speed boost to 1.38 to balance the 50m boundary size
       }
       const swingPushSpeed = basePushSpeed * timingMultiplier * speedMult;
       const swingPush = batNormal.clone().multiplyScalar(swingPushSpeed);
 
       const reflectedVel = incomingVel.clone().reflect(batNormal).multiplyScalar(0.25);
       
-      let finalVel = reflectedVel.add(swingPush).multiplyScalar(0.92); // Realistic momentum transfer
+      let finalVel = reflectedVel.add(swingPush).multiplyScalar(0.95); // Adjusted momentum transfer
       
-      // Classifications (Tuned thresholds for realistic effort/swing speed)
-      const wellSwungThreshold = this.controlMode === 'mouse' ? 3.8 : 4.75;
-      const veryWellSwungThreshold = this.controlMode === 'mouse' ? 5.0 : 5.9;
-      const perfectMiddleThreshold = this.controlMode === 'mouse' ? 2.8 : 3.5;
+      // Classifications (Tuned thresholds for achievable boundaries on good swings)
+      const wellSwungThreshold = this.controlMode === 'mouse' ? 3.4 : 4.75;
+      const veryWellSwungThreshold = this.controlMode === 'mouse' ? 4.4 : 5.9;
+      const perfectMiddleThreshold = this.controlMode === 'mouse' ? 2.4 : 3.5;
 
       const isWellSwung = effectiveSwingSpeed >= wellSwungThreshold;
       const isMediumSwing = effectiveSwingSpeed >= (wellSwungThreshold * 0.5) && effectiveSwingSpeed < wellSwungThreshold;
