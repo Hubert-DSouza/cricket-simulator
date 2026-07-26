@@ -21,8 +21,8 @@ export const isCrazyGames = () => {
   const referrer = document.referrer || '';
   const search = window.location.search;
 
-  // Allow developer simulation via local URL query param: ?sim_crazygames=true
-  if (search.includes('sim_crazygames')) {
+  // Allow developer simulation via local URL query params: ?sim_crazygames=true or ?crazy_games_sim=true
+  if (search.includes('sim_crazygames') || search.includes('crazy_games_sim')) {
     return true;
   }
 
