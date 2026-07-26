@@ -190,7 +190,7 @@ function App() {
           }
         },
         game: {
-          isInstantMultiplayer: search.includes('isInstantMultiplayer'),
+          isInstantMultiplayer: typeof window !== 'undefined' && window.location.search.includes('isInstantMultiplayer'),
           inviteLink: (params, callback) => {
             const link = `${window.location.origin}/cricket.html?room=${params.room}`;
             cgLog("inviteLink generated:", link);
@@ -293,7 +293,7 @@ function App() {
               } else {
                 // First load auto-start check for new players on CrazyGames (skip auto-start when in dev simulation mode)
                 const hasPlayed = localStorage.getItem('cricket_has_played_before');
-                if (!hasPlayed && !search.includes('sim_crazygames')) {
+                if (!hasPlayed && !isSimulatedCrazyGames()) {
                   cgLog("New CrazyGames player detected on first load. Bypassing menu directly to gameplay...");
                   localStorage.setItem('cricket_has_played_before', 'true');
                   setGameModeConfig({ mode: 'survival', controlMode: 'mouse' });
