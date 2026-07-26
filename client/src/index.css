@@ -2465,8 +2465,8 @@ h1, h2, h3 {
   margin-top: -22px;
   margin-left: -22px;
   border-radius: 50%;
-  background: radial-gradient(circle, rgba(255, 255, 255, 0.25) 0%, rgba(255, 255, 255, 0.08) 50%, rgba(255, 255, 255, 0) 75%);
-  border: 1.5px solid rgba(255, 255, 255, 0.35);
+  background: radial-gradient(circle, rgba(255, 255, 255, 0.08) 0%, rgba(255, 255, 255, 0.02) 50%, rgba(255, 255, 255, 0) 75%);
+  border: 1px solid rgba(255, 255, 255, 0.15);
   animation: mouseRadialExpand 3.8s infinite cubic-bezier(0.215, 0.61, 0.355, 1);
   pointer-events: none;
   z-index: 1;
@@ -2479,10 +2479,10 @@ h1, h2, h3 {
 @keyframes mouseRadialExpand {
   0% {
     transform: scale(0.35);
-    opacity: 0.85;
+    opacity: 0.4;
   }
   60% {
-    opacity: 0.35;
+    opacity: 0.15;
   }
   100% {
     transform: scale(3.6);
