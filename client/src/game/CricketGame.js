@@ -2273,7 +2273,7 @@ export class CricketGame {
       { name: 'Cover Point', angle: Math.PI / 2.3, radius: 12.0 },
       { name: 'Deep Cover', angle: Math.PI / 2.8, radius: 32.0 },
       { name: 'Extra Cover', angle: Math.PI / 4.5, radius: 14.0 },
-      { name: 'Long Off', angle: Math.PI / 25, radius: 32.0 },
+      { name: 'Long Off', angle: Math.PI / 10, radius: 32.0 },
       { name: 'Mid Wicket', angle: -Math.PI / 2.2, radius: 14.0 },
       { name: 'Mid On', angle: -Math.PI / 4, radius: 17.0 },
       { name: 'Long On', angle: -Math.PI / 6.5, radius: 32.0 },
@@ -2806,9 +2806,9 @@ export class CricketGame {
       let movX = 0;
       let movY = 0;
       if (document.pointerLockElement === this.renderer.domElement) {
-        // Pointer is locked: use relative movement with reduced sensitivity
-        const sensX = 0.0016;
-        const sensY = 0.0016;
+        // Pointer is locked: use relative movement
+        const sensX = 0.003;
+        const sensY = 0.003;
         movX = e.movementX;
         movY = -e.movementY; // Positive when moving mouse up
         // Subtract movementX to match absolute mouse behavior
@@ -2820,8 +2820,8 @@ export class CricketGame {
         const rawX = -(((e.clientX - rect.left) / rect.width) * 2 - 1);
         const rawY = -((e.clientY - rect.top) / rect.height) * 2 + 1;
 
-        const sensitivityX = 1.0;
-        const sensitivityY = 2.4;
+        const sensitivityX = 1.6;
+        const sensitivityY = 4.0;
         x = Math.max(-1.0, Math.min(1.0, rawX * sensitivityX));
         y = Math.max(-1.0, Math.min(1.0, rawY * sensitivityY));
 
@@ -2844,34 +2844,33 @@ export class CricketGame {
       this.mouseVelocityX = (this.mouseVelocityX || 0) * 0.5 + movX * 0.5;
       this.mouseVelocityY = (this.mouseVelocityY || 0) * 0.5 + movY * 0.5;
 
-      // Single Unified Smooth Bat Movement + Local Handle Shaft Axial Spin
+      // 1. Unified Stance Angles: Pitch & Yaw from cursor
       const uX = Math.sign(x) * Math.pow(Math.abs(x), 1.3);
       const unifiedPitch = y * 0.95;
       const unifiedYaw = uX * 0.70;
 
-      // Handle shaft spin (rotating directly around local Y-axis / longitudinal bat handle axis)
+      // 2. Local Y-Axis Handle Spin: twists the bat face on its own longitudinal axis (the handle)
       const sharpWristSnap = Math.max(-0.35, Math.min(0.35, -accelX * 0.022));
+      const smoothSwipeDamp = 1.0 / (1.0 + Math.abs(this.mouseVelocityX) * 0.05);
+      
       const curveFactor = Math.max(-1.0, Math.min(1.0, y * 1.25));
-      const faceTwist = uX * 0.22 * curveFactor + sharpWristSnap;
+      const pathTilt = uX * 0.22 * curveFactor;
+      const localSpinAngle = (uX * 0.18 + pathTilt) * smoothSwipeDamp + sharpWristSnap;
 
       this.prevTargetEuler.copy(this.targetEuler);
       this.targetEuler.set(
         this.baseRotation.x + unifiedPitch,
         this.baseRotation.y + unifiedYaw,
-        this.baseRotation.z,
+        this.baseRotation.z, // Keep base roll static in main Euler
         'YXZ'
       );
+
+      // Set base orientation, then multiply by local Y rotation to spin on handle axis
       this.rawTargetQ.setFromEuler(this.targetEuler);
+      const qSpin = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), localSpinAngle);
+      this.rawTargetQ.multiply(qSpin);
 
-      // Apply spin directly around the bat's handle axis (Local Y-axis: 0, 1, 0)
-      if (this._tmpHandleQuat === undefined) {
-        this._tmpHandleQuat = new THREE.Quaternion();
-        this._tmpLocalY = new THREE.Vector3(0, 1, 0);
-      }
-      this._tmpHandleQuat.setFromAxisAngle(this._tmpLocalY, faceTwist);
-      this.rawTargetQ.multiply(this._tmpHandleQuat);
-
-      this.targetQ.copy(this.rawTargetQ); // Mouse is polled every frame
+      this.targetQ.copy(this.rawTargetQ); // mouse is polled every frame — no buffering needed
     };
 
     this.boundCanvasClick = () => {
@@ -3649,12 +3648,6 @@ export class CricketGame {
   }
 
   prepareForNewBall() {
-    // Failsafe reset for any stuck state
-    this.ballInFlight = false;
-    this.ballFrozen = false;
-    this.bowlerRunupActive = false;
-    this.bowlerRunupPreloaded = false;
-    this.bowlerRunupParams = null;
     this.wicketType = null;
     this.lastDismissalType = null;
     this.catchingFielder = null;
@@ -3996,15 +3989,8 @@ export class CricketGame {
       const scoresBreakdown = { distance: distanceScore, swing: 0, direction: 0, batFace: 0 };
 
       let effectiveSwingSpeed = this.swingSpeed;
-      // Backswing & Arc Length Multiplier: rewards longer preparation swings over small wiggles
-      const rawArc = this.swingArcAccumulator || 0;
-      // Arc multiplier ranges from 0.45x (small twitch/wiggle) to 1.25x (full backswing & swing arc)
-      const arcMultiplier = Math.max(0.45, Math.min(1.25, 0.45 + (rawArc / 0.75) * 0.80));
-
       if (this.controlMode === 'mouse') {
-        effectiveSwingSpeed = this.swingSpeed * 0.50 * arcMultiplier;
-      } else {
-        effectiveSwingSpeed = this.swingSpeed * arcMultiplier;
+        effectiveSwingSpeed = this.swingSpeed * 0.78;
       }
       const swingScore = Math.max(0, Math.min(1.0, (effectiveSwingSpeed - 1.2) / 2.8));
       scoresBreakdown.swing = swingScore;
@@ -4649,14 +4635,7 @@ export class CricketGame {
           if (this.bowlerLeftLeg) this.bowlerLeftLeg.rotation.x = 0;
           if (this.bowlerRightLeg) this.bowlerRightLeg.rotation.x = 0;
           if (this.bowlerLeftArm) this.bowlerLeftArm.rotation.x = 0;
-          
-          // Failsafe: If waiting at crease for over 3.5s without params, auto-release fallback delivery to unstick the game
-          if (this.bowlerRunupTime > 3.5) {
-            console.warn("[BOWLER UNSTICK] Bowler stuck at crease for 3.5s! Forcing fallback delivery.");
-            this.bowlerRunupActive = false;
-            this.bowlerRunupPreloaded = false;
-            this.realBowl(22.2, 0.65, 0.0, 'none', 0, 'good');
-          }
+          // Don't set bowlerRunupActive = false yet; bowl() will handle it when params arrive
         } else {
           // Reset legs/arms and trigger the actual pitch/bowl release
           this.bowlerRunupActive = false;
@@ -4875,31 +4854,6 @@ export class CricketGame {
           this._predictedTargetQ.copy(this.rawTargetQ).slerp(this._predictedTargetQ, confidence);
         }
       } else {
-        if (this.controlMode === 'mouse') {
-          const mY = this.mouseY || 0;
-          const mX = this.mouseX || 0;
-          const uX = Math.sign(mX) * Math.pow(Math.abs(mX), 1.3);
-
-          const unifiedPitch = mY * 0.95;
-          const unifiedYaw = uX * 0.70;
-          const curveFactor = Math.max(-1.0, Math.min(1.0, mY * 1.25));
-          const faceTwist = uX * 0.22 * curveFactor;
-
-          this.targetEuler.set(
-            this.baseRotation.x + unifiedPitch,
-            this.baseRotation.y + unifiedYaw,
-            this.baseRotation.z,
-            'YXZ'
-          );
-          this.rawTargetQ.setFromEuler(this.targetEuler);
-
-          if (this._tmpHandleQuat === undefined) {
-            this._tmpHandleQuat = new THREE.Quaternion();
-            this._tmpLocalY = new THREE.Vector3(0, 1, 0);
-          }
-          this._tmpHandleQuat.setFromAxisAngle(this._tmpLocalY, faceTwist);
-          this.rawTargetQ.multiply(this._tmpHandleQuat);
-        }
         this._predictedTargetQ.copy(this.rawTargetQ);
       }
 
@@ -4920,13 +4874,6 @@ export class CricketGame {
     if (dt > 0.001) {
       const instantSpeed = (angleDiff / dt) * 1.54; // Boosted from 1.4x to 1.54x (10% increase) to make batting swings more lenient
       this.swingSpeed = this.swingSpeed * 0.75 + instantSpeed * 0.25;
-
-      // Track backswing & swing arc travel accumulator over recent movement window
-      if (instantSpeed > 0.6) {
-        this.swingArcAccumulator = Math.min(2.5, (this.swingArcAccumulator || 0) + angleDiff);
-      } else {
-        this.swingArcAccumulator = (this.swingArcAccumulator || 0) * 0.86;
-      }
     }
     this.prevBatQ.copy(this.batGroup.quaternion);
 
@@ -4985,17 +4932,14 @@ export class CricketGame {
 
     // 2. Compute Arm Arc Translation if enabled (Bypassed in mouse mode to keep movement strictly on the XZ parabolic arc)
     if (this.controlMode === 'mouse') {
-      const xRange = 1.30;
+      const xRange = 1.30; // Increased horizontal reach from 0.85 to 1.30
+      const zArcDepth = 0.35; // Increased depth since the center is now flat
       
-      // Nonlinear S-curve shaping: high center precision, full reach at edges
-      const shapedX = Math.pow(Math.abs(this.mouseX), 1.4) * Math.sign(this.mouseX);
+      // S-curve shaping: high precision in the center, full reach at edges
+      const shapedX = Math.pow(Math.abs(this.mouseX), 1.5) * Math.sign(this.mouseX);
       const mouseXOffset = -shapedX * xRange;
-      
-      // Dynamic Trajectory Curvature:
-      // Pushing forward (mouseY > 0) -> Inward Convex Curve (left magenta line, extending into drive)
-      // Pulling back/neutral (mouseY <= 0) -> Outward Concave Curve (right magenta line, sweeping around batter)
-      const curveDirection = (0.38 - (this.mouseY * 0.65));
-      const mouseZOffset = Math.pow(Math.abs(shapedX), 1.6) * curveDirection;
+      // Curve forward at the edges (bowl-shaped arc matching the red lines)
+      const mouseZOffset = - Math.pow(Math.abs(shapedX), 2.0) * zArcDepth;
 
       targetHandPos.x = mouseXOffset;
       targetHandPos.z += mouseZOffset;
