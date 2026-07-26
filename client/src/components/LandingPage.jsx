@@ -2501,7 +2501,11 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
                     flex: 1,
                     justifyContent: 'center'
                   }}>
-                    <span style={{ fontSize: '2.2rem', lineHeight: 1 }}>🖱️</span>
+                    <div className="mouse-icon-wrapper">
+                      <div className="mouse-radial-pulse" />
+                      <div className="mouse-radial-pulse mouse-radial-pulse-delay" />
+                      <span style={{ fontSize: '2.2rem', lineHeight: 1, position: 'relative', zIndex: 2 }}>🖱️</span>
+                    </div>
                     <strong style={{ color: theme.textPrimary, fontSize: '1.25rem', fontFamily: "'Bungee', sans-serif", textTransform: 'uppercase', fontWeight: '955', letterSpacing: '0.05em', margin: '4px 0 2px 0' }}>
                       Desktop Mouse Mode
                     </strong>
