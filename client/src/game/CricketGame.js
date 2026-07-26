@@ -4998,6 +4998,9 @@ export class CricketGame {
         }
       }
       
+      // Clamp bat handle/grip horizontal position strictly within the wide crease return markings (-1.22 to 1.22)
+      targetHandPos.x = Math.max(-1.22, Math.min(1.22, targetHandPos.x));
+      
       this.smoothedArmTranslation.set(0, 0, 0);
     } else {
       if (this.armArcConfig && this.armArcConfig.enabled) {
