@@ -2838,29 +2838,25 @@ export class CricketGame {
       this.mouseX = x;
       this.mouseY = y;
 
-      // Track mouse velocity
+      // Track mouse velocity for swing speed physics
       this.mouseVelocityX = (this.mouseVelocityX || 0) * 0.5 + movX * 0.5;
       this.mouseVelocityY = (this.mouseVelocityY || 0) * 0.5 + movY * 0.5;
 
-      // 1. Nonlinear Yaw Curve: sign(x) * |x|^1.4 for fine center precision & fast edge rotation
-      const nonlinearX = Math.sign(x) * Math.pow(Math.abs(x), 1.4);
-
-      // 2. Inertial Wrist Roll: smoothly transitions between outward and inward curves
-      const rawCurve = 0.38 - (y * 0.65);
-      const smoothFactor = Math.max(-0.45, Math.min(0.42, rawCurve)) / 0.38;
-      const rollImpulse = movX * 0.014 * smoothFactor;
-      const restRoll = nonlinearX * 0.22 * smoothFactor;
-      this.mouseRoll = ((this.mouseRoll || 0) + rollImpulse) * 0.84 + restRoll * 0.16;
+      // Single Unified Smooth Bat Movement (Pitch, Yaw, & Roll in 100% fluid 3D harmony)
+      const uX = Math.sign(x) * Math.pow(Math.abs(x), 1.3);
+      const unifiedPitch = y * 0.95;
+      const unifiedYaw = uX * 0.70;
+      const unifiedRoll = uX * 0.18; // Smooth roll in natural harmony with yaw
 
       this.prevTargetEuler.copy(this.targetEuler);
       this.targetEuler.set(
-        this.baseRotation.x + y * 1.0,           // Pitch elevation
-        this.baseRotation.y + nonlinearX * 0.85, // Nonlinear Yaw
-        this.baseRotation.z + this.mouseRoll,    // Dynamic Inertial Wrist Roll
+        this.baseRotation.x + unifiedPitch,
+        this.baseRotation.y + unifiedYaw,
+        this.baseRotation.z + unifiedRoll,
         'YXZ'
       );
       this.rawTargetQ.setFromEuler(this.targetEuler);
-      this.targetQ.copy(this.rawTargetQ); // mouse is polled every frame — no buffering needed
+      this.targetQ.copy(this.rawTargetQ); // Mouse is polled every frame
     };
 
     this.boundCanvasClick = () => {
@@ -4334,47 +4330,6 @@ export class CricketGame {
         finalVel.z *= (0.45 + 0.55 * connectionQuality); // Less sticky/reduced decay for slow/poor connections
       }
 
-      // ── Physics-Based Composite Launch Angle System ──
-      // Combines 5 physical factors: Backswing, Bat Pitch, Contact Height below ball, Upward Follow-Through, and Power.
-      if (this.controlMode === 'mouse' && hitZone !== 'edge') {
-        // 1. Backswing Arc Contribution (0° to 22°)
-        const rawArc = this.swingArcAccumulator || 0;
-        const backswingContribDeg = Math.min(22.0, (rawArc / 0.85) * 16.0);
-
-        // 2. Bat Face Pitch Angle Contribution (-8° to +20°)
-        const visualPitchDeg = (this.targetEuler.x - this.baseRotation.x) * (180 / Math.PI);
-        const exaggeratedPitchDeg = visualPitchDeg * 1.5;
-        const pitchContribDeg = Math.max(-8.0, Math.min(20.0, exaggeratedPitchDeg * 0.75));
-
-        // 3. Contact Height Below Ball (getting underneath the ball adds launch angle + reduces flat power)
-        const idealY = -0.59;
-        const deltaY = idealY - ballLocal.y; // Positive if contact is BELOW the sweet spot center
-        let contactHeightContribDeg = 0.0;
-        if (deltaY > 0) {
-          contactHeightContribDeg = Math.min(16.0, deltaY * 42.0); // +0° to +16° boost
-          finalVel.z *= (1.0 - Math.min(0.20, deltaY * 0.35)); // slightly reduce horizontal flat speed
-        }
-
-        // 4. Upward Follow-Through (vertical mouse movement during recent frames)
-        const upwardVelocity = Math.max(0, this.mouseVelocityY || 0);
-        const upwardFinishContribDeg = Math.min(14.0, upwardVelocity * 0.22 + Math.max(0, this.mouseY) * 7.0);
-
-        // 5. Automatic Power Loft Curve
-        const powerLoftContribDeg = Math.min(9.0, (effectiveSwingSpeed / 5.0) * 7.0);
-
-        // Composite Launch Angle sum
-        const compositeLaunchDeg = Math.max(4.0, Math.min(50.0, 
-          pitchContribDeg + backswingContribDeg + contactHeightContribDeg + upwardFinishContribDeg + powerLoftContribDeg
-        ));
-
-        // Re-orient finalVel.y based on composite launch angle
-        const horizSpeed = Math.sqrt(finalVel.x * finalVel.x + finalVel.z * finalVel.z);
-        if (horizSpeed > 0.001) {
-          const launchRad = compositeLaunchDeg * (Math.PI / 180);
-          finalVel.y = horizSpeed * Math.tan(launchRad);
-        }
-      }
-
       if (isNaN(finalVel.x) || isNaN(finalVel.y) || isNaN(finalVel.z)) {
         console.warn("[PHYSICS] Outgoing finalVel contains NaN! Resetting to safe fallback along batNormal.");
         finalVel.copy(batNormal).multiplyScalar(15.0);
@@ -4895,16 +4850,16 @@ export class CricketGame {
         if (this.controlMode === 'mouse') {
           const mY = this.mouseY || 0;
           const mX = this.mouseX || 0;
-          const nonlinearX = Math.sign(mX) * Math.pow(Math.abs(mX), 1.4);
-          const rawCurve = 0.38 - (mY * 0.65);
-          const smoothFactor = Math.max(-0.45, Math.min(0.42, rawCurve)) / 0.38;
-          const restRoll = nonlinearX * 0.22 * smoothFactor;
-          this.mouseRoll = ((this.mouseRoll || 0) * 0.88) + restRoll * 0.12;
+          const uX = Math.sign(mX) * Math.pow(Math.abs(mX), 1.3);
+
+          const unifiedPitch = mY * 0.95;
+          const unifiedYaw = uX * 0.70;
+          const unifiedRoll = uX * 0.18;
 
           this.targetEuler.set(
-            this.baseRotation.x + (this.mouseY || 0) * 1.0,
-            this.baseRotation.y + nonlinearX * 0.85,
-            this.baseRotation.z + this.mouseRoll,
+            this.baseRotation.x + unifiedPitch,
+            this.baseRotation.y + unifiedYaw,
+            this.baseRotation.z + unifiedRoll,
             'YXZ'
           );
           this.rawTargetQ.setFromEuler(this.targetEuler);
