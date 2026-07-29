@@ -3565,11 +3565,10 @@ Confidence: ${avgConf}%`;
           } else {
             const wicketsCount = game.runsLog ? game.runsLog.filter(x => x === 'W').length : 0;
             const currentWickets = game.wicketType ? wicketsCount + 1 : wicketsCount;
-            const totalLimitVal = oversLimitRef.current === 'unlimited' ? Infinity : parseInt(oversLimitRef.current) * 6;
-            const currentScore = game.score || 0;
-            const targetScoreVal = gameModeConfig?.target || 0;
+            const currentScoreVal = game.score || 0;
+            const targetScoreVal = gameModeConfig?.target || 50;
             const gameIsOver = mode !== 'duel' && mode !== 'tutorial' && (
-              (mode === 'chase' && (currentScore >= targetScoreVal || ballsRef.current >= totalLimitVal)) ||
+              (mode === 'chase' && currentScoreVal >= targetScoreVal) ||
               (mode === 'survival' && currentWickets >= 1)
             );
 
@@ -3586,7 +3585,8 @@ Confidence: ${avgConf}%`;
             }
           }
         }
-      }, mode);
+      }, mode === 'chase' ? 'survival' : mode);
+      if (mode === 'chase') game.isChaseMode = true;
       game.tutorialScene = tutorialSceneRef.current;
       game.setControlMode(controlMode);
       game.showHitPath = showHitPath;
@@ -3605,13 +3605,10 @@ Confidence: ${avgConf}%`;
       gameRef.current = game;
       window.__debugGame = game;
 
-      // Prepare initial ball (index 0) and auto-lock pointer if using mouse
+      // Prepare initial ball (index 0)
       setTimeout(() => {
         if (prepareNextBallRef.current) {
           prepareNextBallRef.current(0);
-        }
-        if (controlMode === 'mouse' && game.renderer && game.renderer.domElement && document.body.contains(game.renderer.domElement)) {
-          game.renderer.domElement.requestPointerLock().catch(e => console.warn("Pointer lock failed:", e));
         }
       }, 100);
     }
@@ -3633,17 +3630,6 @@ Confidence: ${avgConf}%`;
     const localGame = mode === 'duel' ? gameLeftRef.current : gameRef.current;
     if (localGame) {
       localGame.setControlMode(controlMode);
-      if (controlMode === 'mouse' && localGame.renderer && localGame.renderer.domElement) {
-        setTimeout(() => {
-          if (localGame.renderer && localGame.renderer.domElement && document.body.contains(localGame.renderer.domElement)) {
-            localGame.renderer.domElement.requestPointerLock().catch(e => console.warn("Pointer lock failed:", e));
-          }
-        }, 100);
-      } else {
-        if (typeof document !== 'undefined' && document.pointerLockElement) {
-          document.exitPointerLock();
-        }
-      }
     }
   }, [controlMode, mode, role]);
 
@@ -4336,9 +4322,9 @@ Confidence: ${avgConf}%`;
     const totalLimitForEmit = oversLimitRef.current === 'unlimited' ? Infinity : parseInt(oversLimitRef.current) * 6;
     const currentWicketsForEmit = gameRef.current ? (gameRef.current.runsLog || []).filter(x => x === 'W').length : 0;
     const currentScoreForEmit = gameRef.current ? (gameRef.current.score || 0) : 0;
-    const targetScoreForEmit = gameModeConfig?.target || 0;
+    const targetScoreForEmit = gameModeConfig?.target || 50;
     const gameIsOver = mode !== 'duel' && mode !== 'tutorial' && (
-      (mode === 'chase' && (currentScoreForEmit >= targetScoreForEmit || nextIndex >= totalLimitForEmit)) ||
+      (mode === 'chase' && currentScoreForEmit >= targetScoreForEmit) ||
       (mode === 'survival' && currentWicketsForEmit >= 1)
     );
 
@@ -4387,11 +4373,11 @@ Confidence: ${avgConf}%`;
   
   const wickets = mode === 'duel' ? duelWickets[role] : runsLog.filter(x => x === 'W').length;
   const oversStr = mode === 'duel' ? `${Math.floor(currentBallIndex / 6)}.${currentBallIndex % 6}` : `${Math.floor(balls / 6)}.${balls % 6}`;
-  const totalLimit = oversLimit === 'unlimited' ? Infinity : parseInt(oversLimit) * 6;
-  const targetScore = gameModeConfig?.target || 0;
+  const targetScore = gameModeConfig?.target || 50;
   
+  // Chase mode: keeps playing continuously (no ball limit) until score >= targetScore
   const isGameOver = mode !== 'duel' && mode !== 'tutorial' && (
-    (mode === 'chase' && (score >= targetScore || balls >= totalLimit)) ||
+    (mode === 'chase' && score >= targetScore) ||
     (mode === 'survival' && wickets >= 1)
   );
   const didWinChase = mode === 'chase' && score >= targetScore;
@@ -4441,7 +4427,7 @@ Confidence: ${avgConf}%`;
         });
       }
 
-      if (mode === 'survival') {
+      if (mode === 'survival' || mode === 'chase') {
         const checkHighScoreAndSubmit = async () => {
           const monthKey = `${new Date().getFullYear()}-${String(new Date().getMonth() + 1).padStart(2, '0')}`;
           const localBestRuns = parseInt(localStorage.getItem(`cricket_best_survival_runs_${monthKey}`) || '0');
@@ -4453,19 +4439,49 @@ Confidence: ${avgConf}%`;
             localStorage.setItem('cricket_leaderboard_player_id', playerId);
           }
 
-          // 1. Check if new score is higher than local best this month
-          const isNewHigh = score > 0 && (localBestRuns === 0 || score > localBestRuns || (score === localBestRuns && balls < localBestBalls));
-          if (isNewHigh) {
-            setIsNewHighScore(true);
-          }
-          
-          // 2. Always submit score so it registers on the daily leaderboard
-          if (score > 0) {
-            await submitScore();
+          if (mode === 'survival') {
+            const isNewHigh = score > 0 && (localBestRuns === 0 || score > localBestRuns || (score === localBestRuns && balls < localBestBalls));
+            if (isNewHigh) {
+              setIsNewHighScore(true);
+            }
+            if (score > 0) {
+              await submitScore();
+            }
+          } else if (mode === 'chase') {
+            // Chase mode speedrun submission: primary sorting by fewest balls faced, secondary by fewest wickets lost
+            if (supabase) {
+              try {
+                const playerNameClean = (localStorage.getItem('cricket_leaderboard_player_name') || playerName || 'GUEST').toUpperCase();
+                await supabase.from('chase_leaderboard').insert([
+                  {
+                    player_id: playerId,
+                    player_name: playerNameClean,
+                    target_score: targetScore,
+                    balls_faced: balls,
+                    wickets_lost: wickets,
+                    final_score: score,
+                    created_at: new Date().toISOString()
+                  }
+                ]);
+
+                // Calculate rank: count players with FEWER balls faced, OR SAME balls faced but FEWER wickets
+                const { count, error: countErr } = await supabase
+                  .from('chase_leaderboard')
+                  .select('*', { count: 'exact', head: true })
+                  .eq('target_score', targetScore)
+                  .or(`balls_faced.lt.${balls},and(balls_faced.eq.${balls},wickets_lost.lt.${wickets})`);
+
+                if (!countErr && count !== null) {
+                  setCurrentScoreRank(count + 1);
+                }
+              } catch (e) {
+                console.error("[Chase Leaderboard] Error inserting or ranking score:", e);
+              }
+            }
           }
 
-          // 2. Fetch current score's rank within THIS MONTH
-          if (supabase) {
+          // Fetch current score's rank within THIS MONTH for survival mode
+          if (mode === 'survival' && supabase) {
             try {
               const now = new Date();
               const monthKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
@@ -6929,6 +6945,21 @@ Confidence: ${avgConf}%`;
                   }}
                 >
                   <span style={{ fontSize: 'var(--settings-title-size)', letterSpacing: '0.05em' }}>Nets Options</span>
+                  <button
+                    onClick={() => setShowSettings(false)}
+                    style={{
+                      background: 'none',
+                      border: 'none',
+                      color: isDarkMode ? '#ffffff' : 'var(--ink)',
+                      fontSize: '1.4rem',
+                      fontWeight: '900',
+                      cursor: 'pointer',
+                      lineHeight: 1,
+                      padding: '2px 8px'
+                    }}
+                  >
+                    ✕
+                  </button>
                 </div>
 
                 <button 
@@ -7221,14 +7252,14 @@ Confidence: ${avgConf}%`;
               </div>
 
               {mode === 'chase' && (
-                <div className="flex flex-col justify-between py-2 px-6 text-white text-center border-l-2 border-black" style={{ backgroundColor: 'rgba(219, 39, 119, 0.95)', minWidth: '130px' }}>
+                <div className="flex flex-col justify-between py-2 px-6 text-white text-center border-l-2 border-black" style={{ backgroundColor: 'rgba(219, 39, 119, 0.95)', minWidth: '140px' }}>
                   <div className="flex items-baseline justify-center h-[28px]">
                     <div className="text-lg font-black leading-none" style={{ fontFamily: "'Baloo 2', sans-serif" }}>
-                      {Math.max(0, targetScore - score)} <span className="text-xs opacity-75 font-normal" style={{ fontFamily: "'Space Grotesk', sans-serif" }}>({totalLimit - balls})</span>
+                      {Math.max(0, targetScore - score)} <span className="text-xs opacity-75 font-normal" style={{ fontFamily: "'Space Grotesk', sans-serif" }}>RUNS TO {targetScore}</span>
                     </div>
                   </div>
                   <div className="flex items-center justify-center h-[20px]">
-                    <div className="text-[8px] font-black uppercase tracking-wider" style={{ color: '#fbcfe8' }}>NEED / REQ RR {(totalLimit - balls) > 0 && targetScore > score ? (((targetScore - score) / ((totalLimit - balls) / 6))).toFixed(2) : '0.00'}</div>
+                    <div className="text-[8px] font-black uppercase tracking-wider" style={{ color: '#fbcfe8' }}>WICKETS: {wickets} (-{wickets * 5} RUNS)</div>
                   </div>
                 </div>
               )}

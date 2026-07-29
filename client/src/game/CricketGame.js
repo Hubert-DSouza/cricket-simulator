@@ -1882,6 +1882,12 @@ export class CricketGame {
 
   addRunsLog(value) {
     this.runsLog.push(value);
+    if (value === 'W') {
+      this.score = Math.max(0, this.score - 5);
+      if (this.onGameEvent) {
+        this.onGameEvent('score', this.score);
+      }
+    }
     this.updateJumbotron();
     if (this.onGameEvent) {
       this.onGameEvent('runs-log', this.runsLog);
@@ -2233,7 +2239,8 @@ export class CricketGame {
     // If tLand is very small or the ball already bounced, use fielder's distance-based anticipation
     if (tLand <= 0.05 || this.postStrikeBounced) {
       const dist = fielderPos.distanceTo(ballPos);
-      tLand = Math.min(1.2, dist / fielderSpeed);
+      const effectiveSpeed = (this.gameMode === 'chase' || this.isChaseMode) ? fielderSpeed * 1.8 : fielderSpeed;
+      tLand = Math.min(1.2, dist / effectiveSpeed);
     }
 
     // Apply drag: velocity decays by factor of e^(-0.12 * t)
@@ -2802,38 +2809,27 @@ export class CricketGame {
       if (this.controlMode !== 'mouse') return;
       if (this.gameMode === 'calibration') return;
 
-      let x, y;
-      let movX = 0;
-      let movY = 0;
-      if (document.pointerLockElement === this.renderer.domElement) {
-        // Pointer is locked: use relative movement
-        const sensX = 0.003;
-        const sensY = 0.003;
-        movX = e.movementX;
-        movY = -e.movementY; // Positive when moving mouse up
-        // Subtract movementX to match absolute mouse behavior
-        x = Math.max(-1.0, Math.min(1.0, this.mouseX - e.movementX * sensX));
-        y = Math.max(-1.0, Math.min(1.0, this.mouseY - e.movementY * sensY));
-      } else {
-        // Fallback: use absolute positioning
-        const rect = this.renderer.domElement.getBoundingClientRect();
+      let movX = e.movementX;
+      let movY = -e.movementY; // Positive when moving mouse up
+
+      // Fallback if movementX is unavailable on first event frame
+      if (movX === undefined || movY === undefined || isNaN(movX) || isNaN(movY)) {
+        const rect = this.renderer?.domElement?.getBoundingClientRect() || { left: 0, top: 0, width: window.innerWidth, height: window.innerHeight };
         const rawX = -(((e.clientX - rect.left) / rect.width) * 2 - 1);
         const rawY = -((e.clientY - rect.top) / rect.height) * 2 + 1;
-
-        const sensitivityX = 1.6;
-        const sensitivityY = 4.0;
-        x = Math.max(-1.0, Math.min(1.0, rawX * sensitivityX));
-        y = Math.max(-1.0, Math.min(1.0, rawY * sensitivityY));
-
-        if (this.lastRawX !== undefined) {
-          movX = (rawX - this.lastRawX) * 100;
-        }
-        if (this.lastRawY !== undefined) {
-          movY = (rawY - this.lastRawY) * 100;
-        }
+        movX = this.lastRawX !== undefined ? (rawX - this.lastRawX) * 100 : 0;
+        movY = this.lastRawY !== undefined ? (rawY - this.lastRawY) * 100 : 0;
         this.lastRawX = rawX;
         this.lastRawY = rawY;
       }
+
+      const sensX = 0.003;
+      const sensY = 0.003;
+      const curX = this.mouseX !== undefined ? this.mouseX : 0;
+      const curY = this.mouseY !== undefined ? this.mouseY : 0;
+      
+      const x = Math.max(-1.0, Math.min(1.0, curX - movX * sensX));
+      const y = Math.max(-1.0, Math.min(1.0, curY + movY * sensY));
 
       this.mouseX = x;
       this.mouseY = y;
@@ -5531,20 +5527,28 @@ export class CricketGame {
             for (const fielder of this.fielders) {
               let canCatch = false;
               
+              const isChase = (this.gameMode === 'chase' || this.isChaseMode);
               if (fielder.name === 'Wicketkeeper' || fielder.name === 'First Slip') {
-                // Keeper and Slip catching check (minimum height 0.9m for waist-height catches)
+                // Keeper and Slip catching check
                 const diffX = Math.abs(this.ball.position.x - fielder.position.x);
                 const diffZ = Math.abs(this.ball.position.z - fielder.position.z);
-                if (diffX < 0.85 && diffZ < 1.1 && this.ball.position.y >= 0.9 && this.ball.position.y < 3.5) {
+                const maxDiffX = isChase ? 1.4 : 0.85;
+                const maxDiffZ = isChase ? 1.8 : 1.1;
+                const minH = isChase ? 0.3 : 0.9;
+                const maxH = isChase ? 4.5 : 3.5;
+                if (diffX < maxDiffX && diffZ < maxDiffZ && this.ball.position.y >= minH && this.ball.position.y < maxH) {
                   canCatch = true;
                 }
               } else {
-                // Standard fielders catch checking (wider catch radius 1.3m and vertical range for waist-height catches, min height 0.9m)
+                // Standard fielders catch checking (expanded radius 2.6m and vertical range for Chase mode)
                 const distXZ = Math.sqrt(
                   Math.pow(this.ball.position.x - fielder.position.x, 2) +
                   Math.pow(this.ball.position.z - fielder.position.z, 2)
                 );
-                if (distXZ < 1.3 && this.ball.position.y >= 0.9 && this.ball.position.y < 3.5) {
+                const catchRadius = isChase ? 2.6 : 1.3;
+                const minH = isChase ? 0.3 : 0.9;
+                const maxH = isChase ? 4.5 : 3.5;
+                if (distXZ < catchRadius && this.ball.position.y >= minH && this.ball.position.y < maxH) {
                   canCatch = true;
                 }
               }

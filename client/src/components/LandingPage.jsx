@@ -2118,14 +2118,13 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
                       setDuelModalStep('menu');
                       setJoinRoomCode('');
                       trackEvent('duel_modal_opened', { trigger: 'mode_card_button' });
-                    } else if (modesList[activeModeIndex].id === 'chase') {
-                      setShowChaseModal(true);
-                      trackEvent('chase_modal_opened', { trigger: 'mode_card_button' });
                     } else {
-                      const finalControlMode = activeModeIndex === 0 ? 'phone' : activeControlMode;
+                      if (activeControlMode === 'mouse' && typeof document !== 'undefined') {
+                        document.body.requestPointerLock?.();
+                      }
                       onPlayNow({
                         ...modesList[activeModeIndex].config,
-                        controlMode: finalControlMode
+                        controlMode: activeControlMode
                       });
                     }
                   }
