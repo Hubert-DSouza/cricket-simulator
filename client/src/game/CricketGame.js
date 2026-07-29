@@ -2370,7 +2370,7 @@ export class CricketGame {
         initialPosition: initialPos,
         position: fielderGroup.position,
         state: 'idle',
-        speed: 3.4, // Fielder running speed
+        speed: 7.5, // Faster fielder running speed to naturally intercept hit balls
         radius: 0.6,
         animationTime: Math.random() * 100,
         wanderTarget: null,
@@ -4177,172 +4177,138 @@ export class CricketGame {
       
       let finalVel = reflectedVel.add(swingPush).multiplyScalar(0.95); // Adjusted momentum transfer
       
-      // Classifications (Tuned thresholds for achievable boundaries on good swings)
-      const wellSwungThreshold = this.controlMode === 'mouse' ? 3.4 : 4.75;
-      const veryWellSwungThreshold = this.controlMode === 'mouse' ? 4.4 : 5.9;
-      const perfectMiddleThreshold = this.controlMode === 'mouse' ? 2.4 : 3.5;
+      // ── 4-Tier Shot Trajectory System ────────────────────────────────────
+      const isEdgeContact = hitZone === 'edge';
+      const pitchLoftVal = batNormal.y;
 
-      const isWellSwung = effectiveSwingSpeed >= wellSwungThreshold;
-      const isMediumSwing = effectiveSwingSpeed >= (wellSwungThreshold * 0.5) && effectiveSwingSpeed < wellSwungThreshold;
-      const isVeryWellSwung = effectiveSwingSpeed >= veryWellSwungThreshold;
-      const isSuperSweet = hitZone === 'sweet' && distX < 0.032 && distY <= -0.40 && distY >= -0.58;
-      const isPerfectMiddle = hitZone === 'sweet' && distX < 0.022 && distY <= -0.43 && distY >= -0.55;
-      
-      const isSix = (isVeryWellSwung && isSuperSweet) || (isPerfectMiddle && effectiveSwingSpeed >= perfectMiddleThreshold) || (isWellSwung && hitZone === 'sweet');
+      let tier = 4; // Default to Tier 4 (Powered Ground Drive FOUR) for any solid hit
 
-      if (hitZone === 'edge') {
+      if (!isEdgeContact) {
+        const minSwingForSix = this.controlMode === 'mouse' ? 2.4 : 3.2;
+        const minQualityForSix = 0.60;
+
+        if (pitchLoftVal >= 0.08 && effectiveSwingSpeed >= minSwingForSix && connectionQuality >= minQualityForSix) {
+          tier = 3; // Tier 3: Lofted SIX (Needs active upward loft + clean swing)
+        } else if (pitchLoftVal >= 0.18 || connectionQuality < 0.40) {
+          tier = 2; // Tier 2: Semi-Lofted Chip (High upward angle or severe mistime)
+        } else if (effectiveSwingSpeed < 0.8 && connectionQuality < 0.45) {
+          tier = 1; // Tier 1: Soft Touch Drive (Very soft nudge)
+        } else {
+          tier = 4; // Tier 4: Powered Ground Drive FOUR (Default for all good drives)
+        }
+      } else {
+        tier = Math.random() < 0.30 ? 2 : 4; // 70% Tier 4 edge boundary, 30% Tier 2 popup
+      }
+
+      // Horizontal launch vector: ensure straight drives fly forward down the ground (negative Z)
+      const horizontalDir = new THREE.Vector3(batNormal.x, 0, batNormal.z).normalize();
+      if (isNaN(horizontalDir.x) || horizontalDir.lengthSq() < 0.001 || horizontalDir.z > 0) {
+        horizontalDir.set(batNormal.x, 0, -Math.abs(batNormal.z || 0.9)).normalize();
+      }
+
+      if (isEdgeContact) {
+        // Edge Contact Handling
         const edgeSide = ballLocal.x > 0 ? 1.0 : -1.0;
         const batSide = new THREE.Vector3(1, 0, 0).applyQuaternion(this.batGroup.quaternion).normalize();
-        
-        // Determine edge thickness (distX ranges from 0.054 to 0.12)
-        // Near 0.054 is thick, near 0.12 is thin
-        const edgeThickness = Math.max(0.0, Math.min(1.0, (0.12 - distX) / 0.066)); 
-        
-        // Soft or hard swing impact
+        const edgeThickness = Math.max(0.0, Math.min(1.0, (0.12 - distX) / 0.066));
         const swingImpact = Math.max(0.1, Math.min(1.5, effectiveSwingSpeed / 4.0));
-        
-        // Local contact normal of the edge (blend of batNormal and batSide)
-        const sideBlend = 0.15 + (1.0 - edgeThickness) * 0.45; // 0.15 (thick) to 0.60 (thin)
+        const sideBlend = 0.15 + (1.0 - edgeThickness) * 0.45;
         const edgeNormal = new THREE.Vector3()
           .addScaledVector(batNormal, 1.0 - sideBlend)
           .addScaledVector(batSide, edgeSide * sideBlend)
           .normalize();
         
-        // Deflection logic for Caught Behind edges
         const stationaryFactor = Math.max(0.0, 1.0 - (effectiveSwingSpeed / 3.0));
-        const deflectionWeight = stationaryFactor * (1.0 - edgeThickness * 0.5); 
+        const deflectionWeight = stationaryFactor * (1.0 - edgeThickness * 0.5);
         
-        // 1. Standard Reflection (pushing the ball away, used heavily if swinging actively)
         const reflected = incomingVel.clone().reflect(edgeNormal).multiplyScalar(0.30);
-        const pushEfficiency = 0.15 + edgeThickness * 0.45; 
+        const pushEfficiency = 0.15 + edgeThickness * 0.45;
         const edgeSwingPush = edgeNormal.clone().multiplyScalar(swingPushSpeed * pushEfficiency * (1.0 - deflectionWeight));
         const standardVel = reflected.add(edgeSwingPush);
         standardVel.y += (0.4 + edgeThickness * 1.2) * swingImpact * Math.max(0.1, 1.0 + loftFactor);
         
-        // 2. Deflection (glancing off the edge, maintaining forward momentum to the keeper)
         const deflectionVel = incomingVel.clone();
-        deflectionVel.x += edgeSide * 3.0 * (1.0 - edgeThickness); // Mild lateral deflection
-        deflectionVel.y += 1.5 + (1.0 - edgeThickness) * 2.0; // Slight upward bounce so the keeper can catch it
-        deflectionVel.z *= 0.85; // Continues backwards towards the keeper
+        deflectionVel.x += edgeSide * 3.0 * (1.0 - edgeThickness);
+        deflectionVel.y += 1.5 + (1.0 - edgeThickness) * 2.0;
+        deflectionVel.z *= 0.85;
         
-        // Blend standard reflection and deflection
         finalVel.copy(standardVel).lerp(deflectionVel, deflectionWeight);
-        
-        // Deduct some energy due to off-center contact
         finalVel.multiplyScalar(0.85);
-        
-        // Safety limits to prevent anomalous behavior
         if (finalVel.length() > 0.0001) {
           finalVel.setLength(Math.max(4.0, Math.min(28.0, finalVel.length())));
         }
-        
-        if (deflectionWeight > 0.6) {
-          timingMsg = 'Snick! Edged behind!';
-        } else {
-          timingMsg = edgeThickness > 0.6 ? 'Thick Edge!' : 'Thin Edge!';
-        }
+        timingMsg = deflectionWeight > 0.6 ? 'Snick! Edged behind!' : (edgeThickness > 0.6 ? 'Thick Edge!' : 'Thin Edge!');
+
       } else if (hitZone === 'top') {
+        // Top of blade contact
         finalVel.x += (Math.random() - 0.5) * 3.0;
-        finalVel.y = finalVel.y * Math.max(0.2, loftFactor);
+        finalVel.y = Math.max(0.5, finalVel.y * Math.max(0.2, loftFactor));
         finalVel.z *= 0.70;
-      } else if (isVeryWellSwung && isSuperSweet) {
-        // MONSTER SIX! Ball flies extremely high and far
-        if (this.controlMode === 'phone') {
-          if (loftFactor < 0.15) {
-            timingMsg = 'Bullet Ground Drive! FOUR!';
-            const speed = Math.max(15.0, finalVel.length());
-            finalVel.normalize().multiplyScalar(speed);
-          } else if (loftFactor >= 0.35) {
-            timingMsg = 'MONSTER SIX! Out of the park!';
-            // TIER C: Out of the Stadium
-            finalVel.y = Math.max(8.5, finalVel.y);
-            finalVel.setLength(Math.max(17.5, finalVel.length()));
-          } else {
-            timingMsg = 'Flat Bullet Tracer! Line Drive!';
-            const speed = Math.max(15.5, finalVel.length());
-            finalVel.normalize().multiplyScalar(speed);
-          }
-        } else {
+        timingMsg = 'Off the Top/Toe';
+
+      } else if (tier === 1) {
+        // TIER 1: Flat Grounded (Soft Touch Drive)
+        // Launch angle: 1.5 - 8.0 deg | Speed: 15.0 - 21.0 m/s
+        const angleRad = ((1.5 + Math.random() * 6.5) * Math.PI) / 180.0;
+        const speed = 15.0 + Math.random() * 6.0;
+        const horizSpeed = speed * Math.cos(angleRad);
+        const vertSpeed = speed * Math.sin(angleRad);
+
+        finalVel.x = horizontalDir.x * horizSpeed;
+        finalVel.z = horizontalDir.z * horizSpeed;
+        finalVel.y = vertSpeed;
+        timingMsg = 'Grounded Drive';
+
+      } else if (tier === 4) {
+        // TIER 4: Well-Hit Ground Drive (Bullet FOUR - High power ground drive)
+        // Launch angle: 1.0 - 6.5 deg | Exit Speed: 32.0 - 45.0 m/s (115 - 162 km/h bullet across turf)
+        const angleRad = ((1.0 + Math.random() * 5.5) * Math.PI) / 180.0;
+        const speed = 32.0 + Math.random() * 13.0; // Boosted exit speed!
+        const horizSpeed = speed * Math.cos(angleRad);
+        const vertSpeed = speed * Math.sin(angleRad);
+
+        finalVel.x = horizontalDir.x * horizSpeed;
+        finalVel.z = horizontalDir.z * horizSpeed;
+        finalVel.y = vertSpeed;
+        timingMsg = 'Bullet Ground Drive! FOUR!';
+
+      } else if (tier === 2) {
+        // TIER 2: Semi-Lofted (Outfield Chip / Catch Risk)
+        // Shorter carry distance (18m - 34m) so it clearly stays inside field for catches/retrievals
+        // Launch angle: 16.0 - 34.0 deg | Speed: 13.5 - 19.5 m/s
+        const angleRad = ((16.0 + Math.random() * 18.0) * Math.PI) / 180.0;
+        const speed = 13.5 + Math.random() * 6.0;
+        const horizSpeed = speed * Math.cos(angleRad);
+        const vertSpeed = speed * Math.sin(angleRad);
+
+        finalVel.x = horizontalDir.x * horizSpeed;
+        finalVel.z = horizontalDir.z * horizSpeed;
+        finalVel.y = vertSpeed;
+        timingMsg = connectionQuality >= 0.6 ? 'High Chip Drive' : 'Mistimed Chip';
+
+      } else if (tier === 3) {
+        // TIER 3: Proper Lofted SIX (Multiple varied speeds & trajectories - all guaranteed 6s!)
+        // Speed range: 27.0 to 42.0 m/s (Varied landing depths: rope skimmer 52m, mid-stands 64m, out-of-park 78m+)
+        const speedVariance = Math.random();
+        let speed = 27.0 + speedVariance * 15.0; // Dynamic varied exit speeds
+        
+        let angleDeg = 24.0 + Math.random() * 18.0; // 24 to 42 degrees launch angle
+        const angleRad = (angleDeg * Math.PI) / 180.0;
+        
+        const horizSpeed = speed * Math.cos(angleRad);
+        const vertSpeed = speed * Math.sin(angleRad);
+
+        finalVel.x = horizontalDir.x * horizSpeed;
+        finalVel.z = horizontalDir.z * horizSpeed;
+        finalVel.y = vertSpeed;
+
+        if (speed > 36.0) {
           timingMsg = 'MONSTER SIX! Out of the park!';
-          // TIER C (Mouse fallback - Boosted Vertical)
-          finalVel.y = Math.max(12.5, finalVel.y);
-          finalVel.setLength(Math.max(21.0, finalVel.length()));
-        }
-      } else if (isPerfectMiddle && effectiveSwingSpeed >= 2.7) {
-        // Perfectly Middled! SIX!
-        if (this.controlMode === 'phone') {
-          if (loftFactor < 0.15) {
-            timingMsg = 'Middled Ground Drive! FOUR!';
-            const speed = Math.max(13.0, finalVel.length());
-            finalVel.normalize().multiplyScalar(speed);
-          } else if (loftFactor >= 0.35) {
-            timingMsg = 'Perfectly Middled! SIX!';
-            // TIER B: Mid-Stands
-            finalVel.y = Math.max(5.5, finalVel.y);
-            finalVel.setLength(Math.max(13.5, finalVel.length()));
-          } else {
-            timingMsg = 'Flat Tracer Line Drive!';
-            const speed = Math.max(13.5, finalVel.length());
-            finalVel.normalize().multiplyScalar(speed);
-          }
-        } else {
+        } else if (speed > 31.0) {
           timingMsg = 'Perfectly Middled! SIX!';
-          // TIER B (Mouse fallback - Boosted Vertical)
-          finalVel.y = Math.max(10.0, finalVel.y);
-          finalVel.setLength(Math.max(17.5, finalVel.length()));
-        }
-      } else if (isWellSwung && hitZone === 'sweet') {
-        // Guarantee SIX
-        if (this.controlMode === 'phone') {
-          if (loftFactor < 0.15) {
-            timingMsg = 'Sweet Spot Ground Drive! FOUR!';
-            const speed = Math.max(11.5, finalVel.length());
-            finalVel.normalize().multiplyScalar(speed);
-          } else if (loftFactor >= 0.35) {
-            timingMsg = 'Sweet Spot! SIX!';
-            // TIER A: Lower Stands / Rope Skimmer
-            finalVel.y = Math.max(4.2, finalVel.y);
-            finalVel.setLength(Math.max(11.5, finalVel.length()));
-          } else {
-            timingMsg = 'Low Sweet Spot Drive!';
-            const speed = Math.max(12.0, finalVel.length());
-            finalVel.normalize().multiplyScalar(speed);
-          }
         } else {
           timingMsg = 'Sweet Spot! SIX!';
-          // TIER A (Mouse fallback - Boosted Vertical)
-          finalVel.y = Math.max(8.0, finalVel.y);
-          finalVel.setLength(Math.max(14.5, finalVel.length()));
         }
-      } else if ((isMediumSwing && hitZone === 'sweet') || (isWellSwung && hitZone === 'decent')) {
-        // Guarantee FOUR
-        if (this.controlMode === 'phone') {
-          if (loftFactor < 0.15) {
-            timingMsg = 'Middled Ground Drive! FOUR!';
-            const speed = Math.max(9.5, finalVel.length());
-            finalVel.normalize().multiplyScalar(speed);
-            finalVel.y = -1.0;
-          } else if (loftFactor >= 0.35) {
-            timingMsg = 'Middled for Four! High Chip!';
-            const speed = Math.max(9.5, finalVel.length());
-            finalVel.normalize().multiplyScalar(speed);
-            finalVel.y = Math.max(3.0, finalVel.y);
-          } else {
-            timingMsg = 'Infield Chip / Line Drive!';
-            const speed = Math.max(9.5, finalVel.length());
-            finalVel.normalize().multiplyScalar(speed);
-          }
-        } else {
-          timingMsg = 'Middled for Four!';
-          const speed = Math.max(9.5, finalVel.length());
-          finalVel.normalize().multiplyScalar(speed);
-          finalVel.y = Math.max(1.5, Math.min(4.5, finalVel.y)); // modest loft
-        }
-      } else if (connectionQuality < 0.6 || effectiveSwingSpeed < 3.24) {
-        const penalty = (1.0 - connectionQuality);
-        finalVel.x += (Math.random() - 0.5) * 7.0 * penalty;
-        finalVel.y = finalVel.y * Math.max(0.2, loftFactor);
-        finalVel.z *= (0.45 + 0.55 * connectionQuality); // Less sticky/reduced decay for slow/poor connections
       }
 
       if (isNaN(finalVel.x) || isNaN(finalVel.y) || isNaN(finalVel.z)) {
@@ -5295,13 +5261,12 @@ export class CricketGame {
           }
         }
 
-      // Safety out-of-bounds and time limit checks to prevent soft-locks (NaN or out of range)
-      // Since boundary distance is 50, safety limits should be wider (e.g. 65)
+      // Safety out-of-bounds and time limit checks to allow full fielder chase and throw flow
       this.ballFlightTime = (this.ballFlightTime || 0) + dt;
-      if (this.ballFlightTime > 6.0 ||
-          this.ball.position.z < -50 ||
-          this.ball.position.z > 50 ||
-          Math.abs(this.ball.position.x) > 50 ||
+      if (this.ballFlightTime > 15.0 ||
+          this.ball.position.z < -65 ||
+          this.ball.position.z > 65 ||
+          Math.abs(this.ball.position.x) > 65 ||
           isNaN(this.ball.position.x)) {
         this.ballInFlight = false;
         this.ballFlightTime = 0;

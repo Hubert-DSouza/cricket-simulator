@@ -7220,6 +7220,19 @@ Confidence: ${avgConf}%`;
                 </div>
               </div>
 
+              {mode === 'chase' && (
+                <div className="flex flex-col justify-between py-2 px-6 text-white text-center border-l-2 border-black" style={{ backgroundColor: 'rgba(219, 39, 119, 0.95)', minWidth: '130px' }}>
+                  <div className="flex items-baseline justify-center h-[28px]">
+                    <div className="text-lg font-black leading-none" style={{ fontFamily: "'Baloo 2', sans-serif" }}>
+                      {Math.max(0, targetScore - score)} <span className="text-xs opacity-75 font-normal" style={{ fontFamily: "'Space Grotesk', sans-serif" }}>({totalLimit - balls})</span>
+                    </div>
+                  </div>
+                  <div className="flex items-center justify-center h-[20px]">
+                    <div className="text-[8px] font-black uppercase tracking-wider" style={{ color: '#fbcfe8' }}>NEED / REQ RR {(totalLimit - balls) > 0 && targetScore > score ? (((targetScore - score) / ((totalLimit - balls) / 6))).toFixed(2) : '0.00'}</div>
+                  </div>
+                </div>
+              )}
+
               {mode !== 'duel' && (
                 <button
                   onClick={triggerBowlSingle}
