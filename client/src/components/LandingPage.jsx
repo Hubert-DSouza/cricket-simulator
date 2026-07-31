@@ -50,13 +50,15 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
   const [showChaseModal, setShowChaseModal] = useState(false);
   const [duelModalStep, setDuelModalStep] = useState('menu'); // 'menu' or 'join'
   const [joinRoomCode, setJoinRoomCode] = useState('');
-  const [activeControlMode, setActiveControlMode] = useState(isCrazyGames() ? 'mouse' : 'phone'); // 'phone', 'mouse'
+  const [activeControlMode, setActiveControlMode] = useState(controllerConnected ? 'phone' : 'mouse'); // 'mouse' default if no phone connected
   const [activeModeIndex, setActiveModeIndex] = useState(1); // Default to Survival Mode (index 1)
   const [isTransitioning, setIsTransitioning] = useState(false);
 
   useEffect(() => {
     if (controllerConnected) {
       setActiveControlMode('phone');
+    } else {
+      setActiveControlMode('mouse');
     }
   }, [controllerConnected]);
 
@@ -1029,23 +1031,6 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
           />
         </div>
       )
-    },
-    {
-      id: 'daily',
-      badge: '04',
-      title: 'DAILY',
-      description: 'Daily challenge with fresh rules every 24 hours.',
-      config: { mode: 'daily' },
-      isComingSoon: true,
-      svg: (
-        <div style={{ width: '100%', height: '100%', position: 'relative', borderRadius: '0px', overflow: 'hidden', border: 'none', boxSizing: 'border-box' }}>
-          <img 
-            src="/practice_nets.png" 
-            alt="Daily Challenge Gameplay Demo" 
-            style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} 
-          />
-        </div>
-      )
     }
   ];
 
@@ -1422,7 +1407,7 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
                   textTransform: 'uppercase',
                   textAlign: 'center'
                 }}>
-                  {activeModeIndex === 2 ? 'DUEL' : 'SURVIVAL'}
+                  {activeModeIndex === 0 ? 'CHASE' : activeModeIndex === 2 ? 'DUEL' : 'SURVIVAL'}
                 </h2>
               </div>
 
@@ -1791,71 +1776,6 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
                 </div>
               )}
 
-              {/* SECTION 3: DAILY SHOT HIGHSCORE (Top 1 Only) */}
-              <div>
-                <h3 style={{
-                  fontFamily: "'Bungee', sans-serif",
-                  fontWeight: '955',
-                  fontSize: '1.15rem',
-                  color: theme.textPrimary,
-                  margin: '0',
-                  textTransform: 'uppercase',
-                  letterSpacing: '0.05em',
-                  textAlign: 'center'
-                }}>
-                  DAILY SHOT HIGHSCORE
-                </h3>
-
-                <div style={{ 
-                  textAlign: 'center', 
-                  color: '#38bdf8', 
-                  fontFamily: "'Space Grotesk', sans-serif", 
-                  fontWeight: '955',
-                  fontSize: '0.72rem', 
-                  margin: '2px 0 6px 0', 
-                  letterSpacing: '0.08em' 
-                }}>
-                  RESETS IN {timeLeft}
-                </div>
-
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                  {[
-                    { name: 'DAILY CHAMP', runs: 240, color: '#38bdf8' }
-                  ].map((item, idx) => (
-                    <div key={idx} style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      padding: '12px 12px',
-                      border: 'none',
-                      borderRadius: '0px',
-                      backgroundColor: item.color,
-                      color: '#0f172a',
-                      boxShadow: 'none',
-                      boxSizing: 'border-box',
-                      gap: '8px'
-                    }}>
-                      <span style={{ 
-                        fontWeight: '955', 
-                        fontSize: '0.95rem', 
-                        color: '#0f172a', 
-                        textTransform: 'uppercase', 
-                        fontFamily: "'Space Grotesk', sans-serif",
-                        whiteSpace: 'nowrap',
-                        overflow: 'hidden',
-                        textOverflow: 'ellipsis',
-                        flex: 1,
-                        minWidth: 0
-                      }} title={item.name}>
-                        {item.name}
-                      </span>
-                      <span style={{ fontWeight: '955', fontSize: '0.98rem', color: '#0f172a', fontFamily: "'Space Grotesk', sans-serif", flexShrink: 0 }}>
-                        {item.runs} PTS
-                      </span>
-                    </div>
-                  ))}
-                </div>
-              </div>
             </div>
             {/* MIDDLE COLUMN: Level Selector Carousel */}
             <div className="middle-column-container">
@@ -2063,74 +1983,33 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
                         <div style={{ fontFamily: "'Space Grotesk', sans-serif", fontSize: '0.68rem', fontWeight: '900', color: '#ffffff', marginTop: '3px', textShadow: '0 1px 4px rgba(0,0,0,0.95)' }}>1v1 Online PvP</div>
                       </div>
                     </button>
-
-                  {/* DAILY */}
-                  <button
-                    onClick={() => setActiveModeIndex(3)}
-                    style={{
-                      flex: 1,
-                      width: '100%',
-                      backgroundColor: 'transparent',
-                      border: 'none',
-                      borderRadius: '0px',
-                      position: 'relative',
-                      overflow: 'hidden',
-                      display: 'flex',
-                      alignItems: 'center',
-                      padding: '12px 20px',
-                      cursor: 'pointer',
-                      boxSizing: 'border-box',
-                      marginTop: '-1px',
-                      opacity: 0.85,
-                      transition: 'all 0.2s ease'
-                    }}
-                  >
-                    <div style={{ position: 'absolute', inset: 0, background: 'linear-gradient(to right, rgba(0,0,0,0.75) 0%, rgba(0,0,0,0.15) 100%)', pointerEvents: 'none' }} />
-                    
-                    {/* Selected Vignette Glow Overlay */}
-                    {activeModeIndex === 3 && (
-                      <div style={{
-                        position: 'absolute',
-                        inset: 0,
-                        boxShadow: 'inset 0 0 35px rgba(255, 77, 90, 0.45), inset 0 0 12px rgba(255, 77, 90, 0.65)',
-                        pointerEvents: 'none',
-                        zIndex: 3
-                      }} />
-                    )}
-
-                    <div style={{ position: 'relative', zIndex: 4, textAlign: 'left', width: '100%' }}>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', width: '100%' }}>
-                        <span style={{ fontFamily: "'Bungee', sans-serif", fontSize: '1.2rem', color: activeModeIndex === 3 ? '#ff4d5a' : '#ffffff', lineHeight: 1, textShadow: '0 2px 6px rgba(0,0,0,0.9)' }}>DAILY</span>
-                        <span style={{ fontSize: '0.55rem', fontFamily: "'Bungee', sans-serif", backgroundColor: '#f59e0b', color: '#000', padding: '1px 5px', borderRadius: '3px' }}>SOON</span>
-                      </div>
-                      <div style={{ fontFamily: "'Space Grotesk', sans-serif", fontSize: '0.68rem', fontWeight: '900', color: '#ffffff', marginTop: '3px', textShadow: '0 1px 4px rgba(0,0,0,0.95)' }}>Daily Challenge</div>
-                    </div>
-                  </button>
                 </div>
               </div>
 
               {/* Big Green Play Now Button */}
               <button 
                 onClick={() => {
-                  if (!modesList[activeModeIndex].isComingSoon) {
-                    if (modesList[activeModeIndex].id === 'duel') {
-                      setShowDuelModal(true);
-                      setDuelModalStep('menu');
-                      setJoinRoomCode('');
-                      trackEvent('duel_modal_opened', { trigger: 'mode_card_button' });
-                    } else {
-                      if (activeControlMode === 'mouse' && typeof document !== 'undefined') {
-                        document.body.requestPointerLock?.();
-                      }
-                      onPlayNow({
-                        ...modesList[activeModeIndex].config,
-                        controlMode: activeControlMode
-                      });
+                  if (activeModeIndex === 0) {
+                    // Chase Mode selected: show Target Selection Modal (50 / 100 runs)
+                    setShowChaseModal(true);
+                  } else if (activeModeIndex === 2) {
+                    setShowDuelModal(true);
+                    setDuelModalStep('menu');
+                    setJoinRoomCode('');
+                    trackEvent('duel_modal_opened', { trigger: 'mode_card_button' });
+                  } else {
+                    if (activeControlMode === 'mouse' && typeof document !== 'undefined') {
+                      document.body.requestPointerLock?.();
                     }
+                    onPlayNow({
+                      mode: 'survival',
+                      overs: 'unlimited',
+                      target: 0,
+                      controlMode: activeControlMode
+                    });
                   }
                 }}
-                disabled={modesList[activeModeIndex].isComingSoon}
-                className={`play-btn-3d w-full ${modesList[activeModeIndex].isComingSoon ? 'neo-btn-white' : 'neo-btn-green'}`}
+                className="play-btn-3d w-full neo-btn-green"
                 style={{
                   position: 'relative',
                   zIndex: 6,
@@ -2926,6 +2805,155 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
         </div>
       )}
 
+      {/* CHASE TARGET SELECTION MODAL */}
+      {showChaseModal && (
+        <div style={{
+          position: 'fixed',
+          inset: 0,
+          backgroundColor: theme.modalOverlay,
+          backdropFilter: 'blur(8px)',
+          WebkitBackdropFilter: 'blur(8px)',
+          zIndex: 9999,
+          display: 'flex',
+          flexDirection: 'column',
+          alignItems: 'center',
+          justifyContent: 'center',
+          padding: '24px',
+          boxSizing: 'border-box'
+        }}>
+          <div style={{
+            maxWidth: '480px',
+            width: '100%',
+            backgroundColor: theme.modalBg,
+            border: '3px solid var(--ink)',
+            borderRadius: '24px',
+            padding: '32px',
+            boxShadow: '0 12px 0 var(--ink)',
+            position: 'relative',
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: 'center',
+            gap: '20px',
+            boxSizing: 'border-box'
+          }}>
+            <button 
+              onClick={() => setShowChaseModal(false)}
+              style={{
+                position: 'absolute',
+                top: '16px',
+                right: '16px',
+                backgroundColor: '#ef4444',
+                color: '#ffffff',
+                border: '2px solid var(--ink)',
+                width: '32px',
+                height: '32px',
+                borderRadius: '50%',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                fontWeight: '900',
+                fontSize: '1rem',
+                cursor: 'pointer'
+              }}
+            >
+              ✕
+            </button>
+
+            <h2 style={{
+              fontFamily: "'Bungee', sans-serif",
+              fontSize: '1.8rem',
+              color: '#db2777',
+              margin: '0',
+              textAlign: 'center',
+              textTransform: 'uppercase'
+            }}>
+              CHASE TARGET
+            </h2>
+
+            <p style={{
+              fontFamily: "'Space Grotesk', sans-serif",
+              fontSize: '1rem',
+              fontWeight: '700',
+              color: theme.textSecondary,
+              margin: 0,
+              textAlign: 'center'
+            }}>
+              Select your target score to chase with infinite balls:
+            </p>
+
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px', width: '100%', marginTop: '8px' }}>
+              <button
+                onClick={() => {
+                  setShowChaseModal(false);
+                  if (activeControlMode === 'mouse' && typeof document !== 'undefined') {
+                    document.body.requestPointerLock?.();
+                  }
+                  onPlayNow({
+                    mode: 'chase',
+                    target: 50,
+                    overs: 'unlimited',
+                    controlMode: activeControlMode
+                  });
+                }}
+                className="play-btn-3d neo-btn"
+                style={{
+                  padding: '24px 16px',
+                  backgroundColor: 'var(--sun)',
+                  color: 'var(--ink)',
+                  border: '3px solid var(--ink)',
+                  boxShadow: '0 6px 0 var(--ink)',
+                  borderRadius: '16px',
+                  fontFamily: "'Bungee', sans-serif",
+                  fontSize: '1.5rem',
+                  cursor: 'pointer',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  alignItems: 'center',
+                  gap: '4px'
+                }}
+              >
+                <span>50</span>
+                <span style={{ fontSize: '0.8rem', fontFamily: "'Space Grotesk', sans-serif", fontWeight: '900' }}>RUNS CHASE</span>
+              </button>
+
+              <button
+                onClick={() => {
+                  setShowChaseModal(false);
+                  if (activeControlMode === 'mouse' && typeof document !== 'undefined') {
+                    document.body.requestPointerLock?.();
+                  }
+                  onPlayNow({
+                    mode: 'chase',
+                    target: 100,
+                    overs: 'unlimited',
+                    controlMode: activeControlMode
+                  });
+                }}
+                className="play-btn-3d neo-btn"
+                style={{
+                  padding: '24px 16px',
+                  backgroundColor: '#db2777',
+                  color: '#ffffff',
+                  border: '3px solid var(--ink)',
+                  boxShadow: '0 6px 0 var(--ink)',
+                  borderRadius: '16px',
+                  fontFamily: "'Bungee', sans-serif",
+                  fontSize: '1.5rem',
+                  cursor: 'pointer',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  alignItems: 'center',
+                  gap: '4px'
+                }}
+              >
+                <span>100</span>
+                <span style={{ fontSize: '0.8rem', fontFamily: "'Space Grotesk', sans-serif", fontWeight: '900' }}>RUNS CHASE</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* DUEL MULTIPLAYER MODAL */}
       {showDuelModal && (
         <div style={{
@@ -3202,11 +3230,13 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
               <button 
                 onClick={() => {
                   setShowChaseModal(false);
-                  const finalControlMode = activeModeIndex === 0 ? 'phone' : activeControlMode;
+                  if (activeControlMode === 'mouse' && typeof document !== 'undefined') {
+                    document.body.requestPointerLock?.();
+                  }
                   onPlayNow({
                     mode: 'chase',
                     target: 50,
-                    controlMode: finalControlMode
+                    controlMode: activeControlMode
                   });
                 }}
                 style={{
@@ -3236,11 +3266,13 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
               <button 
                 onClick={() => {
                   setShowChaseModal(false);
-                  const finalControlMode = activeModeIndex === 0 ? 'phone' : activeControlMode;
+                  if (activeControlMode === 'mouse' && typeof document !== 'undefined') {
+                    document.body.requestPointerLock?.();
+                  }
                   onPlayNow({
                     mode: 'chase',
                     target: 100,
-                    controlMode: finalControlMode
+                    controlMode: activeControlMode
                   });
                 }}
                 style={{

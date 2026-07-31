@@ -804,13 +804,18 @@ function GameScreen({ socket, initialRoomCode, initialLocalIp, initialPairingUrl
     history: []
   });
 
+
   const updatePhoneTelemetry = (data) => {
     if (!data) return;
-    
+
     // Auto-recover connection: if we receive live sensor data, the phone is unequivocally connected
     if (!controllerConnectedRef.current) {
       setControllerConnected(true);
-      setControlMode('phone');
+      // Prevent auto‑switch to phone after the game has officially launched
+      if (!launchedRef.current && controlModeRef.current !== 'mouse') {
+        log('[GameScreen] Telemetry forced phone mode (pre‑launch)');
+        setControlMode('phone');
+      }
       setStatus('playing');
     }
 
@@ -1065,7 +1070,14 @@ Confidence: ${avgConf}%`;
   }, [initialRoomCode]);
   const [localIp, setLocalIp] = useState(initialLocalIp || '');
   const [status, setStatus] = useState('playing'); // directly starts in playing mode
-  const [controlMode, setControlMode] = useState(gameModeConfig?.controlMode || (isCrazyGames() ? 'mouse' : (initialControllerConnected ? 'phone' : 'mouse'))); // phone, mouse, keyboard
+  const [controlMode, setControlMode] = useState(
+    gameModeConfig && gameModeConfig.controlMode ? gameModeConfig.controlMode : (initialControllerConnected ? 'phone' : 'mouse')
+  );
+  useEffect(() => {
+    if (gameModeConfig && gameModeConfig.controlMode) {
+      setControlMode(gameModeConfig.controlMode);
+    }
+  }, [gameModeConfig, gameSessionId]);
   const [controllerConnected, setControllerConnected] = useState(initialControllerConnected);
   const controllerConnectedRef = useRef(initialControllerConnected);
   useEffect(() => {
@@ -1367,11 +1379,6 @@ Confidence: ${avgConf}%`;
       setLeaderboardStatus('idle');
       return;
     }
-    if (balls <= 0 || score > balls * 6) {
-      setLeaderboardError('Invalid score submission.');
-      setLeaderboardStatus('error');
-      return;
-    }
 
     // 2. Dual-Layer Rate Limiting
     // A. 1 Submission per match session
@@ -1381,9 +1388,9 @@ Confidence: ${avgConf}%`;
       return;
     }
 
-    // B. Time-based throttle (minimum 5s cooldown for survival, 20s for others)
+    // B. Time-based throttle (minimum 1s cooldown for chase/test, 5s for survival)
     const now = Date.now();
-    const minCooldownMs = mode === 'survival' ? 5000 : 20000;
+    const minCooldownMs = mode === 'survival' ? 5000 : 1000;
     if (now - lastSubmittedTimeRef.current < minCooldownMs) {
       const waitSec = Math.ceil((minCooldownMs - (now - lastSubmittedTimeRef.current)) / 1000);
       setLeaderboardError(`Please wait ${waitSec}s before submitting again.`);
@@ -1415,7 +1422,11 @@ Confidence: ${avgConf}%`;
       }
 
       // Call the secure Edge Function (submit-score)
-      console.log("Submitting score payload:", {
+      const targetRunsVal = gameModeConfig?.target || 0;
+      const maxOversVal = gameModeConfig?.overs ? (gameModeConfig.overs === 'unlimited' ? 1 : parseInt(gameModeConfig.overs, 10)) : 1;
+      const isWonVal = mode === 'chase' ? (score >= targetRunsVal) : false;
+
+      const scorePayload = {
         player_id: playerId,
         playerId: playerId,
         player_name: cleanName,
@@ -1426,32 +1437,25 @@ Confidence: ${avgConf}%`;
         balls: balls,
         sixes: runsLog.filter(x => x === 6).length,
         fours: runsLog.filter(x => x === 4).length,
+        threes: runsLog.filter(x => x === 3).length,
         ones: runsLog.filter(x => x === 1).length,
         twos: runsLog.filter(x => x === 2).length,
         dots: runsLog.filter(x => x === 0).length,
         dismissal_type: descriptiveDismissal,
         control_mode: controlMode,
-        controlMode: controlMode
-      });
+        controlMode: controlMode,
+        game_mode: mode,
+        gameMode: mode,
+        target_runs: targetRunsVal,
+        targetRuns: targetRunsVal,
+        wickets: wickets || 0,
+        max_overs: maxOversVal,
+        is_won: isWonVal
+      };
+
+      console.log("Submitting score payload:", scorePayload);
       const { data, error } = await supabase.functions.invoke('submit-score', {
-        body: {
-          player_id: playerId,
-          playerId: playerId,
-          player_name: cleanName,
-          playerName: cleanName,
-          runs: score,
-          score: score,
-          balls_faced: balls,
-          balls: balls,
-          sixes: runsLog.filter(x => x === 6).length,
-          fours: runsLog.filter(x => x === 4).length,
-          ones: runsLog.filter(x => x === 1).length,
-          twos: runsLog.filter(x => x === 2).length,
-          dots: runsLog.filter(x => x === 0).length,
-          dismissal_type: descriptiveDismissal,
-          control_mode: controlMode,
-          controlMode: controlMode
-        }
+        body: scorePayload
       });
       if (error) {
         console.error('Edge function invocation error:', error);
@@ -1665,7 +1669,15 @@ Confidence: ${avgConf}%`;
   // Duel-only: 30hz bat-state transmission timer
   const batStateIntervalRef = useRef(null);
 
-  const controlModeRef = useRef(isCrazyGames() ? 'mouse' : 'phone');
+  // Ref to track whether the game has been launched; set true immediately to avoid telemetry auto‑switch
+  const launchedRef = useRef(true);
+  
+  // Determine if we must force mouse mode for chase
+  const isMouseForced = gameModeConfig && gameModeConfig.mode === 'chase' && gameModeConfig.controlMode === 'mouse';
+
+  const controlModeRef = useRef(
+    gameModeConfig && gameModeConfig.controlMode ? gameModeConfig.controlMode : (initialControllerConnected ? 'phone' : 'mouse')
+  );
   useEffect(() => {
     controlModeRef.current = controlMode;
   }, [controlMode]);
@@ -2733,7 +2745,10 @@ Confidence: ${avgConf}%`;
 
        setControllerConnected(true);
        setStatus('playing');
-       setControlMode('phone');
+       // Only auto‑switch to phone if the game hasn't launched yet (launchedRef is false)
+       if (!launchedRef.current && controlModeRef.current !== 'mouse') {
+         setControlMode('phone');
+       }
        setStatusMsg('Controller connected! Calibrate and swing!');
        setDiagnosticsLog('Ctrl Connected');
        trackEvent('controller_connected', { role: controllerRole });
@@ -3572,7 +3587,14 @@ Confidence: ${avgConf}%`;
               (mode === 'survival' && currentWickets >= 1)
             );
 
-            if (!gameIsOver) {
+            if (gameIsOver) {
+              if (mode === 'chase' && currentScoreVal >= targetScoreVal) {
+                setWicketDetails(null);
+              }
+              setTimeout(() => {
+                submitScore();
+              }, 500);
+            } else {
               const isCaughtOut = game.wicketType === 'caught';
               const lastOutcome = game.runsLog ? game.runsLog[game.runsLog.length - 1] : null;
               const isBoundary = lastOutcome === 6 || lastOutcome === 4;
@@ -3585,10 +3607,14 @@ Confidence: ${avgConf}%`;
             }
           }
         }
-      }, mode === 'chase' ? 'survival' : mode);
+      }, mode);
       if (mode === 'chase') game.isChaseMode = true;
       game.tutorialScene = tutorialSceneRef.current;
-      game.setControlMode(controlMode);
+      // Read directly from config to avoid stale React state on re-launch
+      const resolvedControlMode = (gameModeConfig && gameModeConfig.controlMode) ? gameModeConfig.controlMode : controlMode;
+      controlModeRef.current = resolvedControlMode;
+      game.setControlMode(resolvedControlMode);
+      launchedRef.current = true; // mark that the game has started
       game.showHitPath = showHitPath;
       game.battingAssistEnabled = battingAssistEnabled;
       game.battingAssistStrength = battingAssistStrength;
@@ -3629,7 +3655,9 @@ Confidence: ${avgConf}%`;
   useEffect(() => {
     const localGame = mode === 'duel' ? gameLeftRef.current : gameRef.current;
     if (localGame) {
-      localGame.setControlMode(controlMode);
+      // controlModeRef.current is always set directly from gameModeConfig at game creation,
+      // so it can never be stale. Use it instead of the React state 'controlMode'.
+      localGame.setControlMode(controlModeRef.current);
     }
   }, [controlMode, mode, role]);
 
@@ -3847,14 +3875,14 @@ Confidence: ${avgConf}%`;
       if (!localGame) return;
 
       const rect = localGame.renderer.domElement.getBoundingClientRect();
-      const x = -(((e.clientX - rect.left) / rect.width) * 2 - 1);
+      const x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
       const y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
 
       localGame.prevTargetEuler.copy(localGame.targetEuler);
       localGame.targetEuler.set(
         localGame.baseRotation.x + y * 1.0,
-        localGame.baseRotation.y + x * 1.5,
-        localGame.baseRotation.z - x * 0.4,
+        localGame.baseRotation.y + x * 1.0,
+        localGame.baseRotation.z + x * 0.25,
         'YXZ'
       );
       localGame.targetQ.setFromEuler(localGame.targetEuler);
@@ -4000,7 +4028,7 @@ Confidence: ${avgConf}%`;
       const currentScore = gameRef.current.score || 0;
       const currentWickets = (gameRef.current.runsLog || []).filter(x => x === 'W').length;
       
-      const isOver = (mode === 'chase' && (currentScore >= targetScore || ballsRef.current >= totalLimit)) ||
+      const isOver = (mode === 'chase' && currentScore >= targetScore) ||
                      (mode === 'survival' && currentWickets >= 1) ||
                      (mode === 'tutorial' && tutorialSceneRef.current === 5 && ballsRef.current >= totalLimit);
         
@@ -4394,14 +4422,14 @@ Confidence: ${avgConf}%`;
     }
   }, [isGameOver]);
 
-  // Free the mouse cursor automatically if the player gets out or the game ends
+  // Free the mouse cursor automatically if the player gets out (except in Chase mode) or the game ends
   useEffect(() => {
-    if (wicketDetails || isGameOver) {
+    if (isGameOver || (wicketDetails && mode !== 'chase')) {
       if (typeof document !== 'undefined' && document.pointerLockElement) {
         document.exitPointerLock();
       }
     }
-  }, [wicketDetails, isGameOver]);
+  }, [wicketDetails, isGameOver, mode]);
 
   // Track game completion in single player, fetch rank, and autosubmit
   useEffect(() => {
@@ -7174,14 +7202,31 @@ Confidence: ${avgConf}%`;
 
           {/* TV Broadcaster HUD Scoreboard */}
           {mode !== 'practice' && mode !== 'calibration' && mode !== 'duel' && (!isGameOver || mode === 'tutorial') && !(mode === 'duel' && duelState === 'finished') && (mode !== 'tutorial' || tutorialScene === 3 || tutorialScene === 5) && (
-            <div className="absolute inset-x-0 bottom-0 z-20 pointer-events-auto w-full flex items-stretch border-t-3 border-black" style={{ height: '64px', fontFamily: "'Nunito', sans-serif", backgroundColor: '#1e293b', overflow: 'hidden' }}>
-              
-              {/* SINGLE PLAYER HUD - FULL WIDTH BOTTOM PANEL */}
-              <div className="flex items-center justify-center px-4 text-white" style={{ backgroundColor: 'rgba(29, 27, 36, 0.95)', width: '130px', minWidth: '130px', flexShrink: 0 }}>
-                <div style={{ fontFamily: "'Baloo 2', sans-serif", fontSize: '2rem', fontWeight: 900, lineHeight: 1 }}>
-                  {score}<span className="opacity-60 mx-2">/</span>{wickets}
+            <div className="absolute inset-x-0 bottom-0 z-20 pointer-events-auto w-full">
+              {mode === 'chase' && (
+                <div style={{
+                  position: 'absolute',
+                  bottom: '76px',
+                  left: '16px',
+                  fontFamily: "'Bungee', sans-serif",
+                  color: '#ffffff',
+                  fontSize: '2.2rem',
+                  fontWeight: 900,
+                  whiteSpace: 'nowrap',
+                  pointerEvents: 'none',
+                  textShadow: '0 3px 8px rgba(0, 0, 0, 0.95), 0 0 12px rgba(0, 0, 0, 0.8)'
+                }}>
+                  {Math.max(0, targetScore - score)} RUNS REQUIRED
                 </div>
-              </div>
+              )}
+              <div className="flex items-stretch border-t-3 border-black w-full" style={{ height: '64px', fontFamily: "'Nunito', sans-serif", backgroundColor: '#1e293b', overflow: 'hidden' }}>
+                
+                {/* SINGLE PLAYER HUD - FULL WIDTH BOTTOM PANEL */}
+                <div className="flex items-center justify-center px-4 text-white" style={{ backgroundColor: 'rgba(29, 27, 36, 0.95)', width: '130px', minWidth: '130px', flexShrink: 0 }}>
+                  <div style={{ fontFamily: "'Baloo 2', sans-serif", fontSize: '2rem', fontWeight: 900, lineHeight: 1 }}>
+                    {score}<span className="opacity-60 mx-2">/</span>{wickets}
+                  </div>
+                </div>
               
               <div className="flex-1 flex flex-col justify-between py-2 px-4 text-white text-left border-l-2 border-black" style={{ backgroundColor: 'rgba(51, 65, 85, 0.95)' }}>
                 <div className="flex items-baseline justify-between h-[28px]">
@@ -7251,18 +7296,23 @@ Confidence: ${avgConf}%`;
                 </div>
               </div>
 
-              {mode === 'chase' && (
-                <div className="flex flex-col justify-between py-2 px-6 text-white text-center border-l-2 border-black" style={{ backgroundColor: 'rgba(219, 39, 119, 0.95)', minWidth: '140px' }}>
-                  <div className="flex items-baseline justify-center h-[28px]">
-                    <div className="text-lg font-black leading-none" style={{ fontFamily: "'Baloo 2', sans-serif" }}>
-                      {Math.max(0, targetScore - score)} <span className="text-xs opacity-75 font-normal" style={{ fontFamily: "'Space Grotesk', sans-serif" }}>RUNS TO {targetScore}</span>
+              {mode === 'chase' && (() => {
+                const totalLost = gameRef.current ? (gameRef.current.totalRunsLostToWickets || 0) : (wickets * 5);
+                return (
+                  <div className="flex flex-col justify-between py-2 px-6 text-white text-center border-l-2 border-black" style={{ backgroundColor: 'rgba(219, 39, 119, 0.95)', minWidth: '160px' }}>
+                    <div className="flex items-baseline justify-center h-[28px]">
+                      <div className="text-lg font-black leading-none" style={{ fontFamily: "'Baloo 2', sans-serif" }}>
+                        {targetScore} RUNS CHASE
+                      </div>
+                    </div>
+                    <div className="flex items-center justify-center h-[20px]">
+                      <div className="text-[10px] font-black uppercase tracking-wider" style={{ color: '#fbcfe8', fontFamily: "'Space Grotesk', sans-serif" }}>
+                        {wickets} {wickets === 1 ? 'Wicket' : 'Wickets'} &nbsp; {totalLost} {totalLost === 1 ? 'Run' : 'Runs'} lost
+                      </div>
                     </div>
                   </div>
-                  <div className="flex items-center justify-center h-[20px]">
-                    <div className="text-[8px] font-black uppercase tracking-wider" style={{ color: '#fbcfe8' }}>WICKETS: {wickets} (-{wickets * 5} RUNS)</div>
-                  </div>
-                </div>
-              )}
+                );
+              })()}
 
               {mode !== 'duel' && (
                 <button
@@ -7287,6 +7337,7 @@ Confidence: ${avgConf}%`;
                   </div>
                 </button>
               )}
+              </div>
             </div>
           )}
 
@@ -8854,8 +8905,17 @@ Confidence: ${avgConf}%`;
  
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', textAlign: 'center' }}>
                     <div style={{ fontFamily: "'Bungee', sans-serif", fontSize: '5.5rem', color: 'var(--ink)', lineHeight: 1 }}>
-                      {score}
-                      <span style={{ fontSize: '1.8rem', color: '#64748b', marginLeft: '8px', fontFamily: "'Space Grotesk', sans-serif" }}>({balls})</span>
+                      {mode === 'chase' ? (
+                        <>
+                          {score}<span style={{ fontSize: '5rem', color: '#64748b', fontFamily: "'Bungee', sans-serif" }}>/{wickets}</span>
+                          <span style={{ fontSize: '1.8rem', color: '#64748b', marginLeft: '8px', fontFamily: "'Space Grotesk', sans-serif" }}>({balls})</span>
+                        </>
+                      ) : (
+                        <>
+                          {score}
+                          <span style={{ fontSize: '1.8rem', color: '#64748b', marginLeft: '8px', fontFamily: "'Space Grotesk', sans-serif" }}>({balls})</span>
+                        </>
+                      )}
                     </div>
                     {mode === 'survival' && currentScoreRank !== null && (
                       <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '4px', margin: '10px 0', position: 'relative' }}>
@@ -8924,11 +8984,10 @@ Confidence: ${avgConf}%`;
                   boxSizing: 'border-box',
                   gap: '14px',
                 }}>
-                  {/* Wicket Out Status Title inline with Crashed Out */}
                   <h2 style={{
                     fontFamily: "'Bungee', sans-serif",
                     fontSize: '1.45rem',
-                    color: '#475569',
+                    color: mode === 'chase' ? '#22c55e' : '#475569',
                     margin: '0',
                     textAlign: 'center',
                     textTransform: 'uppercase',
@@ -8937,7 +8996,7 @@ Confidence: ${avgConf}%`;
                     width: '100%',
                     boxSizing: 'border-box'
                   }}>
-                    {wicketDetails ? (wicketDetails.type === 'caught' ? `CAUGHT (${wicketDetails.fielder || 'FIELD'})` : 'BOWLED!') : 'OUT'}
+                    {mode === 'chase' ? 'CHASE COMPLETE!' : (wicketDetails ? (wicketDetails.type === 'caught' ? `CAUGHT (${wicketDetails.fielder || 'FIELD'})` : 'BOWLED!') : 'OUT')}
                   </h2>
  
                   {/* SVG Run Progression Chart */}

@@ -350,7 +350,7 @@ export class CricketGame {
       this.camera.position.copy(this.cameraBasePos);
       this.camera.lookAt(0, 1.15, 0);
     } else {
-      this.cameraBasePos = new THREE.Vector3(0.10, 1.55, 12.2); // Matches photo angle: low camera, behind striker stumps looking down
+      this.cameraBasePos = new THREE.Vector3(0.00, 1.55, 12.2); // Perfectly centered camera behind striker stumps
       this.camera.position.copy(this.cameraBasePos);
       this.camera.lookAt(0, 0.45, 2.0);
     }
@@ -3284,7 +3284,10 @@ export class CricketGame {
   realBowl(speedParam, targetYParam, targetXParam, spinTypeParam = 'none', spinValParam = 0, lengthParam = 'random') {
     if (this.ballInFlight) return;
 
-    // Reset collision state and compile delivery description
+    // Reset collision and runup state
+    this.bowlerRunupActive = false;
+    this.bowlerRunupPreloaded = false;
+    this.bowlerRunupParams = null;
     this.planeCrossedLogged = false;
     this.worldContactNormal = null;
     this.worldContactPoint = null;
@@ -3656,6 +3659,9 @@ export class CricketGame {
     this.lastDismissalType = null;
     this.catchingFielder = null;
     this.retrievingFielder = null;
+    this.bowlerRunupActive = false;
+    this.bowlerRunupPreloaded = false;
+    this.bowlerRunupParams = null;
     this.ledMat.color.set('#22c55e');
 
     // Reset bails position and rotation
@@ -4130,8 +4136,8 @@ export class CricketGame {
       }
       const binomialNoise = (binomialSum - 3) / 6; // range [-0.5, 0.5], peaking at 0
 
-      // Combine connectionQuality (70% weight) and binomial luck (30% weight)
-      const hitValue = connectionQuality * 0.7 + (binomialNoise + 0.5) * 0.3;
+      // Combine connectionQuality (90% weight) and binomial luck (10% weight) for deterministic skill-based batting
+      const hitValue = connectionQuality * 0.9 + (binomialNoise + 0.5) * 0.1;
       
       // Calculate continuous timing multiplier on a quadratic curve
       let timingMultiplier = 1.1 + 0.3 * Math.pow(hitValue, 2.0);
@@ -4163,6 +4169,13 @@ export class CricketGame {
       // Scaling swing push speed by timing-based multiplier and overall swing speed multiplier
       // If timing is exceptional ("Sweet Spot!"), use a 1.32 multiplier; otherwise use the standard 1.05 multiplier.
       let speedMult = (timingMultiplier >= 1.37) ? 1.32 : this.swingSpeedMultiplier;
+
+      // Post-wicket boost in Chase mode: slight 10% boost for 3 balls
+      if ((this.gameMode === 'chase' || this.isChaseMode) && this.postWicketBoostBalls > 0) {
+        speedMult *= 1.10; // +10% boost
+        this.postWicketBoostBalls--; // Decrement remaining boost balls
+      }
+
       if (this.controlMode === 'mouse') {
         speedMult *= 1.38; // Increased mouse speed boost to 1.38 to balance the 50m boundary size
       }
@@ -4196,10 +4209,12 @@ export class CricketGame {
         tier = Math.random() < 0.30 ? 2 : 4; // 70% Tier 4 edge boundary, 30% Tier 2 popup
       }
 
-      // Horizontal launch vector: ensure straight drives fly forward down the ground (negative Z)
-      const horizontalDir = new THREE.Vector3(batNormal.x, 0, batNormal.z).normalize();
+      // Symmetrical horizontal launch vector: blend bat face normal (65%) with impact point offset (35%)
+      const contactXOffset = ballLocal.x * 2.2;
+      const launchX = batNormal.x * 0.65 + contactXOffset * 0.35;
+      const horizontalDir = new THREE.Vector3(launchX, 0, batNormal.z).normalize();
       if (isNaN(horizontalDir.x) || horizontalDir.lengthSq() < 0.001 || horizontalDir.z > 0) {
-        horizontalDir.set(batNormal.x, 0, -Math.abs(batNormal.z || 0.9)).normalize();
+        horizontalDir.set(launchX, 0, -Math.abs(batNormal.z || 0.9)).normalize();
       }
 
       if (isEdgeContact) {
@@ -5199,10 +5214,16 @@ export class CricketGame {
             this.ball.position.copy(targetHandPos);
             if (this.fakeBall) this.fakeBall.visible = true;
             this.removeBall();
+            if (this.onGameEvent) {
+              this.onGameEvent('ball-stopped');
+            }
           }
         } else {
           this.ballInFlight = false;
           this.removeBall();
+          if (this.onGameEvent) {
+            this.onGameEvent('ball-stopped');
+          }
         }
       } else {
         if (this.gameMode === 'tutorial' && this.tutorialScene === 2) {
@@ -5304,6 +5325,9 @@ export class CricketGame {
             this.addRunsLog(0);
             this.onGameEvent('status', 'Missed (Dead Ball)');
             this.onGameEvent('runs-log', this.runsLog);
+          }
+          if (this.onGameEvent) {
+            this.onGameEvent('ball-stopped');
           }
         }
       }
@@ -5532,22 +5556,22 @@ export class CricketGame {
                 // Keeper and Slip catching check
                 const diffX = Math.abs(this.ball.position.x - fielder.position.x);
                 const diffZ = Math.abs(this.ball.position.z - fielder.position.z);
-                const maxDiffX = isChase ? 1.4 : 0.85;
-                const maxDiffZ = isChase ? 1.8 : 1.1;
-                const minH = isChase ? 0.3 : 0.9;
-                const maxH = isChase ? 4.5 : 3.5;
+                const maxDiffX = isChase ? 0.95 : 0.85;
+                const maxDiffZ = isChase ? 1.25 : 1.1;
+                const minH = isChase ? 0.6 : 0.9;
+                const maxH = isChase ? 3.5 : 3.5;
                 if (diffX < maxDiffX && diffZ < maxDiffZ && this.ball.position.y >= minH && this.ball.position.y < maxH) {
                   canCatch = true;
                 }
               } else {
-                // Standard fielders catch checking (expanded radius 2.6m and vertical range for Chase mode)
+                // Standard fielders catch checking
                 const distXZ = Math.sqrt(
                   Math.pow(this.ball.position.x - fielder.position.x, 2) +
                   Math.pow(this.ball.position.z - fielder.position.z, 2)
                 );
-                const catchRadius = isChase ? 2.6 : 1.3;
-                const minH = isChase ? 0.3 : 0.9;
-                const maxH = isChase ? 4.5 : 3.5;
+                const catchRadius = isChase ? 1.4 : 1.3;
+                const minH = isChase ? 0.6 : 0.9;
+                const maxH = isChase ? 3.5 : 3.5;
                 if (distXZ < catchRadius && this.ball.position.y >= minH && this.ball.position.y < maxH) {
                   canCatch = true;
                 }
@@ -5562,6 +5586,12 @@ export class CricketGame {
                 this.playSound('wickets');
                 this.onGameEvent('haptic', 'wicket');
                 this.addRunsLog('W');
+                if (this.gameMode === 'chase' || this.isChaseMode) {
+                  const actualDeduction = Math.min(5, this.score);
+                  this.score = this.score - actualDeduction;
+                  this.totalRunsLostToWickets = (this.totalRunsLostToWickets || 0) + actualDeduction;
+                  this.postWicketBoostBalls = 3; // Activate boost for next 3 balls
+                }
                 if (this.gameMode === 'duel') {
                   console.log(
                     "[SCORE SOURCE]",
@@ -5591,6 +5621,10 @@ export class CricketGame {
                 this.lastDismissalType = 'caught';
                 this.catchingFielder = fielder;
                 this.onGameEvent('wicket-type', { type: 'caught', fielder: fielder.name });
+
+                if (this.onGameEvent) {
+                  this.onGameEvent('ball-stopped');
+                }
 
                 wasCaught = true;
                 break;
@@ -5634,6 +5668,12 @@ export class CricketGame {
             this.playSound('wicket');
             this.onGameEvent('haptic', 'wicket');
             this.addRunsLog('W');
+            if (this.gameMode === 'chase' || this.isChaseMode) {
+              const actualDeduction = Math.min(5, this.score);
+              this.score = this.score - actualDeduction;
+              this.totalRunsLostToWickets = (this.totalRunsLostToWickets || 0) + actualDeduction;
+              this.postWicketBoostBalls = 3; // Activate boost for next 3 balls
+            }
             if (this.gameMode === 'duel') {
               console.log(
                 "[SCORE SOURCE]",
@@ -5653,6 +5693,10 @@ export class CricketGame {
             this.lastDismissalType = 'bowled';
             if (this.batGroup) this.batGroup.visible = false;
             this.onGameEvent('wicket-type', { type: 'bowled' });
+
+            if (this.onGameEvent) {
+              this.onGameEvent('ball-stopped');
+            }
 
             this.bailsFlying = true;
             this.bail1.matrixAutoUpdate = true;
@@ -5925,8 +5969,11 @@ export class CricketGame {
             const dZ = this.ball.position.z - 4.0;
             const distance = Math.sqrt(dX * dX + dZ * dZ);
             let runs = 0;
-            if (distance > 15) runs = 2;
-            else if (distance > 6) runs = 1;
+            if (distance > 15) {
+              runs = 2;
+            } else if (distance > 6) {
+              runs = 1;
+            }
 
             if (this.gameMode !== 'duel') {
               this.score += runs;

@@ -3,6 +3,7 @@ import { QRCodeCanvas } from 'qrcode.react';
 import { supabase } from '../lib/supabaseClient';
 import MonthlyLeaderboard from './MonthlyLeaderboard';
 import * as THREE from 'three';
+import { log } from '../utils/logger';
 
 function MainMenu({ onStartGame, onBackToConnect, controllerConnected, playerName, setPlayerName, pairingUrl, roomCode, socket, playerRole, setPlayerRole, setRoomCode, onOpenFeedback, initialMode }) {
   const [selectedMode, setSelectedMode] = useState(initialMode || 'practice'); // 'practice', 'survival', 'duel'
@@ -65,16 +66,26 @@ function MainMenu({ onStartGame, onBackToConnect, controllerConnected, playerNam
 
   // Submode options
   const [practiceType, setPracticeType] = useState('unlimited'); // 'unlimited', 'controls', 'config'
+  const [chaseTarget, setChaseTarget] = useState(50); // 50 or 100
 
   const handleLaunch = () => {
-    if (selectedMode === 'chase') return; // disabled
-    
+    const isMouse = !controllerConnected;
+    // Log launch attempt and control mode decision
+    log('[MainMenu] Play clicked. controllerConnected:', controllerConnected, 'isMouse:', isMouse, 'selectedMode:', selectedMode);
+    if (isMouse && typeof document !== 'undefined') {
+      // Log pointer lock request
+      log('[MainMenu] Requesting pointer lock (mouse mode)');
+      document.body.requestPointerLock?.();
+    }
     let config = {
       mode: selectedMode,
       overs: 'unlimited',
-      target: 0,
-      submode: selectedMode === 'practice' ? practiceType : 'standard'
+      target: selectedMode === 'chase' ? chaseTarget : 0,
+      submode: selectedMode === 'practice' ? practiceType : 'standard',
+      controlMode: isMouse ? 'mouse' : 'phone'
     };
+    // Log the final config that will be passed to the game
+    log('[MainMenu] Starting game with config:', config);
     onStartGame(config);
   };
 
@@ -99,6 +110,17 @@ function MainMenu({ onStartGame, onBackToConnect, controllerConnected, playerNam
           WebkitBackdropFilter: 'blur(10px)',
           borderColor: 'var(--ink)',
           boxShadow: '0 8px 0 var(--sun)',
+          borderWidth: '3px',
+          borderRadius: '16px',
+          overflow: 'visible'
+        };
+      } else if (mode === 'chase') {
+        return {
+          backgroundColor: 'rgba(252, 231, 243, 0.85)', // Pink theme for Chase Mode
+          backdropFilter: 'blur(10px)',
+          WebkitBackdropFilter: 'blur(10px)',
+          borderColor: 'var(--ink)',
+          boxShadow: '0 8px 0 #db2777',
           borderWidth: '3px',
           borderRadius: '16px',
           overflow: 'visible'
@@ -132,6 +154,7 @@ function MainMenu({ onStartGame, onBackToConnect, controllerConnected, playerNam
     if (selectedMode === mode) {
       if (mode === 'practice') return 'var(--sky)';
       if (mode === 'survival') return 'var(--sun)';
+      if (mode === 'chase') return '#db2777';
       if (mode === 'duel') return 'var(--green)';
     }
     return 'var(--ink)';
@@ -140,6 +163,7 @@ function MainMenu({ onStartGame, onBackToConnect, controllerConnected, playerNam
   const getActiveModeColor = () => {
     if (selectedMode === 'practice') return 'var(--sky)';
     if (selectedMode === 'survival') return 'var(--sun)';
+    if (selectedMode === 'chase') return '#f472b6';
     if (selectedMode === 'duel') return 'var(--green)';
     return 'var(--ink)';
   };
@@ -997,27 +1021,60 @@ function MainMenu({ onStartGame, onBackToConnect, controllerConnected, playerNam
                 </span>
               </div>
 
-              {/* MODE 3: CHALLENGES */}
+              {/* MODE 3: CHASE MODE */}
               <div 
+                onClick={() => setSelectedMode('chase')}
                 className="menu-mode-card"
-                style={{
-                  borderColor: '#cbd5e1',
-                  boxShadow: '0 8px 0 #cbd5e1',
-                  borderWidth: '3px',
-                  borderRadius: '16px',
-                  backgroundColor: '#f8fafc',
-                  opacity: 0.65,
-                  cursor: 'not-allowed'
-                }}
+                style={getCardStyle('chase')}
+                role="button"
+                tabIndex={0}
               >
                 <div className="menu-mode-title-row">
-                  <span className="menu-mode-title" style={{ color: '#64748b' }}>CHALLENGES</span>
+                  <span className="menu-mode-title" style={{ color: getThemeColor('chase') }}>CHASE MODE</span>
                 </div>
-                <p className="menu-mode-desc" style={{ color: '#64748b' }}>
-                  Complete unique levels with predetermined wickets, runs, or survival targets.
+                <p className="menu-mode-desc">
+                  Target-based chase. Hit target runs with infinite balls. Wickets deduct 5 runs!
                 </p>
-                <span className="menu-mode-indicator" style={{ color: '#94a3b8', fontWeight: '900' }}>
-                  COMING SOON
+                {selectedMode === 'chase' && (
+                  <div style={{ display: 'flex', gap: '8px', marginTop: '6px' }} onClick={(e) => e.stopPropagation()}>
+                    <button
+                      onClick={() => setChaseTarget(50)}
+                      style={{
+                        flex: 1,
+                        padding: '6px 0',
+                        fontSize: '0.75rem',
+                        fontFamily: "'Baloo 2', sans-serif",
+                        fontWeight: '800',
+                        borderRadius: '8px',
+                        border: '2px solid var(--ink)',
+                        backgroundColor: chaseTarget === 50 ? '#db2777' : '#ffffff',
+                        color: chaseTarget === 50 ? '#ffffff' : 'var(--ink)',
+                        cursor: 'pointer'
+                      }}
+                    >
+                      50 RUNS
+                    </button>
+                    <button
+                      onClick={() => setChaseTarget(100)}
+                      style={{
+                        flex: 1,
+                        padding: '6px 0',
+                        fontSize: '0.75rem',
+                        fontFamily: "'Baloo 2', sans-serif",
+                        fontWeight: '800',
+                        borderRadius: '8px',
+                        border: '2px solid var(--ink)',
+                        backgroundColor: chaseTarget === 100 ? '#db2777' : '#ffffff',
+                        color: chaseTarget === 100 ? '#ffffff' : 'var(--ink)',
+                        cursor: 'pointer'
+                      }}
+                    >
+                      100 RUNS
+                    </button>
+                  </div>
+                )}
+                <span className="menu-mode-indicator" style={{ color: getThemeColor('chase') }}>
+                  {selectedMode === 'chase' ? `TARGET: ${chaseTarget}` : 'TARGET CHASE'}
                 </span>
               </div>
 
