@@ -1034,18 +1034,6 @@ Confidence: ${avgConf}%`;
   const [showFaq, setShowFaq] = useState(false);
   const [localPlayerName, setLocalPlayerName] = useState(playerName || 'GUEST');
 
-  useEffect(() => {
-    if (playerName) {
-      setLocalPlayerName(playerName.toUpperCase());
-    }
-  }, [playerName]);
-
-  useEffect(() => {
-    if (socketRef.current && socketRef.current.connected && localPlayerName) {
-      socketRef.current.emit('update-name', { roomCode, slot: localSlot, playerName: localPlayerName });
-    }
-  }, [localPlayerName, roomCode, localSlot]);
-
   const handleNameChange = (e) => {
     if (isCrazyGames()) return;
     const val = e.target.value.toUpperCase();
@@ -1099,6 +1087,18 @@ Confidence: ${avgConf}%`;
   useEffect(() => {
     controllerConnectedRef.current = controllerConnected;
   }, [controllerConnected]);
+
+  useEffect(() => {
+    if (playerName) {
+      setLocalPlayerName(playerName.toUpperCase());
+    }
+  }, [playerName]);
+
+  useEffect(() => {
+    if (socketRef.current && socketRef.current.connected && localPlayerName) {
+      socketRef.current.emit('update-name', { roomCode, slot: localSlot, playerName: localPlayerName });
+    }
+  }, [localPlayerName, roomCode, localSlot]);
   
   const mode = gameModeConfig?.mode || 'practice';
 
