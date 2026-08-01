@@ -46,7 +46,7 @@ export default defineConfig(({ mode }) => {
     build: {
       sourcemap: true,
       rollupOptions: {
-        plugins: isProd ? [silenceConsolePlugin] : [],
+        plugins: [],
         input: {
           main: './index.html',
           cricket: './cricket.html',

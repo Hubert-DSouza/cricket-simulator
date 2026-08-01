@@ -384,9 +384,9 @@ function App() {
       return false;
     };
 
-    if (typeof window !== 'undefined' && isCrazyGames()) {
+    if (typeof window !== 'undefined') {
       if (!initCgSdk()) {
-        cgLog("CrazyGames SDK script not loaded yet. Starting listener polling...");
+        cgLog("Waiting for CrazyGames SDK script to resolve...");
         let attempts = 0;
         checkInterval = setInterval(() => {
           attempts++;
