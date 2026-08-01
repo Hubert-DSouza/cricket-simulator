@@ -25,6 +25,7 @@ export const isCrazyGames = () => {
   if (typeof window === 'undefined') return false;
   const hostname = window.location.hostname;
   const referrer = document.referrer || '';
+  const search = window.location.search;
 
   // Allow developer simulation via local URL query params: ?sim_crazygames=true or ?crazy_games_sim=true
   if (isSimulatedCrazyGames()) {
@@ -35,7 +36,10 @@ export const isCrazyGames = () => {
     hostname.includes('crazygames') ||
     hostname.includes('crazy.games') ||
     referrer.includes('crazygames') ||
-    referrer.includes('crazy.games')
+    referrer.includes('crazy.games') ||
+    search.includes('qaTool') ||
+    search.includes('sdk_debug') ||
+    search.includes('submissionId')
   );
 };
 
