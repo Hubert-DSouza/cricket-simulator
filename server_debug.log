@@ -33,3 +33,13 @@
 [LOG] [SERVER] Emitted room-created to Desktop 5T54PKuZ8dJJpSTuAAAI
 [LOG] --- [SERVER] CREATE-ROOM COMPLETE for 9136 ---
 
+[LOG] [SERVER DISCONNECTING] Single Desktop Slot 1 disconnected. roomCode=4003 socketId=_0aNWVBpBE9yqypLAACF reason=client namespace disconnect timestamp=1785579767413
+[LOG] Socket disconnected: _0aNWVBpBE9yqypLAACF reason: client namespace disconnect timestamp: 1785579767414
+[LOG] Socket connected: DnyLYQa_h2iUAXJIAACH
+[LOG] 
+--- [SERVER] CREATE-ROOM INITIATED by socket: DnyLYQa_h2iUAXJIAACH ---
+[LOG] [SERVER] Current rooms for socket: ["DnyLYQa_h2iUAXJIAACH"]
+[LOG] [SERVER] Desktop DnyLYQa_h2iUAXJIAACH joined new room 4123
+[LOG] [SERVER] Emitted room-created to Desktop DnyLYQa_h2iUAXJIAACH
+[LOG] --- [SERVER] CREATE-ROOM COMPLETE for 4123 ---
+
