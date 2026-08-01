@@ -28,8 +28,7 @@ export default defineConfig(({ mode }) => {
     ],
     define: {
       'import.meta.env.VITE_SUPABASE_URL': JSON.stringify(supabaseUrl),
-      'import.meta.env.VITE_SUPABASE_ANON_KEY': JSON.stringify(supabaseAnonKey),
-      'localStorage': 'window.safeLocalStorage'
+      'import.meta.env.VITE_SUPABASE_ANON_KEY': JSON.stringify(supabaseAnonKey)
     },
     server: {
       host: true,
@@ -51,6 +50,19 @@ export default defineConfig(({ mode }) => {
           main: './index.html',
           cricket: './cricket.html',
           sports: './sports.html'
+        },
+        output: {
+          manualChunks(id) {
+            if (id.includes('node_modules')) {
+              if (id.includes('three')) {
+                return 'vendor-three';
+              }
+              if (id.includes('react') || id.includes('scheduler')) {
+                return 'vendor-react';
+              }
+              return 'vendor-libs';
+            }
+          }
         }
       }
     }

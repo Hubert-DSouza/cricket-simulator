@@ -284,9 +284,11 @@ function App() {
             .then(() => {
               if (window.CrazyGames.SDK.environment === 'disabled') {
                 cgLog("SDK environment is disabled on this domain. Aborting init.");
+                cgLog("Total load time to fallback state: " + (performance.now() / 1000).toFixed(2) + "s");
                 return;
               }
               cgLog("init success");
+              cgLog("Total load time to SDK Ready: " + (performance.now() / 1000).toFixed(2) + "s");
               window.isCrazyGamesSdkInitialized = true;
               setIsSdkInitialized(true);
               
@@ -369,6 +371,7 @@ function App() {
             })
             .catch(err => {
               console.warn("[CrazyGames SDK] Initialization failed or was blocked by client:", err);
+              cgLog("Total load time to SDK Error: " + (performance.now() / 1000).toFixed(2) + "s");
               if (window.CrazyGames.SDK.game && typeof window.CrazyGames.SDK.game.loadingStop === 'function') {
                 window.CrazyGames.SDK.game.loadingStop();
               }

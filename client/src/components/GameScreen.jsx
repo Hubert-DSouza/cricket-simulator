@@ -1118,6 +1118,7 @@ Confidence: ${avgConf}%`;
   const [calibratedSuccess, setCalibratedSuccess] = useState(false);
   const initialOversLimit = (mode === 'chase' || mode === 'duel') ? (gameModeConfig?.overs || '1') : 'unlimited';
   const [oversLimit, setOversLimit] = useState(initialOversLimit);
+  const [isGameLoading, setIsGameLoading] = useState(true);
   
   // Game HUD state
   const [score, setScore] = useState(0);
@@ -3532,134 +3533,141 @@ Confidence: ${avgConf}%`;
   useEffect(() => {
     if (mode === 'duel') return;
 
+    let timeoutId = null;
     if (gameContainerRef.current && !gameRef.current) {
-      const game = new CricketGame(gameContainerRef.current, (event, value) => {
-        if (event === 'score') setScore(value);
-        if (event === 'balls') setBalls(value);
-        if (event === 'status') {
-          setStatusMsg(value);
-          if (value === 'SIXER!' || value === 'FOUR!') {
-            soundManager.triggerCheer();
+      setIsGameLoading(true);
+      timeoutId = setTimeout(() => {
+        const game = new CricketGame(gameContainerRef.current, (event, value) => {
+          if (event === 'score') setScore(value);
+          if (event === 'balls') setBalls(value);
+          if (event === 'status') {
+            setStatusMsg(value);
+            if (value === 'SIXER!' || value === 'FOUR!') {
+              soundManager.triggerCheer();
+            }
           }
-        }
-        if (event === 'hit-speed') setHitSpeed(value);
-        if (event === 'shot-timing') setShotTiming(value);
-        if (event === 'runs-log') {
-          setRunsLog([...value]);
-          updateBowlerMemoryForRunsLog(value);
-        }
-        if (event === 'wicket-type') setWicketDetails(value);
-        if (event === 'fps') setFps(value);
-        if (event === 'haptic') {
-          if (socketRef.current && socketRef.current.connected) {
-            socketRef.current.emit('haptic-trigger', { type: value });
+          if (event === 'hit-speed') setHitSpeed(value);
+          if (event === 'shot-timing') setShotTiming(value);
+          if (event === 'runs-log') {
+            setRunsLog([...value]);
+            updateBowlerMemoryForRunsLog(value);
           }
-        }
-        if (event === 'tutorial-freeze') {
-          setBallFrozenOnScreen(true);
-        }
-        if (event === 'tutorial-swing') {
-          setBallFrozenOnScreen(false);
-        }
-        if (event === 'ball-stopped') {
-          if (mode === 'tutorial') {
-            const hitDetected = game.collisionDetected;
-            if (tutorialSceneRef.current === 2) {
-              setTutorialAdvanceReady(true);
-            } else if (tutorialSceneRef.current === 3) {
-              let currentHits = 0;
-              if (hitDetected) {
-                setTutorialHits(prev => {
-                  currentHits = prev + 1;
-                  if (currentHits >= 3) {
-                    setTutorialAdvanceReady(true);
-                  }
-                  return currentHits;
-                });
-              }
-              setTimeout(() => {
-                const hitsVal = hitDetected ? currentHits : tutorialHits;
-                if (hitsVal < 3) {
-                  if (prepareNextBallRef.current) {
-                    prepareNextBallRef.current(ballsRef.current);
-                  }
+          if (event === 'wicket-type') setWicketDetails(value);
+          if (event === 'fps') setFps(value);
+          if (event === 'haptic') {
+            if (socketRef.current && socketRef.current.connected) {
+              socketRef.current.emit('haptic-trigger', { type: value });
+            }
+          }
+          if (event === 'tutorial-freeze') {
+            setBallFrozenOnScreen(true);
+          }
+          if (event === 'tutorial-swing') {
+            setBallFrozenOnScreen(false);
+          }
+          if (event === 'ball-stopped') {
+            if (mode === 'tutorial') {
+              const hitDetected = game.collisionDetected;
+              if (tutorialSceneRef.current === 2) {
+                setTutorialAdvanceReady(true);
+              } else if (tutorialSceneRef.current === 3) {
+                let currentHits = 0;
+                if (hitDetected) {
+                  setTutorialHits(prev => {
+                    currentHits = prev + 1;
+                    if (currentHits >= 3) {
+                      setTutorialAdvanceReady(true);
+                    }
+                    return currentHits;
+                  });
                 }
-              }, 1000);
-            } else if (tutorialSceneRef.current === 5) {
-              const currentBalls = game.balls || 0;
-              if (currentBalls >= 6) {
-                setTutorialComplete(true);
+                setTimeout(() => {
+                  const hitsVal = hitDetected ? currentHits : tutorialHits;
+                  if (hitsVal < 3) {
+                    if (prepareNextBallRef.current) {
+                      prepareNextBallRef.current(ballsRef.current);
+                    }
+                  }
+                }, 1000);
+              } else if (tutorialSceneRef.current === 5) {
+                const currentBalls = game.balls || 0;
+                if (currentBalls >= 6) {
+                  setTutorialComplete(true);
+                } else {
+                  setTimeout(() => {
+                    if (prepareNextBallRef.current) {
+                      prepareNextBallRef.current(ballsRef.current);
+                    }
+                  }, 1000);
+                }
+              }
+            } else {
+              const wicketsCount = game.runsLog ? game.runsLog.filter(x => x === 'W').length : 0;
+              const currentWickets = game.wicketType ? wicketsCount + 1 : wicketsCount;
+              const currentScoreVal = game.score || 0;
+              const targetScoreVal = gameModeConfig?.target || 50;
+              const gameIsOver = mode !== 'duel' && mode !== 'tutorial' && (
+                (mode === 'chase' && currentScoreVal >= targetScoreVal) ||
+                (mode === 'survival' && currentWickets >= 1)
+              );
+
+              if (gameIsOver) {
+                if (mode === 'chase' && currentScoreVal >= targetScoreVal) {
+                  setWicketDetails(null);
+                }
+                setTimeout(() => {
+                  submitScore();
+                }, 500);
               } else {
+                const isCaughtOut = game.wicketType === 'caught';
+                const lastOutcome = game.runsLog ? game.runsLog[game.runsLog.length - 1] : null;
+                const isBoundary = lastOutcome === 6 || lastOutcome === 4;
+                
                 setTimeout(() => {
                   if (prepareNextBallRef.current) {
                     prepareNextBallRef.current(ballsRef.current);
                   }
-                }, 1000);
+                }, isBoundary ? 2800 : isCaughtOut ? 1200 : 400);
               }
-            }
-          } else {
-            const wicketsCount = game.runsLog ? game.runsLog.filter(x => x === 'W').length : 0;
-            const currentWickets = game.wicketType ? wicketsCount + 1 : wicketsCount;
-            const currentScoreVal = game.score || 0;
-            const targetScoreVal = gameModeConfig?.target || 50;
-            const gameIsOver = mode !== 'duel' && mode !== 'tutorial' && (
-              (mode === 'chase' && currentScoreVal >= targetScoreVal) ||
-              (mode === 'survival' && currentWickets >= 1)
-            );
-
-            if (gameIsOver) {
-              if (mode === 'chase' && currentScoreVal >= targetScoreVal) {
-                setWicketDetails(null);
-              }
-              setTimeout(() => {
-                submitScore();
-              }, 500);
-            } else {
-              const isCaughtOut = game.wicketType === 'caught';
-              const lastOutcome = game.runsLog ? game.runsLog[game.runsLog.length - 1] : null;
-              const isBoundary = lastOutcome === 6 || lastOutcome === 4;
-              
-              setTimeout(() => {
-                if (prepareNextBallRef.current) {
-                  prepareNextBallRef.current(ballsRef.current);
-                }
-              }, isBoundary ? 2800 : isCaughtOut ? 1200 : 400);
             }
           }
+        }, mode);
+        if (mode === 'chase') game.isChaseMode = true;
+        game.tutorialScene = tutorialSceneRef.current;
+        // Read directly from config to avoid stale React state on re-launch
+        const resolvedControlMode = (gameModeConfig && gameModeConfig.controlMode) ? gameModeConfig.controlMode : controlMode;
+        controlModeRef.current = resolvedControlMode;
+        game.setControlMode(resolvedControlMode);
+        launchedRef.current = true; // mark that the game has started
+        game.showHitPath = showHitPath;
+        game.battingAssistEnabled = battingAssistEnabled;
+        game.battingAssistStrength = battingAssistStrength;
+        if (game.batFeelConfig) {
+          game.batFeelConfig.assistEnabled = assistEnabled;
         }
-      }, mode);
-      if (mode === 'chase') game.isChaseMode = true;
-      game.tutorialScene = tutorialSceneRef.current;
-      // Read directly from config to avoid stale React state on re-launch
-      const resolvedControlMode = (gameModeConfig && gameModeConfig.controlMode) ? gameModeConfig.controlMode : controlMode;
-      controlModeRef.current = resolvedControlMode;
-      game.setControlMode(resolvedControlMode);
-      launchedRef.current = true; // mark that the game has started
-      game.showHitPath = showHitPath;
-      game.battingAssistEnabled = battingAssistEnabled;
-      game.battingAssistStrength = battingAssistStrength;
-      if (game.batFeelConfig) {
-        game.batFeelConfig.assistEnabled = assistEnabled;
-      }
-      if (game.visualPipelineConfig) {
-        Object.assign(game.visualPipelineConfig, pipelineConfig);
-      }
-      if (game.camera) {
-        game.camera.fov = fov;
-        game.camera.updateProjectionMatrix();
-      }
-      gameRef.current = game;
-      window.__debugGame = game;
+        if (game.visualPipelineConfig) {
+          Object.assign(game.visualPipelineConfig, pipelineConfig);
+        }
+        if (game.camera) {
+          game.camera.fov = fov;
+          game.camera.updateProjectionMatrix();
+        }
+        gameRef.current = game;
+        window.__debugGame = game;
 
-      // Prepare initial ball (index 0)
-      setTimeout(() => {
-        if (prepareNextBallRef.current) {
-          prepareNextBallRef.current(0);
-        }
-      }, 100);
+        // Prepare initial ball (index 0)
+        setTimeout(() => {
+          if (prepareNextBallRef.current) {
+            prepareNextBallRef.current(0);
+          }
+        }, 100);
+
+        setIsGameLoading(false);
+      }, 50);
     }
 
     return () => {
+      if (timeoutId) clearTimeout(timeoutId);
       if (gameRef.current) {
         if (typeof gameRef.current.destroy === 'function') {
           gameRef.current.destroy();
@@ -3686,140 +3694,163 @@ Confidence: ${avgConf}%`;
     if (mode !== 'duel') return;
     if (duelState !== 'playing') return;
 
-    if (gameLeftContainerRef.current && !gameLeftRef.current) {
-      const gameL = new CricketGame(gameLeftContainerRef.current, (event, value) => {
-        // LEFT is always the LOCAL player — always authoritative regardless of host/guest
-        if (event === 'score') setScore(value);
-        if (event === 'balls') setBalls(value);
-        if (event === 'status') {
-          setStatusMsg(value);
-          if (value === 'SIXER!' || value === 'FOUR!') {
-            soundManager.triggerCheer();
-          }
-        }
-        if (event === 'hit-speed') setHitSpeed(value);
-        if (event === 'shot-timing') setShotTiming(value);
-        if (event === 'runs-log') {
-          setRunsLog([...value]);
-          updateBowlerMemoryForRunsLog(value);
-        }
-        if (event === 'wicket-type') setWicketDetails(value);
-        
-        if (event === 'haptic' && socketRef.current?.connected) {
-          socketRef.current.emit('haptic-trigger', { type: value });
-        }
+    let timeoutId = null;
+    const needsLeftInit = gameLeftContainerRef.current && !gameLeftRef.current;
+    const needsRightInit = gameRightContainerRef.current && !gameRightRef.current;
 
-        if (event === 'shot-result') {
-          sendToOpponent('shot-result', {
-            ballIndex: currentBallIndexRef.current,
-            launchVelocity: value.launchVelocity,
-            launchPosition: value.launchPosition,
-            spin: value.spin,
-            loft: value.loft,
-            power: value.power,
-            playerId: role,
-            timestamp: Date.now()
-          });
-        }
-
-        if (event === 'ball-stopped') {
-          const lastRuns = gameL.runsLog[gameL.runsLog.length - 1];
-          const isWicket = lastRuns === 'W';
-          const outcomeRuns = isWicket ? 0 : (typeof lastRuns === 'number' ? lastRuns : 0);
-
-          let outcomeType = 'DOT';
-          if (isWicket) {
-            outcomeType = 'WICKET';
-          } else if (lastRuns === 6) {
-            outcomeType = 'SIX';
-          } else if (lastRuns === 4) {
-            outcomeType = 'FOUR';
-          } else if (typeof lastRuns === 'number' && lastRuns > 0) {
-            outcomeType = 'RUN';
-          } else {
-            outcomeType = 'DOT';
-          }
-
-          const dismissalType = isWicket ? (gameL.lastDismissalType || null) : null;
-          const catchFielderId = (isWicket && dismissalType === 'caught' && gameL.catchingFielder) ? gameL.catchingFielder.name : null;
-          const catchPosition = (isWicket && dismissalType === 'caught' && gameL.catchingFielder) ? {
-            x: gameL.catchingFielder.position.x,
-            y: gameL.catchingFielder.position.y,
-            z: gameL.catchingFielder.position.z
-          } : null;
-
-          console.log(
-            "[OUTCOME SOURCE]",
-            {
-              isReplica: gameL.isReplica,
-              runs: outcomeRuns,
-              wicket: isWicket,
-              outcomeType,
-              dismissalType,
-              catchFielderId,
-              catchPosition
+    if (needsLeftInit || needsRightInit) {
+      setIsGameLoading(true);
+      timeoutId = setTimeout(() => {
+        if (needsLeftInit) {
+          const gameL = new CricketGame(gameLeftContainerRef.current, (event, value) => {
+            // LEFT is always the LOCAL player — always authoritative regardless of host/guest
+            if (event === 'score') setScore(value);
+            if (event === 'balls') setBalls(value);
+            if (event === 'status') {
+              setStatusMsg(value);
+              if (value === 'SIXER!' || value === 'FOUR!') {
+                soundManager.triggerCheer();
+              }
             }
-          );
+            if (event === 'hit-speed') setHitSpeed(value);
+            if (event === 'shot-timing') setShotTiming(value);
+            if (event === 'runs-log') {
+              setRunsLog([...value]);
+              updateBowlerMemoryForRunsLog(value);
+            }
+            if (event === 'wicket-type') setWicketDetails(value);
+            
+            if (event === 'haptic' && socketRef.current?.connected) {
+              socketRef.current.emit('haptic-trigger', { type: value });
+            }
 
-          socketRef.current.emit('duel-ball-outcome', {
-            roomCode,
-            role: role,
-            runs: outcomeRuns,
-            wicket: isWicket,
-            wicketsCount: isWicket ? 1 : 0,
-            ballIndex: currentBallIndexRef.current,
-            outcomeMsg: gameL.gameStatus,
-            outcomeType,
-            dismissalType,
-            catchFielderId,
-            catchPosition
-          });
+            if (event === 'shot-result') {
+              sendToOpponent('shot-result', {
+                ballIndex: currentBallIndexRef.current,
+                launchVelocity: value.launchVelocity,
+                launchPosition: value.launchPosition,
+                spin: value.spin,
+                loft: value.loft,
+                power: value.power,
+                playerId: role,
+                timestamp: Date.now()
+              });
+            }
+
+            if (event === 'ball-stopped') {
+              const lastRuns = gameL.runsLog[gameL.runsLog.length - 1];
+              const isWicket = lastRuns === 'W';
+              const outcomeRuns = isWicket ? 0 : (typeof lastRuns === 'number' ? lastRuns : 0);
+
+              let outcomeType = 'DOT';
+              if (isWicket) {
+                outcomeType = 'WICKET';
+              } else if (lastRuns === 6) {
+                outcomeType = 'SIX';
+              } else if (lastRuns === 4) {
+                outcomeType = 'FOUR';
+              } else if (typeof lastRuns === 'number' && lastRuns > 0) {
+                outcomeType = 'RUN';
+              } else {
+                outcomeType = 'DOT';
+              }
+
+              const dismissalType = isWicket ? (gameL.lastDismissalType || null) : null;
+              const catchFielderId = (isWicket && dismissalType === 'caught' && gameL.catchingFielder) ? gameL.catchingFielder.name : null;
+              const catchPosition = (isWicket && dismissalType === 'caught' && gameL.catchingFielder) ? {
+                x: gameL.catchingFielder.position.x,
+                y: gameL.catchingFielder.position.y,
+                z: gameL.catchingFielder.position.z
+              } : null;
+
+              console.log(
+                "[OUTCOME SOURCE]",
+                {
+                  isReplica: gameL.isReplica,
+                  runs: outcomeRuns,
+                  wicket: isWicket,
+                  outcomeType,
+                  dismissalType,
+                  catchFielderId,
+                  catchPosition
+                }
+              );
+
+              socketRef.current.emit('duel-ball-outcome', {
+                roomCode,
+                role: role,
+                runs: outcomeRuns,
+                wicket: isWicket,
+                wicketsCount: isWicket ? 1 : 0,
+                ballIndex: currentBallIndexRef.current,
+                outcomeMsg: gameL.gameStatus,
+                outcomeType,
+                dismissalType,
+                catchFielderId,
+                catchPosition
+              });
+            }
+          }, mode);
+          // Left is always the local player's authoritative game
+          gameL.setControlMode(controlMode);
+          gameL.isReplica = false;
+          gameL.showHitPath = showHitPath;
+          gameL.battingAssistEnabled = battingAssistEnabled;
+          gameL.battingAssistStrength = battingAssistStrength;
+          if (gameL.batFeelConfig) {
+            gameL.batFeelConfig.assistEnabled = assistEnabled;
+          }
+          if (gameL.visualPipelineConfig) {
+            Object.assign(gameL.visualPipelineConfig, pipelineConfig);
+          }
+          gameL.jumbotronColor = '#0047ff';
+          gameL.updateJumbotron();
+          gameLeftRef.current = gameL;
         }
-      }, mode);
-      // Left is always the local player's authoritative game
-      gameL.setControlMode(controlMode);
-      gameL.isReplica = false;
-      gameL.showHitPath = showHitPath;
-      gameL.battingAssistEnabled = battingAssistEnabled;
-      gameL.battingAssistStrength = battingAssistStrength;
-      if (gameL.batFeelConfig) {
-        gameL.batFeelConfig.assistEnabled = assistEnabled;
-      }
-      if (gameL.visualPipelineConfig) {
-        Object.assign(gameL.visualPipelineConfig, pipelineConfig);
-      }
-      gameL.jumbotronColor = '#0047ff';
-      gameL.updateJumbotron();
-      gameLeftRef.current = gameL;
-    }
 
-    // Always (re)start bat-state transmission when entering 'playing' — covers play-again
-    if (batStateIntervalRef.current) clearInterval(batStateIntervalRef.current);
-    batStateIntervalRef.current = setInterval(() => {
-      const gameL = gameLeftRef.current;
-      if (!gameL) return;
-      const state = gameL.getBatState(currentBallIndexRef.current);
-      if (state) {
-        sendToOpponent('bat-state-update', state);
-      }
-    }, 33); // ~30 hz
+        // Always (re)start bat-state transmission when entering 'playing' — covers play-again
+        if (batStateIntervalRef.current) clearInterval(batStateIntervalRef.current);
+        batStateIntervalRef.current = setInterval(() => {
+          const gameL = gameLeftRef.current;
+          if (!gameL) return;
+          const state = gameL.getBatState(currentBallIndexRef.current);
+          if (state) {
+            sendToOpponent('bat-state-update', state);
+          }
+        }, 33); // ~30 hz
 
-    if (gameRightContainerRef.current && !gameRightRef.current) {
-      const gameR = new CricketGame(gameRightContainerRef.current, () => {
-        // RIGHT is always the OPPONENT replica — no physics events, no scoring
-      }, mode);
-      // Replica: receives opponent bat state via pushStateUpdate, never runs collision code
-      gameR.isReplica = true;
-      gameR.setControlMode('none');
-      gameR.showHitPath = showHitPath;
-      gameR.battingAssistEnabled = battingAssistEnabled;
-      gameR.battingAssistStrength = battingAssistStrength;
-      gameR.jumbotronColor = '#ff0000';
-      gameR.updateJumbotron();
-      gameRightRef.current = gameR;
+        if (needsRightInit) {
+          const gameR = new CricketGame(gameRightContainerRef.current, () => {
+            // RIGHT is always the OPPONENT replica — no physics events, no scoring
+          }, mode);
+          // Replica: receives opponent bat state via pushStateUpdate, never runs collision code
+          gameR.isReplica = true;
+          gameR.setControlMode('none');
+          gameR.showHitPath = showHitPath;
+          gameR.battingAssistEnabled = battingAssistEnabled;
+          gameR.battingAssistStrength = battingAssistStrength;
+          gameR.jumbotronColor = '#ff0000';
+          gameR.updateJumbotron();
+          gameRightRef.current = gameR;
+        }
+        
+        setIsGameLoading(false);
+      }, 50);
+    } else {
+      // If already initialized but entering 'playing' (e.g. restart), make sure transmitter is active
+      if (batStateIntervalRef.current) clearInterval(batStateIntervalRef.current);
+      batStateIntervalRef.current = setInterval(() => {
+        const gameL = gameLeftRef.current;
+        if (!gameL) return;
+        const state = gameL.getBatState(currentBallIndexRef.current);
+        if (state) {
+          sendToOpponent('bat-state-update', state);
+        }
+      }, 33); // ~30 hz
     }
 
     return () => {
+      if (timeoutId) clearTimeout(timeoutId);
       // Stop bat-state transmission on state change, but do NOT destroy game instances
       if (batStateIntervalRef.current) {
         clearInterval(batStateIntervalRef.current);
@@ -4659,6 +4690,85 @@ Confidence: ${avgConf}%`;
 
   return (
     <div style={{ position: 'relative', width: '100%', height: '100%', overflow: 'hidden', backgroundColor: 'var(--ink)', color: '#f1f5f9', display: 'flex', flexDirection: 'column' }}>
+      {isGameLoading && (
+        <div style={{
+          position: 'absolute',
+          inset: 0,
+          zIndex: 499,
+          background: '#0f172a',
+          display: 'flex',
+          flexDirection: 'column',
+          alignItems: 'center',
+          justifyContent: 'center',
+          gap: '30px',
+          fontFamily: "'Nunito', sans-serif"
+        }}>
+          <style>{`
+            .CG-loader-balls { display: flex; gap: 16px; }
+            .CG-lball {
+              width: 28px;
+              height: 28px;
+              border-radius: 6px;
+              border: 3px solid #2d2440;
+              animation: CG-juggle .72s ease-in-out infinite;
+            }
+            .CG-lball:nth-child(1) {
+              background: #7c5cf0;
+              box-shadow: 0 4px 0 #2d2440, 0 0 12px rgba(124, 92, 240, 0.65);
+            }
+            .CG-lball:nth-child(2) {
+              background: #ff5a5f;
+              animation-delay: .14s;
+              box-shadow: 0 4px 0 #2d2440, 0 0 12px rgba(255, 90, 95, 0.65);
+            }
+            .CG-lball:nth-child(3) {
+              background: #3db7ff;
+              animation-delay: .28s;
+              box-shadow: 0 4px 0 #2d2440, 0 0 12px rgba(61, 183, 255, 0.65);
+            }
+            @keyframes CG-juggle {
+              0%, 100% { transform: translateY(0) scale(1.15, .85); }
+              40% { transform: translateY(-30px) scale(.92, 1.1); }
+              70% { transform: translateY(-4px) scale(1, 1); }
+            }
+            .CG-loader-word {
+              display: flex;
+              font-family: 'Baloo 2', sans-serif;
+              font-weight: 800;
+              font-size: 2.2rem;
+              letter-spacing: 2px;
+              color: #fff;
+            }
+            .CG-loader-word span {
+              display: inline-block;
+              animation: CG-letterpop .5s cubic-bezier(.2, 1.5, .35, 1) both;
+              animation-delay: calc(var(--i) * 60ms + .1s);
+            }
+            @keyframes CG-letterpop {
+              from { opacity: 0; transform: translateY(22px) scale(.4) rotate(-8deg); }
+            }
+          `}</style>
+          <div className="CG-loader-balls">
+            <span className="CG-lball"></span>
+            <span className="CG-lball"></span>
+            <span className="CG-lball"></span>
+          </div>
+          <div className="CG-loader-word">
+            <span style={{ '--i': 0 }}>S</span>
+            <span style={{ '--i': 1 }}>w</span>
+            <span style={{ '--i': 2 }}>i</span>
+            <span style={{ '--i': 3 }}>n</span>
+            <span style={{ '--i': 4 }}>g</span>
+            <span style={{ '--i': 5 }}>&nbsp;</span>
+            <span style={{ '--i': 6 }}>S</span>
+            <span style={{ '--i': 7 }}>p</span>
+            <span style={{ '--i': 8 }}>o</span>
+            <span style={{ '--i': 9 }}>r</span>
+            <span style={{ '--i': 10 }}>t</span>
+            <span style={{ '--i': 11 }}>s</span>
+          </div>
+        </div>
+      )}
       {showDuelIntro && (
         <div style={{
           position: 'fixed',
