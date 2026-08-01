@@ -44,6 +44,7 @@ export default defineConfig(({ mode }) => {
       }
     },
     build: {
+      sourcemap: true,
       rollupOptions: {
         plugins: isProd ? [silenceConsolePlugin] : [],
         input: {

@@ -47,7 +47,11 @@ class ErrorBoundary extends Component {
         }}>
           <h2 style={{ fontSize: '1.5rem', marginBottom: '12px' }}>⚠️ RUNTIME ERROR CAUGHT:</h2>
           <pre style={{ backgroundColor: '#0f172a', padding: '16px', borderRadius: '8px', color: '#f87171', overflowX: 'auto', fontSize: '0.9rem' }}>
-            {this.state.error && this.state.error.toString()}
+            {this.state.error ? (
+              typeof this.state.error === 'object'
+                ? (this.state.error.stack || this.state.error.message || JSON.stringify(this.state.error, null, 2))
+                : String(this.state.error)
+            ) : 'Unknown Error'}
             {'\n\n'}
             {this.state.errorInfo && this.state.errorInfo.componentStack}
           </pre>
