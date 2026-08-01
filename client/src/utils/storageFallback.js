@@ -16,13 +16,33 @@ try {
     key: (index) => Object.keys(memoryStore)[index] || null,
     get length() { return Object.keys(memoryStore).length; }
   };
+
+  // Attempt to override on Window.prototype first (which is configurable and intercepts all instances)
+  let success = false;
   try {
-    Object.defineProperty(window, 'localStorage', {
-      value: mockStorage,
-      writable: true,
-      configurable: true
-    });
-  } catch (err) {
-    window.localStorage = mockStorage;
+    if (typeof Window !== 'undefined' && Window.prototype) {
+      Object.defineProperty(Window.prototype, 'localStorage', {
+        get: () => mockStorage,
+        configurable: true
+      });
+      success = true;
+    }
+  } catch (protoErr) {
+    // Ignore and proceed to window override
+  }
+
+  if (!success) {
+    try {
+      Object.defineProperty(window, 'localStorage', {
+        get: () => mockStorage,
+        configurable: true
+      });
+    } catch (winErr) {
+      try {
+        window.localStorage = mockStorage;
+      } catch (assignErr) {
+        console.error('[STORAGE] Critical: Could not mock localStorage', assignErr);
+      }
+    }
   }
 }

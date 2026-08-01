@@ -1,25 +1,7 @@
-=== SERVER START 2026-08-01T10:44:47.535Z ===
+=== SERVER START 2026-08-01T11:23:38.838Z ===
 [LOG] Generating self-signed SSL certificate for local HTTPS...
 [LOG] -----------------------------------------------------
 [LOG] Socket.IO Server running in development mode
 [LOG] Server URL: https://10.87.1.237:3001
 [LOG] Health check: https://10.87.1.237:3001/health
 [LOG] -----------------------------------------------------
-[LOG] Socket connected: FublV-X2SSZzovGyAAAC
-[LOG] 
---- [SERVER] CREATE-ROOM INITIATED by socket: FublV-X2SSZzovGyAAAC ---
-[LOG] [SERVER] Current rooms for socket: ["FublV-X2SSZzovGyAAAC"]
-[LOG] [SERVER] Desktop FublV-X2SSZzovGyAAAC joined new room 3789
-[LOG] [SERVER] Emitted room-created to Desktop FublV-X2SSZzovGyAAAC
-[LOG] --- [SERVER] CREATE-ROOM COMPLETE for 3789 ---
-
-[LOG] [SERVER DISCONNECTING] Single Desktop Slot 1 disconnected. roomCode=3789 socketId=FublV-X2SSZzovGyAAAC reason=transport close timestamp=1785581129359
-[LOG] Socket disconnected: FublV-X2SSZzovGyAAAC reason: transport close timestamp: 1785581129361
-[LOG] Socket connected: iFGwHOhN1sMhKIytAAAF
-[LOG] 
---- [SERVER] CREATE-ROOM INITIATED by socket: iFGwHOhN1sMhKIytAAAF ---
-[LOG] [SERVER] Current rooms for socket: ["iFGwHOhN1sMhKIytAAAF"]
-[LOG] [SERVER] Desktop iFGwHOhN1sMhKIytAAAF joined new room 9072
-[LOG] [SERVER] Emitted room-created to Desktop iFGwHOhN1sMhKIytAAAF
-[LOG] --- [SERVER] CREATE-ROOM COMPLETE for 9072 ---
-

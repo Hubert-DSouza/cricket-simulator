@@ -265,6 +265,16 @@ function App() {
       setView('game');
     };
 
+    // Diagnostic logging for CrazyGames SDK detection
+    console.log("[CrazyGames Diagnostics]", {
+      href: typeof window !== 'undefined' ? window.location.href : 'undefined',
+      referrer: typeof document !== 'undefined' ? document.referrer : 'undefined',
+      hasCrazyGamesGlobal: typeof window !== 'undefined' ? (!!window.CrazyGames) : false,
+      hasCgSdk: typeof window !== 'undefined' ? (window.CrazyGames && !!window.CrazyGames.SDK) : false,
+      isCrazyGamesResult: isCrazyGames(),
+      environment: (typeof window !== 'undefined' && window.CrazyGames && window.CrazyGames.SDK) ? window.CrazyGames.SDK.environment : 'unknown'
+    });
+
     // Initialize CrazyGames SDK v3 (using safe polling to wait until the async SDK script finishes loading)
     let checkInterval = null;
     const initCgSdk = () => {
