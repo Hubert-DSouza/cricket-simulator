@@ -43,6 +43,29 @@ function App() {
   const [showFeedbackModal, setShowFeedbackModal] = useState(null); // null, 'feature', or 'bug'
   const [feedbackMessage, setFeedbackMessage] = useState('');
   const [feedbackEmail, setFeedbackEmail] = useState('');
+
+  // Cleanup URL query params when returning to landing page
+  useEffect(() => {
+    if (view === 'landing' && typeof window !== 'undefined' && window.history && window.history.replaceState) {
+      try {
+        const url = new URL(window.location.href);
+        let updated = false;
+        const keysToRemove = ['room', 'roomID', 'czy_invite', 'czy_invited_by', 'utm_source'];
+        keysToRemove.forEach(key => {
+          if (url.searchParams.has(key)) {
+            url.searchParams.delete(key);
+            updated = true;
+          }
+        });
+        if (updated) {
+          window.history.replaceState({}, document.title, url.pathname + url.search);
+          console.log("[URL CLEANUP] Removed invite parameters from URL bar");
+        }
+      } catch (e) {
+        console.warn("[URL CLEANUP] Failed to clear query params:", e);
+      }
+    }
+  }, [view]);
   const [feedbackStatus, setFeedbackStatus] = useState('idle'); // 'idle', 'submitting', 'submitted', 'error'
   const [feedbackError, setFeedbackError] = useState('');
   const [feedbackScreen, setFeedbackScreen] = useState('');
