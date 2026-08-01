@@ -118,6 +118,17 @@ function App() {
     }
   }, [playerName]);
 
+  // First-time player redirect: bring new players directly to survival mode, bypass main menu
+  useEffect(() => {
+    const isReturning = localStorage.getItem('cricket_returning_player');
+    if (!isReturning && !hasInviteParam) {
+      localStorage.setItem('cricket_returning_player', 'true');
+      setGameModeConfig({ mode: 'survival', controlMode: 'mouse', isFirstTimePlayer: true });
+      setGameSessionId(id => id + 1);
+      setView('game');
+    }
+  }, [hasInviteParam]);
+
   useEffect(() => {
     // Detect mobile device
     const checkDevice = () => {
@@ -213,6 +224,12 @@ function App() {
           gameplayStop: () => {
             cgLog("gameplayStop");
           },
+          sdkGameLoadingStart: () => {
+            cgLog("sdkGameLoadingStart");
+          },
+          sdkGameLoadingStop: () => {
+            cgLog("sdkGameLoadingStop");
+          },
           addJoinRoomListener: (callback) => {
             cgLog("addJoinRoomListener registered");
             window.simulateJoinRoom = (roomId) => {
@@ -250,11 +267,18 @@ function App() {
 
     // Initialize CrazyGames SDK v3
     if (typeof window !== 'undefined' && isCrazyGames() && window.CrazyGames && window.CrazyGames.SDK) {
+      if (window.CrazyGames.SDK.game && typeof window.CrazyGames.SDK.game.sdkGameLoadingStart === 'function') {
+        window.CrazyGames.SDK.game.sdkGameLoadingStart();
+      }
       window.CrazyGames.SDK.init()
         .then(() => {
           cgLog("init success");
           window.isCrazyGamesSdkInitialized = true;
           setIsSdkInitialized(true);
+          
+          if (window.CrazyGames.SDK.game && typeof window.CrazyGames.SDK.game.sdkGameLoadingStop === 'function') {
+            window.CrazyGames.SDK.game.sdkGameLoadingStop();
+          }
 
           // Fetch user details via CrazyGames SDK user.getUser()
           if (window.CrazyGames.SDK.user && typeof window.CrazyGames.SDK.user.getUser === 'function') {
@@ -328,6 +352,9 @@ function App() {
         })
         .catch(err => {
           console.warn("[CrazyGames SDK] Initialization failed or was blocked by client:", err);
+          if (window.CrazyGames.SDK.game && typeof window.CrazyGames.SDK.game.sdkGameLoadingStop === 'function') {
+            window.CrazyGames.SDK.game.sdkGameLoadingStop();
+          }
         });
     }
 
@@ -460,6 +487,11 @@ function App() {
 
   // Fetch pairing URL asynchronously from CrazyGames SDK if initialized
   useEffect(() => {
+    const activeMode = gameModeConfig?.mode;
+    if (activeMode === 'survival' || activeMode === 'practice') {
+      setSdkInviteUrl('');
+      return;
+    }
     if (!roomCode || !isSdkInitialized) {
       setSdkInviteUrl('');
       return;

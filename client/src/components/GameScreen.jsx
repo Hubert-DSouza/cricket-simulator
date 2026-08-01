@@ -1028,6 +1028,9 @@ Confidence: ${avgConf}%`;
   const [copiedInvite, setCopiedInvite] = useState(false);
   const [showPrivacy, setShowPrivacy] = useState(false);
   const [showLeaderboard, setShowLeaderboard] = useState(false);
+  const [showFirstTimeSplash, setShowFirstTimeSplash] = useState(() => {
+    return gameModeConfig?.isFirstTimePlayer || false;
+  });
   const [showFaq, setShowFaq] = useState(false);
   const [localPlayerName, setLocalPlayerName] = useState(playerName || 'GUEST');
   const handleNameChange = (e) => {
@@ -1564,6 +1567,10 @@ Confidence: ${avgConf}%`;
 
   // Request pairing invite link from CrazyGames SDK
   useEffect(() => {
+    if (mode === 'survival' || mode === 'practice') {
+      setSdkInviteUrl('');
+      return;
+    }
     if (!roomCode) {
       setSdkInviteUrl('');
       return;
@@ -4480,24 +4487,35 @@ Confidence: ${avgConf}%`;
             if (supabase) {
               try {
                 const playerNameClean = (localStorage.getItem('cricket_leaderboard_player_name') || playerName || 'GUEST').toUpperCase();
-                await supabase.from('chase_leaderboard').insert([
+                await supabase.from('chase_score_history').insert([
                   {
                     player_id: playerId,
                     player_name: playerNameClean,
-                    target_score: targetScore,
+                    target_runs: targetScore,
+                    runs: score,
+                    wickets: wickets,
                     balls_faced: balls,
-                    wickets_lost: wickets,
-                    final_score: score,
+                    max_overs: 1,
+                    ones: runsLog.filter(x => x === 1).length,
+                    twos: runsLog.filter(x => x === 2).length,
+                    threes: runsLog.filter(x => x === 3).length,
+                    fours: runsLog.filter(x => x === 4).length,
+                    sixes: runsLog.filter(x => x === 6).length,
+                    dots: runsLog.filter(x => x === 0).length,
+                    is_won: score >= targetScore,
+                    dismissal_type: wicketDetails ? wicketDetails.type : null,
+                    control_mode: gameModeConfig?.controlMode || 'mouse',
                     created_at: new Date().toISOString()
                   }
                 ]);
 
                 // Calculate rank: count players with FEWER balls faced, OR SAME balls faced but FEWER wickets
                 const { count, error: countErr } = await supabase
-                  .from('chase_leaderboard')
+                  .from('chase_score_history')
                   .select('*', { count: 'exact', head: true })
-                  .eq('target_score', targetScore)
-                  .or(`balls_faced.lt.${balls},and(balls_faced.eq.${balls},wickets_lost.lt.${wickets})`);
+                  .eq('target_runs', targetScore)
+                  .eq('is_won', true)
+                  .or(`balls_faced.lt.${balls},and(balls_faced.eq.${balls},wickets.lt.${wickets})`);
 
                 if (!countErr && count !== null) {
                   setCurrentScoreRank(count + 1);
@@ -5616,6 +5634,9 @@ Confidence: ${avgConf}%`;
                           value={localPlayerName} 
                           placeholder="GUEST"
                           onChange={handleNameChange}
+                          disabled={isCrazyGames()}
+                          readOnly={isCrazyGames()}
+                          title={isCrazyGames() ? 'This username is linked to your CrazyGames account' : 'Edit Username'}
                           maxLength={15}
                           style={{
                             flex: 1,
@@ -5630,7 +5651,9 @@ Confidence: ${avgConf}%`;
                             fontFamily: "'Space Grotesk', sans-serif",
                             textTransform: 'uppercase',
                             outline: 'none',
-                            boxShadow: 'none'
+                            boxShadow: 'none',
+                            cursor: isCrazyGames() ? 'not-allowed' : 'text',
+                            opacity: isCrazyGames() ? 0.95 : 1
                           }}
                         />
                         <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" style={{ color: isDarkMode ? '#ffffff' : '#000000', marginLeft: '4px', flexShrink: 0, opacity: 0.9 }}>
@@ -5866,6 +5889,8 @@ Confidence: ${avgConf}%`;
                   </a>
                 </div>
               </footer>
+
+
 
               {/* GLOBAL LEADERBOARD FULL-PAGE EVENT */}
               {showLeaderboard && (
@@ -7219,6 +7244,7 @@ Confidence: ${avgConf}%`;
                   {Math.max(0, targetScore - score)} RUNS REQUIRED
                 </div>
               )}
+
               <div className="flex items-stretch border-t-3 border-black w-full" style={{ height: '64px', fontFamily: "'Nunito', sans-serif", backgroundColor: '#1e293b', overflow: 'hidden' }}>
                 
                 {/* SINGLE PLAYER HUD - FULL WIDTH BOTTOM PANEL */}
@@ -8220,7 +8246,9 @@ Confidence: ${avgConf}%`;
               <div style={{ position: 'fixed', top: '24px', left: '24px', zIndex: isGameOver ? 40 : 10000, display: 'flex', flexDirection: 'column', gap: '12px' }}>
                 <div style={{ display: 'flex', gap: '8px' }}>
                   <button onClick={() => setShowSettings(true)} className="settings-trigger-btn">SETTINGS</button>
-                  <button onClick={() => setShowGuide(true)} className="settings-trigger-btn">CALIBRATION GUIDE</button>
+                  {controlMode === 'phone' && (
+                    <button onClick={() => setShowGuide(true)} className="settings-trigger-btn">CALIBRATION GUIDE</button>
+                  )}
                 </div>
                 {controlMode === 'mouse' && (
                   <div style={{ 
@@ -8645,7 +8673,6 @@ Confidence: ${avgConf}%`;
                         </div>
                       </div>
 
-
                       </div>
 
                     {/* Right Column (Pairing & Feedback) */}
@@ -8763,6 +8790,53 @@ Confidence: ${avgConf}%`;
                           </button>
                         </div>
                       </div>
+
+                      {/* Row 6: Tutorial Trigger Button (Aligned with Graphics) */}
+                      <div className="settings-row-card" style={{
+                        backgroundColor: 'transparent',
+                        border: 'none',
+                        borderRadius: '0px',
+                        padding: 0,
+                        marginBottom: 0,
+                        marginTop: 'auto' // Automatically aligns to the bottom, matching Graphics row on the left
+                      }}>
+                        <button
+                          onClick={() => {
+                            setShowFirstTimeSplash(true);
+                            setShowSettings(false);
+                          }}
+                          style={{
+                            width: '100%',
+                            padding: '8px 16px', // 8px padding + 2px border matches the 10px padding of graphics buttons
+                            fontFamily: "'Bungee', sans-serif",
+                            fontWeight: 900,
+                            fontSize: 'var(--settings-btn-size)',
+                            textTransform: 'uppercase',
+                            border: `2px solid ${isDarkMode ? '#ffffff' : 'var(--ink)'}`,
+                            background: 'transparent',
+                            color: isDarkMode ? '#ffffff' : 'var(--ink)',
+                            cursor: 'pointer',
+                            borderRadius: '0px',
+                            letterSpacing: '0.05em',
+                            boxSizing: 'border-box',
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            height: '38px', // Explicitly match the height of graphics buttons
+                            transition: 'background-color 0.15s, color 0.15s'
+                          }}
+                          onMouseEnter={(e) => {
+                            e.currentTarget.style.backgroundColor = isDarkMode ? '#ffffff' : '#000000';
+                            e.currentTarget.style.color = isDarkMode ? '#000000' : '#ffffff';
+                          }}
+                          onMouseLeave={(e) => {
+                            e.currentTarget.style.backgroundColor = 'transparent';
+                            e.currentTarget.style.color = isDarkMode ? '#ffffff' : 'var(--ink)';
+                          }}
+                        >
+                          SHOW TUTORIAL
+                        </button>
+                      </div>
                     </div>
                   </div>
 
@@ -8820,7 +8894,7 @@ Confidence: ${avgConf}%`;
               <div style={{
                 fontFamily: "'Bungee', sans-serif",
                 fontSize: '4.5rem',
-                color: '#ef4444', // Red text
+                color: mode === 'chase' ? '#22c55e' : '#ef4444', // Green text for chase victory, Red text for wicket
                 textShadow: '0 6px 0 #000000, 0 12px 24px rgba(0,0,0,0.6)',
                 letterSpacing: '0.05em',
                 textAlign: 'center',
@@ -8829,6 +8903,9 @@ Confidence: ${avgConf}%`;
                 animation: 'flashWicketZoom 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards'
               }}>
                 {(() => {
+                  if (mode === 'chase') {
+                    return 'CHASE COMPLETE!';
+                  }
                   const activeGame = gameRef.current;
                   const isEdged = activeGame && (activeGame.hitZone === 'edge' || (activeGame.timingMsg && (activeGame.timingMsg.includes('Edge') || activeGame.timingMsg.includes('Snick'))));
                   
@@ -8881,14 +8958,15 @@ Confidence: ${avgConf}%`;
                 <div style={{
                   backgroundColor: 'transparent',
                   color: 'var(--ink)',
-                  padding: '38px 24px 24px 24px', // generous padding for breathing room
+                  padding: '24px 20px 16px 20px', // optimized padding
                   display: 'flex',
                   flexDirection: 'column',
                   justifyContent: 'center', // center elements vertically
                   width: '320px',
                   flexShrink: 0,
-                  overflowY: 'hidden',
-                  gap: '24px', // increased gap to let elements breathe
+                  overflowX: 'hidden',
+                  overflowY: 'auto',
+                  gap: '16px', // optimized gap
                   boxSizing: 'border-box',
                 }}>
                   <h2 style={{
@@ -8950,7 +9028,7 @@ Confidence: ${avgConf}%`;
                   </div>
  
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-                    {mode === 'survival' && (
+                    {(mode === 'survival' || mode === 'chase') && (
                       <>
                         {leaderboardStatus === 'submitting' && <div style={{ textAlign: 'center', fontSize: '0.82rem', fontWeight: '700', color: '#64748b', fontFamily: "'Space Grotesk', sans-serif" }}>Saving highscore...</div>}
                         {leaderboardStatus === 'error' && <div style={{ fontSize: '0.82rem', fontWeight: '700', color: '#e11d48', textAlign: 'center', padding: '8px', backgroundColor: '#fff1f2', fontFamily: "'Space Grotesk', sans-serif" }}>{leaderboardError}</div>}
@@ -8972,17 +9050,19 @@ Confidence: ${avgConf}%`;
  
                 {/* RIGHT Column - transparent overlay to show background texture, contains out title, run progression graph, and stats */}
                 <div style={{
-                  backgroundColor: 'transparent', // transparent to reveal low-poly texture
+                  backgroundColor: 'transparent',
                   color: 'var(--ink)',
-                  padding: '38px 24px 24px 24px',
+                  padding: '24px 20px 16px 20px',
                   display: 'flex',
                   flexDirection: 'column',
                   alignItems: 'center',
                   justifyContent: 'flex-start',
                   width: '420px',
                   flexShrink: 0,
+                  overflowX: 'hidden',
+                  overflowY: 'auto',
                   boxSizing: 'border-box',
-                  gap: '14px',
+                  gap: '8px',
                 }}>
                   <h2 style={{
                     fontFamily: "'Bungee', sans-serif",
@@ -9120,9 +9200,9 @@ Confidence: ${avgConf}%`;
                     display: 'flex',
                     flexDirection: 'column',
                     width: '372px',
-                    margin: '24px 0 0 0', // increased margin to push stats down
+                    margin: '12px 0 0 0', // optimized margin
                     boxSizing: 'border-box',
-                    gap: '14px' // increased gap to let them breathe and fill vertical space
+                    gap: '8px' // optimized gap
                   }}>
                     {[
                       { label: "4's", value: runsLog.filter(x => x === 4).length },
@@ -9158,7 +9238,7 @@ Confidence: ${avgConf}%`;
                   </div>
  
                   {/* EXIT button row */}
-                  <div style={{ display: 'flex', flexDirection: 'row', justifyContent: 'flex-end', alignItems: 'center', width: '100%', marginTop: 'auto', paddingTop: '16px' }}>
+                  <div style={{ display: 'flex', flexDirection: 'row', justifyContent: 'flex-end', alignItems: 'center', width: '100%', marginTop: 'auto', paddingTop: '8px' }}>
                     <button
                       onClick={onBackToMenu}
                       className="neo-btn"
@@ -9202,6 +9282,130 @@ Confidence: ${avgConf}%`;
           )}
         </>,
         document.body
+      )}
+
+      {/* QUICK HOW TO PLAY TUTORIAL SPLASH */}
+      {showFirstTimeSplash && (
+        <div style={{
+          position: 'fixed',
+          inset: 0,
+          zIndex: 10200,
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          backgroundColor: 'rgba(15, 23, 42, 0.85)',
+          backdropFilter: 'blur(10px)',
+          WebkitBackdropFilter: 'blur(10px)',
+          fontFamily: "'Space Grotesk', sans-serif",
+          color: '#ffffff',
+          padding: '24px',
+          boxSizing: 'border-box'
+        }}>
+          <div style={{
+            backgroundColor: '#f7f5f0', // cardboard cream
+            backgroundImage: `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120' viewBox='0 0 120 120'%3E%3Cpath d='M0 0 L60 30 L0 60 Z' fill='%23e5e1d8' opacity='0.3'/%3E%3Cpath d='M60 30 L120 0 L120 60 Z' fill='%23ffffff' opacity='0.25'/%3E%3Cpath d='M0 60 L60 90 L0 120 Z' fill='%23ffffff' opacity='0.25'/%3E%3Cpath d='M60 90 L120 60 L120 120 Z' fill='%23e5e1d8' opacity='0.3'/%3E%3Cpath d='M60 30 L60 90 L120 60 Z' fill='%23dad5c9' opacity='0.2'/%3E%3Cpath d='M0 60 L60 30 L60 90 Z' fill='%23fbf9f4' opacity='0.3'/%3E%3C/svg%3E")`,
+            border: '8px solid #f7f5f0',
+            color: '#0f172a',
+            padding: '40px 32px',
+            width: '100%',
+            maxWidth: '560px',
+            borderRadius: '0px',
+            boxShadow: 'none',
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: 'center',
+            boxSizing: 'border-box',
+            textAlign: 'center'
+          }}>
+            <h2 style={{
+              fontFamily: "'Bungee', sans-serif",
+              fontSize: '2.2rem',
+              color: '#0f172a',
+              margin: '0 0 24px 0',
+              lineHeight: 1.1,
+              letterSpacing: '0.02em'
+            }}>
+              HOW TO PLAY
+            </h2>
+            
+            <div style={{
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '20px',
+              width: '100%',
+              textAlign: 'left',
+              marginBottom: '32px'
+            }}>
+              <div>
+                <h4 style={{ fontFamily: "'Bungee', sans-serif", fontSize: '1rem', margin: '0 0 4px 0', color: '#ff4d5a' }}>
+                  POSITION BAT
+                </h4>
+                <p style={{ margin: 0, fontSize: '0.92rem', fontWeight: '500', lineHeight: 1.4, color: '#334155' }}>
+                  Move your mouse left and right to align your bat with the incoming ball.
+                </p>
+              </div>
+
+              <div>
+                <h4 style={{ fontFamily: "'Bungee', sans-serif", fontSize: '1rem', margin: '0 0 4px 0', color: '#ff4d5a' }}>
+                  SWING AND TIME
+                </h4>
+                <p style={{ margin: 0, fontSize: '0.92rem', fontWeight: '500', lineHeight: 1.4, color: '#334155' }}>
+                  Flick or swipe your mouse forward to swing. Timing is key to scoring runs.
+                </p>
+              </div>
+
+              <div>
+                <h4 style={{ fontFamily: "'Bungee', sans-serif", fontSize: '1rem', margin: '0 0 4px 0', color: '#ff4d5a' }}>
+                  LOCK CURSOR
+                </h4>
+                <p style={{ margin: 0, fontSize: '0.92rem', fontWeight: '500', lineHeight: 1.4, color: '#334155' }}>
+                  Click anywhere inside the game to lock your pointer for manual batting swing tracking.
+                </p>
+              </div>
+
+              <div>
+                <h4 style={{ fontFamily: "'Bungee', sans-serif", fontSize: '1rem', margin: '0 0 4px 0', color: '#ff4d5a' }}>
+                  OBJECTIVE
+                </h4>
+                <p style={{ margin: 0, fontSize: '0.92rem', fontWeight: '500', lineHeight: 1.4, color: '#334155' }}>
+                  Score as many runs as you can. If you get bowled or caught, the game is over.
+                </p>
+              </div>
+            </div>
+
+            <button
+              onClick={() => {
+                setShowFirstTimeSplash(false);
+                if (controlMode === 'mouse' && gameRef.current && gameRef.current.renderer) {
+                  gameRef.current.renderer.domElement.requestPointerLock();
+                }
+              }}
+              style={{
+                width: '100%',
+                padding: '12px 24px',
+                fontFamily: "'Bungee', sans-serif",
+                fontSize: '1.2rem',
+                backgroundColor: '#ff4d5a',
+                color: '#ffffff',
+                border: '3px solid #ff4d5a',
+                borderRadius: '0px',
+                cursor: 'pointer',
+                letterSpacing: '0.04em',
+                transition: 'background-color 0.15s, color 0.15s'
+              }}
+              onMouseEnter={(e) => {
+                e.currentTarget.style.backgroundColor = '#0f172a';
+                e.currentTarget.style.borderColor = '#0f172a';
+              }}
+              onMouseLeave={(e) => {
+                e.currentTarget.style.backgroundColor = '#ff4d5a';
+                e.currentTarget.style.borderColor = '#ff4d5a';
+              }}
+            >
+              START PLAYING
+            </button>
+          </div>
+        </div>
       )}
 
     </div>

@@ -2823,8 +2823,8 @@ export class CricketGame {
         this.lastRawY = rawY;
       }
 
-      const sensX = 0.003;
-      const sensY = 0.003;
+      const sensX = 0.0019;
+      const sensY = 0.0019;
       const curX = this.mouseX !== undefined ? this.mouseX : 0;
       const curY = this.mouseY !== undefined ? this.mouseY : 0;
       
@@ -4679,17 +4679,8 @@ export class CricketGame {
       this.mouseVelocityX *= Math.exp(-15 * dt);
       this.mouseVelocityY *= Math.exp(-15 * dt);
 
-      let autoTilt = 0;
-      const isMoving = Math.abs(this.mouseVelocityX) > 0.05 || Math.abs(this.mouseVelocityY) > 0.05;
-      if (this.ball && this.ballInFlight && !this.collisionDetected && isMoving) {
-        const dist = this.batGroup.position.distanceTo(this.ball.position);
-        if (dist < 4.0) {
-          const blend = 1.0 - (dist / 4.0);
-          const relX = this.ball.position.x - this.batGroup.position.x;
-          // Apply auto-tilt: positive relX (ball to the right of bat) -> positive tilt (roll right)
-          autoTilt = relX * 1.6 * blend;
-        }
-      }
+      // Auto-tilt / rotation assist disabled per user request to allow 100% manual control.
+      const autoTilt = 0;
 
       // Calculate dynamic swing tilt based on mouse velocity
       const dynamicTiltLimit = 0.8;
@@ -4923,7 +4914,7 @@ export class CricketGame {
     }
     
     // 1. Define base stance position (independent of lateral offsets or follow-throughs)
-    const baseStanceY = 1.12 + (deltaX * 0.03);
+    const baseStanceY = 1.05 + (deltaX * 0.03); // Dropped height just a touch from 1.12 to 1.05
     const baseStanceZ = 9.40 - (deltaX * 0.12);
     const baseStance = this._tmpVec4.set(0.0, baseStanceY, baseStanceZ);
 
@@ -4932,8 +4923,8 @@ export class CricketGame {
 
     // 2. Compute Arm Arc Translation if enabled (Bypassed in mouse mode to keep movement strictly on the XZ parabolic arc)
     if (this.controlMode === 'mouse') {
-      const xRange = 1.30; // Increased horizontal reach from 0.85 to 1.30
-      const zArcDepth = 0.35; // Increased depth since the center is now flat
+      const xRange = 2.40; // Increased horizontal reach from 1.80 to 2.40
+      const zArcDepth = 0.50; // Increased depth from 0.35 to 0.50
       
       // S-curve shaping: high precision in the center, full reach at edges
       const shapedX = Math.pow(Math.abs(this.mouseX), 1.5) * Math.sign(this.mouseX);
@@ -4949,15 +4940,15 @@ export class CricketGame {
       // Vertical drive parabolic translation
       if (this.mouseY > 0) {
         // Drive handle further forward (Z axis) and upward (Y axis) in a smooth arc
-        const forwardDriveZ = -this.mouseY * 1.25; // Increased forward reach from 0.65 to 1.25
-        const forwardDriveY = Math.sin(this.mouseY * (Math.PI / 2)) * 0.25; // Slightly higher vertical rise
+        const forwardDriveZ = -this.mouseY * 1.85; // Increased forward reach from 1.25 to 1.85
+        const forwardDriveY = Math.pow(this.mouseY, 1.8) * 0.48; // Eased in raising of the bat (expon. curve) and dropped height slightly
         
         targetHandPos.z += forwardDriveZ;
         targetHandPos.y += forwardDriveY;
       } else {
         // Pulling bat back for wind-up
-        targetHandPos.z -= this.mouseY * 0.25; // Pull back slightly
-        targetHandPos.y -= this.mouseY * 0.15; // Raise hands slightly during backlift
+        targetHandPos.z -= this.mouseY * 0.45; // Increased pull back from 0.25 to 0.45
+        targetHandPos.y += Math.pow(Math.abs(this.mouseY), 1.8) * 0.28; // Eased in raising of the bat and dropped height slightly
       }
 
       // 1. Dynamic Follow-Through & Lunge based on swing velocity
@@ -4969,8 +4960,8 @@ export class CricketGame {
 
       // Position Magnetism (Aim Assist) has been disabled per user request to allow 100% manual control.
       
-      // Clamp bat handle/grip horizontal position strictly within the wide crease return markings (-1.22 to 1.22)
-      targetHandPos.x = Math.max(-1.22, Math.min(1.22, targetHandPos.x));
+      // Clamp bat handle/grip horizontal position strictly within the wide crease return markings (-2.30 to 2.30)
+      targetHandPos.x = Math.max(-2.30, Math.min(2.30, targetHandPos.x));
       
       this.smoothedArmTranslation.set(0, 0, 0);
     } else {
@@ -5587,8 +5578,7 @@ export class CricketGame {
                 this.onGameEvent('haptic', 'wicket');
                 this.addRunsLog('W');
                 if (this.gameMode === 'chase' || this.isChaseMode) {
-                  const actualDeduction = Math.min(5, this.score);
-                  this.score = this.score - actualDeduction;
+                  const actualDeduction = 5;
                   this.totalRunsLostToWickets = (this.totalRunsLostToWickets || 0) + actualDeduction;
                   this.postWicketBoostBalls = 3; // Activate boost for next 3 balls
                 }
@@ -5669,8 +5659,7 @@ export class CricketGame {
             this.onGameEvent('haptic', 'wicket');
             this.addRunsLog('W');
             if (this.gameMode === 'chase' || this.isChaseMode) {
-              const actualDeduction = Math.min(5, this.score);
-              this.score = this.score - actualDeduction;
+              const actualDeduction = 5;
               this.totalRunsLostToWickets = (this.totalRunsLostToWickets || 0) + actualDeduction;
               this.postWicketBoostBalls = 3; // Activate boost for next 3 balls
             }

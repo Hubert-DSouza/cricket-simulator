@@ -4,6 +4,7 @@ import { supabase } from '../lib/supabaseClient';
 import MonthlyLeaderboard from './MonthlyLeaderboard';
 import * as THREE from 'three';
 import { log } from '../utils/logger';
+import { isCrazyGames } from '../config';
 
 function MainMenu({ onStartGame, onBackToConnect, controllerConnected, playerName, setPlayerName, pairingUrl, roomCode, socket, playerRole, setPlayerRole, setRoomCode, onOpenFeedback, initialMode }) {
   const [selectedMode, setSelectedMode] = useState(initialMode || 'practice'); // 'practice', 'survival', 'duel'
@@ -767,9 +768,21 @@ function MainMenu({ onStartGame, onBackToConnect, controllerConnected, playerNam
                 type="text"
                 value={playerName}
                 placeholder="GUEST"
-                onChange={(e) => setPlayerName(e.target.value.toUpperCase())}
+                onChange={(e) => {
+                  if (isCrazyGames()) return;
+                  setPlayerName(e.target.value.toUpperCase());
+                }}
+                disabled={isCrazyGames()}
+                readOnly={isCrazyGames()}
+                title={isCrazyGames() ? 'This username is linked to your CrazyGames account' : 'Edit Username'}
                 className="profile-name-input"
-                style={{ border: '3px solid var(--ink)', borderRadius: '12px', boxShadow: '0 4px 0 var(--ink)', margin: 0 }}
+                style={{
+                  border: '3px solid var(--ink)',
+                  borderRadius: '12px',
+                  boxShadow: '0 4px 0 var(--ink)',
+                  margin: 0,
+                  cursor: isCrazyGames() ? 'not-allowed' : 'text'
+                }}
                 maxLength={15}
               />
             </div>

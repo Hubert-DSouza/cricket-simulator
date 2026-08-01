@@ -2055,7 +2055,7 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
                 disabled={isCrazyGames()}
                 readOnly={isCrazyGames()}
                 maxLength={15}
-                title={isCrazyGames() ? 'CrazyGames username is locked' : 'Edit Username'}
+                title={isCrazyGames() ? 'This username is linked to your CrazyGames account' : 'Edit Username'}
                 style={{
                   flex: 1,
                   minWidth: '0',
