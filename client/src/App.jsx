@@ -280,22 +280,19 @@ function App() {
     const initCgSdk = () => {
       if (window.CrazyGames && window.CrazyGames.SDK) {
         try {
-          if (window.CrazyGames.SDK.game && typeof window.CrazyGames.SDK.game.loadingStart === 'function') {
-            window.CrazyGames.SDK.game.loadingStart();
-          }
           window.CrazyGames.SDK.init()
             .then(() => {
               if (window.CrazyGames.SDK.environment === 'disabled') {
                 cgLog("SDK environment is disabled on this domain. Aborting init.");
-                if (window.CrazyGames.SDK.game && typeof window.CrazyGames.SDK.game.loadingStop === 'function') {
-                  window.CrazyGames.SDK.game.loadingStop();
-                }
                 return;
               }
               cgLog("init success");
               window.isCrazyGamesSdkInitialized = true;
               setIsSdkInitialized(true);
               
+              if (window.CrazyGames.SDK.game && typeof window.CrazyGames.SDK.game.loadingStart === 'function') {
+                window.CrazyGames.SDK.game.loadingStart();
+              }
               if (window.CrazyGames.SDK.game && typeof window.CrazyGames.SDK.game.loadingStop === 'function') {
                 window.CrazyGames.SDK.game.loadingStop();
               }
