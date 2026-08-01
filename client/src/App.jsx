@@ -224,11 +224,11 @@ function App() {
           gameplayStop: () => {
             cgLog("gameplayStop");
           },
-          sdkGameLoadingStart: () => {
-            cgLog("sdkGameLoadingStart");
+          loadingStart: () => {
+            cgLog("loadingStart");
           },
-          sdkGameLoadingStop: () => {
-            cgLog("sdkGameLoadingStop");
+          loadingStop: () => {
+            cgLog("loadingStop");
           },
           addJoinRoomListener: (callback) => {
             cgLog("addJoinRoomListener registered");
@@ -270,8 +270,8 @@ function App() {
     const initCgSdk = () => {
       if (window.CrazyGames && window.CrazyGames.SDK) {
         try {
-          if (window.CrazyGames.SDK.game && typeof window.CrazyGames.SDK.game.sdkGameLoadingStart === 'function') {
-            window.CrazyGames.SDK.game.sdkGameLoadingStart();
+          if (window.CrazyGames.SDK.game && typeof window.CrazyGames.SDK.game.loadingStart === 'function') {
+            window.CrazyGames.SDK.game.loadingStart();
           }
           window.CrazyGames.SDK.init()
             .then(() => {
@@ -279,8 +279,8 @@ function App() {
               window.isCrazyGamesSdkInitialized = true;
               setIsSdkInitialized(true);
               
-              if (window.CrazyGames.SDK.game && typeof window.CrazyGames.SDK.game.sdkGameLoadingStop === 'function') {
-                window.CrazyGames.SDK.game.sdkGameLoadingStop();
+              if (window.CrazyGames.SDK.game && typeof window.CrazyGames.SDK.game.loadingStop === 'function') {
+                window.CrazyGames.SDK.game.loadingStop();
               }
     
               // Fetch user details via CrazyGames SDK user.getUser()
@@ -355,8 +355,8 @@ function App() {
             })
             .catch(err => {
               console.warn("[CrazyGames SDK] Initialization failed or was blocked by client:", err);
-              if (window.CrazyGames.SDK.game && typeof window.CrazyGames.SDK.game.sdkGameLoadingStop === 'function') {
-                window.CrazyGames.SDK.game.sdkGameLoadingStop();
+              if (window.CrazyGames.SDK.game && typeof window.CrazyGames.SDK.game.loadingStop === 'function') {
+                window.CrazyGames.SDK.game.loadingStop();
               }
             });
         } catch (sdkError) {
