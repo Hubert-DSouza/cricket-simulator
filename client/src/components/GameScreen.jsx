@@ -1537,7 +1537,7 @@ Confidence: ${avgConf}%`;
   const triggerGameplayStart = () => {
     if (isGameplayActiveRef.current) return;
     isGameplayActiveRef.current = true;
-    if (typeof window !== 'undefined' && isCrazyGames() && window.CrazyGames && window.CrazyGames.SDK && window.CrazyGames.SDK.game) {
+    if (typeof window !== 'undefined' && isCrazyGames() && window.isCrazyGamesSdkInitialized && window.CrazyGames && window.CrazyGames.SDK && window.CrazyGames.SDK.game) {
       try {
         if (typeof window.CrazyGames.SDK.game.gameplayStart === 'function') {
           window.CrazyGames.SDK.game.gameplayStart();
@@ -1559,7 +1559,7 @@ Confidence: ${avgConf}%`;
   const triggerGameplayStop = () => {
     if (!isGameplayActiveRef.current) return;
     isGameplayActiveRef.current = false;
-    if (typeof window !== 'undefined' && isCrazyGames() && window.CrazyGames && window.CrazyGames.SDK && window.CrazyGames.SDK.game) {
+    if (typeof window !== 'undefined' && isCrazyGames() && window.isCrazyGamesSdkInitialized && window.CrazyGames && window.CrazyGames.SDK && window.CrazyGames.SDK.game) {
       try {
         if (typeof window.CrazyGames.SDK.game.gameplayStop === 'function') {
           window.CrazyGames.SDK.game.gameplayStop();
