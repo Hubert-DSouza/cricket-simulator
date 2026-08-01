@@ -1,45 +1,25 @@
-=== SERVER START 2026-07-31T17:54:45.613Z ===
+=== SERVER START 2026-08-01T10:44:47.535Z ===
 [LOG] Generating self-signed SSL certificate for local HTTPS...
 [LOG] -----------------------------------------------------
 [LOG] Socket.IO Server running in development mode
-[LOG] Server URL: https://10.87.1.27:3001
-[LOG] Health check: https://10.87.1.27:3001/health
+[LOG] Server URL: https://10.87.1.237:3001
+[LOG] Health check: https://10.87.1.237:3001/health
 [LOG] -----------------------------------------------------
-[LOG] Socket connected: 7CyqKMJaxkWMv8izAAAC
+[LOG] Socket connected: FublV-X2SSZzovGyAAAC
 [LOG] 
---- [SERVER] CREATE-ROOM INITIATED by socket: 7CyqKMJaxkWMv8izAAAC ---
-[LOG] [SERVER] Current rooms for socket: ["7CyqKMJaxkWMv8izAAAC"]
-[LOG] [SERVER] Desktop 7CyqKMJaxkWMv8izAAAC joined new room 3858
-[LOG] [SERVER] Emitted room-created to Desktop 7CyqKMJaxkWMv8izAAAC
-[LOG] --- [SERVER] CREATE-ROOM COMPLETE for 3858 ---
+--- [SERVER] CREATE-ROOM INITIATED by socket: FublV-X2SSZzovGyAAAC ---
+[LOG] [SERVER] Current rooms for socket: ["FublV-X2SSZzovGyAAAC"]
+[LOG] [SERVER] Desktop FublV-X2SSZzovGyAAAC joined new room 3789
+[LOG] [SERVER] Emitted room-created to Desktop FublV-X2SSZzovGyAAAC
+[LOG] --- [SERVER] CREATE-ROOM COMPLETE for 3789 ---
 
-[LOG] [SERVER DISCONNECTING] Single Desktop Slot 1 disconnected. roomCode=3858 socketId=7CyqKMJaxkWMv8izAAAC reason=transport close timestamp=1785521624559
-[LOG] Socket disconnected: 7CyqKMJaxkWMv8izAAAC reason: transport close timestamp: 1785521624560
-[LOG] Socket connected: -6NhdPoGnUZgt6-qAAAF
+[LOG] [SERVER DISCONNECTING] Single Desktop Slot 1 disconnected. roomCode=3789 socketId=FublV-X2SSZzovGyAAAC reason=transport close timestamp=1785581129359
+[LOG] Socket disconnected: FublV-X2SSZzovGyAAAC reason: transport close timestamp: 1785581129361
+[LOG] Socket connected: iFGwHOhN1sMhKIytAAAF
 [LOG] 
---- [SERVER] CREATE-ROOM INITIATED by socket: -6NhdPoGnUZgt6-qAAAF ---
-[LOG] [SERVER] Current rooms for socket: ["-6NhdPoGnUZgt6-qAAAF"]
-[LOG] [SERVER] Desktop -6NhdPoGnUZgt6-qAAAF joined new room 1858
-[LOG] [SERVER] Emitted room-created to Desktop -6NhdPoGnUZgt6-qAAAF
-[LOG] --- [SERVER] CREATE-ROOM COMPLETE for 1858 ---
-
-[LOG] [SERVER DISCONNECTING] Single Desktop Slot 1 disconnected. roomCode=1858 socketId=-6NhdPoGnUZgt6-qAAAF reason=transport close timestamp=1785522437880
-[LOG] Socket disconnected: -6NhdPoGnUZgt6-qAAAF reason: transport close timestamp: 1785522437881
-[LOG] Socket connected: 5T54PKuZ8dJJpSTuAAAI
-[LOG] 
---- [SERVER] CREATE-ROOM INITIATED by socket: 5T54PKuZ8dJJpSTuAAAI ---
-[LOG] [SERVER] Current rooms for socket: ["5T54PKuZ8dJJpSTuAAAI"]
-[LOG] [SERVER] Desktop 5T54PKuZ8dJJpSTuAAAI joined new room 9136
-[LOG] [SERVER] Emitted room-created to Desktop 5T54PKuZ8dJJpSTuAAAI
-[LOG] --- [SERVER] CREATE-ROOM COMPLETE for 9136 ---
-
-[LOG] [SERVER DISCONNECTING] Single Desktop Slot 1 disconnected. roomCode=4003 socketId=_0aNWVBpBE9yqypLAACF reason=client namespace disconnect timestamp=1785579767413
-[LOG] Socket disconnected: _0aNWVBpBE9yqypLAACF reason: client namespace disconnect timestamp: 1785579767414
-[LOG] Socket connected: DnyLYQa_h2iUAXJIAACH
-[LOG] 
---- [SERVER] CREATE-ROOM INITIATED by socket: DnyLYQa_h2iUAXJIAACH ---
-[LOG] [SERVER] Current rooms for socket: ["DnyLYQa_h2iUAXJIAACH"]
-[LOG] [SERVER] Desktop DnyLYQa_h2iUAXJIAACH joined new room 4123
-[LOG] [SERVER] Emitted room-created to Desktop DnyLYQa_h2iUAXJIAACH
-[LOG] --- [SERVER] CREATE-ROOM COMPLETE for 4123 ---
+--- [SERVER] CREATE-ROOM INITIATED by socket: iFGwHOhN1sMhKIytAAAF ---
+[LOG] [SERVER] Current rooms for socket: ["iFGwHOhN1sMhKIytAAAF"]
+[LOG] [SERVER] Desktop iFGwHOhN1sMhKIytAAAF joined new room 9072
+[LOG] [SERVER] Emitted room-created to Desktop iFGwHOhN1sMhKIytAAAF
+[LOG] --- [SERVER] CREATE-ROOM COMPLETE for 9072 ---
 
