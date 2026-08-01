@@ -1,7 +1,17 @@
-=== SERVER START 2026-08-01T11:23:38.838Z ===
+=== SERVER START 2026-08-01T11:35:21.326Z ===
 [LOG] Generating self-signed SSL certificate for local HTTPS...
 [LOG] -----------------------------------------------------
 [LOG] Socket.IO Server running in development mode
 [LOG] Server URL: https://10.87.1.237:3001
 [LOG] Health check: https://10.87.1.237:3001/health
 [LOG] -----------------------------------------------------
+[LOG] Socket connected: C-KUDmFU22ZORzuwAAAC
+[LOG] 
+--- [SERVER] CREATE-ROOM INITIATED by socket: C-KUDmFU22ZORzuwAAAC ---
+[LOG] [SERVER] Current rooms for socket: ["C-KUDmFU22ZORzuwAAAC"]
+[LOG] [SERVER] Desktop C-KUDmFU22ZORzuwAAAC joined new room 7096
+[LOG] [SERVER] Emitted room-created to Desktop C-KUDmFU22ZORzuwAAAC
+[LOG] --- [SERVER] CREATE-ROOM COMPLETE for 7096 ---
+
+[LOG] [SERVER DISCONNECTING] Single Desktop Slot 1 disconnected. roomCode=7096 socketId=C-KUDmFU22ZORzuwAAAC reason=transport close timestamp=1785584128576
+[LOG] Socket disconnected: C-KUDmFU22ZORzuwAAAC reason: transport close timestamp: 1785584128606

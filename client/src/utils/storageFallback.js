@@ -1,14 +1,31 @@
 // Safe transparent localStorage fallback for cross-origin iframes (e.g. CrazyGames)
+let safeStorage;
+let isRestricted = false;
+
 try {
   if (typeof window !== 'undefined') {
     const testKey = '__storage_test__';
     window.localStorage.setItem(testKey, testKey);
     window.localStorage.removeItem(testKey);
+    
+    // Native localStorage is working normally
+    safeStorage = {
+      getItem: (key) => window.localStorage.getItem(key),
+      setItem: (key, value) => window.localStorage.setItem(key, value),
+      removeItem: (key) => window.localStorage.removeItem(key),
+      clear: () => window.localStorage.clear(),
+      key: (index) => window.localStorage.key(index),
+      get length() { return window.localStorage.length; }
+    };
   }
 } catch (e) {
-  console.warn('[STORAGE] localStorage is restricted in this environment. Falling back to in-memory storage.', e);
+  isRestricted = true;
+}
+
+if (isRestricted || !safeStorage) {
+  console.warn('[STORAGE] Native localStorage is restricted in this environment. Falling back to in-memory storage.');
   const memoryStore = {};
-  const mockStorage = {
+  safeStorage = {
     getItem: (key) => Object.prototype.hasOwnProperty.call(memoryStore, key) ? memoryStore[key] : null,
     setItem: (key, value) => { memoryStore[key] = String(value); },
     removeItem: (key) => { delete memoryStore[key]; },
@@ -17,32 +34,20 @@ try {
     get length() { return Object.keys(memoryStore).length; }
   };
 
-  // Attempt to override on Window.prototype first (which is configurable and intercepts all instances)
-  let success = false;
+  // Attempt prototype override as a secondary fallback for third-party libraries
   try {
     if (typeof Window !== 'undefined' && Window.prototype) {
       Object.defineProperty(Window.prototype, 'localStorage', {
-        get: () => mockStorage,
+        get: () => safeStorage,
         configurable: true
       });
-      success = true;
     }
   } catch (protoErr) {
-    // Ignore and proceed to window override
+    // Ignore prototype errors
   }
+}
 
-  if (!success) {
-    try {
-      Object.defineProperty(window, 'localStorage', {
-        get: () => mockStorage,
-        configurable: true
-      });
-    } catch (winErr) {
-      try {
-        window.localStorage = mockStorage;
-      } catch (assignErr) {
-        console.error('[STORAGE] Critical: Could not mock localStorage', assignErr);
-      }
-    }
-  }
+// Expose safeLocalStorage globally
+if (typeof window !== 'undefined') {
+  window.safeLocalStorage = safeStorage;
 }
