@@ -1580,7 +1580,7 @@ Confidence: ${avgConf}%`;
 
   // Request pairing invite link from CrazyGames SDK
   useEffect(() => {
-    if (mode === 'survival' || mode === 'practice') {
+    if (mode !== 'duel') {
       setSdkInviteUrl('');
       return;
     }
