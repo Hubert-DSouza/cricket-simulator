@@ -295,9 +295,13 @@ function App() {
               if (window.CrazyGames.SDK.game && typeof window.CrazyGames.SDK.game.loadingStart === 'function') {
                 window.CrazyGames.SDK.game.loadingStart();
               }
-              if (window.CrazyGames.SDK.game && typeof window.CrazyGames.SDK.game.loadingStop === 'function') {
-                window.CrazyGames.SDK.game.loadingStop();
-              }
+              
+              setTimeout(() => {
+                if (window.CrazyGames.SDK.game && typeof window.CrazyGames.SDK.game.loadingStop === 'function') {
+                  window.CrazyGames.SDK.game.loadingStop();
+                  cgLog("loadingStop sent to CrazyGames");
+                }
+              }, 1500);
     
               // Fetch user details via CrazyGames SDK user.getUser()
               if (window.CrazyGames.SDK.user && typeof window.CrazyGames.SDK.user.getUser === 'function') {
