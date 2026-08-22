@@ -21,15 +21,40 @@ export default defineConfig(({ mode }) => {
     }
   };
 
+  // Vite plugin to safely replace localStorage with window.safeLocalStorage in all files except the fallback utility itself
+  const replaceLocalStoragePlugin = {
+    name: 'replace-localstorage',
+    enforce: 'pre',
+    transform(code, id) {
+      if (id.includes('storageFallback.js') || id.includes('env.mjs') || id.includes('vite/dist/client')) {
+        return null;
+      }
+      if (
+        id.endsWith('.js') ||
+        id.endsWith('.jsx') ||
+        id.endsWith('.ts') ||
+        id.endsWith('.tsx') ||
+        id.endsWith('.mjs') ||
+        id.includes('node_modules')
+      ) {
+        return {
+          code: code.replace(/\blocalStorage\b/g, 'window.safeLocalStorage'),
+          map: null
+        };
+      }
+      return null;
+    }
+  };
+
   return {
     plugins: [
       react(),
-      basicSsl()
+      basicSsl(),
+      replaceLocalStoragePlugin
     ],
     define: {
       'import.meta.env.VITE_SUPABASE_URL': JSON.stringify(supabaseUrl),
-      'import.meta.env.VITE_SUPABASE_ANON_KEY': JSON.stringify(supabaseAnonKey),
-      'localStorage': 'window.safeLocalStorage'
+      'import.meta.env.VITE_SUPABASE_ANON_KEY': JSON.stringify(supabaseAnonKey)
     },
     server: {
       host: true,

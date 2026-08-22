@@ -141,12 +141,12 @@ function App() {
     }
   }, [playerName]);
 
-  // First-time player redirect: bring new players directly to survival mode, bypass main menu
+  // First-time player redirect: bring new players directly to interactive tutorial mode, bypass main menu
   useEffect(() => {
     const isReturning = localStorage.getItem('cricket_returning_player');
     if (!isReturning && !hasInviteParam) {
       localStorage.setItem('cricket_returning_player', 'true');
-      setGameModeConfig({ mode: 'survival', controlMode: 'mouse', isFirstTimePlayer: true });
+      setGameModeConfig({ mode: 'tutorial', controlMode: 'mouse', isFirstTimePlayer: false });
       setGameSessionId(id => id + 1);
       setView('game');
     }
@@ -158,7 +158,7 @@ function App() {
       const mobileRegex = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i;
       const uaMobile = mobileRegex.test(navigator.userAgent);
       const widthMobile = window.innerWidth < 768;
-      const isMob = uaMobile || widthMobile;
+      const isMob = (uaMobile || widthMobile) && window.innerWidth < 980;
       setIsMobile(isMob);
       log('page_loaded', { isMobile: isMob });
     };
@@ -167,7 +167,7 @@ function App() {
     const mobileRegex = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i;
     const uaMobile = mobileRegex.test(navigator.userAgent);
     const widthMobile = window.innerWidth < 768;
-    const isMob = uaMobile || widthMobile;
+    const isMob = (uaMobile || widthMobile) && window.innerWidth < 980;
 
     if (!isMob) {
       // Fire once-only PostHog event for desktop sessions

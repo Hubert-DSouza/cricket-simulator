@@ -5,17 +5,18 @@ let isRestricted = false;
 try {
   if (typeof window !== 'undefined') {
     const testKey = '__storage_test__';
-    window.localStorage.setItem(testKey, testKey);
-    window.localStorage.removeItem(testKey);
+    const nativeStorage = window.localStorage;
+    nativeStorage.setItem(testKey, testKey);
+    nativeStorage.removeItem(testKey);
     
     // Native localStorage is working normally
     safeStorage = {
-      getItem: (key) => window.localStorage.getItem(key),
-      setItem: (key, value) => window.localStorage.setItem(key, value),
-      removeItem: (key) => window.localStorage.removeItem(key),
-      clear: () => window.localStorage.clear(),
-      key: (index) => window.localStorage.key(index),
-      get length() { return window.localStorage.length; }
+      getItem: (key) => nativeStorage.getItem(key),
+      setItem: (key, value) => nativeStorage.setItem(key, value),
+      removeItem: (key) => nativeStorage.removeItem(key),
+      clear: () => nativeStorage.clear(),
+      key: (index) => nativeStorage.key(index),
+      get length() { return nativeStorage.length; }
     };
   }
 } catch (e) {
@@ -33,18 +34,20 @@ if (isRestricted || !safeStorage) {
     key: (index) => Object.keys(memoryStore)[index] || null,
     get length() { return Object.keys(memoryStore).length; }
   };
+}
 
-  // Attempt prototype override as a secondary fallback for third-party libraries
-  try {
-    if (typeof Window !== 'undefined' && Window.prototype) {
-      Object.defineProperty(Window.prototype, 'localStorage', {
-        get: () => safeStorage,
-        configurable: true
-      });
-    }
-  } catch (protoErr) {
-    // Ignore prototype errors
+// ALWAYS redefine Window.prototype.localStorage to have a getter and setter
+// to prevent third-party scripts from throwing when attempting to assign to it.
+try {
+  if (typeof Window !== 'undefined' && Window.prototype) {
+    Object.defineProperty(Window.prototype, 'localStorage', {
+      get: () => safeStorage,
+      set: (val) => { safeStorage = val; },
+      configurable: true
+    });
   }
+} catch (protoErr) {
+  console.warn('[STORAGE] Failed to redefine Window.prototype.localStorage:', protoErr);
 }
 
 // Expose safeLocalStorage globally

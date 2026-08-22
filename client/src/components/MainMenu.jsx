@@ -70,7 +70,7 @@ function MainMenu({ onStartGame, onBackToConnect, controllerConnected, playerNam
   const [chaseTarget, setChaseTarget] = useState(50); // 50 or 100
 
   const handleLaunch = () => {
-    const isMouse = !controllerConnected;
+    const isMouse = isCrazyGames() ? true : !controllerConnected;
     // Log launch attempt and control mode decision
     log('[MainMenu] Play clicked. controllerConnected:', controllerConnected, 'isMouse:', isMouse, 'selectedMode:', selectedMode);
     if (isMouse && typeof document !== 'undefined') {
@@ -137,13 +137,24 @@ function MainMenu({ onStartGame, onBackToConnect, controllerConnected, playerNam
           borderRadius: '16px',
           overflow: 'visible'
         };
+      } else if (mode === 'tutorial') {
+        return {
+          backgroundColor: 'rgba(243, 232, 255, 0.85)', // Light purple/violet tint for tutorial
+          backdropFilter: 'blur(10px)',
+          WebkitBackdropFilter: 'blur(10px)',
+          borderColor: 'var(--ink)',
+          boxShadow: 'none',
+          borderWidth: '1.5px',
+          borderRadius: '0px',
+          overflow: 'visible'
+        };
       }
     }
     return {
       borderColor: 'var(--ink)',
-      boxShadow: '0 8px 0 var(--ink)',
-      borderWidth: '3px',
-      borderRadius: '16px',
+      boxShadow: mode === 'tutorial' ? 'none' : '0 8px 0 var(--ink)',
+      borderWidth: mode === 'tutorial' ? '1.5px' : '3px',
+      borderRadius: mode === 'tutorial' ? '0px' : '16px',
       backgroundColor: 'rgba(255, 255, 255, 0.45)',
       backdropFilter: 'blur(5px)',
       WebkitBackdropFilter: 'blur(5px)',
@@ -157,6 +168,7 @@ function MainMenu({ onStartGame, onBackToConnect, controllerConnected, playerNam
       if (mode === 'survival') return 'var(--sun)';
       if (mode === 'chase') return '#db2777';
       if (mode === 'duel') return 'var(--green)';
+      if (mode === 'tutorial') return 'var(--purple)';
     }
     return 'var(--ink)';
   };
@@ -166,6 +178,7 @@ function MainMenu({ onStartGame, onBackToConnect, controllerConnected, playerNam
     if (selectedMode === 'survival') return 'var(--sun)';
     if (selectedMode === 'chase') return '#f472b6';
     if (selectedMode === 'duel') return 'var(--green)';
+    if (selectedMode === 'tutorial') return 'var(--purple)';
     return 'var(--ink)';
   };
 
@@ -747,10 +760,14 @@ function MainMenu({ onStartGame, onBackToConnect, controllerConnected, playerNam
         </button>
         <a href="#feedback" onClick={(e) => { e.preventDefault(); onOpenFeedback('feature', 'menu_header'); }} className="nav-link nl-cricket">Feedback</a>
         <a href="https://discord.com/invite/T7D5eVZjyM" target="_blank" rel="noreferrer" className="nav-link nl-cricket">Discord</a>
-        <span style={{ margin: '0 8px', color: 'var(--ink)', opacity: 0.2 }}>|</span>
-        <span className="text-xs font-black uppercase flex items-center gap-1" style={{ color: controllerConnected ? 'var(--green)' : 'var(--coral)', marginLeft: '4px', marginRight: '8px' }}>
-          {controllerConnected ? 'Pairing Connected' : 'Pairing Offline'}
-        </span>
+        {!isCrazyGames() && (
+          <>
+            <span style={{ margin: '0 8px', color: 'var(--ink)', opacity: 0.2 }}>|</span>
+            <span className="text-xs font-black uppercase flex items-center gap-1" style={{ color: controllerConnected ? 'var(--green)' : 'var(--coral)', marginLeft: '4px', marginRight: '8px' }}>
+              {controllerConnected ? 'Pairing Connected' : 'Pairing Offline'}
+            </span>
+          </>
+        )}
       </nav>
 
       {/* MAIN CONTENT WRAPPER */}
@@ -805,38 +822,40 @@ function MainMenu({ onStartGame, onBackToConnect, controllerConnected, playerNam
           </div>
 
           {/* PAIRING CONTROLLER WIDGET */}
-          <button
-            onClick={() => setShowQr(true)}
-            style={{
-              width: '100%',
-              flex: 1,
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              borderRadius: '16px',
-              border: '3px solid var(--ink)',
-              fontFamily: "'Baloo 2', sans-serif",
-              fontWeight: '800',
-              fontSize: '0.85rem',
-              textTransform: 'uppercase',
-              backgroundColor: 'var(--sun)',
-              color: 'var(--ink)',
-              padding: '10px 20px',
-              boxShadow: '0 5px 0 var(--ink)',
-              transition: 'transform 0.1s, box-shadow 0.1s',
-              cursor: 'pointer'
-            }}
-            onMouseEnter={(e) => {
-              e.currentTarget.style.transform = 'translateY(-2px)';
-              e.currentTarget.style.boxShadow = '0 7px 0 var(--ink)';
-            }}
-            onMouseLeave={(e) => {
-              e.currentTarget.style.transform = 'none';
-              e.currentTarget.style.boxShadow = '0 5px 0 var(--ink)';
-            }}
-          >
-            Pair Phone Controller
-          </button>
+          {!isCrazyGames() && (
+            <button
+              onClick={() => setShowQr(true)}
+              style={{
+                width: '100%',
+                flex: 1,
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                borderRadius: '16px',
+                border: '3px solid var(--ink)',
+                fontFamily: "'Baloo 2', sans-serif",
+                fontWeight: '800',
+                fontSize: '0.85rem',
+                textTransform: 'uppercase',
+                backgroundColor: 'var(--sun)',
+                color: 'var(--ink)',
+                padding: '10px 20px',
+                boxShadow: '0 5px 0 var(--ink)',
+                transition: 'transform 0.1s, box-shadow 0.1s',
+                cursor: 'pointer'
+              }}
+              onMouseEnter={(e) => {
+                e.currentTarget.style.transform = 'translateY(-2px)';
+                e.currentTarget.style.boxShadow = '0 7px 0 var(--ink)';
+              }}
+              onMouseLeave={(e) => {
+                e.currentTarget.style.transform = 'none';
+                e.currentTarget.style.boxShadow = '0 5px 0 var(--ink)';
+              }}
+            >
+              Pair Phone Controller
+            </button>
+          )}
 
         </div>
 
@@ -1091,22 +1110,22 @@ function MainMenu({ onStartGame, onBackToConnect, controllerConnected, playerNam
                 </span>
               </div>
 
-              {/* MODE 4: BATTING DUEL */}
+              {/* MODE 4: TUTORIAL */}
               <div 
-                onClick={() => setSelectedMode('duel')}
+                onClick={() => setSelectedMode('tutorial')}
                 className="menu-mode-card"
-                style={getCardStyle('duel')}
+                style={getCardStyle('tutorial')}
                 role="button"
                 tabIndex={0}
               >
                 <div className="menu-mode-title-row">
-                  <span className="menu-mode-title" style={{ color: getThemeColor('duel') }}>BATTING DUEL</span>
+                  <span className="menu-mode-title" style={{ color: getThemeColor('tutorial'), fontFamily: "'Bungee', sans-serif" }}>TUTORIAL</span>
                 </div>
                 <p className="menu-mode-desc">
-                  Real-time split screen multiplayer. Both players face the exact same balls. Highest score wins!
+                  Learn the basics! Learn how to align your bat, swing, time your shots, and score runs.
                 </p>
-                <span className="menu-mode-indicator" style={{ color: getThemeColor('duel') }}>
-                  {selectedMode === 'duel' ? 'ACTIVE' : '1V1 MULTIPLAYER'}
+                <span className="menu-mode-indicator" style={{ color: getThemeColor('tutorial') }}>
+                  {selectedMode === 'tutorial' ? 'ACTIVE' : 'LEARN TO PLAY'}
                 </span>
               </div>
 
@@ -1260,11 +1279,11 @@ function MainMenu({ onStartGame, onBackToConnect, controllerConnected, playerNam
                   width: '100%',
                   marginTop: '0.75rem',
                   backgroundColor: getActiveModeColor(),
-                  color: 'var(--ink)',
-                  boxShadow: '0 5px 0 var(--ink)',
-                  border: '3px solid var(--ink)',
-                  borderRadius: '999px',
-                  fontFamily: "'Baloo 2', sans-serif",
+                  color: selectedMode === 'tutorial' ? '#ffffff' : 'var(--ink)',
+                  boxShadow: selectedMode === 'tutorial' ? 'none' : '0 5px 0 var(--ink)',
+                  border: selectedMode === 'tutorial' ? '1.5px solid var(--ink)' : '3px solid var(--ink)',
+                  borderRadius: selectedMode === 'tutorial' ? '0px' : '999px',
+                  fontFamily: "'Space Grotesk', sans-serif",
                   fontWeight: '800',
                   fontSize: '1.1rem',
                   padding: '14px 24px',
@@ -1272,15 +1291,25 @@ function MainMenu({ onStartGame, onBackToConnect, controllerConnected, playerNam
                   transition: 'transform 0.1s ease, box-shadow 0.1s ease'
                 }}
                 onMouseEnter={(e) => {
-                  e.currentTarget.style.transform = 'translateY(-2px)';
-                  e.currentTarget.style.boxShadow = '0 7px 0 var(--ink)';
+                  if (selectedMode === 'tutorial') {
+                    e.currentTarget.style.backgroundColor = 'var(--purple)';
+                    e.currentTarget.style.opacity = '0.9';
+                  } else {
+                    e.currentTarget.style.transform = 'translateY(-2px)';
+                    e.currentTarget.style.boxShadow = '0 7px 0 var(--ink)';
+                  }
                 }}
                 onMouseLeave={(e) => {
-                  e.currentTarget.style.transform = 'none';
-                  e.currentTarget.style.boxShadow = '0 5px 0 var(--ink)';
+                  if (selectedMode === 'tutorial') {
+                    e.currentTarget.style.backgroundColor = getActiveModeColor();
+                    e.currentTarget.style.opacity = '1';
+                  } else {
+                    e.currentTarget.style.transform = 'none';
+                    e.currentTarget.style.boxShadow = '0 5px 0 var(--ink)';
+                  }
                 }}
               >
-                START GAME
+                {selectedMode === 'tutorial' ? 'START TUTORIAL' : 'START GAME'}
               </button>
             )}
 

@@ -55,7 +55,9 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
   const [isTransitioning, setIsTransitioning] = useState(false);
 
   useEffect(() => {
-    if (controllerConnected) {
+    if (isCrazyGames()) {
+      setActiveControlMode('mouse');
+    } else if (controllerConnected) {
       setActiveControlMode('phone');
     } else {
       setActiveControlMode('mouse');
@@ -984,7 +986,7 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
     }
   };
 
-  const modesList = [
+  const baseModesList = [
     {
       id: 'chase',
       badge: '01',
@@ -1015,7 +1017,23 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
         </div>
       )
     },
-    {
+    isCrazyGames() ? {
+      id: 'tutorial',
+      badge: '03',
+      title: 'TUTORIAL',
+      description: 'Learn the basics: positioning the bat, timing, and scoring runs.',
+      config: { mode: 'tutorial' },
+      isComingSoon: false,
+      svg: (
+        <div style={{ width: '100%', height: '100%', position: 'relative', borderRadius: '0px', overflow: 'hidden', border: 'none', boxSizing: 'border-box' }}>
+          <img 
+            src="/duel_preview.png" 
+            alt="Tutorial Gameplay Demo" 
+            style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} 
+          />
+        </div>
+      )
+    } : {
       id: 'duel',
       badge: '03',
       title: 'DUEL',
@@ -1033,6 +1051,8 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
       )
     }
   ];
+
+  const modesList = baseModesList;
 
   const handlePrev = () => {
     setActiveModeIndex((prev) => (prev === 0 ? modesList.length - 1 : prev - 1));
@@ -1161,7 +1181,13 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
   .side-panel-card {
     width: 100%;
     max-width: 580px;
-    height: auto;
+    height: auto !important;
+    max-height: none !important;
+    overflow: visible !important;
+  }
+
+  .side-panel-card.left, .side-panel-card.right {
+    overflow-y: visible !important;
   }
 
   .middle-column-container {
@@ -1407,7 +1433,7 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
                   textTransform: 'uppercase',
                   textAlign: 'center'
                 }}>
-                  {activeModeIndex === 0 ? 'CHASE' : activeModeIndex === 2 ? 'DUEL' : 'SURVIVAL'}
+                  {modesList[activeModeIndex].title}
                 </h2>
               </div>
 
@@ -1424,7 +1450,7 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
                 {/* Level Preview */}
                 <div style={{ width: '100%', height: '100%' }}>
                    {activeModeIndex === 2 ? (
-                     <img src="/duel_preview.png" alt="Duel Multiplayer Gameplay Demo" style={{ width: '100%', height: '100%', objectFit: 'contain', display: 'block' }} />
+                     <img src="/duel_preview.png" alt="Tutorial Gameplay Demo" style={{ width: '100%', height: '100%', objectFit: 'contain', display: 'block' }} />
                    ) : (
                      <VideoPreview src="/cricket_demo.mp4" objectFit="contain" />
                    )}
@@ -1432,7 +1458,7 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
 
                 {/* Left navigation arrow button */}
                 <button 
-                  onClick={() => setActiveModeIndex(prev => prev === 2 ? 1 : 2)}
+                  onClick={() => setActiveModeIndex(prev => (prev - 1 + 3) % 3)}
                   style={{
                     position: 'absolute',
                     left: '8px',
@@ -1456,7 +1482,7 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
 
                 {/* Right navigation arrow button */}
                 <button 
-                  onClick={() => setActiveModeIndex(prev => prev === 2 ? 1 : 2)}
+                  onClick={() => setActiveModeIndex(prev => (prev + 1) % 3)}
                   style={{
                     position: 'absolute',
                     right: '8px',
@@ -1490,9 +1516,7 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
                 color: theme.textSecondary,
                 lineHeight: '1.2'
               }}>
-                {activeModeIndex === 2 
-                  ? 'Face off against friends online in real-time split screen.' 
-                  : '1 wicket. How many runs can you score?'}
+                {modesList[activeModeIndex].description}
               </div>
 
               {/* Active Gamemodes Highlighting selector Indicator row */}
@@ -1503,54 +1527,25 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
                 boxSizing: 'border-box',
                 padding: '4px'
               }}>
-                <button
-                  onClick={() => setActiveModeIndex(0)}
-                  style={{
-                    flex: 1,
-                    padding: '8px 4px',
-                    border: 'none',
-                    backgroundColor: activeModeIndex === 0 ? '#ff4d5a' : 'transparent',
-                    color: activeModeIndex === 0 ? '#ffffff' : theme.textMuted,
-                    fontFamily: "'Bungee', sans-serif",
-                    fontWeight: '955',
-                    fontSize: '0.85rem',
-                    cursor: 'pointer',
-                  }}
-                >
-                  CHASE
-                </button>
-                <button
-                  onClick={() => setActiveModeIndex(1)}
-                  style={{
-                    flex: 1,
-                    padding: '8px 4px',
-                    border: 'none',
-                    backgroundColor: activeModeIndex === 1 ? '#ff4d5a' : 'transparent',
-                    color: activeModeIndex === 1 ? '#ffffff' : theme.textMuted,
-                    fontFamily: "'Bungee', sans-serif",
-                    fontWeight: '955',
-                    fontSize: '0.85rem',
-                    cursor: 'pointer',
-                  }}
-                >
-                  SURVIVAL
-                </button>
-                <button
-                  onClick={() => setActiveModeIndex(2)}
-                  style={{
-                    flex: 1,
-                    padding: '8px 4px',
-                    border: 'none',
-                    backgroundColor: activeModeIndex === 2 ? '#ff4d5a' : 'transparent',
-                    color: activeModeIndex === 2 ? '#ffffff' : theme.textMuted,
-                    fontFamily: "'Bungee', sans-serif",
-                    fontWeight: '955',
-                    fontSize: '0.85rem',
-                    cursor: 'pointer',
-                  }}
-                >
-                  DUEL
-                </button>
+                {modesList.map((mode, idx) => (
+                  <button
+                    key={idx}
+                    onClick={() => setActiveModeIndex(idx)}
+                    style={{
+                      flex: 1,
+                      padding: '8px 4px',
+                      border: 'none',
+                      backgroundColor: activeModeIndex === idx ? '#ff4d5a' : 'transparent',
+                      color: activeModeIndex === idx ? '#ffffff' : theme.textMuted,
+                      fontFamily: "'Bungee', sans-serif",
+                      fontWeight: '955',
+                      fontSize: '0.85rem',
+                      cursor: 'pointer',
+                    }}
+                  >
+                    {mode.title}
+                  </button>
+                ))}
               </div>
 
               {/* Big Green Share Button */}
@@ -1882,7 +1877,7 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
                     </div>
                   </button>
 
-                  {/* RIGHT SIDE: STACKED (CHASE, DUEL, DAILY) */}
+                  {/* RIGHT SIDE: STACKED (CHASE, TUTORIAL/DUEL) */}
                   <div style={{ flex: 1, height: '100%', display: 'flex', flexDirection: 'column', gap: '0px', position: 'relative', zIndex: 1, backgroundColor: '#000000' }}>
                     
                     {/* CHASE */}
@@ -1934,7 +1929,7 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
                       </div>
                     </button>
 
-                    {/* DUEL */}
+                    {/* TUTORIAL / DUEL */}
                     <button
                       onClick={() => setActiveModeIndex(2)}
                       style={{
@@ -1979,8 +1974,12 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
                       )}
 
                       <div style={{ position: 'relative', zIndex: 4, textAlign: 'left' }}>
-                        <div style={{ fontFamily: "'Bungee', sans-serif", fontSize: '1.2rem', color: activeModeIndex === 2 ? '#ff4d5a' : '#ffffff', lineHeight: 1, textShadow: '0 2px 6px rgba(0,0,0,0.9)' }}>DUEL</div>
-                        <div style={{ fontFamily: "'Space Grotesk', sans-serif", fontSize: '0.68rem', fontWeight: '900', color: '#ffffff', marginTop: '3px', textShadow: '0 1px 4px rgba(0,0,0,0.95)' }}>1v1 Online PvP</div>
+                        <div style={{ fontFamily: "'Bungee', sans-serif", fontSize: '1.2rem', color: activeModeIndex === 2 ? '#ff4d5a' : '#ffffff', lineHeight: 1, textShadow: '0 2px 6px rgba(0,0,0,0.9)' }}>
+                          {isCrazyGames() ? 'TUTORIAL' : 'DUEL'}
+                        </div>
+                        <div style={{ fontFamily: "'Space Grotesk', sans-serif", fontSize: '0.68rem', fontWeight: '900', color: '#ffffff', marginTop: '3px', textShadow: '0 1px 4px rgba(0,0,0,0.95)' }}>
+                          {isCrazyGames() ? 'Learn to Play' : '1v1 Online Multiplayer'}
+                        </div>
                       </div>
                     </button>
                 </div>
@@ -1993,10 +1992,22 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
                     // Chase Mode selected: show Target Selection Modal (50 / 100 runs)
                     setShowChaseModal(true);
                   } else if (activeModeIndex === 2) {
-                    setShowDuelModal(true);
-                    setDuelModalStep('menu');
-                    setJoinRoomCode('');
-                    trackEvent('duel_modal_opened', { trigger: 'mode_card_button' });
+                    if (isCrazyGames()) {
+                      if (activeControlMode === 'mouse' && typeof document !== 'undefined') {
+                        document.body.requestPointerLock?.();
+                      }
+                      onPlayNow({
+                        mode: 'tutorial',
+                        overs: 'unlimited',
+                        target: 0,
+                        controlMode: activeControlMode
+                      });
+                    } else {
+                      setShowDuelModal(true);
+                      setDuelModalStep('menu');
+                      setJoinRoomCode('');
+                      trackEvent('duel_modal_opened', { trigger: 'mode_card_button' });
+                    }
                   } else {
                     if (activeControlMode === 'mouse' && typeof document !== 'undefined') {
                       document.body.requestPointerLock?.();
@@ -2104,113 +2115,63 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
               overflow: 'hidden'
             }}>
               {/* Mouse/Phone tab selector inside box header */}
-              <div style={{
-                display: 'flex',
-                borderBottom: '1px solid rgba(255,255,255,0.18)',
-                borderRadius: '0px',
-                overflow: 'hidden',
-                flexShrink: 0,
-                width: '100%',
-                boxSizing: 'border-box'
-              }}>
-                {isCrazyGames() ? (
-                  <>
-                    <button
-                      onClick={() => setActiveControlMode('mouse')}
-                      style={{
-                        flex: 1,
-                        width: '50%',
-                        boxSizing: 'border-box',
-                        padding: '9px 6px',
-                        backgroundColor: activeControlMode === 'mouse' ? '#ff4d5a' : 'transparent',
-                        color: activeControlMode === 'mouse' ? '#ffffff' : 'rgba(255,255,255,0.6)',
-                        fontWeight: '955',
-                        fontFamily: "'Bungee', sans-serif",
-                        fontSize: '0.95rem',
-                        border: 'none',
-                        borderRight: '1px solid rgba(255,255,255,0.18)',
-                        borderRadius: '0px',
-                        cursor: 'pointer',
-                        outline: 'none',
-                        transition: 'background-color 0.15s, color 0.15s',
-                        letterSpacing: '0.05em',
-                      }}
-                    >
-                      MOUSE
-                    </button>
-                    <button
-                      onClick={() => setActiveControlMode('phone')}
-                      style={{
-                        flex: 1,
-                        width: '50%',
-                        boxSizing: 'border-box',
-                        padding: '9px 6px',
-                        backgroundColor: activeControlMode === 'phone' ? '#ff4d5a' : 'transparent',
-                        color: activeControlMode === 'phone' ? '#ffffff' : 'rgba(255,255,255,0.6)',
-                        fontWeight: '955',
-                        fontFamily: "'Bungee', sans-serif",
-                        fontSize: '0.95rem',
-                        border: 'none',
-                        borderRadius: '0px',
-                        cursor: 'pointer',
-                        outline: 'none',
-                        transition: 'background-color 0.15s, color 0.15s',
-                        letterSpacing: '0.05em',
-                      }}
-                    >
-                      PHONE
-                    </button>
-                  </>
-                ) : (
-                  <>
-                    <button
-                      onClick={() => setActiveControlMode('phone')}
-                      style={{
-                        flex: 1,
-                        width: '50%',
-                        boxSizing: 'border-box',
-                        padding: '9px 6px',
-                        backgroundColor: activeControlMode === 'phone' ? '#ff4d5a' : 'transparent',
-                        color: activeControlMode === 'phone' ? '#ffffff' : 'rgba(255,255,255,0.6)',
-                        fontWeight: '955',
-                        fontFamily: "'Bungee', sans-serif",
-                        fontSize: '0.95rem',
-                        border: 'none',
-                        borderRight: '1px solid rgba(255,255,255,0.18)',
-                        borderRadius: '0px',
-                        cursor: 'pointer',
-                        outline: 'none',
-                        transition: 'background-color 0.15s, color 0.15s',
-                        letterSpacing: '0.05em',
-                      }}
-                    >
-                      PHONE
-                    </button>
-                    <button
-                      onClick={() => setActiveControlMode('mouse')}
-                      style={{
-                        flex: 1,
-                        width: '50%',
-                        boxSizing: 'border-box',
-                        padding: '9px 6px',
-                        backgroundColor: activeControlMode === 'mouse' ? '#ff4d5a' : 'transparent',
-                        color: activeControlMode === 'mouse' ? '#ffffff' : 'rgba(255,255,255,0.6)',
-                        fontWeight: '955',
-                        fontFamily: "'Bungee', sans-serif",
-                        fontSize: '0.95rem',
-                        border: 'none',
-                        borderRadius: '0px',
-                        cursor: 'pointer',
-                        outline: 'none',
-                        transition: 'background-color 0.15s, color 0.15s',
-                        letterSpacing: '0.05em',
-                      }}
-                    >
-                      MOUSE
-                    </button>
-                  </>
-                )}
-              </div>
+              {!isCrazyGames() && (
+                <div style={{
+                  display: 'flex',
+                  borderBottom: '1px solid rgba(255,255,255,0.18)',
+                  borderRadius: '0px',
+                  overflow: 'hidden',
+                  flexShrink: 0,
+                  width: '100%',
+                  boxSizing: 'border-box'
+                }}>
+                  <button
+                    onClick={() => setActiveControlMode('phone')}
+                    style={{
+                      flex: 1,
+                      width: '50%',
+                      boxSizing: 'border-box',
+                      padding: '9px 6px',
+                      backgroundColor: activeControlMode === 'phone' ? '#ff4d5a' : 'transparent',
+                      color: activeControlMode === 'phone' ? '#ffffff' : 'rgba(255,255,255,0.6)',
+                      fontWeight: '955',
+                      fontFamily: "'Bungee', sans-serif",
+                      fontSize: '0.95rem',
+                      border: 'none',
+                      borderRight: '1px solid rgba(255,255,255,0.18)',
+                      borderRadius: '0px',
+                      cursor: 'pointer',
+                      outline: 'none',
+                      transition: 'background-color 0.15s, color 0.15s',
+                      letterSpacing: '0.05em',
+                    }}
+                  >
+                    PHONE
+                  </button>
+                  <button
+                    onClick={() => setActiveControlMode('mouse')}
+                    style={{
+                      flex: 1,
+                      width: '50%',
+                      boxSizing: 'border-box',
+                      padding: '9px 6px',
+                      backgroundColor: activeControlMode === 'mouse' ? '#ff4d5a' : 'transparent',
+                      color: activeControlMode === 'mouse' ? '#ffffff' : 'rgba(255,255,255,0.6)',
+                      fontWeight: '955',
+                      fontFamily: "'Bungee', sans-serif",
+                      fontSize: '0.95rem',
+                      border: 'none',
+                      borderRadius: '0px',
+                      cursor: 'pointer',
+                      outline: 'none',
+                      transition: 'background-color 0.15s, color 0.15s',
+                      letterSpacing: '0.05em',
+                    }}
+                  >
+                    MOUSE
+                  </button>
+                </div>
+              )}
 
               {/* Selector Contents */}
               {activeControlMode === 'phone' ? (
