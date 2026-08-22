@@ -2,34 +2,21 @@
 let safeStorage;
 let isRestricted = false;
 
-// Store original native descriptor if present to avoid recursive loops
-let nativeGetter = null;
-try {
-  if (typeof Window !== 'undefined' && Window.prototype) {
-    const desc = Object.getOwnPropertyDescriptor(Window.prototype, 'localStorage');
-    if (desc && desc.get) {
-      nativeGetter = desc.get;
-    }
-  }
-} catch (e) {}
-
 try {
   if (typeof window !== 'undefined') {
     const testKey = '__storage_test__';
-    window.localStorage.setItem(testKey, testKey);
-    window.localStorage.removeItem(testKey);
-    
-    // Cache the native localStorage object using the getter to prevent infinite loop recursion
-    const nativeLocalStorage = nativeGetter ? nativeGetter.call(window) : window.localStorage;
+    const nativeStorage = window.localStorage;
+    nativeStorage.setItem(testKey, testKey);
+    nativeStorage.removeItem(testKey);
     
     // Native localStorage is working normally
     safeStorage = {
-      getItem: (key) => nativeLocalStorage.getItem(key),
-      setItem: (key, value) => nativeLocalStorage.setItem(key, value),
-      removeItem: (key) => nativeLocalStorage.removeItem(key),
-      clear: () => nativeLocalStorage.clear(),
-      key: (index) => nativeLocalStorage.key(index),
-      get length() { return nativeLocalStorage.length; }
+      getItem: (key) => nativeStorage.getItem(key),
+      setItem: (key, value) => nativeStorage.setItem(key, value),
+      removeItem: (key) => nativeStorage.removeItem(key),
+      clear: () => nativeStorage.clear(),
+      key: (index) => nativeStorage.key(index),
+      get length() { return nativeStorage.length; }
     };
   }
 } catch (e) {
@@ -49,24 +36,21 @@ if (isRestricted || !safeStorage) {
   };
 }
 
-// Expose safeLocalStorage globally
-if (typeof window !== 'undefined') {
-  window.safeLocalStorage = safeStorage;
-}
-
-// Override Window.prototype.localStorage with both getter and setter to prevent third-party crashes
+// ALWAYS redefine Window.prototype.localStorage to have a getter and setter
+// to prevent third-party scripts from throwing when attempting to assign to it.
 try {
   if (typeof Window !== 'undefined' && Window.prototype) {
     Object.defineProperty(Window.prototype, 'localStorage', {
-      get() {
-        return safeStorage;
-      },
-      set(val) {
-        console.warn('[STORAGE] Reassignment of window.localStorage prevented.');
-      },
+      get: () => safeStorage,
+      set: (val) => { safeStorage = val; },
       configurable: true
     });
   }
 } catch (protoErr) {
-  // Ignore prototype errors
+  console.warn('[STORAGE] Failed to redefine Window.prototype.localStorage:', protoErr);
+}
+
+// Expose safeLocalStorage globally
+if (typeof window !== 'undefined') {
+  window.safeLocalStorage = safeStorage;
 }

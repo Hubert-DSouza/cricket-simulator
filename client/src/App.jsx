@@ -43,6 +43,29 @@ function App() {
   const [showFeedbackModal, setShowFeedbackModal] = useState(null); // null, 'feature', or 'bug'
   const [feedbackMessage, setFeedbackMessage] = useState('');
   const [feedbackEmail, setFeedbackEmail] = useState('');
+
+  // Cleanup URL query params when returning to landing page
+  useEffect(() => {
+    if (view === 'landing' && typeof window !== 'undefined' && window.history && window.history.replaceState) {
+      try {
+        const url = new URL(window.location.href);
+        let updated = false;
+        const keysToRemove = ['room', 'roomID', 'czy_invite', 'czy_invited_by', 'utm_source'];
+        keysToRemove.forEach(key => {
+          if (url.searchParams.has(key)) {
+            url.searchParams.delete(key);
+            updated = true;
+          }
+        });
+        if (updated) {
+          window.history.replaceState({}, document.title, url.pathname + url.search);
+          console.log("[URL CLEANUP] Removed invite parameters from URL bar");
+        }
+      } catch (e) {
+        console.warn("[URL CLEANUP] Failed to clear query params:", e);
+      }
+    }
+  }, [view]);
   const [feedbackStatus, setFeedbackStatus] = useState('idle'); // 'idle', 'submitting', 'submitted', 'error'
   const [feedbackError, setFeedbackError] = useState('');
   const [feedbackScreen, setFeedbackScreen] = useState('');
@@ -118,12 +141,12 @@ function App() {
     }
   }, [playerName]);
 
-  // First-time player redirect: bring new players directly to survival mode, bypass main menu
+  // First-time player redirect: bring new players directly to interactive tutorial mode, bypass main menu
   useEffect(() => {
     const isReturning = localStorage.getItem('cricket_returning_player');
     if (!isReturning && !hasInviteParam) {
       localStorage.setItem('cricket_returning_player', 'true');
-      setGameModeConfig({ mode: 'survival', controlMode: 'mouse', isFirstTimePlayer: true });
+      setGameModeConfig({ mode: 'tutorial', controlMode: 'mouse', isFirstTimePlayer: false });
       setGameSessionId(id => id + 1);
       setView('game');
     }
@@ -135,7 +158,7 @@ function App() {
       const mobileRegex = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i;
       const uaMobile = mobileRegex.test(navigator.userAgent);
       const widthMobile = window.innerWidth < 768;
-      const isMob = uaMobile || widthMobile;
+      const isMob = (uaMobile || widthMobile) && window.innerWidth < 980;
       setIsMobile(isMob);
       log('page_loaded', { isMobile: isMob });
     };
@@ -144,7 +167,7 @@ function App() {
     const mobileRegex = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i;
     const uaMobile = mobileRegex.test(navigator.userAgent);
     const widthMobile = window.innerWidth < 768;
-    const isMob = uaMobile || widthMobile;
+    const isMob = (uaMobile || widthMobile) && window.innerWidth < 980;
 
     if (!isMob) {
       // Fire once-only PostHog event for desktop sessions

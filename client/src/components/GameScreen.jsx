@@ -352,10 +352,13 @@ const OVER_PLANS = {
 
 const getBowlerForOver = (overIndex, seed, prevBowlerClass = null) => {
   const rng = seededRandom(seed + "_over_" + overIndex);
-  const classes = ['FAST', 'MEDIUM_FAST', 'SPINNER'];
+  let classes = ['FAST', 'MEDIUM_FAST', 'SPINNER'];
+  if (overIndex === 0) {
+    classes = ['MEDIUM_FAST'];
+  }
   // No-repeat rule: exclude previous over's bowler class for more variety
   const availableClasses = prevBowlerClass ? classes.filter(c => c !== prevBowlerClass) : classes;
-  const bowlerClass = availableClasses[Math.floor(rng() * availableClasses.length)];
+  const bowlerClass = availableClasses[Math.floor(rng() * availableClasses.length)] || 'MEDIUM_FAST';
   const classData = BOWLERS[bowlerClass];
   
   const nameIndex = Math.floor(rng() * classData.names.length);
@@ -375,6 +378,15 @@ const getBowlerForOver = (overIndex, seed, prevBowlerClass = null) => {
 };
 
 const selectDeliverySpec = (overIndex, subIndex, seed, bowlerName, bowlerProfile, overPlanKey, rng, recentLinesLengths, overCounts, riskBudget, memory = null) => {
+  if (overIndex === 0) {
+    return {
+      speed: Math.round((bowlerProfile.skill.paceMin + bowlerProfile.skill.paceMax) / 2),
+      length: (subIndex % 2 === 0) ? 'good' : 'full',
+      line: 'middle',
+      movement: 'none'
+    };
+  }
+
   const overPlan = OVER_PLANS[overPlanKey];
   const classKey = bowlerProfile.classKey;
 
@@ -596,6 +608,10 @@ const getBallParams = (overIndex, ballIndex, seed, bowlerName, gameInstance = nu
   // Choose the delivery for the current ball
   const selection = selectDeliverySpec(overIndex, subIndex, seed, bowlerName, bowlerProfile, currentOverPlan, rng, recentLinesLengths, overCounts, riskBudget, memory);
 
+  if (overIndex === 0 && gameInstance?.gameMode !== 'tutorial') {
+    selection.line = 'middle';
+  }
+
   // Execution (Apply Bowler Skill Accuracy offset with up to 25 candidate validation attempts)
   let attempts = 0;
   let isValid = false;
@@ -672,17 +688,16 @@ const calculateDeliveryParams = (speedKmH, lengthParam, lineParam, movementParam
 
   let targetX = 0;
   if (isMouseMode) {
-    // For Mouse Batting: expand leftward range all the way to the wide crease line (-1.05)
-    if (lineParam === 'outside-off') targetX = 0.35 + rngX * 0.20;
-    else if (lineParam === 'off') targetX = 0.15 + rngX * 0.18;
-    else if (lineParam === 'middle') targetX = -0.10 + rngX * 0.20;
-    else if (lineParam === 'leg') targetX = -0.30 - rngX * 0.30;
-    else if (lineParam === 'outside-leg') targetX = -0.60 - rngX * 0.45; // Pitches leftward down to wide crease (-1.05)
+      if (lineParam === 'outside-off') targetX = 0.25 + rngX * 0.11;
+      else if (lineParam === 'off') targetX = 0.11 + rngX * 0.11;
+      else if (lineParam === 'middle') targetX = -0.06 + rngX * 0.12;
+      else if (lineParam === 'leg') targetX = -0.15 - rngX * 0.15;
+      else if (lineParam === 'outside-leg') targetX = -0.35 - rngX * 0.15;
   } else {
     // Standard Phone Batting
     if (lineParam === 'outside-off') targetX = 0.25 + rngX * 0.11;
     else if (lineParam === 'off') targetX = 0.11 + rngX * 0.11;
-    else if (lineParam === 'middle') targetX = -0.05 + rngX * 0.1;
+    else if (lineParam === 'middle') targetX = -0.08 + rngX * 0.16;
     else if (lineParam === 'leg') targetX = -0.15 - rngX * 0.15;
     else if (lineParam === 'outside-leg') targetX = -0.35 - rngX * 0.15;
   }
@@ -739,7 +754,7 @@ const getDeliveryForBall = (seed, ballIndex, gameInstance = null, memory = null)
   const speedKmH = ballParams.speed;
   const speedOffset = ballParams.speedOffset;
   const lengthParam = ballParams.movement === 'none' ? (ballParams.length === 'bouncer' ? 'good' : ballParams.length) : ballParams.length;
-  const lineParam = ballParams.line;
+  const lineParam = (overIndex === 0 && gameInstance?.gameMode !== 'tutorial') ? 'middle' : ballParams.line;
   const movementParam = ballParams.movement;
 
   const rng = {
@@ -1028,9 +1043,6 @@ Confidence: ${avgConf}%`;
   const [copiedInvite, setCopiedInvite] = useState(false);
   const [showPrivacy, setShowPrivacy] = useState(false);
   const [showLeaderboard, setShowLeaderboard] = useState(false);
-  const [showFirstTimeSplash, setShowFirstTimeSplash] = useState(() => {
-    return gameModeConfig?.isFirstTimePlayer || false;
-  });
   const [showFaq, setShowFaq] = useState(false);
   const [localPlayerName, setLocalPlayerName] = useState(playerName || 'GUEST');
 
@@ -1118,7 +1130,6 @@ Confidence: ${avgConf}%`;
   const [calibratedSuccess, setCalibratedSuccess] = useState(false);
   const initialOversLimit = (mode === 'chase' || mode === 'duel') ? (gameModeConfig?.overs || '1') : 'unlimited';
   const [oversLimit, setOversLimit] = useState(initialOversLimit);
-  const [isGameLoading, setIsGameLoading] = useState(true);
   
   // Game HUD state
   const [score, setScore] = useState(0);
@@ -1581,7 +1592,7 @@ Confidence: ${avgConf}%`;
 
   // Request pairing invite link from CrazyGames SDK
   useEffect(() => {
-    if (mode === 'survival' || mode === 'practice') {
+    if (mode !== 'duel') {
       setSdkInviteUrl('');
       return;
     }
@@ -1767,6 +1778,7 @@ Confidence: ${avgConf}%`;
   const [tutorialScene, setTutorialScene] = useState(1);
   const tutorialSceneRef = useRef(1);
   const [tutorialHits, setTutorialHits] = useState(0);
+  const lastProcessedBallEventRef = useRef(-1);
   const [tutorialComplete, setTutorialComplete] = useState(false);
   const [ballFrozenOnScreen, setBallFrozenOnScreen] = useState(false);
   const [tutorialAdvanceReady, setTutorialAdvanceReady] = useState(false);
@@ -1783,6 +1795,22 @@ Confidence: ${avgConf}%`;
     }
   }, [tutorialScene]);
 
+  // Instantly attempt pointer lock when tutorial mode mounts in mouse mode
+  useEffect(() => {
+    if (mode === 'tutorial' && controlMode === 'mouse') {
+      const lockPointer = () => {
+        if (gameRef.current?.renderer?.domElement) {
+          try { gameRef.current.renderer.domElement.requestPointerLock(); } catch (err) {}
+        } else if (typeof document !== 'undefined' && document.body) {
+          try { document.body.requestPointerLock?.(); } catch (err) {}
+        }
+      };
+      lockPointer();
+      const timer = setTimeout(lockPointer, 500);
+      return () => clearTimeout(timer);
+    }
+  }, [mode, controlMode]);
+
   const handleTutorialCalibrate = () => {
     if (gameRef.current) {
       gameRef.current.offsetAlpha = null;
@@ -1793,6 +1821,13 @@ Confidence: ${avgConf}%`;
         setTutorialAdvanceReady(true);
       }, 1500);
     }
+  };
+
+  const handleMouseTutorialReady = () => {
+    if (typeof document !== 'undefined') {
+      document.body.requestPointerLock?.();
+    }
+    setTutorialAdvanceReady(true);
   };
 
   const handleCalibrateSuccess = (data) => {
@@ -3533,45 +3568,45 @@ Confidence: ${avgConf}%`;
   useEffect(() => {
     if (mode === 'duel') return;
 
-    let timeoutId = null;
     if (gameContainerRef.current && !gameRef.current) {
-      setIsGameLoading(true);
-      timeoutId = setTimeout(() => {
-        const game = new CricketGame(gameContainerRef.current, (event, value) => {
-          if (event === 'score') setScore(value);
-          if (event === 'balls') setBalls(value);
-          if (event === 'status') {
-            setStatusMsg(value);
-            if (value === 'SIXER!' || value === 'FOUR!') {
-              soundManager.triggerCheer();
-            }
+      const game = new CricketGame(gameContainerRef.current, (event, value) => {
+        if (event === 'score') setScore(value);
+        if (event === 'balls') setBalls(value);
+        if (event === 'status') {
+          setStatusMsg(value);
+          if (value === 'SIXER!' || value === 'FOUR!') {
+            soundManager.triggerCheer();
           }
-          if (event === 'hit-speed') setHitSpeed(value);
-          if (event === 'shot-timing') setShotTiming(value);
-          if (event === 'runs-log') {
-            setRunsLog([...value]);
-            updateBowlerMemoryForRunsLog(value);
+        }
+        if (event === 'hit-speed') setHitSpeed(value);
+        if (event === 'shot-timing') setShotTiming(value);
+        if (event === 'runs-log') {
+          setRunsLog([...value]);
+          updateBowlerMemoryForRunsLog(value);
+        }
+        if (event === 'wicket-type') setWicketDetails(value);
+        if (event === 'fps') setFps(value);
+        if (event === 'haptic') {
+          if (socketRef.current && socketRef.current.connected) {
+            socketRef.current.emit('haptic-trigger', { type: value });
           }
-          if (event === 'wicket-type') setWicketDetails(value);
-          if (event === 'fps') setFps(value);
-          if (event === 'haptic') {
-            if (socketRef.current && socketRef.current.connected) {
-              socketRef.current.emit('haptic-trigger', { type: value });
-            }
-          }
-          if (event === 'tutorial-freeze') {
-            setBallFrozenOnScreen(true);
-          }
-          if (event === 'tutorial-swing') {
-            setBallFrozenOnScreen(false);
-          }
-          if (event === 'ball-stopped') {
-            if (mode === 'tutorial') {
-              const hitDetected = game.collisionDetected;
-              if (tutorialSceneRef.current === 2) {
-                setTutorialAdvanceReady(true);
-              } else if (tutorialSceneRef.current === 3) {
-                let currentHits = 0;
+        }
+        if (event === 'tutorial-freeze') {
+          setBallFrozenOnScreen(true);
+        }
+        if (event === 'tutorial-swing') {
+          setBallFrozenOnScreen(false);
+        }
+        if (event === 'ball-stopped') {
+          if (mode === 'tutorial') {
+            const hitDetected = game.collisionDetected;
+            if (tutorialSceneRef.current === 2) {
+              setTutorialAdvanceReady(true);
+            } else if (tutorialSceneRef.current === 3) {
+              const currentBallNum = ballsRef.current;
+              if (lastProcessedBallEventRef.current !== currentBallNum) {
+                lastProcessedBallEventRef.current = currentBallNum;
+                let currentHits = tutorialHits;
                 if (hitDetected) {
                   setTutorialHits(prev => {
                     currentHits = prev + 1;
@@ -3589,85 +3624,82 @@ Confidence: ${avgConf}%`;
                     }
                   }
                 }, 1000);
-              } else if (tutorialSceneRef.current === 5) {
-                const currentBalls = game.balls || 0;
-                if (currentBalls >= 6) {
-                  setTutorialComplete(true);
-                } else {
-                  setTimeout(() => {
-                    if (prepareNextBallRef.current) {
-                      prepareNextBallRef.current(ballsRef.current);
-                    }
-                  }, 1000);
-                }
               }
-            } else {
-              const wicketsCount = game.runsLog ? game.runsLog.filter(x => x === 'W').length : 0;
-              const currentWickets = game.wicketType ? wicketsCount + 1 : wicketsCount;
-              const currentScoreVal = game.score || 0;
-              const targetScoreVal = gameModeConfig?.target || 50;
-              const gameIsOver = mode !== 'duel' && mode !== 'tutorial' && (
-                (mode === 'chase' && currentScoreVal >= targetScoreVal) ||
-                (mode === 'survival' && currentWickets >= 1)
-              );
-
-              if (gameIsOver) {
-                if (mode === 'chase' && currentScoreVal >= targetScoreVal) {
-                  setWicketDetails(null);
-                }
+            } else if (tutorialSceneRef.current === 5) {
+              const currentBalls = game.balls || 0;
+              if (currentBalls >= 6) {
+                setTutorialComplete(true);
+              } else if (autoBowlEnabledRef.current) {
                 setTimeout(() => {
-                  submitScore();
-                }, 500);
-              } else {
-                const isCaughtOut = game.wicketType === 'caught';
-                const lastOutcome = game.runsLog ? game.runsLog[game.runsLog.length - 1] : null;
-                const isBoundary = lastOutcome === 6 || lastOutcome === 4;
-                
-                setTimeout(() => {
-                  if (prepareNextBallRef.current) {
-                    prepareNextBallRef.current(ballsRef.current);
+                  if (autoBowlEnabledRef.current && tutorialSceneRef.current === 5) {
+                    triggerBowlSingle();
                   }
-                }, isBoundary ? 2800 : isCaughtOut ? 1200 : 400);
+                }, 1200);
               }
             }
-          }
-        }, mode);
-        if (mode === 'chase') game.isChaseMode = true;
-        game.tutorialScene = tutorialSceneRef.current;
-        // Read directly from config to avoid stale React state on re-launch
-        const resolvedControlMode = (gameModeConfig && gameModeConfig.controlMode) ? gameModeConfig.controlMode : controlMode;
-        controlModeRef.current = resolvedControlMode;
-        game.setControlMode(resolvedControlMode);
-        launchedRef.current = true; // mark that the game has started
-        game.showHitPath = showHitPath;
-        game.battingAssistEnabled = battingAssistEnabled;
-        game.battingAssistStrength = battingAssistStrength;
-        if (game.batFeelConfig) {
-          game.batFeelConfig.assistEnabled = assistEnabled;
-        }
-        if (game.visualPipelineConfig) {
-          Object.assign(game.visualPipelineConfig, pipelineConfig);
-        }
-        if (game.camera) {
-          game.camera.fov = fov;
-          game.camera.updateProjectionMatrix();
-        }
-        gameRef.current = game;
-        window.__debugGame = game;
+          } else {
+            const wicketsCount = game.runsLog ? game.runsLog.filter(x => x === 'W').length : 0;
+            const currentWickets = game.wicketType ? wicketsCount + 1 : wicketsCount;
+            const currentScoreVal = game.score || 0;
+            const targetScoreVal = gameModeConfig?.target || 50;
+            const gameIsOver = mode !== 'duel' && mode !== 'tutorial' && (
+              (mode === 'chase' && currentScoreVal >= targetScoreVal) ||
+              (mode === 'survival' && currentWickets >= 1)
+            );
 
-        // Prepare initial ball (index 0)
-        setTimeout(() => {
-          if (prepareNextBallRef.current) {
-            prepareNextBallRef.current(0);
+            if (gameIsOver) {
+              if (mode === 'chase' && currentScoreVal >= targetScoreVal) {
+                setWicketDetails(null);
+              }
+              setTimeout(() => {
+                submitScore();
+              }, 500);
+            } else {
+              const isCaughtOut = game.wicketType === 'caught';
+              const lastOutcome = game.runsLog ? game.runsLog[game.runsLog.length - 1] : null;
+              const isBoundary = lastOutcome === 6 || lastOutcome === 4;
+              
+              setTimeout(() => {
+                if (prepareNextBallRef.current) {
+                  prepareNextBallRef.current(ballsRef.current);
+                }
+              }, isBoundary ? 2800 : isCaughtOut ? 1200 : 400);
+            }
           }
-        }, 100);
+        }
+      }, mode);
+      if (mode === 'chase') game.isChaseMode = true;
+      game.tutorialScene = tutorialSceneRef.current;
+      // Read directly from config to avoid stale React state on re-launch
+      const resolvedControlMode = (gameModeConfig && gameModeConfig.controlMode) ? gameModeConfig.controlMode : controlMode;
+      controlModeRef.current = resolvedControlMode;
+      game.setControlMode(resolvedControlMode);
+      launchedRef.current = true; // mark that the game has started
+      game.showHitPath = showHitPath;
+      game.battingAssistEnabled = battingAssistEnabled;
+      game.battingAssistStrength = battingAssistStrength;
+      if (game.batFeelConfig) {
+        game.batFeelConfig.assistEnabled = assistEnabled;
+      }
+      if (game.visualPipelineConfig) {
+        Object.assign(game.visualPipelineConfig, pipelineConfig);
+      }
+      if (game.camera) {
+        game.camera.fov = fov;
+        game.camera.updateProjectionMatrix();
+      }
+      gameRef.current = game;
+      window.__debugGame = game;
 
-        setIsGameLoading(false);
-      }, 50);
+      // Prepare initial ball (index 0)
+      setTimeout(() => {
+        if (prepareNextBallRef.current) {
+          prepareNextBallRef.current(0);
+        }
+      }, 100);
     }
 
     return () => {
-      if (timeoutId) clearTimeout(timeoutId);
       if (gameRef.current) {
         if (typeof gameRef.current.destroy === 'function') {
           gameRef.current.destroy();
@@ -3694,163 +3726,140 @@ Confidence: ${avgConf}%`;
     if (mode !== 'duel') return;
     if (duelState !== 'playing') return;
 
-    let timeoutId = null;
-    const needsLeftInit = gameLeftContainerRef.current && !gameLeftRef.current;
-    const needsRightInit = gameRightContainerRef.current && !gameRightRef.current;
-
-    if (needsLeftInit || needsRightInit) {
-      setIsGameLoading(true);
-      timeoutId = setTimeout(() => {
-        if (needsLeftInit) {
-          const gameL = new CricketGame(gameLeftContainerRef.current, (event, value) => {
-            // LEFT is always the LOCAL player — always authoritative regardless of host/guest
-            if (event === 'score') setScore(value);
-            if (event === 'balls') setBalls(value);
-            if (event === 'status') {
-              setStatusMsg(value);
-              if (value === 'SIXER!' || value === 'FOUR!') {
-                soundManager.triggerCheer();
-              }
-            }
-            if (event === 'hit-speed') setHitSpeed(value);
-            if (event === 'shot-timing') setShotTiming(value);
-            if (event === 'runs-log') {
-              setRunsLog([...value]);
-              updateBowlerMemoryForRunsLog(value);
-            }
-            if (event === 'wicket-type') setWicketDetails(value);
-            
-            if (event === 'haptic' && socketRef.current?.connected) {
-              socketRef.current.emit('haptic-trigger', { type: value });
-            }
-
-            if (event === 'shot-result') {
-              sendToOpponent('shot-result', {
-                ballIndex: currentBallIndexRef.current,
-                launchVelocity: value.launchVelocity,
-                launchPosition: value.launchPosition,
-                spin: value.spin,
-                loft: value.loft,
-                power: value.power,
-                playerId: role,
-                timestamp: Date.now()
-              });
-            }
-
-            if (event === 'ball-stopped') {
-              const lastRuns = gameL.runsLog[gameL.runsLog.length - 1];
-              const isWicket = lastRuns === 'W';
-              const outcomeRuns = isWicket ? 0 : (typeof lastRuns === 'number' ? lastRuns : 0);
-
-              let outcomeType = 'DOT';
-              if (isWicket) {
-                outcomeType = 'WICKET';
-              } else if (lastRuns === 6) {
-                outcomeType = 'SIX';
-              } else if (lastRuns === 4) {
-                outcomeType = 'FOUR';
-              } else if (typeof lastRuns === 'number' && lastRuns > 0) {
-                outcomeType = 'RUN';
-              } else {
-                outcomeType = 'DOT';
-              }
-
-              const dismissalType = isWicket ? (gameL.lastDismissalType || null) : null;
-              const catchFielderId = (isWicket && dismissalType === 'caught' && gameL.catchingFielder) ? gameL.catchingFielder.name : null;
-              const catchPosition = (isWicket && dismissalType === 'caught' && gameL.catchingFielder) ? {
-                x: gameL.catchingFielder.position.x,
-                y: gameL.catchingFielder.position.y,
-                z: gameL.catchingFielder.position.z
-              } : null;
-
-              console.log(
-                "[OUTCOME SOURCE]",
-                {
-                  isReplica: gameL.isReplica,
-                  runs: outcomeRuns,
-                  wicket: isWicket,
-                  outcomeType,
-                  dismissalType,
-                  catchFielderId,
-                  catchPosition
-                }
-              );
-
-              socketRef.current.emit('duel-ball-outcome', {
-                roomCode,
-                role: role,
-                runs: outcomeRuns,
-                wicket: isWicket,
-                wicketsCount: isWicket ? 1 : 0,
-                ballIndex: currentBallIndexRef.current,
-                outcomeMsg: gameL.gameStatus,
-                outcomeType,
-                dismissalType,
-                catchFielderId,
-                catchPosition
-              });
-            }
-          }, mode);
-          // Left is always the local player's authoritative game
-          gameL.setControlMode(controlMode);
-          gameL.isReplica = false;
-          gameL.showHitPath = showHitPath;
-          gameL.battingAssistEnabled = battingAssistEnabled;
-          gameL.battingAssistStrength = battingAssistStrength;
-          if (gameL.batFeelConfig) {
-            gameL.batFeelConfig.assistEnabled = assistEnabled;
+    if (gameLeftContainerRef.current && !gameLeftRef.current) {
+      const gameL = new CricketGame(gameLeftContainerRef.current, (event, value) => {
+        // LEFT is always the LOCAL player — always authoritative regardless of host/guest
+        if (event === 'score') setScore(value);
+        if (event === 'balls') setBalls(value);
+        if (event === 'status') {
+          setStatusMsg(value);
+          if (value === 'SIXER!' || value === 'FOUR!') {
+            soundManager.triggerCheer();
           }
-          if (gameL.visualPipelineConfig) {
-            Object.assign(gameL.visualPipelineConfig, pipelineConfig);
-          }
-          gameL.jumbotronColor = '#0047ff';
-          gameL.updateJumbotron();
-          gameLeftRef.current = gameL;
         }
-
-        // Always (re)start bat-state transmission when entering 'playing' — covers play-again
-        if (batStateIntervalRef.current) clearInterval(batStateIntervalRef.current);
-        batStateIntervalRef.current = setInterval(() => {
-          const gameL = gameLeftRef.current;
-          if (!gameL) return;
-          const state = gameL.getBatState(currentBallIndexRef.current);
-          if (state) {
-            sendToOpponent('bat-state-update', state);
-          }
-        }, 33); // ~30 hz
-
-        if (needsRightInit) {
-          const gameR = new CricketGame(gameRightContainerRef.current, () => {
-            // RIGHT is always the OPPONENT replica — no physics events, no scoring
-          }, mode);
-          // Replica: receives opponent bat state via pushStateUpdate, never runs collision code
-          gameR.isReplica = true;
-          gameR.setControlMode('none');
-          gameR.showHitPath = showHitPath;
-          gameR.battingAssistEnabled = battingAssistEnabled;
-          gameR.battingAssistStrength = battingAssistStrength;
-          gameR.jumbotronColor = '#ff0000';
-          gameR.updateJumbotron();
-          gameRightRef.current = gameR;
+        if (event === 'hit-speed') setHitSpeed(value);
+        if (event === 'shot-timing') setShotTiming(value);
+        if (event === 'runs-log') {
+          setRunsLog([...value]);
+          updateBowlerMemoryForRunsLog(value);
         }
+        if (event === 'wicket-type') setWicketDetails(value);
         
-        setIsGameLoading(false);
-      }, 50);
-    } else {
-      // If already initialized but entering 'playing' (e.g. restart), make sure transmitter is active
-      if (batStateIntervalRef.current) clearInterval(batStateIntervalRef.current);
-      batStateIntervalRef.current = setInterval(() => {
-        const gameL = gameLeftRef.current;
-        if (!gameL) return;
-        const state = gameL.getBatState(currentBallIndexRef.current);
-        if (state) {
-          sendToOpponent('bat-state-update', state);
+        if (event === 'haptic' && socketRef.current?.connected) {
+          socketRef.current.emit('haptic-trigger', { type: value });
         }
-      }, 33); // ~30 hz
+
+        if (event === 'shot-result') {
+          sendToOpponent('shot-result', {
+            ballIndex: currentBallIndexRef.current,
+            launchVelocity: value.launchVelocity,
+            launchPosition: value.launchPosition,
+            spin: value.spin,
+            loft: value.loft,
+            power: value.power,
+            playerId: role,
+            timestamp: Date.now()
+          });
+        }
+
+        if (event === 'ball-stopped') {
+          const lastRuns = gameL.runsLog[gameL.runsLog.length - 1];
+          const isWicket = lastRuns === 'W';
+          const outcomeRuns = isWicket ? 0 : (typeof lastRuns === 'number' ? lastRuns : 0);
+
+          let outcomeType = 'DOT';
+          if (isWicket) {
+            outcomeType = 'WICKET';
+          } else if (lastRuns === 6) {
+            outcomeType = 'SIX';
+          } else if (lastRuns === 4) {
+            outcomeType = 'FOUR';
+          } else if (typeof lastRuns === 'number' && lastRuns > 0) {
+            outcomeType = 'RUN';
+          } else {
+            outcomeType = 'DOT';
+          }
+
+          const dismissalType = isWicket ? (gameL.lastDismissalType || null) : null;
+          const catchFielderId = (isWicket && dismissalType === 'caught' && gameL.catchingFielder) ? gameL.catchingFielder.name : null;
+          const catchPosition = (isWicket && dismissalType === 'caught' && gameL.catchingFielder) ? {
+            x: gameL.catchingFielder.position.x,
+            y: gameL.catchingFielder.position.y,
+            z: gameL.catchingFielder.position.z
+          } : null;
+
+          console.log(
+            "[OUTCOME SOURCE]",
+            {
+              isReplica: gameL.isReplica,
+              runs: outcomeRuns,
+              wicket: isWicket,
+              outcomeType,
+              dismissalType,
+              catchFielderId,
+              catchPosition
+            }
+          );
+
+          socketRef.current.emit('duel-ball-outcome', {
+            roomCode,
+            role: role,
+            runs: outcomeRuns,
+            wicket: isWicket,
+            wicketsCount: isWicket ? 1 : 0,
+            ballIndex: currentBallIndexRef.current,
+            outcomeMsg: gameL.gameStatus,
+            outcomeType,
+            dismissalType,
+            catchFielderId,
+            catchPosition
+          });
+        }
+      }, mode);
+      // Left is always the local player's authoritative game
+      gameL.setControlMode(controlMode);
+      gameL.isReplica = false;
+      gameL.showHitPath = showHitPath;
+      gameL.battingAssistEnabled = battingAssistEnabled;
+      gameL.battingAssistStrength = battingAssistStrength;
+      if (gameL.batFeelConfig) {
+        gameL.batFeelConfig.assistEnabled = assistEnabled;
+      }
+      if (gameL.visualPipelineConfig) {
+        Object.assign(gameL.visualPipelineConfig, pipelineConfig);
+      }
+      gameL.jumbotronColor = '#0047ff';
+      gameL.updateJumbotron();
+      gameLeftRef.current = gameL;
+    }
+
+    // Always (re)start bat-state transmission when entering 'playing' — covers play-again
+    if (batStateIntervalRef.current) clearInterval(batStateIntervalRef.current);
+    batStateIntervalRef.current = setInterval(() => {
+      const gameL = gameLeftRef.current;
+      if (!gameL) return;
+      const state = gameL.getBatState(currentBallIndexRef.current);
+      if (state) {
+        sendToOpponent('bat-state-update', state);
+      }
+    }, 33); // ~30 hz
+
+    if (gameRightContainerRef.current && !gameRightRef.current) {
+      const gameR = new CricketGame(gameRightContainerRef.current, () => {
+        // RIGHT is always the OPPONENT replica — no physics events, no scoring
+      }, mode);
+      // Replica: receives opponent bat state via pushStateUpdate, never runs collision code
+      gameR.isReplica = true;
+      gameR.setControlMode('none');
+      gameR.showHitPath = showHitPath;
+      gameR.battingAssistEnabled = battingAssistEnabled;
+      gameR.battingAssistStrength = battingAssistStrength;
+      gameR.jumbotronColor = '#ff0000';
+      gameR.updateJumbotron();
+      gameRightRef.current = gameR;
     }
 
     return () => {
-      if (timeoutId) clearTimeout(timeoutId);
       // Stop bat-state transmission on state change, but do NOT destroy game instances
       if (batStateIntervalRef.current) {
         clearInterval(batStateIntervalRef.current);
@@ -3888,8 +3897,21 @@ Confidence: ${avgConf}%`;
 
       if (e.code === 'Space') {
         e.preventDefault();
+        if (controlMode === 'mouse') {
+          if (gameRef.current?.renderer?.domElement) {
+            try { gameRef.current.renderer.domElement.requestPointerLock(); } catch (err) {}
+          } else if (typeof document !== 'undefined' && document.body) {
+            try { document.body.requestPointerLock?.(); } catch (err) {}
+          }
+        }
         if (mode === 'duel') {
           // Do nothing - automatic progression
+        } else if (mode === 'tutorial') {
+          if (tutorialSceneRef.current === 1 || tutorialAdvanceReadyRef.current) {
+            advanceTutorialScene();
+          } else {
+            triggerBowlSingle();
+          }
         } else {
           triggerBowlSingle();
         }
@@ -3902,7 +3924,9 @@ Confidence: ${avgConf}%`;
             const next = !prev;
             if (socketRef.current) socketRef.current.emit('sync-autobowl', next);
             if (next) {
-              // Start autobowling immediately on toggle ON
+              if (mode === 'tutorial' && tutorialSceneRef.current === 5) {
+                setHideTutorialDialog(true);
+              }
               setTimeout(() => {
                 triggerBowlSingle();
               }, 50);
@@ -3958,23 +3982,23 @@ Confidence: ${avgConf}%`;
 
       const cx = canvas.width / 2;
       const cy = canvas.height / 2;
-      const scale = canvas.width / 110; // Total diameter shown is 110 meters (radius 55)
+      const scale = canvas.width / 100; // Total diameter shown is 100 meters (radius 50)
 
       ctx.strokeStyle = '#2d2440';
       ctx.lineWidth = 2;
       ctx.beginPath();
-      ctx.arc(cx, cy, 50 * scale, 0, Math.PI * 2); // Boundary line at 50m
+      ctx.arc(cx, cy, 44 * scale, 0, Math.PI * 2); // Boundary line at 44m
       ctx.stroke();
 
       ctx.strokeStyle = 'rgba(45, 36, 64, 0.35)';
       ctx.lineWidth = 1.5;
       ctx.setLineDash([4, 4]);
       ctx.beginPath();
-      ctx.arc(cx, cy, 32 * scale, 0, Math.PI * 2); // Inner ring (2-run boundary at 32m)
+      ctx.arc(cx, cy, 28 * scale, 0, Math.PI * 2); // Inner ring (2-run boundary at 28m)
       ctx.stroke();
 
       ctx.beginPath();
-      ctx.arc(cx, cy, 10 * scale, 0, Math.PI * 2); // Close-in ring (1-run boundary at 10m)
+      ctx.arc(cx, cy, 9 * scale, 0, Math.PI * 2); // Close-in ring (1-run boundary at 9m)
       ctx.stroke();
       ctx.setLineDash([]);
 
@@ -4360,7 +4384,8 @@ Confidence: ${avgConf}%`;
 
           const speedKmH = profile.speedMin + Math.random() * (profile.speedMax - profile.speedMin);
           const len = profile.lengths[Math.floor(Math.random() * profile.lengths.length)];
-          const lineParam = profile.lines[Math.floor(Math.random() * profile.lines.length)];
+          const isFirstOver = nextIndex < 6 && mode !== 'tutorial';
+          const lineParam = isFirstOver ? 'middle' : profile.lines[Math.floor(Math.random() * profile.lines.length)];
           let movement = profile.movements[Math.floor(Math.random() * profile.movements.length)];
 
           if (movement === 'main' && bowler.classKey === 'SPINNER') {
@@ -4473,14 +4498,14 @@ Confidence: ${avgConf}%`;
     }
   }, [isGameOver]);
 
-  // Free the mouse cursor automatically if the player gets out (except in Chase mode) or the game ends
+  // Free the mouse cursor automatically if the player gets out (except in Chase mode) or the game ends or tutorial completes
   useEffect(() => {
-    if (isGameOver || (wicketDetails && mode !== 'chase')) {
+    if (isGameOver || tutorialComplete || (wicketDetails && mode !== 'chase')) {
       if (typeof document !== 'undefined' && document.pointerLockElement) {
         document.exitPointerLock();
       }
     }
-  }, [wicketDetails, isGameOver, mode]);
+  }, [wicketDetails, isGameOver, tutorialComplete, mode]);
 
   // Track game completion in single player, fetch rank, and autosubmit
   useEffect(() => {
@@ -4690,85 +4715,6 @@ Confidence: ${avgConf}%`;
 
   return (
     <div style={{ position: 'relative', width: '100%', height: '100%', overflow: 'hidden', backgroundColor: 'var(--ink)', color: '#f1f5f9', display: 'flex', flexDirection: 'column' }}>
-      {isGameLoading && (
-        <div style={{
-          position: 'absolute',
-          inset: 0,
-          zIndex: 499,
-          background: '#0f172a',
-          display: 'flex',
-          flexDirection: 'column',
-          alignItems: 'center',
-          justifyContent: 'center',
-          gap: '30px',
-          fontFamily: "'Nunito', sans-serif"
-        }}>
-          <style>{`
-            .CG-loader-balls { display: flex; gap: 16px; }
-            .CG-lball {
-              width: 28px;
-              height: 28px;
-              border-radius: 6px;
-              border: 3px solid #2d2440;
-              animation: CG-juggle .72s ease-in-out infinite;
-            }
-            .CG-lball:nth-child(1) {
-              background: #7c5cf0;
-              box-shadow: 0 4px 0 #2d2440, 0 0 12px rgba(124, 92, 240, 0.65);
-            }
-            .CG-lball:nth-child(2) {
-              background: #ff5a5f;
-              animation-delay: .14s;
-              box-shadow: 0 4px 0 #2d2440, 0 0 12px rgba(255, 90, 95, 0.65);
-            }
-            .CG-lball:nth-child(3) {
-              background: #3db7ff;
-              animation-delay: .28s;
-              box-shadow: 0 4px 0 #2d2440, 0 0 12px rgba(61, 183, 255, 0.65);
-            }
-            @keyframes CG-juggle {
-              0%, 100% { transform: translateY(0) scale(1.15, .85); }
-              40% { transform: translateY(-30px) scale(.92, 1.1); }
-              70% { transform: translateY(-4px) scale(1, 1); }
-            }
-            .CG-loader-word {
-              display: flex;
-              font-family: 'Baloo 2', sans-serif;
-              font-weight: 800;
-              font-size: 2.2rem;
-              letter-spacing: 2px;
-              color: #fff;
-            }
-            .CG-loader-word span {
-              display: inline-block;
-              animation: CG-letterpop .5s cubic-bezier(.2, 1.5, .35, 1) both;
-              animation-delay: calc(var(--i) * 60ms + .1s);
-            }
-            @keyframes CG-letterpop {
-              from { opacity: 0; transform: translateY(22px) scale(.4) rotate(-8deg); }
-            }
-          `}</style>
-          <div className="CG-loader-balls">
-            <span className="CG-lball"></span>
-            <span className="CG-lball"></span>
-            <span className="CG-lball"></span>
-          </div>
-          <div className="CG-loader-word">
-            <span style={{ '--i': 0 }}>S</span>
-            <span style={{ '--i': 1 }}>w</span>
-            <span style={{ '--i': 2 }}>i</span>
-            <span style={{ '--i': 3 }}>n</span>
-            <span style={{ '--i': 4 }}>g</span>
-            <span style={{ '--i': 5 }}>&nbsp;</span>
-            <span style={{ '--i': 6 }}>S</span>
-            <span style={{ '--i': 7 }}>p</span>
-            <span style={{ '--i': 8 }}>o</span>
-            <span style={{ '--i': 9 }}>r</span>
-            <span style={{ '--i': 10 }}>t</span>
-            <span style={{ '--i': 11 }}>s</span>
-          </div>
-        </div>
-      )}
       {showDuelIntro && (
         <div style={{
           position: 'fixed',
@@ -5000,7 +4946,12 @@ Confidence: ${avgConf}%`;
                   .side-panel-card {
                     width: 100%;
                     max-width: 580px;
-                    height: auto;
+                    height: auto !important;
+                    max-height: none !important;
+                    overflow: visible !important;
+                  }
+                  .side-panel-card.left, .side-panel-card.right {
+                    overflow-y: visible !important;
                   }
                   .middle-column-container {
                     order: 1;
@@ -8000,34 +7951,6 @@ Confidence: ${avgConf}%`;
               fontFamily: "'Space Grotesk', sans-serif"
             }}>
               
-              {/* Skip Buttons (top-left, clickable) */}
-              <div style={{
-                position: 'absolute',
-                top: '24px',
-                left: '24px',
-                display: 'flex',
-                gap: '12px',
-                pointerEvents: 'auto'
-              }}>
-                <button
-                  onClick={() => {
-                    if (tutorialScene === 1) setTutorialScene(2);
-                    else if (tutorialScene === 2) setTutorialScene(3);
-                    else if (tutorialScene === 3) setTutorialScene(5);
-                    else if (tutorialScene === 5) setTutorialComplete(true);
-                  }}
-                  className="neo-btn neo-btn-white px-4 py-2 text-xs"
-                >
-                  Skip
-                </button>
-                <button
-                  onClick={onBackToMenu}
-                  className="neo-btn neo-btn-rose px-4 py-2 text-xs"
-                >
-                  Exit Tutorial
-                </button>
-              </div>
-
               {/* Main Tutorial HUD Card */}
               {!tutorialComplete && !hideTutorialDialog && (
                 <div style={{
@@ -8037,12 +7960,11 @@ Confidence: ${avgConf}%`;
                   transform: tutorialScene === 1 ? 'translate(-50%, -50%)' : 'translateY(-50%)',
                   width: '90%',
                   maxWidth: '450px',
-                  backgroundColor: 'rgba(30, 27, 75, 0.85)',
-                  backdropFilter: 'blur(10px)',
-                  border: '3px solid #f1f5f9',
-                  borderRadius: '20px',
+                  backgroundColor: 'rgba(30, 27, 75, 0.95)',
+                  border: 'none',
+                  borderRadius: '0px',
                   padding: '24px',
-                  boxShadow: '0 12px 30px rgba(0, 0, 0, 0.4)',
+                  boxShadow: 'none',
                   color: '#ffffff',
                   textAlign: 'center',
                   pointerEvents: 'auto',
@@ -8053,14 +7975,15 @@ Confidence: ${avgConf}%`;
                 }}>
                   {/* Scene Header */}
                   <div style={{
-                    fontSize: '0.8rem',
+                    fontSize: '0.9rem',
                     fontWeight: '900',
                     color: '#fbbf24',
                     textTransform: 'uppercase',
                     letterSpacing: '0.15em',
-                    margin: 0
+                    margin: 0,
+                    fontFamily: "'Bungee', sans-serif"
                   }}>
-                    {tutorialScene === 1 && "HOLD YOUR BAT"}
+                    {tutorialScene === 1 && (isCrazyGames() ? "MOUSE CONTROLS" : "HOLD YOUR BAT")}
                     {tutorialScene === 2 && "FIRST HIT"}
                     {tutorialScene === 3 && "MOVING BALL"}
                     {tutorialScene === 5 && "REAL GAME CHALLENGE"}
@@ -8071,27 +7994,38 @@ Confidence: ${avgConf}%`;
                     fontSize: '1.4rem',
                     fontWeight: '900',
                     margin: 0,
-                    lineHeight: '1.3'
+                    lineHeight: '1.3',
+                    fontFamily: "'Bungee', sans-serif"
                   }}>
-                    {tutorialScene === 1 && "Hold your phone like a cricket bat"}
+                    {tutorialScene === 1 && (isCrazyGames() ? "HOW TO PLAY" : "Hold your phone like a cricket bat")}
                     {tutorialScene === 2 && "Prepare to swing"}
                     {tutorialScene === 3 && "Hit 3 moving deliveries"}
-                    {tutorialScene === 5 && "Score as many runs as possible!"}
+                    {tutorialScene === 5 && "PRESS 'A' TO ENABLE AUTO-BOWL"}
                   </h2>
 
                   {/* Body Text */}
-                  <p style={{
+                  <div style={{
                     fontSize: '0.9rem',
                     fontWeight: '600',
                     color: '#cbd5e1',
                     margin: 0,
                     lineHeight: '1.4'
                   }}>
-                    {tutorialScene === 1 && (tutorialAdvanceReady ? "Stance calibrated successfully!" : "Click calibrate to center your stance. (Follow calibration guide)")}
-                    {tutorialScene === 2 && (tutorialAdvanceReady ? "Great shot! You successfully hit the ball." : "Press pitch ball to receive the delivery. Hit it hard!")}
+                    {tutorialScene === 1 ? (
+                      isCrazyGames() ? (
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', textAlign: 'center' }}>
+                          <div>Move mouse left / right to position the bat</div>
+                          <div>Swipe / flick forward to swing</div>
+                          <div style={{ color: '#fbbf24', marginTop: '4px', fontWeight: '800' }}>Press TAB to free locked cursor</div>
+                        </div>
+                      ) : (
+                        tutorialAdvanceReady ? "Stance calibrated successfully!" : "Click calibrate to center your stance. (Follow calibration guide)"
+                      )
+                    ) : null}
+                    {tutorialScene === 2 && (tutorialAdvanceReady ? "Great shot! You successfully hit the ball." : "Press SPACE to pitch the delivery. Hit it hard!")}
                     {tutorialScene === 3 && (tutorialAdvanceReady ? "Nice job! You hit all 3 deliveries successfully." : "Practice your timing against moving deliveries.")}
-                    {tutorialScene === 5 && "You have 1 over to score as many runs as possible. Good luck!"}
-                  </p>
+                    {tutorialScene === 5 && "Once enabled, the 1 over challenge will commence!"}
+                  </div>
 
                   {/* Progress / Actions */}
                   <div style={{
@@ -8104,22 +8038,60 @@ Confidence: ${avgConf}%`;
                   }}>
                     {tutorialScene === 1 && !tutorialAdvanceReady && (
                       <button
-                        onClick={handleTutorialCalibrate}
+                        onClick={() => {
+                          if (controlMode === 'mouse') {
+                            if (gameRef.current?.renderer?.domElement) {
+                              try { gameRef.current.renderer.domElement.requestPointerLock(); } catch (err) {}
+                            } else if (typeof document !== 'undefined' && document.body) {
+                              try { document.body.requestPointerLock?.(); } catch (err) {}
+                            }
+                          }
+                          if (isCrazyGames()) advanceTutorialScene();
+                          else handleTutorialCalibrate();
+                        }}
                         style={{
-                          backgroundColor: '#fbbf24',
-                          color: '#0f172a',
-                          border: '2px solid #0f172a',
-                          borderRadius: '12px',
+                          backgroundColor: '#22c55e',
+                          color: '#ffffff',
+                          border: 'none',
+                          borderRadius: '0px',
                           padding: '12px 24px',
                           fontWeight: '900',
                           fontSize: '1rem',
+                          fontFamily: "'Bungee', sans-serif",
                           textTransform: 'uppercase',
                           cursor: 'pointer',
-                          boxShadow: '0 4px 0 #0f172a',
+                          boxShadow: 'none',
                           width: '100%'
                         }}
                       >
-                        Calibrate
+                        {isCrazyGames() ? "PRESS SPACE TO CONTINUE" : "CALIBRATE"}
+                      </button>
+                    )}
+
+                    {tutorialScene === 5 && !autoBowlEnabled && (
+                      <button
+                        onClick={() => {
+                          setAutoBowlEnabled(true);
+                          setHideTutorialDialog(true);
+                          if (socketRef.current) socketRef.current.emit('sync-autobowl', true);
+                          setTimeout(() => triggerBowlSingle(), 100);
+                        }}
+                        style={{
+                          backgroundColor: '#22c55e',
+                          color: '#ffffff',
+                          border: 'none',
+                          borderRadius: '0px',
+                          padding: '12px 24px',
+                          fontWeight: '900',
+                          fontSize: '1rem',
+                          fontFamily: "'Bungee', sans-serif",
+                          textTransform: 'uppercase',
+                          cursor: 'pointer',
+                          boxShadow: 'none',
+                          width: '100%'
+                        }}
+                      >
+                        PRESS 'A' TO ENABLE AUTO-BOWL
                       </button>
                     )}
 
@@ -8181,32 +8153,33 @@ Confidence: ${avgConf}%`;
                         style={{
                           backgroundColor: '#22c55e',
                           color: '#ffffff',
-                          border: '2px solid #0f172a',
-                          borderRadius: '12px',
+                          border: 'none',
+                          borderRadius: '0px',
                           padding: '12px 24px',
                           fontWeight: '900',
                           fontSize: '1rem',
+                          fontFamily: "'Bungee', sans-serif",
                           textTransform: 'uppercase',
                           cursor: 'pointer',
-                          boxShadow: '0 4px 0 #0f172a',
+                          boxShadow: 'none',
                           width: '100%'
                         }}
                       >
-                        Press PITCH BALL to continue
+                        {isCrazyGames() ? "PRESS SPACE TO CONTINUE" : "PRESS PITCH BALL TO CONTINUE"}
                       </button>
                     ) : (
-                      tutorialScene !== 1 && (!gameRef.current || !gameRef.current.ballInFlight) && (
+                      tutorialScene !== 1 && tutorialScene !== 5 && (!gameRef.current || !gameRef.current.ballInFlight) && (
                         <div style={{ width: '100%' }}>
                           <div style={{
                             backgroundColor: 'rgba(255, 255, 255, 0.1)',
-                            borderRadius: '8px',
+                            borderRadius: '0px',
                             padding: '8px 12px',
                             fontSize: '0.8rem',
                             fontWeight: '700',
                             color: '#f8fafc',
                             lineHeight: '1.3'
                           }}>
-                            Press Pitch Ball on phone to play
+                            {isCrazyGames() ? "Press SPACE to pitch the ball" : "Press Pitch Ball on phone to play"}
                           </div>
                           
                           {!controllerConnected && (
@@ -8216,14 +8189,15 @@ Confidence: ${avgConf}%`;
                                 marginTop: '12px',
                                 backgroundColor: 'var(--green)',
                                 color: '#ffffff',
-                                border: '2px solid #0f172a',
-                                borderRadius: '8px',
+                                border: 'none',
+                                borderRadius: '0px',
                                 padding: '8px 16px',
                                 fontWeight: '900',
                                 fontSize: '0.85rem',
+                                fontFamily: "'Bungee', sans-serif",
                                 textTransform: 'uppercase',
                                 cursor: 'pointer',
-                                boxShadow: '0 4px 0 #0f172a',
+                                boxShadow: 'none',
                                 width: '100%'
                               }}
                             >
@@ -8252,15 +8226,15 @@ Confidence: ${avgConf}%`;
                 }}>
                   <div style={{
                     backgroundColor: '#ffffff',
-                    border: '4px solid #000000',
+                    border: 'none',
                     padding: '32px 24px',
                     textAlign: 'center',
-                    boxShadow: '8px 8px 0px #000000',
+                    boxShadow: 'none',
                     display: 'flex',
                     flexDirection: 'column',
                     alignItems: 'center',
                     gap: '16px',
-                    borderRadius: '24px',
+                    borderRadius: '0px',
                     color: '#1e293b',
                     width: '90%',
                     maxWidth: '400px'
@@ -8276,8 +8250,8 @@ Confidence: ${avgConf}%`;
                       justifyContent: 'center',
                       fontWeight: 'bold',
                       fontSize: '2rem',
-                      border: '3px solid #000000',
-                      boxShadow: '3px 3px 0px #000000'
+                      border: 'none',
+                      boxShadow: 'none'
                     }}>✓</div>
                     
                     <h2 style={{
@@ -8285,7 +8259,7 @@ Confidence: ${avgConf}%`;
                       fontWeight: 900,
                       textTransform: 'uppercase',
                       margin: 0,
-                      fontFamily: "'Space Grotesk', sans-serif",
+                      fontFamily: "'Bungee', sans-serif",
                       color: 'var(--ink)'
                     }}>
                       Tutorial Complete!
@@ -8305,8 +8279,8 @@ Confidence: ${avgConf}%`;
                     <div style={{
                       width: '100%',
                       backgroundColor: 'var(--cream)',
-                      border: '3px solid #000000',
-                      borderRadius: '16px',
+                      border: 'none',
+                      borderRadius: '0px',
                       padding: '16px',
                       display: 'flex',
                       flexDirection: 'column',
@@ -8339,17 +8313,17 @@ Confidence: ${avgConf}%`;
                         padding: '14px',
                         backgroundColor: '#22c55e',
                         color: '#ffffff',
-                        border: '3px solid #000000',
-                        borderRadius: '999px',
-                        boxShadow: '0 5px 0 #000000',
+                        border: 'none',
+                        borderRadius: '0px',
+                        boxShadow: 'none',
                         fontWeight: '900',
                         fontSize: '1rem',
+                        fontFamily: "'Bungee', sans-serif",
                         textTransform: 'uppercase',
-                        cursor: 'pointer',
-                        transition: 'transform 0.1s'
+                        cursor: 'pointer'
                       }}
                     >
-                      Return to Main Menu
+                      Return to Menu
                     </button>
                   </div>
                 </div>
@@ -8372,6 +8346,28 @@ Confidence: ${avgConf}%`;
                   {controlMode === 'phone' && (
                     <button onClick={() => setShowGuide(true)} className="settings-trigger-btn">CALIBRATION GUIDE</button>
                   )}
+                  {mode === 'tutorial' && (
+                    <>
+                      <button
+                        onClick={() => {
+                          if (tutorialScene === 1) setTutorialScene(2);
+                          else if (tutorialScene === 2) setTutorialScene(3);
+                          else if (tutorialScene === 3) setTutorialScene(5);
+                          else if (tutorialScene === 5) setTutorialComplete(true);
+                        }}
+                        className="settings-trigger-btn"
+                      >
+                        SKIP
+                      </button>
+                      <button
+                        onClick={onBackToMenu}
+                        className="settings-trigger-btn"
+                        style={{ backgroundColor: '#f43f5e', color: '#ffffff' }}
+                      >
+                        EXIT TUTORIAL
+                      </button>
+                    </>
+                  )}
                 </div>
                 {controlMode === 'mouse' && (
                   <div style={{ 
@@ -8383,9 +8379,13 @@ Confidence: ${avgConf}%`;
                     letterSpacing: '0.05em', 
                     textTransform: 'uppercase', 
                     textShadow: '0 2px 4px rgba(0,0,0,0.5)',
-                    marginTop: '4px'
+                    marginTop: '4px',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: '2px'
                   }}>
-                    Press TAB to free cursor
+                    <div>Press TAB to free cursor</div>
+                    <div>Click to lock cursor</div>
                   </div>
                 )}
               </div>
@@ -8925,7 +8925,9 @@ Confidence: ${avgConf}%`;
                       }}>
                         <button
                           onClick={() => {
-                            setShowFirstTimeSplash(true);
+                            setTutorialScene(1);
+                            setTutorialComplete(false);
+                            setHideTutorialDialog(false);
                             setShowSettings(false);
                           }}
                           style={{
@@ -9056,47 +9058,70 @@ Confidence: ${avgConf}%`;
               zIndex: 10050,
               pointerEvents: 'auto',
               padding: '16px',
-              boxSizing: 'border-box',
-              background: 'none',
-              overflow: 'hidden',
             }}>
-              <div style={{ position: 'relative', display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
+              <div style={{
+                position: 'relative',
+                display: 'flex',
+                flexDirection: 'column',
+                alignItems: 'center',
+                transform: 'scale(clamp(0.9, min(1.28, 88vh / 420px, 90vw / 680px), 1.35))',
+                transformOrigin: 'center center',
+                transition: 'transform 0.15s ease-out'
+              }}>
                 <div id="singleplayer-scorecard" style={{
                   display: 'flex',
-                flexDirection: 'row', // Reverted back to row layout
-                backgroundColor: '#f7f5f0', // CARD CONFLICT RESOLVED: Filled cardboard background
-                backgroundImage: `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120' viewBox='0 0 120 120'%3E%3Cpath d='M0 0 L60 30 L0 60 Z' fill='%23e5e1d8' opacity='0.3'/%3E%3Cpath d='M60 30 L120 0 L120 60 Z' fill='%23ffffff' opacity='0.25'/%3E%3Cpath d='M0 60 L60 90 L0 120 Z' fill='%23ffffff' opacity='0.25'/%3E%3Cpath d='M60 90 L120 60 L120 120 Z' fill='%23e5e1d8' opacity='0.3'/%3E%3Cpath d='M60 30 L60 90 L120 60 Z' fill='%23dad5c9' opacity='0.2'/%3E%3Cpath d='M0 60 L60 30 L60 90 Z' fill='%23fbf9f4' opacity='0.3'/%3E%3C/svg%3E")`, // subtle low-poly triangular card texture
-                border: '14px solid #f7f5f0', // unified off-white cardboard border
-                borderBottom: '20px solid #f7f5f0',
-                boxShadow: '0 0 0 9999px rgba(0, 0, 0, 0.82), 0 8px 32px rgba(0, 0, 0, 0.45)',
-                maxHeight: '92vh',
-                boxSizing: 'border-box',
-                position: 'relative',
-                flexShrink: 0,
-                borderRadius: '8px',
-                overflow: 'hidden'
-              }}>
- 
-                {/* Scorecard - LEFT half, transparent overlay to show background texture */}
+                  flexDirection: 'row',
+                  backgroundColor: '#f7f5f0',
+                  backgroundImage: `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120' viewBox='0 0 120 120'%3E%3Cpath d='M0 0 L60 30 L0 60 Z' fill='%23e5e1d8' opacity='0.3'/%3E%3Cpath d='M60 30 L120 0 L120 60 Z' fill='%23ffffff' opacity='0.25'/%3E%3Cpath d='M0 60 L60 90 L0 120 Z' fill='%23ffffff' opacity='0.25'/%3E%3Cpath d='M60 90 L120 60 L120 120 Z' fill='%23e5e1d8' opacity='0.3'/%3E%3Cpath d='M60 30 L60 90 L120 60 Z' fill='%23dad5c9' opacity='0.2'/%3E%3Cpath d='M0 60 L60 30 L60 90 Z' fill='%23fbf9f4' opacity='0.3'/%3E%3C/svg%3E")`,
+                  border: '12px solid #f7f5f0',
+                  boxShadow: '0 0 0 9999px rgba(0, 0, 0, 0.82), 0 8px 32px rgba(0, 0, 0, 0.45)',
+                  maxHeight: '90vh',
+                  maxWidth: '92vw',
+                  boxSizing: 'border-box',
+                  position: 'relative',
+                  flexShrink: 0,
+                  borderRadius: '0px',
+                  overflow: 'hidden'
+                }}>
+                {/* Watermark — placed higher in top border area */}
+                <span style={{
+                  position: 'absolute',
+                  top: '4px',
+                  left: '50%',
+                  transform: 'translateX(-50%)',
+                  fontFamily: "'Baloo 2', sans-serif",
+                  fontWeight: '900',
+                  color: '#94a3b8',
+                  fontSize: '0.72rem',
+                  textTransform: 'uppercase',
+                  letterSpacing: '0.14em',
+                  pointerEvents: 'none',
+                  whiteSpace: 'nowrap',
+                  zIndex: 10,
+                  lineHeight: 1
+                }}>
+                  SWING SPORTS
+                </span>
+
+                {/* Scorecard - LEFT half */}
                 <div style={{
                   backgroundColor: 'transparent',
                   color: 'var(--ink)',
-                  padding: '24px 20px 16px 20px', // optimized padding
+                  padding: '20px 20px 16px 20px',
                   display: 'flex',
                   flexDirection: 'column',
-                  justifyContent: 'center', // center elements vertically
+                  justifyContent: 'space-between',
                   width: '320px',
                   flexShrink: 0,
-                  overflowX: 'hidden',
-                  overflowY: 'auto',
-                  gap: '16px', // optimized gap
+                  overflow: 'hidden',
+                  gap: '8px',
                   boxSizing: 'border-box',
                 }}>
                   <h2 style={{
                     fontFamily: "'Bungee', sans-serif",
-                    fontSize: '2rem',
+                    fontSize: '1.4rem',
                     color: '#b91c1c',
-                    margin: '0',
+                    margin: '6px 0 0 0',
                     textAlign: 'center',
                     lineHeight: 1.1,
                     letterSpacing: '0.02em'
@@ -9104,94 +9129,119 @@ Confidence: ${avgConf}%`;
                     {getScoreIdentity(score)}
                   </h2>
  
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', textAlign: 'center' }}>
-                    <div style={{ fontFamily: "'Bungee', sans-serif", fontSize: '5.5rem', color: 'var(--ink)', lineHeight: 1 }}>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '2px', textAlign: 'center' }}>
+                    <div style={{ fontFamily: "'Bungee', sans-serif", fontSize: '4.5rem', color: 'var(--ink)', lineHeight: 1 }}>
                       {mode === 'chase' ? (
                         <>
-                          {score}<span style={{ fontSize: '5rem', color: '#64748b', fontFamily: "'Bungee', sans-serif" }}>/{wickets}</span>
-                          <span style={{ fontSize: '1.8rem', color: '#64748b', marginLeft: '8px', fontFamily: "'Space Grotesk', sans-serif" }}>({balls})</span>
+                          {score}<span style={{ fontSize: '3.8rem', color: '#64748b', fontFamily: "'Bungee', sans-serif" }}>/{wickets}</span>
+                          <span style={{ fontSize: '1.5rem', color: '#64748b', marginLeft: '6px', fontFamily: "'Space Grotesk', sans-serif" }}>({balls})</span>
                         </>
                       ) : (
                         <>
                           {score}
-                          <span style={{ fontSize: '1.8rem', color: '#64748b', marginLeft: '8px', fontFamily: "'Space Grotesk', sans-serif" }}>({balls})</span>
+                          <span style={{ fontSize: '1.5rem', color: '#64748b', marginLeft: '6px', fontFamily: "'Space Grotesk', sans-serif" }}>({balls})</span>
                         </>
                       )}
                     </div>
                     {mode === 'survival' && currentScoreRank !== null && (
-                      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '4px', margin: '10px 0', position: 'relative' }}>
+                      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '2px', margin: '4px 0', position: 'relative' }}>
                         {isNewHighScore && (
-                          <div style={{ backgroundColor: 'var(--sun)', color: 'var(--ink)', fontFamily: "'Bungee', sans-serif", fontSize: '0.6rem', padding: '2px 10px', letterSpacing: '0.06em', whiteSpace: 'nowrap', borderRadius: '2px', marginBottom: '4px' }}>
+                          <div style={{ backgroundColor: 'var(--sun)', color: 'var(--ink)', fontFamily: "'Bungee', sans-serif", fontSize: '0.6rem', padding: '2px 8px', letterSpacing: '0.06em', whiteSpace: 'nowrap', borderRadius: '0px', marginBottom: '2px' }}>
                             NEW HIGH SCORE! 🔥
                           </div>
                         )}
-                        <div style={{ fontFamily: "'Bungee', sans-serif", fontSize: '1.85rem', color: 'var(--ink)', letterSpacing: '0.04em', textAlign: 'center', lineHeight: 1.2 }}>
-                          RANK: <span style={{ color: 'var(--purple)', fontSize: '2.3rem' }}>#{currentScoreRank}</span>
+                        <div style={{ fontFamily: "'Bungee', sans-serif", fontSize: '1.5rem', color: 'var(--ink)', letterSpacing: '0.04em', textAlign: 'center', lineHeight: 1.2 }}>
+                          RANK: <span style={{ color: 'var(--purple)', fontSize: '1.9rem' }}>#{currentScoreRank}</span>
                         </div>
                       </div>
                     )}
                   </div>
  
+                  {/* Action Buttons Group with uniform 8px gap */}
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', textAlign: 'center', width: '100%' }}>
-                    <p style={{ fontFamily: "'Space Grotesk', sans-serif", fontSize: '0.8rem', fontWeight: '900', color: '#64748b', margin: '0 auto', textTransform: 'uppercase', letterSpacing: '0.08em' }}>
+                    <p style={{ fontFamily: "'Space Grotesk', sans-serif", fontSize: '0.75rem', fontWeight: '900', color: '#64748b', margin: '0 auto 2px auto', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
                       CAN YOUR FRIENDS BEAT IT?
                     </p>
-                    <button onClick={handleShareScore} className="neo-btn neo-btn-sky play-btn-3d play-btn-3d-blue" style={{
-                      padding: '14px 16px',
-                      fontSize: '1.05rem',
+                    <button onClick={handleShareScore} style={{
+                      padding: '10px 12px',
+                      fontSize: '0.9rem',
                       fontFamily: "'Bungee', sans-serif",
                       letterSpacing: '0.04em',
                       width: '100%',
-                      border: '3px solid var(--ink)',
-                      boxShadow: '4px 4px 0px 0px var(--ink)',
+                      backgroundColor: '#38bdf8',
+                      color: '#ffffff',
+                      border: 'none',
+                      borderRadius: '0px',
+                      boxShadow: 'none',
+                      cursor: 'pointer',
                       margin: 0
                     }}>
                       {shareSuccess ? 'COPIED!' : 'CHALLENGE A FRIEND'}
                     </button>
-                  </div>
- 
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
                     {(mode === 'survival' || mode === 'chase') && (
                       <>
-                        {leaderboardStatus === 'submitting' && <div style={{ textAlign: 'center', fontSize: '0.82rem', fontWeight: '700', color: '#64748b', fontFamily: "'Space Grotesk', sans-serif" }}>Saving highscore...</div>}
-                        {leaderboardStatus === 'error' && <div style={{ fontSize: '0.82rem', fontWeight: '700', color: '#e11d48', textAlign: 'center', padding: '8px', backgroundColor: '#fff1f2', fontFamily: "'Space Grotesk', sans-serif" }}>{leaderboardError}</div>}
+                        {leaderboardStatus === 'submitting' && <div style={{ textAlign: 'center', fontSize: '0.75rem', fontWeight: '700', color: '#64748b', fontFamily: "'Space Grotesk', sans-serif" }}>Saving highscore...</div>}
+                        {leaderboardStatus === 'error' && <div style={{ fontSize: '0.75rem', fontWeight: '700', color: '#e11d48', textAlign: 'center', padding: '4px', backgroundColor: '#fff1f2', fontFamily: "'Space Grotesk', sans-serif" }}>{leaderboardError}</div>}
                       </>
                     )}
- 
-                    <button onClick={resetGame} className="neo-btn neo-btn-green play-btn-3d" style={{ padding: '14px 16px', fontSize: '1.3rem', fontFamily: "'Bungee', sans-serif", letterSpacing: '0.04em', width: '100%', border: '3px solid var(--ink)', boxShadow: '4px 4px 0px 0px var(--ink)' }}>
+                    <button onClick={resetGame} style={{
+                      padding: '10px 12px',
+                      fontSize: '0.9rem',
+                      fontFamily: "'Bungee', sans-serif",
+                      letterSpacing: '0.04em',
+                      width: '100%',
+                      backgroundColor: '#22c55e',
+                      color: '#ffffff',
+                      border: 'none',
+                      borderRadius: '0px',
+                      boxShadow: 'none',
+                      cursor: 'pointer',
+                      margin: 0
+                    }}>
                       PLAY AGAIN
                     </button>
                     <button 
                       onClick={() => downloadScorecard('singleplayer-scorecard', `scorecard_single_${score}_runs.png`)} 
-                      className="neo-btn play-btn-3d" 
-                      style={{ padding: '12px 16px', fontSize: '1.1rem', fontFamily: "'Bungee', sans-serif", letterSpacing: '0.04em', backgroundColor: 'var(--sun)', color: '#ffffff', width: '100%', border: '3px solid var(--ink)', boxShadow: '4px 4px 0px 0px var(--ink)', cursor: 'pointer', marginTop: '12px' }}
+                      style={{
+                        padding: '10px 12px',
+                        fontSize: '0.9rem',
+                        fontFamily: "'Bungee', sans-serif",
+                        letterSpacing: '0.04em',
+                        backgroundColor: '#eab308',
+                        color: '#ffffff',
+                        width: '100%',
+                        border: 'none',
+                        borderRadius: '0px',
+                        boxShadow: 'none',
+                        cursor: 'pointer',
+                        margin: 0
+                      }}
                     >
                       DOWNLOAD SCORECARD
                     </button>
                   </div>
                 </div>
  
-                {/* RIGHT Column - transparent overlay to show background texture, contains out title, run progression graph, and stats */}
+                {/* RIGHT Column */}
                 <div style={{
                   backgroundColor: 'transparent',
                   color: 'var(--ink)',
-                  padding: '24px 20px 16px 20px',
+                  padding: '20px 20px 16px 20px',
                   display: 'flex',
                   flexDirection: 'column',
                   alignItems: 'center',
-                  justifyContent: 'flex-start',
-                  width: '420px',
+                  justifyContent: 'space-between',
+                  width: '320px',
                   flexShrink: 0,
-                  overflowX: 'hidden',
-                  overflowY: 'auto',
+                  overflow: 'hidden',
                   boxSizing: 'border-box',
-                  gap: '8px',
+                  gap: '6px',
                 }}>
                   <h2 style={{
                     fontFamily: "'Bungee', sans-serif",
-                    fontSize: '1.45rem',
+                    fontSize: '1.1rem',
                     color: mode === 'chase' ? '#22c55e' : '#475569',
-                    margin: '0',
+                    margin: '6px 0 0 0',
                     textAlign: 'center',
                     textTransform: 'uppercase',
                     letterSpacing: '0.02em',
@@ -9211,12 +9261,12 @@ Confidence: ${avgConf}%`;
                       points.push(cumulative);
                     });
  
-                    const width = 372;
-                    const height = 185;
-                    const paddingLeft = 45;
-                    const paddingRight = 15;
-                    const paddingTop = 10;
-                    const paddingBottom = 35;
+                    const width = 280;
+                    const height = 120;
+                    const paddingLeft = 32;
+                    const paddingRight = 8;
+                    const paddingTop = 8;
+                    const paddingBottom = 24;
  
                     const chartWidth = width - paddingLeft - paddingRight;
                     const chartHeight = height - paddingTop - paddingBottom;
@@ -9259,11 +9309,11 @@ Confidence: ${avgConf}%`;
                     }
  
                     return (
-                      <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', width: '100%', alignItems: 'center', marginTop: '12px' }}>
-                        <span style={{ fontFamily: "'Space Grotesk', sans-serif", fontSize: '0.78rem', fontWeight: '900', color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.08em', alignSelf: 'flex-start' }}>
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', width: '100%', alignItems: 'center' }}>
+                        <span style={{ fontFamily: "'Space Grotesk', sans-serif", fontSize: '0.72rem', fontWeight: '900', color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.08em', alignSelf: 'flex-start' }}>
                           Runs Progression
                         </span>
-                        <div style={{ width: `${width}px`, height: `${height}px`, backgroundColor: '#f4f4f4', border: '1.5px solid #d1d5db', position: 'relative', borderRadius: '4px', overflow: 'hidden' }}>
+                        <div style={{ width: `${width}px`, height: `${height}px`, backgroundColor: '#f4f4f4', border: '1px solid #d1d5db', position: 'relative', borderRadius: '0px', overflow: 'hidden' }}>
                           <svg width={width} height={height}>
                             {/* Horizontal Gridlines & Y Labels */}
                             {yTicks.map(val => {
@@ -9271,7 +9321,7 @@ Confidence: ${avgConf}%`;
                               return (
                                 <g key={`y-${val}`}>
                                   <line x1={paddingLeft} y1={y} x2={paddingLeft + chartWidth} y2={y} stroke="#e5e7eb" strokeWidth="1" />
-                                  <text x={paddingLeft - 8} y={y + 3.5} fontFamily="'Space Grotesk', sans-serif" fontSize="9" fontWeight="700" textAnchor="end" fill="#6b7280">{val}</text>
+                                  <text x={paddingLeft - 5} y={y + 3} fontFamily="'Space Grotesk', sans-serif" fontSize="8" fontWeight="700" textAnchor="end" fill="#6b7280">{val}</text>
                                 </g>
                               );
                             })}
@@ -9282,20 +9332,20 @@ Confidence: ${avgConf}%`;
                               return (
                                 <g key={`x-${val}`}>
                                   <line x1={x} y1={paddingTop} x2={x} y2={paddingTop + chartHeight} stroke="#e5e7eb" strokeWidth="1" />
-                                  <text x={x} y={paddingTop + chartHeight + 14} fontFamily="'Space Grotesk', sans-serif" fontSize="9" fontWeight="700" textAnchor="middle" fill="#6b7280">{val}</text>
+                                  <text x={x} y={paddingTop + chartHeight + 10} fontFamily="'Space Grotesk', sans-serif" fontSize="8" fontWeight="700" textAnchor="middle" fill="#6b7280">{val}</text>
                                 </g>
                               );
                             })}
  
-                            {/* Y Axis Label ("Runs" rotated vertically) */}
-                            <text transform={`rotate(-90, 12, ${paddingTop + chartHeight / 2})`} x="12" y={paddingTop + chartHeight / 2} fontFamily="'Space Grotesk', sans-serif" fontSize="10" fontWeight="900" textAnchor="middle" fill="#374151">Runs</text>
+                            {/* Y Axis Label */}
+                            <text transform={`rotate(-90, 9, ${paddingTop + chartHeight / 2})`} x="9" y={paddingTop + chartHeight / 2} fontFamily="'Space Grotesk', sans-serif" fontSize="8.5" fontWeight="900" textAnchor="middle" fill="#374151">Runs</text>
  
-                            {/* X Axis Label ("Balls Faced" horizontally centered at bottom) */}
-                            <text x={paddingLeft + chartWidth / 2} y={height - 6} fontFamily="'Space Grotesk', sans-serif" fontSize="10" fontWeight="900" textAnchor="middle" fill="#374151">Balls Faced</text>
+                            {/* X Axis Label */}
+                            <text x={paddingLeft + chartWidth / 2} y={height - 3} fontFamily="'Space Grotesk', sans-serif" fontSize="8.5" fontWeight="900" textAnchor="middle" fill="#374151">Balls Faced</text>
  
-                            {/* The Progression Path Line (Thick Red) */}
-                            {pathD && <path d={pathD} fill="none" stroke="#dc2626" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round" />}
-
+                            {/* The Progression Path Line */}
+                            {pathD && <path d={pathD} fill="none" stroke="#dc2626" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />}
+ 
                             {/* Markers (4, 6, W) */}
                             {coords.map((coord, idx) => {
                               if (idx === 0) return null;
@@ -9305,8 +9355,8 @@ Confidence: ${avgConf}%`;
                                 const bgColor = isW ? '#ef4444' : (outcome === 6 ? '#8b5cf6' : '#0ea5e9');
                                 return (
                                   <g key={`opp-marker-${idx}`}>
-                                    <circle cx={coord.x} cy={coord.y} r="7" fill={bgColor} />
-                                    <text x={coord.x} y={coord.y + 2.5} fontFamily="'Space Grotesk', sans-serif" fontSize="7.5" fontWeight="900" textAnchor="middle" fill="#ffffff">{outcome}</text>
+                                    <circle cx={coord.x} cy={coord.y} r="5.5" fill={bgColor} />
+                                    <text x={coord.x} y={coord.y + 2} fontFamily="'Space Grotesk', sans-serif" fontSize="6" fontWeight="900" textAnchor="middle" fill="#ffffff">{outcome}</text>
                                   </g>
                                 );
                               }
@@ -9318,14 +9368,14 @@ Confidence: ${avgConf}%`;
                     );
                   })()}
  
-                  {/* Runs Statistics Rows positioned directly under the graph */}
+                  {/* Runs Statistics Rows */}
                   <div style={{
                     display: 'flex',
                     flexDirection: 'column',
-                    width: '372px',
-                    margin: '12px 0 0 0', // optimized margin
+                    width: '280px',
+                    margin: '2px 0 0 0',
                     boxSizing: 'border-box',
-                    gap: '8px' // optimized gap
+                    gap: '4px'
                   }}>
                     {[
                       { label: "4's", value: runsLog.filter(x => x === 4).length },
@@ -9342,7 +9392,7 @@ Confidence: ${avgConf}%`;
                       }}>
                         <span style={{
                           fontWeight: '700',
-                          fontSize: '1.05rem', // increased size of labels
+                          fontSize: '0.85rem',
                           color: '#64748b',
                           textTransform: 'uppercase',
                           letterSpacing: '0.04em'
@@ -9351,7 +9401,7 @@ Confidence: ${avgConf}%`;
                         </span>
                         <span style={{
                           fontFamily: "'Bungee', sans-serif",
-                          fontSize: '1.45rem', // increased size of values
+                          fontSize: '1.15rem',
                           color: 'var(--ink)'
                         }}>
                           {row.value}
@@ -9359,176 +9409,34 @@ Confidence: ${avgConf}%`;
                       </div>
                     ))}
                   </div>
- 
-                  {/* EXIT button row */}
-                  <div style={{ display: 'flex', flexDirection: 'row', justifyContent: 'flex-end', alignItems: 'center', width: '100%', marginTop: 'auto', paddingTop: '8px' }}>
-                    <button
-                      onClick={onBackToMenu}
-                      className="neo-btn"
-                      style={{
-                        padding: '10px 24px',
-                        fontSize: '0.85rem',
-                        fontFamily: "'Bungee', sans-serif",
-                        letterSpacing: '0.04em',
-                        backgroundColor: '#ffffff',
-                        color: 'var(--ink)',
-                        border: '3px solid var(--ink)',
-                        boxShadow: '3px 3px 0px 0px var(--ink)',
-                        cursor: 'pointer'
-                      }}
-                    >
-                      EXIT
-                    </button>
-                  </div>
+
+                  {/* EXIT Button */}
+                  <button
+                    onClick={onBackToMenu}
+                    style={{
+                      width: '100%',
+                      padding: '10px 12px',
+                      fontSize: '0.9rem',
+                      fontFamily: "'Bungee', sans-serif",
+                      letterSpacing: '0.04em',
+                      backgroundColor: '#f43f5e',
+                      color: '#ffffff',
+                      border: 'none',
+                      borderRadius: '0px',
+                      boxShadow: 'none',
+                      cursor: 'pointer',
+                      margin: 0
+                    }}
+                  >
+                    EXIT TO MENU
+                  </button>
                 </div>
-                {/* Watermark — centered at very bottom of whole card */}
-                <span style={{
-                  position: 'absolute',
-                  bottom: '10px',
-                  left: '50%',
-                  transform: 'translateX(-50%)',
-                  fontFamily: "'Baloo 2', sans-serif",
-                  fontWeight: '900',
-                  color: '#94a3b8',
-                  fontSize: '0.8rem',
-                  textTransform: 'uppercase',
-                  letterSpacing: '0.1em',
-                  pointerEvents: 'none',
-                  whiteSpace: 'nowrap',
-                  zIndex: 1,
-                }}>
-                  SWING SPORTS
-                </span>
               </div>
             </div>
           </div>
-          )}
+        )}
         </>,
         document.body
-      )}
-
-      {/* QUICK HOW TO PLAY TUTORIAL SPLASH */}
-      {showFirstTimeSplash && (
-        <div style={{
-          position: 'fixed',
-          inset: 0,
-          zIndex: 10200,
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          backgroundColor: 'rgba(15, 23, 42, 0.85)',
-          backdropFilter: 'blur(10px)',
-          WebkitBackdropFilter: 'blur(10px)',
-          fontFamily: "'Space Grotesk', sans-serif",
-          color: '#ffffff',
-          padding: '24px',
-          boxSizing: 'border-box'
-        }}>
-          <div style={{
-            backgroundColor: '#f7f5f0', // cardboard cream
-            backgroundImage: `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120' viewBox='0 0 120 120'%3E%3Cpath d='M0 0 L60 30 L0 60 Z' fill='%23e5e1d8' opacity='0.3'/%3E%3Cpath d='M60 30 L120 0 L120 60 Z' fill='%23ffffff' opacity='0.25'/%3E%3Cpath d='M0 60 L60 90 L0 120 Z' fill='%23ffffff' opacity='0.25'/%3E%3Cpath d='M60 90 L120 60 L120 120 Z' fill='%23e5e1d8' opacity='0.3'/%3E%3Cpath d='M60 30 L60 90 L120 60 Z' fill='%23dad5c9' opacity='0.2'/%3E%3Cpath d='M0 60 L60 30 L60 90 Z' fill='%23fbf9f4' opacity='0.3'/%3E%3C/svg%3E")`,
-            border: '8px solid #f7f5f0',
-            color: '#0f172a',
-            padding: '40px 32px',
-            width: '100%',
-            maxWidth: '560px',
-            borderRadius: '0px',
-            boxShadow: 'none',
-            display: 'flex',
-            flexDirection: 'column',
-            alignItems: 'center',
-            boxSizing: 'border-box',
-            textAlign: 'center'
-          }}>
-            <h2 style={{
-              fontFamily: "'Bungee', sans-serif",
-              fontSize: '2.2rem',
-              color: '#0f172a',
-              margin: '0 0 24px 0',
-              lineHeight: 1.1,
-              letterSpacing: '0.02em'
-            }}>
-              HOW TO PLAY
-            </h2>
-            
-            <div style={{
-              display: 'flex',
-              flexDirection: 'column',
-              gap: '20px',
-              width: '100%',
-              textAlign: 'left',
-              marginBottom: '32px'
-            }}>
-              <div>
-                <h4 style={{ fontFamily: "'Bungee', sans-serif", fontSize: '1rem', margin: '0 0 4px 0', color: '#ff4d5a' }}>
-                  POSITION BAT
-                </h4>
-                <p style={{ margin: 0, fontSize: '0.92rem', fontWeight: '500', lineHeight: 1.4, color: '#334155' }}>
-                  Move your mouse left and right to align your bat with the incoming ball.
-                </p>
-              </div>
-
-              <div>
-                <h4 style={{ fontFamily: "'Bungee', sans-serif", fontSize: '1rem', margin: '0 0 4px 0', color: '#ff4d5a' }}>
-                  SWING AND TIME
-                </h4>
-                <p style={{ margin: 0, fontSize: '0.92rem', fontWeight: '500', lineHeight: 1.4, color: '#334155' }}>
-                  Flick or swipe your mouse forward to swing. Timing is key to scoring runs.
-                </p>
-              </div>
-
-              <div>
-                <h4 style={{ fontFamily: "'Bungee', sans-serif", fontSize: '1rem', margin: '0 0 4px 0', color: '#ff4d5a' }}>
-                  LOCK CURSOR
-                </h4>
-                <p style={{ margin: 0, fontSize: '0.92rem', fontWeight: '500', lineHeight: 1.4, color: '#334155' }}>
-                  Click anywhere inside the game to lock your pointer for manual batting swing tracking.
-                </p>
-              </div>
-
-              <div>
-                <h4 style={{ fontFamily: "'Bungee', sans-serif", fontSize: '1rem', margin: '0 0 4px 0', color: '#ff4d5a' }}>
-                  OBJECTIVE
-                </h4>
-                <p style={{ margin: 0, fontSize: '0.92rem', fontWeight: '500', lineHeight: 1.4, color: '#334155' }}>
-                  Score as many runs as you can. If you get bowled or caught, the game is over.
-                </p>
-              </div>
-            </div>
-
-            <button
-              onClick={() => {
-                setShowFirstTimeSplash(false);
-                if (controlMode === 'mouse' && gameRef.current && gameRef.current.renderer) {
-                  gameRef.current.renderer.domElement.requestPointerLock();
-                }
-              }}
-              style={{
-                width: '100%',
-                padding: '12px 24px',
-                fontFamily: "'Bungee', sans-serif",
-                fontSize: '1.2rem',
-                backgroundColor: '#ff4d5a',
-                color: '#ffffff',
-                border: '3px solid #ff4d5a',
-                borderRadius: '0px',
-                cursor: 'pointer',
-                letterSpacing: '0.04em',
-                transition: 'background-color 0.15s, color 0.15s'
-              }}
-              onMouseEnter={(e) => {
-                e.currentTarget.style.backgroundColor = '#0f172a';
-                e.currentTarget.style.borderColor = '#0f172a';
-              }}
-              onMouseLeave={(e) => {
-                e.currentTarget.style.backgroundColor = '#ff4d5a';
-                e.currentTarget.style.borderColor = '#ff4d5a';
-              }}
-            >
-              START PLAYING
-            </button>
-          </div>
-        </div>
       )}
 
     </div>

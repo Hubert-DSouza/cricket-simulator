@@ -1604,7 +1604,7 @@ export class CricketGame {
     boardTex.repeat.set(16, 1); // Repeat around the circumference
     this.boardTex = boardTex; // Expose on class for scrolling animation
     
-    const boardGeo = new THREE.CylinderGeometry(49.9, 49.9, 0.4, 64, 1, true);
+    const boardGeo = new THREE.CylinderGeometry(43.9, 43.9, 0.4, 64, 1, true);
     const boardMat = new THREE.MeshStandardMaterial({ map: boardTex, side: THREE.DoubleSide, roughness: 0.7 });
     const boardMesh = new THREE.Mesh(boardGeo, boardMat);
     boardMesh.position.set(0, 0.2, 4.0);
@@ -1616,7 +1616,7 @@ export class CricketGame {
     const standsGroup = new THREE.Group();
  
     // Tier 1 (Lower - Y: 0 to 6)
-    const t1Geo = new THREE.CylinderGeometry(55.0, 50.0, 6.0, 64, 1, true);
+    const t1Geo = new THREE.CylinderGeometry(48.4, 44.0, 6.0, 64, 1, true);
     const t1 = new THREE.Mesh(t1Geo, t1Mat);
     t1.position.set(0, 3.0, 0); 
     t1.matrixAutoUpdate = false;
@@ -1624,7 +1624,7 @@ export class CricketGame {
     standsGroup.add(t1);
  
     // Intermediate Ad Ring 1 (between Tier 1 and Tier 2)
-    const r1Geo = new THREE.CylinderGeometry(55.02, 55.02, 0.6, 64, 1, true);
+    const r1Geo = new THREE.CylinderGeometry(48.42, 48.42, 0.6, 64, 1, true);
     const r1 = new THREE.Mesh(r1Geo, boardMat);
     r1.position.set(0, 6.2, 0);
     r1.matrixAutoUpdate = false;
@@ -1632,7 +1632,7 @@ export class CricketGame {
     standsGroup.add(r1);
  
     // Tier 2 (Upper - Y: 6.5 to 12.5)
-    const t2Geo = new THREE.CylinderGeometry(63.0, 57.0, 6.0, 64, 1, true);
+    const t2Geo = new THREE.CylinderGeometry(55.44, 50.16, 6.0, 64, 1, true);
     const t2 = new THREE.Mesh(t2Geo, t2Mat);
     t2.position.set(0, 9.5, 0); 
     t2.matrixAutoUpdate = false;
@@ -2255,12 +2255,12 @@ export class CricketGame {
       predZ += vz * (1 - dragFactor) / 0.12;
     }
 
-    // Bound within boundary (34.5 meters)
+    // Bound within boundary (30.5 meters)
     const distFromCenter = Math.hypot(predX, predZ - 4.0);
-    if (distFromCenter > 34.5) {
+    if (distFromCenter > 30.5) {
       const angle = Math.atan2(predZ - 4.0, predX);
-      predX = 34.5 * Math.cos(angle);
-      predZ = 4.0 + 34.5 * Math.sin(angle);
+      predX = 30.5 * Math.cos(angle);
+      predZ = 4.0 + 30.5 * Math.sin(angle);
     }
 
     return new THREE.Vector3(predX, 0, predZ);
@@ -4177,7 +4177,7 @@ export class CricketGame {
       }
 
       if (this.controlMode === 'mouse') {
-        speedMult *= 1.38; // Increased mouse speed boost to 1.38 to balance the 50m boundary size
+        speedMult *= 1.20; // Increased mouse speed boost to 1.20 to balance the 44m boundary size
       }
       const swingPushSpeed = basePushSpeed * timingMultiplier * speedMult;
       const swingPush = batNormal.clone().multiplyScalar(swingPushSpeed);
@@ -4416,7 +4416,8 @@ export class CricketGame {
     const dZ = this.ball.position.z - 4.0;
     const distance = Math.sqrt(dX * dX + dZ * dZ);
 
-    if (distance >= 50) {
+    const targetBoundary = this.gameMode === 'tutorial' ? 28 : 44;
+    if (distance >= targetBoundary) {
       const isSix = !this.postStrikeBounced;
       this.ballInFlight = false;
 
@@ -4470,8 +4471,8 @@ export class CricketGame {
         this.ledMat.color.set('#ef4444');
 
         let runs = 0;
-        if (distance > 32) runs = 2; // Moved closer to 50m boundary
-        else if (distance > 10) runs = 1;
+        if (distance > 28) runs = 2; // Moved closer to 44m boundary
+        else if (distance > 9) runs = 1;
 
         if (this.gameMode !== 'duel') {
           this.score += runs;
@@ -5227,10 +5228,18 @@ export class CricketGame {
           }
 
           if (this.ballFrozen) {
-            const isSwinging = this.swingSpeed >= 1.5 || 
-                               (this.controlMode === 'mouse' && this.swingSpeed >= 0.8) || 
-                               this.keys['Space'];
-            if (isSwinging) {
+            const pBallLocal = this.batGroup.worldToLocal(this.ball.position.clone());
+            const distRes = this._getDistanceToBatLocal(pBallLocal);
+            const distToBall = distRes.distance;
+
+            const deltaZ = this.targetEuler ? (this.targetEuler.z - this.baseRotation.z) : 0;
+            const isForwardSwing = (this.controlMode === 'mouse') 
+              ? (deltaZ > 0.02 || this.swingSpeed >= 1.5 || this.keys['Space']) 
+              : (this.swingSpeed >= 1.2 || this.keys['Space']);
+
+            const isContacting = distToBall <= 0.28;
+
+            if (isContacting && isForwardSwing) {
               this.ballFrozen = false;
               this.collisionDetected = true;
               this.playSound('hit');
@@ -5250,18 +5259,19 @@ export class CricketGame {
               
               const hitDir = new THREE.Vector3(batNormal.x, 0.0, batNormal.z).normalize();
               
-              // Rigged SIX in swing direction!
-              const riggedSpeed = 26.0 + Math.random() * 4.0;
+              // Rigged GUARANTEED SIX in swing direction!
+              const riggedSpeed = 38.0 + Math.random() * 4.0;
               const riggedVel = new THREE.Vector3(
-                hitDir.x * riggedSpeed * 0.75,
-                11.0 + Math.random() * 2.0, // high launch angle
-                hitDir.z * riggedSpeed * 0.75
+                hitDir.x * riggedSpeed * 0.85,
+                16.0 + Math.random() * 2.0, // high launch angle
+                hitDir.z * riggedSpeed * 0.85
               );
               this.ballVelocity.copy(riggedVel);
+              this.postStrikeBounced = false; // Guarantee clean air flight for SIX
 
               this.gameStatus = 'hit';
               this.onGameEvent('status', 'Sweet Spot! SIX!');
-              this.onGameEvent('hit-speed', '102.5 km/h');
+              this.onGameEvent('hit-speed', '118.5 km/h');
               this.onGameEvent('tutorial-swing');
             }
             this.renderer.render(this.scene, this.camera);
@@ -5286,13 +5296,13 @@ export class CricketGame {
             // Calculate runs based on final position
             const dX = this.ball.position.x;
             const dZ = this.ball.position.z - 4.0;
-            const distance = Math.sqrt(dX * dX + dZ * dZ);
+            const targetBoundary = this.gameMode === 'tutorial' ? 28 : 44;
             let runs = 0;
-            if (distance >= 50) {
+            if (distance >= targetBoundary) {
               const isSix = !this.postStrikeBounced;
               runs = isSix ? 6 : 4;
-            } else if (distance > 32) runs = 2; // Moved closer to 50m boundary
-            else if (distance > 10) runs = 1;
+            } else if (distance > (this.gameMode === 'tutorial' ? 18 : 28)) runs = 2;
+            else if (distance > (this.gameMode === 'tutorial' ? 6 : 9)) runs = 1;
 
             if (this.gameMode !== 'duel') {
               this.score += runs;
@@ -5538,7 +5548,7 @@ export class CricketGame {
 
         if (this.collisionDetected) {
           let wasCaught = false;
-          if (!this.postStrikeBounced) {
+          if (!this.postStrikeBounced && !(this.gameMode === 'tutorial' && this.tutorialScene === 2)) {
             for (const fielder of this.fielders) {
               let canCatch = false;
               
@@ -5715,7 +5725,8 @@ export class CricketGame {
         const dX = this.ball.position.x;
         const dZ = this.ball.position.z - 4.0;
         const distance = Math.sqrt(dX * dX + dZ * dZ);
-        if (distance >= 50.0 || this.ballFlightTime > 6.0 || (this.collisionDetected && this.ballVelocity.length() < 0.15 && this.ball.position.y < 0.15)) {
+        const targetBoundary = this.gameMode === 'tutorial' ? 28.0 : 44.0;
+        if (distance >= targetBoundary || this.ballFlightTime > 6.0 || (this.collisionDetected && this.ballVelocity.length() < 0.15 && this.ball.position.y < 0.15)) {
           this.ballInFlight = false;
           this.ballFlightTime = 0;
         }
