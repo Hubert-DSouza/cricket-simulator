@@ -44,7 +44,18 @@ function App() {
   const [feedbackMessage, setFeedbackMessage] = useState('');
   const [feedbackEmail, setFeedbackEmail] = useState('');
 
-  // Cleanup URL query params when returning to landing page
+  // First-time visit auto-direct to tutorial on CrazyGames
+  useEffect(() => {
+    if (typeof window !== 'undefined' && isCrazyGames()) {
+      const hasPlayedBefore = localStorage.getItem('cricket_has_played_before');
+      const hasCompletedTutorial = localStorage.getItem('cricket_tutorial_completed');
+      if (!hasPlayedBefore && !hasCompletedTutorial) {
+        localStorage.setItem('cricket_has_played_before', 'true');
+        setGameModeConfig({ mode: 'tutorial' });
+        setView('game');
+      }
+    }
+  }, []);
   useEffect(() => {
     if (view === 'landing' && typeof window !== 'undefined' && window.history && window.history.replaceState) {
       try {
@@ -326,20 +337,30 @@ function App() {
                 }
               }, 1500);
     
-              // Fetch user details via CrazyGames SDK user.getUser()
+              // Fetch user details via CrazyGames SDK user.getUser() & register auth listener
               if (window.CrazyGames.SDK.user && typeof window.CrazyGames.SDK.user.getUser === 'function') {
+                const handleCgUser = (user) => {
+                  if (user && user.username) {
+                    cgLog("CrazyGames user loaded:", user.username);
+                    const cleanName = user.username.toUpperCase();
+                    setPlayerName(cleanName);
+                    localStorage.setItem('cricket_leaderboard_player_name', cleanName);
+                  }
+                };
+
                 window.CrazyGames.SDK.user.getUser()
-                  .then(user => {
-                    if (user && user.username) {
-                      cgLog("CrazyGames user loaded:", user.username);
-                      const cleanName = user.username.toUpperCase();
-                      setPlayerName(cleanName);
-                      localStorage.setItem('cricket_leaderboard_player_name', cleanName);
-                    }
-                  })
+                  .then(handleCgUser)
                   .catch(err => {
                     cgLog("getUser error / not logged in:", err);
                   });
+
+                if (typeof window.CrazyGames.SDK.user.addAuthListener === 'function') {
+                  try {
+                    window.CrazyGames.SDK.user.addAuthListener(handleCgUser);
+                  } catch (e) {
+                    cgLog("addAuthListener warning:", e);
+                  }
+                }
               }
     
               if (window.CrazyGames.SDK.game) {

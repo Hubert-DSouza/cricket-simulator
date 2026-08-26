@@ -1873,6 +1873,14 @@ h1, h2, h3 {
 }
 
 /* ============ SETTINGS MODAL REDESIGN ============ */
+:root {
+  --gamemode-grid-height: 350px;
+  --gamemode-header-pad: 14px 20px;
+  --gamemode-header-size: 1.8rem;
+  --gamemode-play-pad: 14px 20px;
+  --gamemode-play-size: 2.2rem;
+}
+
 .settings-modal-card {
   --settings-gap: 20px;
   --settings-header-pad: 24px 28px 12px 28px;
@@ -1894,13 +1902,20 @@ h1, h2, h3 {
   border-radius: 0px !important;
   font-family: 'Space Grotesk', sans-serif !important;
   width: min(95vw, 760px) !important;
-  max-height: 96vh !important;
+  max-height: 94vh !important;
   display: flex !important;
   flex-direction: column !important;
-  overflow: hidden !important;
+  overflow-y: auto !important;
 }
 
 @media (max-height: 780px) {
+  :root {
+    --gamemode-grid-height: 310px;
+    --gamemode-header-pad: 10px 16px;
+    --gamemode-header-size: 1.5rem;
+    --gamemode-play-pad: 10px 16px;
+    --gamemode-play-size: 1.8rem;
+  }
   .settings-modal-card {
     --settings-gap: 14px;
     --settings-header-pad: 16px 22px 8px 22px;
@@ -1922,6 +1937,13 @@ h1, h2, h3 {
 }
 
 @media (max-height: 620px) {
+  :root {
+    --gamemode-grid-height: 270px;
+    --gamemode-header-pad: 8px 14px;
+    --gamemode-header-size: 1.3rem;
+    --gamemode-play-pad: 8px 14px;
+    --gamemode-play-size: 1.5rem;
+  }
   .settings-modal-card {
     --settings-gap: 8px;
     --settings-header-pad: 8px 16px 4px 16px;
@@ -1942,23 +1964,58 @@ h1, h2, h3 {
   }
 }
 
-@media (max-height: 480px) {
+@media (max-height: 540px) {
+  :root {
+    --gamemode-grid-height: 230px;
+    --gamemode-header-pad: 6px 12px;
+    --gamemode-header-size: 1.15rem;
+    --gamemode-play-pad: 6px 12px;
+    --gamemode-play-size: 1.25rem;
+  }
   .settings-modal-card {
     --settings-gap: 6px;
-    --settings-header-pad: 6px 12px 2px 12px;
-    --settings-body-pad: 2px 12px 12px 12px;
-    --settings-title-size: 1.1rem;
-    --settings-label-size: 0.8rem;
-    --settings-value-size: 0.85rem;
-    --settings-btn-size: 0.8rem;
-    --settings-feedback-btn-size: 0.75rem;
-    --settings-exit-size: 0.9rem;
-    --settings-code-size: 1.0rem;
-    --settings-url-size: 0.62rem;
-    --settings-qr-size: 90px;
-    --settings-qr-canvas-size: 82px;
+    --settings-header-pad: 6px 14px 2px 14px;
+    --settings-body-pad: 2px 14px 14px 14px;
+    --settings-title-size: 1.15rem;
+    --settings-label-size: 0.82rem;
+    --settings-value-size: 0.88rem;
+    --settings-btn-size: 0.82rem;
+    --settings-feedback-btn-size: 0.78rem;
+    --settings-exit-size: 0.95rem;
+    --settings-code-size: 1.05rem;
+    --settings-url-size: 0.65rem;
+    --settings-qr-size: 95px;
+    --settings-qr-canvas-size: 87px;
     --settings-row-gap: 4px;
     --settings-checkbox-size: 18px;
+    --settings-close-size: 22px;
+  }
+}
+
+@media (max-height: 440px) {
+  :root {
+    --gamemode-grid-height: 140px;
+    --gamemode-header-pad: 4px 10px;
+    --gamemode-header-size: 1.0rem;
+    --gamemode-play-pad: 4px 10px;
+    --gamemode-play-size: 1.1rem;
+  }
+  .settings-modal-card {
+    --settings-gap: 4px;
+    --settings-header-pad: 4px 10px 2px 10px;
+    --settings-body-pad: 2px 10px 10px 10px;
+    --settings-title-size: 1.05rem;
+    --settings-label-size: 0.75rem;
+    --settings-value-size: 0.8rem;
+    --settings-btn-size: 0.75rem;
+    --settings-feedback-btn-size: 0.7rem;
+    --settings-exit-size: 0.85rem;
+    --settings-code-size: 0.95rem;
+    --settings-url-size: 0.6rem;
+    --settings-qr-size: 80px;
+    --settings-qr-canvas-size: 72px;
+    --settings-row-gap: 3px;
+    --settings-checkbox-size: 16px;
     --settings-close-size: 20px;
   }
 }
@@ -2444,6 +2501,74 @@ h1, h2, h3 {
   50% {
     box-shadow: 0 0 10px #eab308, 0 0 16px #eab308;
     opacity: 1;
+  }
+}
+
+/* RESPONSIVE BOTTOM IN-GAME HUD BAR STYLES */
+@media (max-width: 640px) {
+  .hud-bowler-box {
+    display: none !important; /* Hide bowler section on narrow mobile screens < 640px */
+  }
+  .hud-bottom-bar {
+    height: 58px !important;
+  }
+  .hud-score-box {
+    width: 115px !important;
+    min-width: 115px !important;
+    padding: 0 12px !important;
+  }
+  .hud-score-box > div {
+    font-size: 1.7rem !important;
+  }
+  .hud-info-box {
+    padding: 4px 16px !important;
+  }
+  .hud-name-text {
+    font-size: 1.1rem !important;
+  }
+  .hud-stat-num {
+    font-size: 1.1rem !important;
+  }
+  .hud-stat-box {
+    min-width: 100px !important;
+    padding: 4px 12px !important;
+  }
+  .hud-bowl-btn {
+    width: 160px !important;
+    padding: 0 12px !important;
+    font-size: 0.9rem !important;
+  }
+}
+
+@media (max-width: 840px) {
+  .hud-bottom-bar {
+    height: 48px !important;
+  }
+  .hud-score-box {
+    width: 85px !important;
+    min-width: 85px !important;
+    padding: 0 6px !important;
+  }
+  .hud-score-box > div {
+    font-size: 1.35rem !important;
+  }
+  .hud-info-box {
+    padding: 2px 8px !important;
+  }
+  .hud-name-text {
+    font-size: 0.9rem !important;
+  }
+  .hud-stat-num {
+    font-size: 0.9rem !important;
+  }
+  .hud-stat-box {
+    min-width: 70px !important;
+    padding: 2px 6px !important;
+  }
+  .hud-bowl-btn {
+    width: 120px !important;
+    padding: 0 6px !important;
+    font-size: 0.76rem !important;
   }
 }
 

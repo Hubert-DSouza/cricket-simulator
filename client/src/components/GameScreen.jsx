@@ -470,6 +470,11 @@ const selectDeliverySpec = (overIndex, subIndex, seed, bowlerName, bowlerProfile
           }
         }
 
+        // 10% frequency boost to target directly on the stumps
+        if (line === 'middle' || line === 'off') {
+          weight *= 1.10;
+        }
+
         // Soft Cooldown (80% penalty if exact line+length used in last 2 balls)
         const recentlyUsed = recentLinesLengths.slice(-2).some(p => p.line === line && p.length === length);
         if (recentlyUsed) {
@@ -769,11 +774,19 @@ const getDeliveryForBall = (seed, ballIndex, gameInstance = null, memory = null)
   const isMouseMode = gameInstance?.controlMode === 'mouse';
   const calculated = calculateDeliveryParams(speedKmH + speedOffset, lengthParam, lineParam, movementParam, rng, isMouseMode);
 
+  if (gameInstance) {
+    gameInstance.currentBowlerName = bowler?.name || 'SPEEDY';
+    if (typeof gameInstance.updateJumbotron === 'function') {
+      gameInstance.updateJumbotron();
+    }
+  }
+
   return {
     ...calculated,
     speedKmH: speedKmH + speedOffset,
     lineParam,
     movementParam,
+    bowlerName: bowler?.name || 'SPEEDY',
     ...rng
   };
 };
@@ -1429,7 +1442,23 @@ Confidence: ${avgConf}%`;
     setLeaderboardStatus('submitting');
     setLeaderboardError('');
     try {
-      const cleanName = filter.clean(playerName || 'GUEST').toUpperCase();
+      let resolvedName = (localStorage.getItem('cricket_leaderboard_player_name') || localPlayerName || playerName || '').toUpperCase();
+
+      if ((!resolvedName || resolvedName === 'GUEST') && typeof window !== 'undefined' && window.CrazyGames?.SDK?.user?.getUser) {
+        try {
+          const cgUser = await window.CrazyGames.SDK.user.getUser();
+          if (cgUser && cgUser.username) {
+            resolvedName = cgUser.username.toUpperCase();
+            localStorage.setItem('cricket_leaderboard_player_name', resolvedName);
+            setLocalPlayerName(resolvedName);
+          }
+        } catch (e) {
+          console.warn("[CrazyGames SDK] submitScore getUser error:", e);
+        }
+      }
+
+      if (!resolvedName) resolvedName = 'GUEST';
+      const cleanName = filter.clean(resolvedName).toUpperCase();
       
       let playerId = localStorage.getItem('cricket_leaderboard_player_id');
       if (!playerId) {
@@ -1571,7 +1600,7 @@ Confidence: ${avgConf}%`;
   const triggerGameplayStop = () => {
     if (!isGameplayActiveRef.current) return;
     isGameplayActiveRef.current = false;
-    if (typeof window !== 'undefined' && isCrazyGames() && window.isCrazyGamesSdkInitialized && window.CrazyGames && window.CrazyGames.SDK && window.CrazyGames.SDK.game) {
+    if (typeof window !== 'undefined' && isCrazyGames() && window.CrazyGames && window.CrazyGames.SDK && window.CrazyGames.SDK.game) {
       try {
         if (typeof window.CrazyGames.SDK.game.gameplayStop === 'function') {
           window.CrazyGames.SDK.game.gameplayStop();
@@ -1587,6 +1616,88 @@ Confidence: ${avgConf}%`;
       } catch (e) {
         console.warn("[CrazyGames SDK] gameplayStop error:", e);
       }
+    }
+  };
+
+  const lastAdTimeRef = useRef(0);
+
+  const requestCrazyGamesMidgameAd = (onComplete) => {
+    const now = Date.now();
+    const minAdIntervalMs = 180000; // 3 minutes (180s) minimum cooldown
+
+    if (now - lastAdTimeRef.current < minAdIntervalMs) {
+      // Cooldown active - skip ad call and proceed instantly
+      if (onComplete) onComplete();
+      return;
+    }
+
+    if (typeof window !== 'undefined' && isCrazyGames()) {
+      try {
+        let hasCompleted = false;
+        const safeComplete = () => {
+          if (!hasCompleted) {
+            hasCompleted = true;
+            if (onComplete) onComplete();
+          }
+        };
+
+        // Local visual simulation mode for testing (?sim_crazygames=true or ?test_ad=true or dev mode without SDK)
+        if (!window.CrazyGames?.SDK?.ad?.requestAd || isSimulatedCrazyGames() || window.location.search.includes('test_ad')) {
+          console.log("[CG TEST AD] Displaying 3-second simulated test ad overlay...");
+          lastAdTimeRef.current = Date.now();
+          soundManager.muteAll();
+
+          const adOverlay = document.createElement('div');
+          adOverlay.style.cssText = 'position:fixed;top:0;left:0;width:100vw;height:100vh;background:rgba(15,23,42,0.96);z-index:99999;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#fff;font-family:sans-serif;text-align:center;box-sizing:border-box;padding:24px;';
+          adOverlay.innerHTML = `
+            <div style="background:#1e293b;border:2px solid #38bdf8;border-radius:12px;padding:32px 48px;box-shadow:0 20px 25px -5px rgba(0,0,0,0.5);">
+              <h2 style="color:#38bdf8;margin:0 0 12px 0;font-size:1.6rem;font-weight:900;">🎬 CRAZYGAMES MIDGAME AD SIMULATION</h2>
+              <p style="font-size:1.1rem;margin:0 0 8px 0;color:#e2e8f0;">Ad callback <b>adStarted</b> fired — Audio is Muted</p>
+              <p style="font-size:0.95rem;color:#94a3b8;margin:0;">Resuming match cleanly in 3 seconds...</p>
+            </div>
+          `;
+          document.body.appendChild(adOverlay);
+
+          setTimeout(() => {
+            if (adOverlay.parentNode) adOverlay.parentNode.removeChild(adOverlay);
+            console.log("[CG TEST AD] Test ad finished — Audio Restored.");
+            soundManager.unmuteAll();
+            safeComplete();
+          }, 3000);
+          return;
+        }
+
+        // 10s failsafe timeout to prevent game hanging if adblocker or SDK desync occurs
+        const failsafeTimer = setTimeout(() => {
+          soundManager.unmuteAll();
+          safeComplete();
+        }, 10000);
+
+        window.CrazyGames.SDK.ad.requestAd('midgame', {
+          adStarted: () => {
+            console.log("[CrazyGames SDK] Midgame ad started");
+            lastAdTimeRef.current = Date.now();
+            soundManager.muteAll();
+          },
+          adFinished: () => {
+            console.log("[CrazyGames SDK] Midgame ad finished");
+            soundManager.unmuteAll();
+            clearTimeout(failsafeTimer);
+            safeComplete();
+          },
+          adError: (err) => {
+            console.warn("[CrazyGames SDK] Midgame ad error / skipped:", err);
+            soundManager.unmuteAll();
+            clearTimeout(failsafeTimer);
+            safeComplete();
+          }
+        });
+      } catch (e) {
+        console.warn("[CrazyGames SDK] requestAd exception:", e);
+        if (onComplete) onComplete();
+      }
+    } else {
+      if (onComplete) onComplete();
     }
   };
 
@@ -1664,19 +1775,7 @@ Confidence: ${avgConf}%`;
     }
   }, [roomCode, role, mode, roomState.matchState, duelState]);
   
-  // Handle gameplayStart and gameplayStop based on game mode & multiplayer state
-  useEffect(() => {
-    if (mode === 'duel') {
-      if (duelState === 'playing') {
-        triggerGameplayStart();
-      } else if (duelState === 'finished') {
-        triggerGameplayStop();
-      }
-    } else {
-      // Single player matches (Practice, Calibration, Chase, Survival, Tutorial) start immediately
-      triggerGameplayStart();
-    }
-  }, [mode, duelState]);
+
 
   // Stop gameplay on unmount
   useEffect(() => {
@@ -1794,6 +1893,7 @@ Confidence: ${avgConf}%`;
       gameRef.current.tutorialScene = tutorialScene;
     }
   }, [tutorialScene]);
+
 
   // Instantly attempt pointer lock when tutorial mode mounts in mouse mode
   useEffect(() => {
@@ -3935,6 +4035,25 @@ Confidence: ${avgConf}%`;
           });
         }
       }
+
+      // "P" Key toggles Settings modal
+      if (e.code === 'KeyP' || e.key === 'p' || e.key === 'P') {
+        e.preventDefault();
+        setShowSettings(prev => !prev);
+      }
+
+      // "Tab" Key frees the mouse cursor from pointer lock
+      if (e.code === 'Tab') {
+        e.preventDefault();
+        if (typeof document !== 'undefined' && document.exitPointerLock) {
+          try { document.exitPointerLock(); } catch (err) {}
+        }
+      }
+
+      // "Escape" Key closes Settings modal
+      if (e.key === 'Escape') {
+        setShowSettings(false);
+      }
     };
 
     window.addEventListener('keydown', handleKeyDown);
@@ -4713,6 +4832,29 @@ Confidence: ${avgConf}%`;
     return { text: 'Match Drawn', desc: `Both scored ${p1} runs` };
   };
 
+  const [playerProfile, setPlayerProfile] = useState(null);
+
+  useEffect(() => {
+    const fetchPlayerProfile = async () => {
+      if (!supabase) return;
+      let playerId = localStorage.getItem('cricket_leaderboard_player_id');
+      if (!playerId) return;
+      try {
+        const { data, error } = await supabase
+          .from('player_profiles')
+          .select('*')
+          .eq('player_id', playerId)
+          .maybeSingle();
+        if (!error && data) {
+          setPlayerProfile(data);
+        }
+      } catch (e) {
+        console.error("Error fetching player profile:", e);
+      }
+    };
+    fetchPlayerProfile();
+  }, [playerName, isGameOver]);
+
   return (
     <div style={{ position: 'relative', width: '100%', height: '100%', overflow: 'hidden', backgroundColor: 'var(--ink)', color: '#f1f5f9', display: 'flex', flexDirection: 'column' }}>
       {showDuelIntro && (
@@ -4878,8 +5020,8 @@ Confidence: ${avgConf}%`;
                 
                 .side-panel-card {
                   width: 320px;
-                  height: 500px;
-                  max-height: calc(100vh - 150px);
+                  height: 390px;
+                  max-height: calc(100vh - 120px);
                   background-color: ${theme.cardBg};
                   backdrop-filter: blur(12px);
                   color: ${theme.cardColor};
@@ -4917,51 +5059,147 @@ Confidence: ${avgConf}%`;
                   position: relative;
                 }
                 
-                @media (min-width: 1280px) {
+                /* WIDE DESKTOP LAYOUT (Width >= 1200px) */
+                @media (min-width: 1200px) {
+                  .side-panel-card {
+                    width: 310px !important;
+                    height: 390px;
+                    max-height: calc(100vh - 120px);
+                  }
                   .side-panel-card.left {
-                    position: fixed;
-                    left: 0;
-                    top: 50%;
-                    transform: translateY(-50%);
+                    position: fixed !important;
+                    left: 0 !important;
+                    top: 50% !important;
+                    transform: translateY(-50%) !important;
                     border: none;
                     border-radius: 0px !important;
+                    max-height: calc(100vh - 80px) !important;
+                    overflow-y: auto !important;
+                    display: flex !important;
+                    z-index: 10 !important;
                   }
                   .side-panel-card.right {
-                    position: fixed;
-                    right: 0;
-                    top: 50%;
-                    transform: translateY(-50%);
+                    position: fixed !important;
+                    right: 0 !important;
+                    top: 50% !important;
+                    transform: translateY(-50%) !important;
                     border: none;
                     border-radius: 0px !important;
-                  }
-                }
-                
-                @media (max-width: 1279px) {
-                  .main-layout-container {
-                    flex-direction: column;
-                    align-items: center;
-                    gap: 32px;
-                    padding: 20px 24px 80px 24px;
-                  }
-                  .side-panel-card {
-                    width: 100%;
-                    max-width: 580px;
-                    height: auto !important;
-                    max-height: none !important;
-                    overflow: visible !important;
-                  }
-                  .side-panel-card.left, .side-panel-card.right {
-                    overflow-y: visible !important;
+                    max-height: calc(100vh - 80px) !important;
+                    overflow-y: auto !important;
+                    display: flex !important;
+                    z-index: 10 !important;
                   }
                   .middle-column-container {
-                    order: 1;
-                    width: 100%;
+                    max-width: 580px !important;
+                    margin: 0 auto !important;
                   }
-                  .side-panel-card.left {
-                    order: 2;
-                  }
+                }
+
+                /* COMPACT / WINDOWED LAYOUT (Width < 1200px OR Height <= 540px): No side panels, larger centered middle modal */
+                @media (max-width: 1199px), (max-height: 540px) {
+                  .side-panel-card,
+                  .side-panel-card.left,
                   .side-panel-card.right {
-                    order: 3;
+                    display: none !important;
+                  }
+                  .main-layout-container {
+                    display: flex !important;
+                    flex-direction: column !important;
+                    justify-content: center !important;
+                    align-items: center !important;
+                    padding: 12px 16px !important;
+                    min-height: 0 !important;
+                    gap: 0 !important;
+                  }
+                  .middle-column-container {
+                    margin: auto !important;
+                    max-height: calc(100vh - 60px) !important;
+                    width: min(94vw, 640px) !important;
+                    max-width: 640px !important;
+                    display: flex !important;
+                    flex-direction: column !important;
+                    justify-content: center !important;
+                  }
+                }
+
+                @media (max-height: 780px) {
+                  .side-panel-card {
+                    height: 360px !important;
+                  }
+                }
+
+                @media (max-height: 620px) {
+                  .side-panel-card {
+                    height: 310px !important;
+                  }
+                }
+
+                /* RESPONSIVE BOTTOM IN-GAME HUD BAR STYLES */
+                @media (max-width: 640px) {
+                  .hud-bowler-box {
+                    display: none !important; /* Remove white bowler section on narrow screens < 640px */
+                  }
+                  .hud-bottom-bar {
+                    height: 58px !important;
+                  }
+                  .hud-score-box {
+                    width: 115px !important;
+                    min-width: 115px !important;
+                    padding: 0 12px !important;
+                  }
+                  .hud-score-box > div {
+                    font-size: 1.7rem !important;
+                  }
+                  .hud-info-box {
+                    padding: 4px 16px !important;
+                  }
+                  .hud-name-text {
+                    font-size: 1.1rem !important;
+                  }
+                  .hud-stat-num {
+                    font-size: 1.1rem !important;
+                  }
+                  .hud-stat-box {
+                    min-width: 100px !important;
+                    padding: 4px 12px !important;
+                  }
+                  .hud-bowl-btn {
+                    width: 160px !important;
+                    padding: 0 12px !important;
+                    font-size: 0.9rem !important;
+                  }
+                }
+
+                @media (max-width: 840px) {
+                  .hud-bottom-bar {
+                    height: 48px !important;
+                  }
+                  .hud-score-box {
+                    width: 85px !important;
+                    min-width: 85px !important;
+                    padding: 0 6px !important;
+                  }
+                  .hud-score-box > div {
+                    font-size: 1.35rem !important;
+                  }
+                  .hud-info-box {
+                    padding: 2px 8px !important;
+                  }
+                  .hud-name-text {
+                    font-size: 0.9rem !important;
+                  }
+                  .hud-stat-num {
+                    font-size: 0.9rem !important;
+                  }
+                  .hud-stat-box {
+                    min-width: 70px !important;
+                    padding: 2px 6px !important;
+                  }
+                  .hud-bowl-btn {
+                    width: 120px !important;
+                    padding: 0 6px !important;
+                    font-size: 0.76rem !important;
                   }
                 }
               `}</style>
@@ -5405,56 +5643,102 @@ Confidence: ${avgConf}%`;
 
                     </div>
                   ) : (
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', flex: 1 }}>
-                      <div style={{ 
-                        display: 'flex', 
-                        flexDirection: 'column', 
-                        alignItems: 'center', 
-                        gap: '10px', 
-                        padding: '20px 0', 
-                        borderRadius: '8px', 
-                        backgroundColor: 'transparent', 
-                        textAlign: 'center',
-                        flex: 1,
-                        justifyContent: 'center',
-                        border: 'none'
+                    <div style={{
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: '8px',
+                      flex: 1,
+                      justifyContent: 'center',
+                      alignItems: 'center',
+                      width: '100%',
+                      height: '100%',
+                      boxSizing: 'border-box'
+                    }}>
+                      {/* TITLE */}
+                      <h3 style={{
+                        fontFamily: "'Bungee', sans-serif",
+                        fontWeight: '955',
+                        fontSize: '1.2rem',
+                        color: theme.textPrimary,
+                        margin: '0 0 2px 0',
+                        textTransform: 'uppercase',
+                        letterSpacing: '0.05em',
+                        textAlign: 'center'
                       }}>
-                        <span style={{ fontSize: '2.2rem' }}>🖱️</span>
-                        <strong style={{ color: theme.textPrimary, fontSize: '1.25rem', fontFamily: "'Space Grotesk', sans-serif", textTransform: 'uppercase', fontWeight: '955' }}>
-                          Desktop Mouse Mode
-                        </strong>
-                        <p style={{ fontSize: '1rem', color: theme.textSecondary, margin: 0, fontWeight: '900', lineHeight: '1.4' }}>
-                          Play using your mouse. Move your cursor side to side to swing the virtual bat on screen.
-                        </p>
+                        CAREER STATS
+                      </h3>
+
+                      {/* 2x3 STATS GRID - MONOCHROME CARDS & WHITE TEXT */}
+                      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '6px', width: '100%' }}>
+                        {/* BEST FIGURES */}
+                        <div style={{ backgroundColor: 'rgba(255, 255, 255, 0.07)', padding: '8px 4px', borderRadius: '0px', border: 'none', textAlign: 'center' }}>
+                          <div style={{ fontSize: '0.62rem', fontWeight: 955, textTransform: 'uppercase', color: '#ffffff', opacity: 0.7, fontFamily: "'Space Grotesk', sans-serif" }}>BEST FIGURES</div>
+                          <div style={{ fontSize: '1.1rem', fontWeight: 955, fontFamily: "'Baloo 2', sans-serif", lineHeight: 1.1, color: '#ffffff', marginTop: '2px' }}>
+                            {playerProfile?.high_score ?? (parseInt(localStorage.getItem('cricket_best_survival_runs') || '0', 10))} OFF {localStorage.getItem('cricket_best_survival_balls') || '15'}
+                          </div>
+                        </div>
+
+                        {/* TOTAL RUNS */}
+                        <div style={{ backgroundColor: 'rgba(255, 255, 255, 0.07)', padding: '8px 4px', borderRadius: '0px', border: 'none', textAlign: 'center' }}>
+                          <div style={{ fontSize: '0.62rem', fontWeight: 955, textTransform: 'uppercase', color: '#ffffff', opacity: 0.7, fontFamily: "'Space Grotesk', sans-serif" }}>TOTAL RUNS</div>
+                          <div style={{ fontSize: '1.1rem', fontWeight: 955, fontFamily: "'Baloo 2', sans-serif", lineHeight: 1.1, color: '#ffffff', marginTop: '2px' }}>
+                            {playerProfile?.total_runs ?? 0} RUNS
+                          </div>
+                        </div>
+
+                        {/* MATCHES (PLAIN DARK CARD) */}
+                        <div style={{ backgroundColor: 'rgba(255, 255, 255, 0.07)', padding: '8px 4px', borderRadius: '0px', border: 'none', textAlign: 'center' }}>
+                          <div style={{ fontSize: '0.62rem', fontWeight: 955, textTransform: 'uppercase', color: '#ffffff', opacity: 0.7, fontFamily: "'Space Grotesk', sans-serif" }}>MATCHES</div>
+                          <div style={{ fontSize: '1.1rem', fontWeight: 955, fontFamily: "'Baloo 2', sans-serif", lineHeight: 1.1, color: '#ffffff', marginTop: '2px' }}>
+                            {playerProfile?.total_matches ?? (parseInt(localStorage.getItem('cricket_games_finished') || '0', 10))} MATCHES
+                          </div>
+                        </div>
+
+                        {/* BALLS FACED (PLAIN DARK CARD) */}
+                        <div style={{ backgroundColor: 'rgba(255, 255, 255, 0.07)', padding: '8px 4px', borderRadius: '0px', border: 'none', textAlign: 'center' }}>
+                          <div style={{ fontSize: '0.62rem', fontWeight: 955, textTransform: 'uppercase', color: '#ffffff', opacity: 0.7, fontFamily: "'Space Grotesk', sans-serif" }}>BALLS FACED</div>
+                          <div style={{ fontSize: '1.1rem', fontWeight: 955, fontFamily: "'Baloo 2', sans-serif", lineHeight: 1.1, color: '#ffffff', marginTop: '2px' }}>
+                            {playerProfile?.total_balls_faced ?? 0} BALLS
+                          </div>
+                        </div>
+
+                        {/* BEST STRIKE RATE (PLAIN DARK CARD) */}
+                        <div style={{ backgroundColor: 'rgba(255, 255, 255, 0.07)', padding: '8px 4px', borderRadius: '0px', border: 'none', textAlign: 'center' }}>
+                          <div style={{ fontSize: '0.62rem', fontWeight: 955, textTransform: 'uppercase', color: '#ffffff', opacity: 0.7, fontFamily: "'Space Grotesk', sans-serif" }}>BEST S/R</div>
+                          <div style={{ fontSize: '1.1rem', fontWeight: 955, fontFamily: "'Baloo 2', sans-serif", lineHeight: 1.1, color: '#ffffff', marginTop: '2px' }}>
+                            {playerProfile?.highest_strike_rate ?? '0.00'} S/R
+                          </div>
+                        </div>
+
+                        {/* OVERALL STRIKE RATE (PLAIN DARK CARD) */}
+                        <div style={{ backgroundColor: 'rgba(255, 255, 255, 0.07)', padding: '8px 4px', borderRadius: '0px', border: 'none', textAlign: 'center' }}>
+                          <div style={{ fontSize: '0.62rem', fontWeight: 955, textTransform: 'uppercase', color: '#ffffff', opacity: 0.7, fontFamily: "'Space Grotesk', sans-serif" }}>OVERALL S/R</div>
+                          <div style={{ fontSize: '1.1rem', fontWeight: 955, fontFamily: "'Baloo 2', sans-serif", lineHeight: 1.1, color: '#ffffff', marginTop: '2px' }}>
+                            {playerProfile?.total_balls_faced > 0 ? ((playerProfile.total_runs / playerProfile.total_balls_faced) * 100).toFixed(2) : '0.00'} S/R
+                          </div>
+                        </div>
                       </div>
+
+                      {/* BOUNDARIES & DOTS ROW */}
                       <div style={{
                         display: 'flex',
+                        justifyContent: 'space-between',
                         alignItems: 'center',
-                        justifyContent: 'center',
-                        gap: '10px',
-                        padding: '12px',
-                        borderRadius: '8px',
-                        border: 'none',
-                        backgroundColor: '#4ecb71',
-                        color: '#000000',
-                        fontWeight: '955',
-                        fontSize: '1rem',
-                        textTransform: 'uppercase',
-                        marginTop: 'auto',
                         width: '100%',
+                        backgroundColor: 'rgba(15, 23, 42, 0.7)',
+                        border: '1px solid rgba(255, 255, 255, 0.1)',
+                        padding: '8px 12px',
+                        borderRadius: '0px',
+                        fontSize: '0.82rem',
+                        fontWeight: 955,
+                        fontFamily: "'Space Grotesk', sans-serif",
+                        color: '#ffffff',
                         boxSizing: 'border-box',
-                        fontFamily: "'Space Grotesk', sans-serif"
+                        marginTop: '2px'
                       }}>
-                        <span style={{
-                          width: '10px',
-                          height: '10px',
-                          borderRadius: '50%',
-                          backgroundColor: '#00e676',
-                          display: 'inline-block'
-                        }} />
-                        <span>
-                          Mouse Controls Ready
-                        </span>
+                        <span>4S: <strong style={{ color: '#34d399', fontFamily: "'Baloo 2', sans-serif", fontSize: '1.05rem', marginLeft: '2px' }}>{playerProfile?.total_fours ?? 0}</strong></span>
+                        <span>6S: <strong style={{ color: '#ff4d5a', fontFamily: "'Baloo 2', sans-serif", fontSize: '1.05rem', marginLeft: '2px' }}>{playerProfile?.total_sixes ?? 0}</strong></span>
+                        <span>DOTS: <strong style={{ color: '#fbbf24', fontFamily: "'Baloo 2', sans-serif", fontSize: '1.05rem', marginLeft: '2px' }}>{playerProfile?.total_dots ?? 0}</strong></span>
                       </div>
                     </div>
                   )}
@@ -7319,25 +7603,25 @@ Confidence: ${avgConf}%`;
                 </div>
               )}
 
-              <div className="flex items-stretch border-t-3 border-black w-full" style={{ height: '64px', fontFamily: "'Nunito', sans-serif", backgroundColor: '#1e293b', overflow: 'hidden' }}>
+              <div className="hud-bottom-bar flex items-stretch border-t-3 border-black w-full" style={{ height: '64px', fontFamily: "'Nunito', sans-serif", backgroundColor: '#1e293b', overflow: 'hidden' }}>
                 
                 {/* SINGLE PLAYER HUD - FULL WIDTH BOTTOM PANEL */}
-                <div className="flex items-center justify-center px-4 text-white" style={{ backgroundColor: 'rgba(29, 27, 36, 0.95)', width: '130px', minWidth: '130px', flexShrink: 0 }}>
+                <div className="hud-score-box flex items-center justify-center px-4 text-white" style={{ backgroundColor: 'rgba(29, 27, 36, 0.95)', width: '130px', minWidth: '130px', flexShrink: 0 }}>
                   <div style={{ fontFamily: "'Baloo 2', sans-serif", fontSize: '2rem', fontWeight: 900, lineHeight: 1 }}>
-                    {score}<span className="opacity-60 mx-2">/</span>{wickets}
+                    {score}<span className="opacity-60 mx-1">/</span>{wickets}
                   </div>
                 </div>
               
-              <div className="flex-1 flex flex-col justify-between py-2 px-4 text-white text-left border-l-2 border-black" style={{ backgroundColor: 'rgba(51, 65, 85, 0.95)' }}>
+              <div className="hud-info-box flex-1 flex flex-col justify-between py-2 px-4 text-white text-left border-l-2 border-black" style={{ backgroundColor: 'rgba(51, 65, 85, 0.95)', minWidth: 0 }}>
                 <div className="flex items-baseline justify-between h-[28px]">
-                  <div className="text-lg font-black uppercase truncate pr-2" style={{ fontFamily: "'Baloo 2', sans-serif", lineHeight: 1 }}>
+                  <div className="hud-name-text text-lg font-black uppercase truncate pr-2" style={{ fontFamily: "'Baloo 2', sans-serif", lineHeight: 1 }}>
                     {playerName || 'GUEST'}
                   </div>
-                  <div className="text-lg font-black font-mono leading-none" style={{ fontFamily: "'Baloo 2', sans-serif" }}>
+                  <div className="hud-stat-num text-lg font-black font-mono leading-none flex-shrink-0" style={{ fontFamily: "'Baloo 2', sans-serif" }}>
                     {score} <span className="text-xs text-slate-400 font-normal" style={{ fontFamily: "'Space Grotesk', sans-serif" }}>({balls})</span>
                   </div>
                 </div>
-                <div className="flex items-center justify-between h-[20px]">
+                <div className="hud-subtext flex items-center justify-between h-[20px]">
                   <div className="text-[9px] font-black tracking-wider flex items-center gap-1" style={{ color: 'var(--cream)' }}>
                     {runsLog.length === 0 ? (
                       <span>WAITING BALL</span>
@@ -7351,32 +7635,32 @@ Confidence: ${avgConf}%`;
                       </div>
                     )}
                   </div>
-                  <div className="text-[8px] font-bold text-slate-400 font-mono">
+                  <div className="text-[8px] font-bold text-slate-400 font-mono whitespace-nowrap">
                     4s: {runsLog.filter(x => x === 4).length} | 6s: {runsLog.filter(x => x === 6).length}
                   </div>
                 </div>
               </div>
 
-              <div className="flex-1 flex flex-col justify-between py-2 px-4 text-left border-l-2 border-black" style={{ backgroundColor: 'rgba(253, 246, 226, 0.95)', color: 'var(--ink)' }}>
+              <div className="hud-info-box hud-bowler-box flex-1 flex flex-col justify-between py-2 px-4 text-left border-l-2 border-black" style={{ backgroundColor: 'rgba(253, 246, 226, 0.95)', color: 'var(--ink)', minWidth: 0 }}>
                 <div className="flex items-baseline justify-between h-[28px]">
-                  <div className="text-lg font-black uppercase truncate pr-2" style={{ fontFamily: "'Baloo 2', sans-serif", lineHeight: 1 }}>
+                  <div className="hud-name-text text-lg font-black uppercase truncate pr-2" style={{ fontFamily: "'Baloo 2', sans-serif", lineHeight: 1 }}>
                     {activeBowler.name}
                   </div>
-                  <div className="text-lg font-black font-mono leading-none" style={{ fontFamily: "'Baloo 2', sans-serif" }}>
+                  <div className="hud-stat-num text-lg font-black font-mono leading-none flex-shrink-0" style={{ fontFamily: "'Baloo 2', sans-serif" }}>
                     0-{score}
                   </div>
                 </div>
-                <div className="flex items-center justify-between h-[20px]">
-                  <div className="text-[8px] font-black uppercase tracking-wider text-slate-500">
+                <div className="hud-subtext flex items-center justify-between h-[20px]">
+                  <div className="text-[8px] font-black uppercase tracking-wider text-slate-500 truncate pr-1">
                     {activeBowler.type}
                   </div>
-                  <div className="text-[8px] font-bold text-slate-500 font-mono">
+                  <div className="text-[8px] font-bold text-slate-500 font-mono flex-shrink-0 whitespace-nowrap">
                     Overs: {oversStr}
                   </div>
                 </div>
               </div>
 
-              <div className="flex flex-col justify-between py-2 px-6 text-white text-center border-l-2 border-black" style={{ backgroundColor: 'rgba(79, 70, 229, 0.95)', minWidth: '110px' }}>
+              <div className="hud-stat-box flex flex-col justify-between py-2 px-6 text-white text-center border-l-2 border-black" style={{ backgroundColor: 'rgba(79, 70, 229, 0.95)', minWidth: '110px' }}>
                 <div className="flex items-baseline justify-center h-[28px]">
                   <div className="text-lg font-black leading-none" style={{ fontFamily: "'Baloo 2', sans-serif" }}>
                     {balls > 0 ? ((score / balls) * 6).toFixed(2) : '0.00'}
@@ -7387,7 +7671,7 @@ Confidence: ${avgConf}%`;
                 </div>
               </div>
 
-              <div className="flex flex-col justify-between py-2 px-6 text-white text-center border-l-2 border-black" style={{ backgroundColor: 'rgba(79, 70, 229, 0.95)', minWidth: '100px' }}>
+              <div className="hud-stat-box flex flex-col justify-between py-2 px-6 text-white text-center border-l-2 border-black" style={{ backgroundColor: 'rgba(79, 70, 229, 0.95)', minWidth: '100px' }}>
                 <div className="flex items-baseline justify-center h-[28px]">
                   <div className="text-lg font-black leading-none" style={{ fontFamily: "'Baloo 2', sans-serif" }}>{oversStr}</div>
                 </div>
@@ -7399,7 +7683,7 @@ Confidence: ${avgConf}%`;
               {mode === 'chase' && (() => {
                 const totalLost = gameRef.current ? (gameRef.current.totalRunsLostToWickets || 0) : (wickets * 5);
                 return (
-                  <div className="flex flex-col justify-between py-2 px-6 text-white text-center border-l-2 border-black" style={{ backgroundColor: 'rgba(219, 39, 119, 0.95)', minWidth: '160px' }}>
+                  <div className="hud-stat-box flex flex-col justify-between py-2 px-6 text-white text-center border-l-2 border-black" style={{ backgroundColor: 'rgba(219, 39, 119, 0.95)', minWidth: '160px' }}>
                     <div className="flex items-baseline justify-center h-[28px]">
                       <div className="text-lg font-black leading-none" style={{ fontFamily: "'Baloo 2', sans-serif" }}>
                         {targetScore} RUNS CHASE
@@ -7417,7 +7701,7 @@ Confidence: ${avgConf}%`;
               {mode !== 'duel' && (
                 <button
                   onClick={triggerBowlSingle}
-                  className="px-6 flex items-center justify-center gap-1 font-black uppercase transition border-l-2 border-black hover:opacity-90 active:opacity-95"
+                  className="hud-bowl-btn px-6 flex items-center justify-center gap-1 font-black uppercase transition border-l-2 border-black hover:opacity-90 active:opacity-95"
                   style={{
                     backgroundColor: autoBowlEnabled ? '#ef4444' : 'var(--green)',
                     color: '#ffffff',
@@ -7583,7 +7867,15 @@ Confidence: ${avgConf}%`;
                 background: 'none',
                 overflow: 'hidden',
               }}>
-                <div style={{ position: 'relative', width: '980px', maxWidth: '100%' }}>
+                <div style={{
+                  position: 'relative',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  alignItems: 'center',
+                  transform: 'scale(clamp(0.35, min(1, (100vh - 24px) / 540px, (100vw - 24px) / 990px), 1.1))',
+                  transformOrigin: 'center center',
+                  transition: 'transform 0.15s ease-out'
+                }}>
                   <div id="multiplayer-scorecard" style={{
                     display: 'flex',
                     flexDirection: 'row',
@@ -7592,13 +7884,11 @@ Confidence: ${avgConf}%`;
                     border: '14px solid #f7f5f0',
                     borderBottom: '20px solid #f7f5f0',
                     boxShadow: '0 0 0 9999px rgba(0, 0, 0, 0.75), 0 8px 32px rgba(0, 0, 0, 0.45)',
-                    maxHeight: '92vh',
                     boxSizing: 'border-box',
                     position: 'relative',
                     flexShrink: 0,
                     borderRadius: '8px',
-                    overflow: 'hidden',
-                    width: '100%',
+                    width: '960px',
                   }}>
 
                   {/* 1. LEFT COLUMN: PLAYER'S STATS */}
@@ -8579,7 +8869,7 @@ Confidence: ${avgConf}%`;
               <div 
                 className="settings-modal-card w-full" 
                 style={{ 
-                  maxWidth: '760px', 
+                  maxWidth: isCrazyGames() ? '560px' : '760px', 
                   borderRadius: '8px', 
                   border: 'none', 
                   boxShadow: 'none',
@@ -8631,59 +8921,61 @@ Confidence: ${avgConf}%`;
                     
                     {/* Left Column (Controls & Inputs) */}
                     <div style={{
-                      flex: '1 1 300px',
+                      flex: '1 1 240px',
                       display: 'flex',
                       flexDirection: 'column',
                       gap: 'var(--settings-gap)',
-                      minWidth: '280px'
+                      minWidth: '240px'
                     }}>
-                      {/* Row 1: Batter Input */}
-                      <div className="settings-row-card" style={{
-                        backgroundColor: 'transparent',
-                        border: 'none',
-                        borderRadius: '8px',
-                        padding: 0,
-                        marginBottom: 0
-                      }}>
-                        <span className="font-black text-xs uppercase tracking-wide block" style={{ color: isDarkMode ? '#ffffff' : 'var(--ink)', marginBottom: 'var(--settings-row-gap)', fontFamily: "'Bungee', cursive", fontSize: 'var(--settings-label-size)' }}>Batter Input</span>
-                        <div className="settings-input-group" style={{
-                          display: 'flex',
-                          gap: '8px',
+                      {/* Row 1: Control Mode Selector (Hidden on CrazyGames) */}
+                      {!isCrazyGames() && (
+                        <div className="settings-row-card" style={{
                           backgroundColor: 'transparent',
                           border: 'none',
                           borderRadius: '8px',
-                          padding: 0
+                          padding: 0,
+                          marginBottom: 0
                         }}>
-                          {['phone', 'mouse'].map((m) => (
-                            <button
-                              key={m}
-                              onClick={() => {
-                                setControlMode(m);
-                                const localGame = mode === 'duel' ? gameLeftRef.current : gameRef.current;
-                                if (localGame) localGame.setControlMode(m);
-                                setStatusMsg(`Input: ${m.toUpperCase()}`);
-                              }}
-                              className={`settings-input-btn ${controlMode === m ? 'settings-input-btn-active' : ''}`}
-                              style={{
-                                flex: 1,
-                                padding: '10px 16px',
-                                fontFamily: "'Space Grotesk', sans-serif",
-                                fontWeight: 900,
-                                fontSize: 'var(--settings-btn-size)',
-                                textTransform: 'uppercase',
-                                border: 'none',
-                                background: controlMode === m ? 'var(--purple)' : (isDarkMode ? 'rgba(255, 255, 255, 0.1)' : 'rgba(0, 0, 0, 0.08)'),
-                                color: controlMode === m ? '#ffffff' : (isDarkMode ? 'rgba(255, 255, 255, 0.7)' : 'var(--ink)'),
-                                cursor: 'pointer',
-                                borderRadius: '8px',
-                                boxShadow: 'none'
-                              }}
-                            >
-                              {m}
-                            </button>
-                          ))}
+                          <span className="font-black text-xs uppercase tracking-wide block" style={{ color: isDarkMode ? '#ffffff' : 'var(--ink)', marginBottom: 'var(--settings-row-gap)', fontFamily: "'Bungee', cursive", fontSize: 'var(--settings-label-size)' }}>Batter Input</span>
+                          <div className="settings-input-group" style={{
+                            display: 'flex',
+                            gap: '8px',
+                            backgroundColor: 'transparent',
+                            border: 'none',
+                            borderRadius: '8px',
+                            padding: 0
+                          }}>
+                            {['phone', 'mouse'].map((m) => (
+                              <button
+                                key={m}
+                                onClick={() => {
+                                  setControlMode(m);
+                                  const localGame = mode === 'duel' ? gameLeftRef.current : gameRef.current;
+                                  if (localGame) localGame.setControlMode(m);
+                                  setStatusMsg(`Input: ${m.toUpperCase()}`);
+                                }}
+                                className={`settings-input-btn ${controlMode === m ? 'settings-input-btn-active' : ''}`}
+                                style={{
+                                  flex: 1,
+                                  padding: '10px 16px',
+                                  fontFamily: "'Space Grotesk', sans-serif",
+                                  fontWeight: 900,
+                                  fontSize: 'var(--settings-btn-size)',
+                                  textTransform: 'uppercase',
+                                  border: 'none',
+                                  background: controlMode === m ? 'var(--purple)' : (isDarkMode ? 'rgba(255, 255, 255, 0.1)' : 'rgba(0, 0, 0, 0.08)'),
+                                  color: controlMode === m ? '#ffffff' : (isDarkMode ? 'rgba(255, 255, 255, 0.7)' : 'var(--ink)'),
+                                  cursor: 'pointer',
+                                  borderRadius: '8px',
+                                  boxShadow: 'none'
+                                }}
+                              >
+                                {m}
+                              </button>
+                            ))}
+                          </div>
                         </div>
-                      </div>
+                      )}
 
                       {/* Row 2: Sliders FOV & Volume */}
                       <div style={{ display: 'flex', gap: 'var(--settings-gap)' }}>
@@ -8753,61 +9045,108 @@ Confidence: ${avgConf}%`;
                         </label>
                       </div>
 
-                      {/* Row 4: Graphics Quality Selector */}
-                      <div className="settings-row-card" style={{
-                        backgroundColor: 'transparent',
-                        border: 'none',
-                        borderRadius: '8px',
-                        padding: 0,
-                        marginBottom: 0
-                      }}>
-                        <span className="font-black text-xs uppercase tracking-wide block text-left" style={{ color: isDarkMode ? '#ffffff' : 'var(--ink)', marginBottom: 'var(--settings-row-gap)', fontFamily: "'Bungee', cursive", fontSize: 'var(--settings-label-size)' }}>Graphics</span>
-                        <div className="settings-input-group" style={{
-                          display: 'flex',
-                          gap: '8px',
+                      {/* Row 4: Graphics Quality Selector (Only shown on Left Column when NOT CrazyGames) */}
+                      {!isCrazyGames() && (
+                        <div className="settings-row-card" style={{
                           backgroundColor: 'transparent',
                           border: 'none',
                           borderRadius: '8px',
-                          padding: 0
+                          padding: 0,
+                          marginBottom: 0
                         }}>
-                          {['low', 'high'].map((q) => (
-                            <button
-                              key={q}
-                              onClick={() => setGraphicsQuality(q)}
-                              className={`settings-input-btn ${graphicsQuality === q ? 'settings-input-btn-active' : ''}`}
-                              style={{
-                                flex: 1,
-                                padding: '10px 16px',
-                                fontFamily: "'Space Grotesk', sans-serif",
-                                fontWeight: 900,
-                                fontSize: 'var(--settings-btn-size)',
-                                textTransform: 'uppercase',
-                                border: 'none',
-                                background: graphicsQuality === q ? 'var(--purple)' : (isDarkMode ? 'rgba(255, 255, 255, 0.1)' : 'rgba(0, 0, 0, 0.08)'),
-                                color: graphicsQuality === q ? '#ffffff' : (isDarkMode ? 'rgba(255, 255, 255, 0.7)' : 'var(--ink)'),
-                                cursor: 'pointer',
-                                borderRadius: '8px',
-                                boxShadow: 'none'
-                              }}
-                            >
-                              {q}
-                            </button>
-                          ))}
+                          <span className="font-black text-xs uppercase tracking-wide block text-left" style={{ color: isDarkMode ? '#ffffff' : 'var(--ink)', marginBottom: 'var(--settings-row-gap)', fontFamily: "'Bungee', cursive", fontSize: 'var(--settings-label-size)' }}>Graphics</span>
+                          <div className="settings-input-group" style={{
+                            display: 'flex',
+                            gap: '8px',
+                            backgroundColor: 'transparent',
+                            border: 'none',
+                            borderRadius: '8px',
+                            padding: 0
+                          }}>
+                            {['low', 'high'].map((q) => (
+                              <button
+                                key={q}
+                                onClick={() => setGraphicsQuality(q)}
+                                className={`settings-input-btn ${graphicsQuality === q ? 'settings-input-btn-active' : ''}`}
+                                style={{
+                                  flex: 1,
+                                  padding: '10px 16px',
+                                  fontFamily: "'Space Grotesk', sans-serif",
+                                  fontWeight: 900,
+                                  fontSize: 'var(--settings-btn-size)',
+                                  textTransform: 'uppercase',
+                                  border: 'none',
+                                  background: graphicsQuality === q ? 'var(--purple)' : (isDarkMode ? 'rgba(255, 255, 255, 0.1)' : 'rgba(0, 0, 0, 0.08)'),
+                                  color: graphicsQuality === q ? '#ffffff' : (isDarkMode ? 'rgba(255, 255, 255, 0.7)' : 'var(--ink)'),
+                                  cursor: 'pointer',
+                                  borderRadius: '8px',
+                                  boxShadow: 'none'
+                                }}
+                              >
+                                {q}
+                              </button>
+                            ))}
+                          </div>
                         </div>
-                      </div>
+                      )}
 
                       </div>
 
-                    {/* Right Column (Pairing & Feedback) */}
+                    {/* Right Column (Pairing & Feedback & CrazyGames Graphics) */}
                     <div style={{
-                      flex: '1 1 300px',
+                      flex: '1 1 240px',
                       display: 'flex',
                       flexDirection: 'column',
                       gap: 'var(--settings-gap)',
-                      minWidth: '280px'
+                      minWidth: '240px'
                     }}>
-                      {/* Row 4: Phone Controller Pairing */}
-                      {roomCode && (
+                      {/* Graphics Selector (Positioned on Right Column for CrazyGames) */}
+                      {isCrazyGames() && (
+                        <div className="settings-row-card" style={{
+                          backgroundColor: 'transparent',
+                          border: 'none',
+                          borderRadius: '8px',
+                          padding: 0,
+                          marginBottom: 0
+                        }}>
+                          <span className="font-black text-xs uppercase tracking-wide block text-left" style={{ color: isDarkMode ? '#ffffff' : 'var(--ink)', marginBottom: 'var(--settings-row-gap)', fontFamily: "'Bungee', cursive", fontSize: 'var(--settings-label-size)' }}>Graphics</span>
+                          <div className="settings-input-group" style={{
+                            display: 'flex',
+                            gap: '8px',
+                            backgroundColor: 'transparent',
+                            border: 'none',
+                            borderRadius: '8px',
+                            padding: 0
+                          }}>
+                            {['low', 'high'].map((q) => (
+                              <button
+                                key={q}
+                                onClick={() => setGraphicsQuality(q)}
+                                className={`settings-input-btn ${graphicsQuality === q ? 'settings-input-btn-active' : ''}`}
+                                style={{
+                                  flex: 1,
+                                  padding: '10px 16px',
+                                  fontFamily: "'Space Grotesk', sans-serif",
+                                  fontWeight: 900,
+                                  fontSize: 'var(--settings-btn-size)',
+                                  textTransform: 'uppercase',
+                                  border: 'none',
+                                  background: graphicsQuality === q ? 'var(--purple)' : (isDarkMode ? 'rgba(255, 255, 255, 0.1)' : 'rgba(0, 0, 0, 0.08)'),
+                                  color: graphicsQuality === q ? '#ffffff' : (isDarkMode ? 'rgba(255, 255, 255, 0.7)' : 'var(--ink)'),
+                                  cursor: 'pointer',
+                                  borderRadius: '8px',
+                                  boxShadow: 'none'
+                                }}
+                              >
+                                {q}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+
+                      {/* Row 4: Phone Controller Pairing (Hidden on CrazyGames) */}
+                      {!isCrazyGames() && roomCode && (
                         <div className="settings-row-card" style={{ display: 'flex', flexDirection: 'column', gap: 'var(--settings-row-gap)', border: 'none', backgroundColor: 'transparent', boxShadow: 'none', borderRadius: '8px' }}>
                           <span className="font-black text-xs uppercase tracking-wide block text-left" style={{ color: isDarkMode ? '#ffffff' : 'var(--ink)', margin: 0, fontFamily: "'Bungee', cursive", fontSize: 'var(--settings-label-size)', whiteSpace: 'nowrap' }}>Phone Pairing</span>
                           <div style={{
@@ -8859,80 +9198,22 @@ Confidence: ${avgConf}%`;
                         </div>
                       )}
 
-                      {/* Row 5: Send Feedback */}
-                      <div className="settings-row-card flex flex-col gap-2" style={{
-                        backgroundColor: 'transparent',
-                        border: 'none',
-                        borderRadius: '8px',
-                        padding: 0,
-                        marginBottom: 0
-                      }}>
-                        <span className="font-black text-xs uppercase tracking-wide block text-left" style={{ color: isDarkMode ? '#ffffff' : 'var(--ink)', fontFamily: "'Bungee', cursive", fontSize: 'var(--settings-label-size)' }}>Send Feedback</span>
-                        <div className="flex gap-2">
-                          <button 
-                            onClick={() => {
-                              setShowSettings(false);
-                              onOpenFeedback('feature', 'pause_menu');
-                            }} 
-                            className="flex-1 py-2 text-xs font-bold flex items-center justify-center gap-1.5"
-                            style={{
-                              backgroundColor: isDarkMode ? 'rgba(255, 255, 255, 0.08)' : 'rgba(0, 0, 0, 0.05)',
-                              color: isDarkMode ? '#ffffff' : 'var(--ink)',
-                              border: 'none',
-                              borderRadius: '8px',
-                              boxShadow: 'none',
-                              cursor: 'pointer',
-                              fontFamily: "'Space Grotesk', sans-serif",
-                              fontWeight: 900,
-                              fontSize: 'var(--settings-feedback-btn-size)',
-                              padding: '10px 0'
-                            }}
-                          >
-                            Suggest Feature
-                          </button>
-                          <button 
-                            onClick={() => {
-                              setShowSettings(false);
-                              onOpenFeedback('bug', 'pause_menu');
-                            }} 
-                            className="flex-1 py-2 text-xs font-bold flex items-center justify-center gap-1.5"
-                            style={{
-                              backgroundColor: isDarkMode ? 'rgba(255, 255, 255, 0.08)' : 'rgba(0, 0, 0, 0.05)',
-                              color: isDarkMode ? '#ffffff' : 'var(--ink)',
-                              border: 'none',
-                              borderRadius: '8px',
-                              boxShadow: 'none',
-                              cursor: 'pointer',
-                              fontFamily: "'Space Grotesk', sans-serif",
-                              fontWeight: 900,
-                              fontSize: 'var(--settings-feedback-btn-size)',
-                              padding: '10px 0'
-                            }}
-                          >
-                            Report Bug
-                          </button>
-                        </div>
-                      </div>
-
-                      {/* Row 6: Tutorial Trigger Button (Aligned with Graphics) */}
+                      {/* Single Send Feedback Button (No Heading) */}
                       <div className="settings-row-card" style={{
                         backgroundColor: 'transparent',
                         border: 'none',
                         borderRadius: '0px',
                         padding: 0,
-                        marginBottom: 0,
-                        marginTop: 'auto' // Automatically aligns to the bottom, matching Graphics row on the left
+                        marginBottom: 0
                       }}>
-                        <button
+                        <button 
                           onClick={() => {
-                            setTutorialScene(1);
-                            setTutorialComplete(false);
-                            setHideTutorialDialog(false);
                             setShowSettings(false);
-                          }}
+                            if (onOpenFeedback) onOpenFeedback('feature', 'pause_menu');
+                          }} 
                           style={{
                             width: '100%',
-                            padding: '8px 16px', // 8px padding + 2px border matches the 10px padding of graphics buttons
+                            padding: '8px 16px',
                             fontFamily: "'Bungee', sans-serif",
                             fontWeight: 900,
                             fontSize: 'var(--settings-btn-size)',
@@ -8947,7 +9228,7 @@ Confidence: ${avgConf}%`;
                             display: 'flex',
                             alignItems: 'center',
                             justifyContent: 'center',
-                            height: '38px', // Explicitly match the height of graphics buttons
+                            height: '38px',
                             transition: 'background-color 0.15s, color 0.15s'
                           }}
                           onMouseEnter={(e) => {
@@ -8959,9 +9240,60 @@ Confidence: ${avgConf}%`;
                             e.currentTarget.style.color = isDarkMode ? '#ffffff' : 'var(--ink)';
                           }}
                         >
-                          SHOW TUTORIAL
+                          SEND FEEDBACK
                         </button>
                       </div>
+
+                      {/* Row 6: Tutorial Trigger Button (Hidden on CrazyGames) */}
+                      {!isCrazyGames() && (
+                        <div className="settings-row-card" style={{
+                          backgroundColor: 'transparent',
+                          border: 'none',
+                          borderRadius: '0px',
+                          padding: 0,
+                          marginBottom: 0,
+                          marginTop: 'auto'
+                        }}>
+                          <button
+                            onClick={() => {
+                              setTutorialScene(1);
+                              setTutorialComplete(false);
+                              setHideTutorialDialog(false);
+                              setShowSettings(false);
+                            }}
+                            style={{
+                              width: '100%',
+                              padding: '8px 16px',
+                              fontFamily: "'Bungee', sans-serif",
+                              fontWeight: 900,
+                              fontSize: 'var(--settings-btn-size)',
+                              textTransform: 'uppercase',
+                              border: `2px solid ${isDarkMode ? '#ffffff' : 'var(--ink)'}`,
+                              background: 'transparent',
+                              color: isDarkMode ? '#ffffff' : 'var(--ink)',
+                              cursor: 'pointer',
+                              borderRadius: '0px',
+                              letterSpacing: '0.05em',
+                              boxSizing: 'border-box',
+                              display: 'flex',
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                              height: '38px',
+                              transition: 'background-color 0.15s, color 0.15s'
+                            }}
+                            onMouseEnter={(e) => {
+                              e.currentTarget.style.backgroundColor = isDarkMode ? '#ffffff' : '#000000';
+                              e.currentTarget.style.color = isDarkMode ? '#000000' : '#ffffff';
+                            }}
+                            onMouseLeave={(e) => {
+                              e.currentTarget.style.backgroundColor = 'transparent';
+                              e.currentTarget.style.color = isDarkMode ? '#ffffff' : 'var(--ink)';
+                            }}
+                          >
+                            SHOW TUTORIAL
+                          </button>
+                        </div>
+                      )}
                     </div>
                   </div>
 
@@ -9064,7 +9396,7 @@ Confidence: ${avgConf}%`;
                 display: 'flex',
                 flexDirection: 'column',
                 alignItems: 'center',
-                transform: 'scale(clamp(0.9, min(1.28, 88vh / 420px, 90vw / 680px), 1.35))',
+                transform: 'scale(clamp(0.35, min(1, (100vh - 24px) / 470px, (100vw - 24px) / 670px), 1.2))',
                 transformOrigin: 'center center',
                 transition: 'transform 0.15s ease-out'
               }}>
@@ -9075,13 +9407,10 @@ Confidence: ${avgConf}%`;
                   backgroundImage: `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120' viewBox='0 0 120 120'%3E%3Cpath d='M0 0 L60 30 L0 60 Z' fill='%23e5e1d8' opacity='0.3'/%3E%3Cpath d='M60 30 L120 0 L120 60 Z' fill='%23ffffff' opacity='0.25'/%3E%3Cpath d='M0 60 L60 90 L0 120 Z' fill='%23ffffff' opacity='0.25'/%3E%3Cpath d='M60 90 L120 60 L120 120 Z' fill='%23e5e1d8' opacity='0.3'/%3E%3Cpath d='M60 30 L60 90 L120 60 Z' fill='%23dad5c9' opacity='0.2'/%3E%3Cpath d='M0 60 L60 30 L60 90 Z' fill='%23fbf9f4' opacity='0.3'/%3E%3C/svg%3E")`,
                   border: '12px solid #f7f5f0',
                   boxShadow: '0 0 0 9999px rgba(0, 0, 0, 0.82), 0 8px 32px rgba(0, 0, 0, 0.45)',
-                  maxHeight: '90vh',
-                  maxWidth: '92vw',
                   boxSizing: 'border-box',
                   position: 'relative',
                   flexShrink: 0,
-                  borderRadius: '0px',
-                  overflow: 'hidden'
+                  borderRadius: '0px'
                 }}>
                 {/* Watermark — placed higher in top border area */}
                 <span style={{

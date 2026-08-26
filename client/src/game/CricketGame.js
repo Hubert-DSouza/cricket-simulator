@@ -1840,14 +1840,7 @@ export class CricketGame {
     screenMesh.updateMatrix();
     this.scene.add(screenMesh);
  
-    // Concrete support pillar for the LED board
-    const pillarGeo = new THREE.CylinderGeometry(0.5, 0.5, 5, 8);
-    const pillarMat = new THREE.MeshStandardMaterial({ color: '#718096', roughness: 0.7 });
-    const pillar = new THREE.Mesh(pillarGeo, pillarMat);
-    pillar.position.set(0, 2.5, -32.5);
-    pillar.matrixAutoUpdate = false;
-    pillar.updateMatrix();
-    this.scene.add(pillar);
+    // Screen mesh added to scene (support pillar stand removed per user request)
 
     // Simple SWING SPORTS banner above the jumbotron
     const bannerCanvas = document.createElement('canvas');
@@ -1882,12 +1875,6 @@ export class CricketGame {
 
   addRunsLog(value) {
     this.runsLog.push(value);
-    if (value === 'W') {
-      this.score = Math.max(0, this.score - 5);
-      if (this.onGameEvent) {
-        this.onGameEvent('score', this.score);
-      }
-    }
     this.updateJumbotron();
     if (this.onGameEvent) {
       this.onGameEvent('runs-log', this.runsLog);
@@ -2047,6 +2034,7 @@ export class CricketGame {
       const completedOvers = Math.floor(bCount / 6);
       const remainingBalls = bCount % 6;
       const oversStr = `${completedOvers}.${remainingBalls}`;
+      const bowlerName = this.currentBowlerName || 'SPEEDY';
 
       this.sCtx.textAlign = 'center';
       this.sCtx.textBaseline = 'middle';
@@ -2228,39 +2216,39 @@ export class CricketGame {
     const ballRadius = 0.048;
 
     if (!this.postStrikeBounced && y0 > ballRadius + 0.05) {
-      // Ball is in the air before bouncing
-      const g = this.currentBallGravity;
+      // Ball is in the air before bouncing - calculate exact landing time
+      const g = this.currentBallGravity || 9.8;
       const discriminant = vy * vy + 2 * g * (y0 - ballRadius);
       if (discriminant >= 0) {
         tLand = (vy + Math.sqrt(discriminant)) / g;
       }
     }
 
-    // If tLand is very small or the ball already bounced, use fielder's distance-based anticipation
+    // If tLand is very small or the ball already bounced, use boosted distance-based anticipation
     if (tLand <= 0.05 || this.postStrikeBounced) {
       const dist = fielderPos.distanceTo(ballPos);
-      const effectiveSpeed = (this.gameMode === 'chase' || this.isChaseMode) ? fielderSpeed * 1.8 : fielderSpeed;
-      tLand = Math.min(1.2, dist / effectiveSpeed);
+      const effectiveSpeed = fielderSpeed * 2.5;
+      tLand = Math.min(1.8, Math.max(0.6, dist / effectiveSpeed));
     }
 
-    // Apply drag: velocity decays by factor of e^(-0.12 * t)
-    const dragFactor = Math.exp(-0.12 * tLand);
+    // Apply drag: velocity decays by factor of e^(-0.08 * t) for faster trajectory anticipation
+    const dragFactor = Math.exp(-0.08 * tLand);
     let predX = ballPos.x;
     let predZ = ballPos.z;
 
     if (Math.abs(vx) > 0.01) {
-      predX += vx * (1 - dragFactor) / 0.12;
+      predX += vx * (1 - dragFactor) / 0.08;
     }
     if (Math.abs(vz) > 0.01) {
-      predZ += vz * (1 - dragFactor) / 0.12;
+      predZ += vz * (1 - dragFactor) / 0.08;
     }
 
     // Bound within boundary (30.5 meters)
     const distFromCenter = Math.hypot(predX, predZ - 4.0);
     if (distFromCenter > 30.5) {
       const angle = Math.atan2(predZ - 4.0, predX);
-      predX = 30.5 * Math.cos(angle);
-      predZ = 4.0 + 30.5 * Math.sin(angle);
+      predX = Math.cos(angle) * 30.5;
+      predZ = 4.0 + Math.sin(angle) * 30.5;
     }
 
     return new THREE.Vector3(predX, 0, predZ);
@@ -2377,7 +2365,7 @@ export class CricketGame {
         initialPosition: initialPos,
         position: fielderGroup.position,
         state: 'idle',
-        speed: 7.5, // Faster fielder running speed to naturally intercept hit balls
+        speed: 7.5, // Normal realistic fielder running speed
         radius: 0.6,
         animationTime: Math.random() * 100,
         wanderTarget: null,
@@ -2396,7 +2384,7 @@ export class CricketGame {
         initialPosition: new THREE.Vector3(0, 0, -11.8),
         position: this.bowlerGroup.position,
         state: 'idle',
-        speed: 3.4, // Bowler fielding speed
+        speed: 4.2, // Normal bowler fielding speed
         radius: 0.6,
         animationTime: Math.random() * 100,
         wanderTarget: null,
@@ -3426,6 +3414,12 @@ export class CricketGame {
 
     // Initial parameters from args
     let speed = speedParam !== undefined ? speedParam : 22.2;
+
+    // Subtle "Subway Surfers" style progressive difficulty acceleration
+    // Smoothly increases bowling speed by +0.3% per ball faced (max +8% total boost)
+    const ballIdx = this.currentBallIndex || this.runsLog?.length || 0;
+    const progressiveSpeedFactor = 1.0 + Math.min(0.08, ballIdx * 0.003);
+    speed *= progressiveSpeedFactor;
     this.isFastDelivery = speed >= this.assistSpeedThreshold;
     this.currentAssistMultiplier = 1.0;
     let targetX = targetXParam !== undefined ? targetXParam : 0.0;
@@ -4193,17 +4187,17 @@ export class CricketGame {
       let tier = 4; // Default to Tier 4 (Powered Ground Drive FOUR) for any solid hit
 
       if (!isEdgeContact) {
-        const minSwingForSix = this.controlMode === 'mouse' ? 2.4 : 3.2;
-        const minQualityForSix = 0.60;
+        const minSwingForSix = this.controlMode === 'mouse' ? 2.64 : 3.52; // 10% higher swing speed required
+        const minQualityForSix = 0.66; // 10% higher contact quality required (was 0.60)
 
         if (pitchLoftVal >= 0.08 && effectiveSwingSpeed >= minSwingForSix && connectionQuality >= minQualityForSix) {
-          tier = 3; // Tier 3: Lofted SIX (Needs active upward loft + clean swing)
-        } else if (pitchLoftVal >= 0.18 || connectionQuality < 0.40) {
-          tier = 2; // Tier 2: Semi-Lofted Chip (High upward angle or severe mistime)
+          tier = 3; // Tier 3: Clean Lofted SIX (Needs active upward loft + clean swing)
+        } else if (pitchLoftVal >= 0.08) {
+          tier = 2; // Tier 2: Semi-Lofted Outfield Skyer (Lofted hit - airborne catch risk in fielders' hands)
         } else if (effectiveSwingSpeed < 0.8 && connectionQuality < 0.45) {
           tier = 1; // Tier 1: Soft Touch Drive (Very soft nudge)
         } else {
-          tier = 4; // Tier 4: Powered Ground Drive FOUR (Default for all good drives)
+          tier = 4; // Tier 4: Powered Ground Drive FOUR (Flat/downward drives with pitchLoftVal < 0.08)
         }
       } else {
         tier = Math.random() < 0.30 ? 2 : 4; // 70% Tier 4 edge boundary, 30% Tier 2 popup
@@ -4284,18 +4278,17 @@ export class CricketGame {
         timingMsg = 'Bullet Ground Drive! FOUR!';
 
       } else if (tier === 2) {
-        // TIER 2: Semi-Lofted (Outfield Chip / Catch Risk)
-        // Shorter carry distance (18m - 34m) so it clearly stays inside field for catches/retrievals
-        // Launch angle: 16.0 - 34.0 deg | Speed: 13.5 - 19.5 m/s
-        const angleRad = ((16.0 + Math.random() * 18.0) * Math.PI) / 180.0;
-        const speed = 13.5 + Math.random() * 6.0;
+        // TIER 2: Semi-Lofted Outfield Skyer (Catch Risk into fielders' hands)
+        // High launch angle (22 - 38 deg) and speed (17.5 - 23.5 m/s) carries 38m - 52m into deep outfield
+        const angleRad = ((22.0 + Math.random() * 16.0) * Math.PI) / 180.0;
+        const speed = 17.5 + Math.random() * 6.0;
         const horizSpeed = speed * Math.cos(angleRad);
         const vertSpeed = speed * Math.sin(angleRad);
 
         finalVel.x = horizontalDir.x * horizSpeed;
         finalVel.z = horizontalDir.z * horizSpeed;
         finalVel.y = vertSpeed;
-        timingMsg = connectionQuality >= 0.6 ? 'High Chip Drive' : 'Mistimed Chip';
+        timingMsg = connectionQuality >= 0.6 ? 'High Outfield Skyer' : 'Mistimed Loft! Catch Risk!';
 
       } else if (tier === 3) {
         // TIER 3: Proper Lofted SIX (Multiple varied speeds & trajectories - all guaranteed 6s!)
@@ -5932,32 +5925,32 @@ export class CricketGame {
             f.mesh.lookAt(0, f.mesh.position.y, -11.8); // look at bowler crease when throwing
           }
         } else if (chasingFielders.includes(f)) {
-          const anticipatedTarget = this.getAnticipatedTarget(f.position, f.speed);
-          const dir = new THREE.Vector3(anticipatedTarget.x - f.position.x, 0, anticipatedTarget.z - f.position.z);
+          const ballXZ = new THREE.Vector3(this.ball.position.x, 0, this.ball.position.z);
+          const distToRealBall = f.position.distanceTo(new THREE.Vector3(this.ball.position.x, f.position.y, this.ball.position.z));
+          
+          // Smoothly blend from anticipated trajectory target to exact ball position as fielder approaches ball
+          const anticipated = this.getAnticipatedTarget(f.position, f.speed);
+          const alpha = Math.min(1.0, Math.max(0.0, (8.0 - distToRealBall) / 5.5));
+          const targetPos = new THREE.Vector3().lerpVectors(anticipated, ballXZ, alpha);
+
+          const dir = new THREE.Vector3(targetPos.x - f.position.x, 0, targetPos.z - f.position.z);
           const distXZ = dir.length();
-          if (distXZ > 0.05) {
+          if (distXZ > 0.08) {
             f.state = 'chasing';
             f._lastLookState = 'moving'; // reset so idle transition re-fires lookAt once
             dir.normalize();
-            const moveDist = f.speed * dt;
-            if (moveDist >= distXZ) {
-              f.position.x = anticipatedTarget.x;
-              f.position.z = anticipatedTarget.z;
-              f.state = 'idle';
-            } else {
-              f.position.addScaledVector(dir, moveDist);
-            }
-            f.mesh.lookAt(anticipatedTarget.x, f.mesh.position.y, anticipatedTarget.z);
+            const moveDist = Math.min(f.speed * dt, distXZ);
+            f.position.addScaledVector(dir, moveDist);
+            f.mesh.lookAt(targetPos.x, f.mesh.position.y, targetPos.z);
             f.animationTime += dt * 15;
           } else {
             f.state = 'idle';
           }
 
-          // Shitty fielding retrieval check: snap ball if close enough in 2D (horizontal < 0.8) and height is reasonable. Only allowed if ball has bounced!
+          // Smooth fielding interception check: collect ball cleanly when within 1.6m and height < 2.2m
           // Only the absolute closest fielder (nearestFielder) fields the ball to prevent double fielding
-          // Only field balls that are still actively moving (velocity >= 0.20)
           const distXZToBall = f.position.distanceTo(new THREE.Vector3(this.ball.position.x, f.position.y, this.ball.position.z));
-          if (!this.isReplica && f === nearestFielder && distXZToBall < 0.8 && this.ball.position.y < 1.5 && this.ballState === 'delivered' && this.postStrikeBounced && this.ballVelocity.length() >= 0.50) {
+          if (!this.isReplica && f === nearestFielder && distXZToBall < 1.6 && this.ball.position.y < 2.2 && this.ballState === 'delivered' && this.postStrikeBounced) {
             /* Muted [BALL OWNER] log */
             this.ballState = 'snapped-to-fielder';
             this.retrievingFielder = f;

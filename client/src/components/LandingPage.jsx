@@ -278,6 +278,28 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
   const [localPlayerName, setLocalPlayerName] = useState('');
   const [copiedLink, setCopiedLink] = useState(false);
   const [showPairTooltip, setShowPairTooltip] = useState(false);
+  const [playerProfile, setPlayerProfile] = useState(null);
+
+  useEffect(() => {
+    const fetchPlayerProfile = async () => {
+      if (!supabase) return;
+      let playerId = localStorage.getItem('cricket_leaderboard_player_id');
+      if (!playerId) return;
+      try {
+        const { data, error } = await supabase
+          .from('player_profiles')
+          .select('*')
+          .eq('player_id', playerId)
+          .maybeSingle();
+        if (!error && data) {
+          setPlayerProfile(data);
+        }
+      } catch (e) {
+        console.error("Error fetching player profile:", e);
+      }
+    };
+    fetchPlayerProfile();
+  }, [localPlayerName]);
 
   const handleCopyLink = () => {
     const urlToCopy = pairingUrl || 'https://swingsports.online/cricket.html';
@@ -308,26 +330,34 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
       setLocalBestRuns(localStorage.getItem('cricket_best_survival_runs') || '0');
       setLocalBestBalls(localStorage.getItem('cricket_best_survival_balls') || '0');
 
-      if (isCrazyGames() && window.isCrazyGamesSdkInitialized && window.CrazyGames && window.CrazyGames.SDK && window.CrazyGames.SDK.user) {
-        try {
-          window.CrazyGames.SDK.user.getUser()
-            .then(user => {
-              if (user && user.username) {
-                const cgName = user.username.toUpperCase();
-                setLocalPlayerName(cgName);
-                localStorage.setItem('cricket_leaderboard_player_name', cgName);
-              } else {
-                setLocalPlayerName((localStorage.getItem('cricket_leaderboard_player_name') || 'GUEST').toUpperCase());
-              }
-            })
-            .catch(() => {
-              setLocalPlayerName((localStorage.getItem('cricket_leaderboard_player_name') || 'GUEST').toUpperCase());
-            });
-        } catch (e) {
-          setLocalPlayerName((localStorage.getItem('cricket_leaderboard_player_name') || 'GUEST').toUpperCase());
-        }
+      const storedName = localStorage.getItem('cricket_leaderboard_player_name');
+      if (storedName) {
+        setLocalPlayerName(storedName.toUpperCase());
       } else {
-        setLocalPlayerName((localStorage.getItem('cricket_leaderboard_player_name') || 'GUEST').toUpperCase());
+        setLocalPlayerName('GUEST');
+      }
+
+      if (isCrazyGames()) {
+        let attempts = 0;
+        const cgPollInterval = setInterval(() => {
+          attempts++;
+          if (window.CrazyGames?.SDK?.user?.getUser) {
+            clearInterval(cgPollInterval);
+            try {
+              window.CrazyGames.SDK.user.getUser()
+                .then(user => {
+                  if (user && user.username) {
+                    const cgName = user.username.toUpperCase();
+                    setLocalPlayerName(cgName);
+                    localStorage.setItem('cricket_leaderboard_player_name', cgName);
+                  }
+                })
+                .catch(() => {});
+            } catch (e) {}
+          } else if (attempts >= 20) {
+            clearInterval(cgPollInterval);
+          }
+        }, 500);
       }
     }
   }, []);
@@ -1089,8 +1119,8 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
 
         .side-panel-card {
           width: 320px;
-          height: 440px;
-          max-height: calc(100vh - 150px);
+          height: 390px;
+          max-height: calc(100vh - 120px);
           background-color: ${theme.cardBg};
           backdrop-filter: blur(12px);
           color: ${theme.cardColor};
@@ -1128,81 +1158,81 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
           position: relative;
         }
 
-        @media (min-width: 1000px) {
+        /* WIDE DESKTOP LAYOUT (Width >= 1200px) */
+        @media (min-width: 1200px) {
+          .side-panel-card {
+            width: 310px !important;
+            height: 390px;
+            max-height: calc(100vh - 120px);
+          }
           .side-panel-card.left {
-            position: fixed;
-            left: 0;
-            top: 50%;
-            transform: translateY(-50%);
+            position: fixed !important;
+            left: 0 !important;
+            top: 50% !important;
+            transform: translateY(-50%) !important;
             border: none;
             border-radius: 0px !important;
+            max-height: calc(100vh - 80px) !important;
+            overflow-y: auto !important;
+            display: flex !important;
+            z-index: 10 !important;
           }
           .side-panel-card.right {
-            position: fixed;
-            right: 0;
-            top: 50%;
-            transform: translateY(-50%);
+            position: fixed !important;
+            right: 0 !important;
+            top: 50% !important;
+            transform: translateY(-50%) !important;
             border: none;
             border-radius: 0px !important;
+            max-height: calc(100vh - 80px) !important;
+            overflow-y: auto !important;
+            display: flex !important;
+            z-index: 10 !important;
+          }
+          .middle-column-container {
+            max-width: 580px !important;
+            margin: 0 auto !important;
           }
         }
 
-/* Compact desktop (CrazyGames / smaller desktop windows) */
-@media (max-width: 1400px) and (min-width: 981px) {
+        /* COMPACT / WINDOWED LAYOUT (Width < 1200px OR Height <= 540px): No side panels, larger centered middle modal */
+        @media (max-width: 1199px), (max-height: 540px) {
+          .side-panel-card,
+          .side-panel-card.left,
+          .side-panel-card.right {
+            display: none !important;
+          }
+          .main-layout-container {
+            display: flex !important;
+            flex-direction: column !important;
+            justify-content: center !important;
+            align-items: center !important;
+            padding: 12px 16px !important;
+            min-height: 0 !important;
+            gap: 0 !important;
+          }
+          .middle-column-container {
+            margin: auto !important;
+            max-height: calc(100vh - 60px) !important;
+            width: min(94vw, 640px) !important;
+            max-width: 640px !important;
+            display: flex !important;
+            flex-direction: column !important;
+            justify-content: center !important;
+          }
+        }
 
-  .main-layout-container{
-    gap:12px;
-    padding:10px 8px 24px;
-  }
+        @media (max-height: 780px) {
+          .side-panel-card {
+            height: 360px !important;
+          }
+        }
 
-  .side-panel-card{
-    width:280px;
-    height:480px;
-  }
-
-  .middle-column-container{
-    flex:1;
-    max-width:520px;
-    max-height: calc(100vh - 150px);
-    min-width:0;
-  }
-
-}
-
-/* Existing stacked layout */
-@media (max-width: 980px) {
-  .main-layout-container {
-    flex-direction: column;
-    align-items: center;
-    gap: 32px;
-    padding: 20px 20px 80px;
-  }
-
-  .side-panel-card {
-    width: 100%;
-    max-width: 580px;
-    height: auto !important;
-    max-height: none !important;
-    overflow: visible !important;
-  }
-
-  .side-panel-card.left, .side-panel-card.right {
-    overflow-y: visible !important;
-  }
-
-  .middle-column-container {
-    order: 1;
-    width: 100%;
-  }
-
-  .side-panel-card.left {
-    order: 2;
-  }
-
-  .side-panel-card.right {
-    order: 3;
-  }
-}
+        @media (max-height: 620px) {
+          .side-panel-card {
+            height: 310px !important;
+          }
+        }
       `}</style>
 
       {/* 3D Canvas Background */}
@@ -1786,7 +1816,8 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
                 overflow: 'hidden',
                 display: 'flex',
                 flexDirection: 'column',
-                position: 'relative'
+                position: 'relative',
+                maxHeight: '94vh'
               }}>
                 
                 {/* Level selector Header Bar */}
@@ -1794,14 +1825,14 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
                   display: 'flex', 
                   justifyContent: 'center', 
                   alignItems: 'center', 
-                  padding: '14px 20px',
+                  padding: 'var(--gamemode-header-pad, 14px 20px)',
                   backgroundColor: 'transparent',
                   borderBottom: `1px solid ${theme.textMuted}20`
                 }}>
                   <h2 style={{
                     fontFamily: "'Bungee', sans-serif",
                     fontWeight: '955',
-                    fontSize: '1.8rem',
+                    fontSize: 'var(--gamemode-header-size, 1.8rem)',
                     color: theme.textPrimary,
                     margin: 0,
                     textTransform: 'uppercase',
@@ -1817,7 +1848,7 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
                   display: 'flex',
                   gap: '0px',
                   padding: '0px',
-                  height: '350px',
+                  height: 'var(--gamemode-grid-height, 350px)',
                   boxSizing: 'border-box',
                   width: '100%',
                   overflow: 'hidden',
@@ -1838,7 +1869,7 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
                       display: 'flex',
                       flexDirection: 'column',
                       justifyContent: 'flex-end',
-                      padding: '20px',
+                      padding: 'var(--gamemode-header-pad, 20px)',
                       cursor: 'pointer',
                       boxSizing: 'border-box',
                       zIndex: 2,
@@ -1870,8 +1901,8 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
                     )}
 
                     <div style={{ position: 'relative', zIndex: 4, textAlign: 'left' }}>
-                      <div style={{ fontFamily: "'Bungee', sans-serif", fontSize: '1.9rem', color: activeModeIndex === 1 ? '#ff4d5a' : '#ffffff', lineHeight: 1, textShadow: '0 2px 8px rgba(0,0,0,0.9)' }}>SURVIVAL</div>
-                      <div style={{ fontFamily: "'Space Grotesk', sans-serif", fontSize: '0.85rem', fontWeight: '900', color: '#ffffff', marginTop: '6px', lineHeight: '1.3', textShadow: '0 2px 6px rgba(0,0,0,0.95)' }}>
+                      <div style={{ fontFamily: "'Bungee', sans-serif", fontSize: 'calc(var(--gamemode-header-size, 1.8rem) * 1.05)', color: activeModeIndex === 1 ? '#ff4d5a' : '#ffffff', lineHeight: 1, textShadow: '0 2px 8px rgba(0,0,0,0.9)' }}>SURVIVAL</div>
+                      <div style={{ fontFamily: "'Space Grotesk', sans-serif", fontSize: 'calc(var(--gamemode-header-size, 1.8rem) * 0.48)', fontWeight: '900', color: '#ffffff', marginTop: '4px', lineHeight: '1.3', textShadow: '0 2px 6px rgba(0,0,0,0.95)' }}>
                         1 Wicket. How many runs can you score?
                       </div>
                     </div>
@@ -1893,7 +1924,7 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
                         overflow: 'hidden',
                         display: 'flex',
                         alignItems: 'center',
-                        padding: '12px 20px',
+                        padding: 'var(--gamemode-header-pad, 12px 20px)',
                         cursor: 'pointer',
                         boxSizing: 'border-box',
                         transition: 'all 0.2s ease'
@@ -1924,8 +1955,8 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
                       )}
 
                       <div style={{ position: 'relative', zIndex: 4, textAlign: 'left' }}>
-                        <div style={{ fontFamily: "'Bungee', sans-serif", fontSize: '1.2rem', color: activeModeIndex === 0 ? '#ff4d5a' : '#ffffff', lineHeight: 1, textShadow: '0 2px 6px rgba(0,0,0,0.9)' }}>CHASE</div>
-                        <div style={{ fontFamily: "'Space Grotesk', sans-serif", fontSize: '0.68rem', fontWeight: '900', color: '#ffffff', marginTop: '3px', textShadow: '0 1px 4px rgba(0,0,0,0.95)' }}>50 / 100 Runs Target</div>
+                        <div style={{ fontFamily: "'Bungee', sans-serif", fontSize: 'calc(var(--gamemode-header-size, 1.8rem) * 0.7)', color: activeModeIndex === 0 ? '#ff4d5a' : '#ffffff', lineHeight: 1, textShadow: '0 2px 6px rgba(0,0,0,0.9)' }}>CHASE</div>
+                        <div style={{ fontFamily: "'Space Grotesk', sans-serif", fontSize: 'calc(var(--gamemode-header-size, 1.8rem) * 0.4)', fontWeight: '900', color: '#ffffff', marginTop: '3px', textShadow: '0 1px 4px rgba(0,0,0,0.95)' }}>50 / 100 Runs Target</div>
                       </div>
                     </button>
 
@@ -1942,7 +1973,7 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
                         overflow: 'hidden',
                         display: 'flex',
                         alignItems: 'center',
-                        padding: '12px 20px',
+                        padding: 'var(--gamemode-header-pad, 12px 20px)',
                         cursor: 'pointer',
                         boxSizing: 'border-box',
                         marginTop: '-1px',
@@ -1974,10 +2005,10 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
                       )}
 
                       <div style={{ position: 'relative', zIndex: 4, textAlign: 'left' }}>
-                        <div style={{ fontFamily: "'Bungee', sans-serif", fontSize: '1.2rem', color: activeModeIndex === 2 ? '#ff4d5a' : '#ffffff', lineHeight: 1, textShadow: '0 2px 6px rgba(0,0,0,0.9)' }}>
+                        <div style={{ fontFamily: "'Bungee', sans-serif", fontSize: 'calc(var(--gamemode-header-size, 1.8rem) * 0.7)', color: activeModeIndex === 2 ? '#ff4d5a' : '#ffffff', lineHeight: 1, textShadow: '0 2px 6px rgba(0,0,0,0.9)' }}>
                           {isCrazyGames() ? 'TUTORIAL' : 'DUEL'}
                         </div>
-                        <div style={{ fontFamily: "'Space Grotesk', sans-serif", fontSize: '0.68rem', fontWeight: '900', color: '#ffffff', marginTop: '3px', textShadow: '0 1px 4px rgba(0,0,0,0.95)' }}>
+                        <div style={{ fontFamily: "'Space Grotesk', sans-serif", fontSize: 'calc(var(--gamemode-header-size, 1.8rem) * 0.4)', fontWeight: '900', color: '#ffffff', marginTop: '3px', textShadow: '0 1px 4px rgba(0,0,0,0.95)' }}>
                           {isCrazyGames() ? 'Learn to Play' : '1v1 Online Multiplayer'}
                         </div>
                       </div>
@@ -2024,8 +2055,8 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
                 style={{
                   position: 'relative',
                   zIndex: 6,
-                  padding: '16px 24px',
-                  fontSize: '2.1rem',
+                  padding: 'var(--gamemode-play-pad, 14px 20px)',
+                  fontSize: 'var(--gamemode-play-size, 2.1rem)',
                   fontFamily: "'Bungee', sans-serif",
                   fontWeight: '955',
                   width: '100%',
@@ -2033,7 +2064,7 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
                   color: modesList[activeModeIndex].isComingSoon ? '#64748b' : (isDarkMode ? '#ffffff' : '#000000'),
                   cursor: modesList[activeModeIndex].isComingSoon ? 'not-allowed' : 'pointer',
                   opacity: modesList[activeModeIndex].isComingSoon ? 0.6 : 1,
-                  borderRadius: '12px'
+                  borderRadius: '0px'
                 }}
               >
                 {modesList[activeModeIndex].isComingSoon ? 'COMING SOON' : 'PLAY'}
@@ -2333,51 +2364,99 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
                 <div style={{
                   display: 'flex',
                   flexDirection: 'column',
-                  gap: '10px',
+                  gap: '8px',
                   flex: 1,
-                  padding: '12px 10px',
-                  justifyContent: 'space-between',
+                  justifyContent: 'center',
                   alignItems: 'center',
                   width: '100%',
+                  height: '100%',
                   boxSizing: 'border-box'
                 }}>
-                  <div style={{ 
-                    display: 'flex', 
-                    flexDirection: 'column', 
-                    alignItems: 'center', 
-                    gap: '6px', 
-                    padding: '4px 0',
-                    textAlign: 'center',
-                    flex: 1,
-                    justifyContent: 'center'
+                  {/* TITLE */}
+                  <h3 style={{
+                    fontFamily: "'Bungee', sans-serif",
+                    fontWeight: '955',
+                    fontSize: '1.2rem',
+                    color: theme.textPrimary,
+                    margin: '0 0 2px 0',
+                    textTransform: 'uppercase',
+                    letterSpacing: '0.05em',
+                    textAlign: 'center'
                   }}>
-                    <span style={{ fontSize: '2.2rem', lineHeight: 1 }}>🖱️</span>
-                    <strong style={{ color: theme.textPrimary, fontSize: '1.25rem', fontFamily: "'Bungee', sans-serif", textTransform: 'uppercase', fontWeight: '955', letterSpacing: '0.05em', margin: '4px 0 2px 0' }}>
-                      Desktop Mouse Mode
-                    </strong>
-                    <p style={{ fontSize: '0.95rem', color: theme.textSecondary, margin: 0, fontWeight: '900', lineHeight: '1.4', padding: '0 6px' }}>
-                      Play using your mouse. Move your cursor side to side to swing the virtual bat on screen.
-                    </p>
+                    CAREER STATS
+                  </h3>
+
+                  {/* 2x3 STATS GRID - MONOCHROME CARDS & WHITE TEXT */}
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '6px', width: '100%' }}>
+                    {/* BEST FIGURES */}
+                    <div style={{ backgroundColor: 'rgba(255, 255, 255, 0.07)', padding: '8px 4px', borderRadius: '0px', border: 'none', textAlign: 'center' }}>
+                      <div style={{ fontSize: '0.62rem', fontWeight: 955, textTransform: 'uppercase', color: '#ffffff', opacity: 0.7, fontFamily: "'Space Grotesk', sans-serif" }}>BEST FIGURES</div>
+                      <div style={{ fontSize: '1.1rem', fontWeight: 955, fontFamily: "'Baloo 2', sans-serif", lineHeight: 1.1, color: '#ffffff', marginTop: '2px' }}>
+                        {playerProfile?.high_score ?? (parseInt(localStorage.getItem('cricket_best_survival_runs') || '0', 10))} OFF {localStorage.getItem('cricket_best_survival_balls') || '15'}
+                      </div>
+                    </div>
+
+                    {/* TOTAL RUNS */}
+                    <div style={{ backgroundColor: 'rgba(255, 255, 255, 0.07)', padding: '8px 4px', borderRadius: '0px', border: 'none', textAlign: 'center' }}>
+                      <div style={{ fontSize: '0.62rem', fontWeight: 955, textTransform: 'uppercase', color: '#ffffff', opacity: 0.7, fontFamily: "'Space Grotesk', sans-serif" }}>TOTAL RUNS</div>
+                      <div style={{ fontSize: '1.1rem', fontWeight: 955, fontFamily: "'Baloo 2', sans-serif", lineHeight: 1.1, color: '#ffffff', marginTop: '2px' }}>
+                        {playerProfile?.total_runs ?? 0} RUNS
+                      </div>
+                    </div>
+
+                    {/* MATCHES */}
+                    <div style={{ backgroundColor: 'rgba(255, 255, 255, 0.07)', padding: '8px 4px', borderRadius: '0px', border: 'none', textAlign: 'center' }}>
+                      <div style={{ fontSize: '0.62rem', fontWeight: 955, textTransform: 'uppercase', color: '#ffffff', opacity: 0.7, fontFamily: "'Space Grotesk', sans-serif" }}>MATCHES</div>
+                      <div style={{ fontSize: '1.1rem', fontWeight: 955, fontFamily: "'Baloo 2', sans-serif", lineHeight: 1.1, color: '#ffffff', marginTop: '2px' }}>
+                        {playerProfile?.total_matches ?? (parseInt(localStorage.getItem('cricket_games_finished') || '0', 10))} MATCHES
+                      </div>
+                    </div>
+
+                    {/* BALLS FACED */}
+                    <div style={{ backgroundColor: 'rgba(255, 255, 255, 0.07)', padding: '8px 4px', borderRadius: '0px', border: 'none', textAlign: 'center' }}>
+                      <div style={{ fontSize: '0.62rem', fontWeight: 955, textTransform: 'uppercase', color: '#ffffff', opacity: 0.7, fontFamily: "'Space Grotesk', sans-serif" }}>BALLS FACED</div>
+                      <div style={{ fontSize: '1.1rem', fontWeight: 955, fontFamily: "'Baloo 2', sans-serif", lineHeight: 1.1, color: '#ffffff', marginTop: '2px' }}>
+                        {playerProfile?.total_balls_faced ?? 0} BALLS
+                      </div>
+                    </div>
+
+                    {/* BEST STRIKE RATE */}
+                    <div style={{ backgroundColor: 'rgba(255, 255, 255, 0.07)', padding: '8px 4px', borderRadius: '0px', border: 'none', textAlign: 'center' }}>
+                      <div style={{ fontSize: '0.62rem', fontWeight: 955, textTransform: 'uppercase', color: '#ffffff', opacity: 0.7, fontFamily: "'Space Grotesk', sans-serif" }}>BEST S/R</div>
+                      <div style={{ fontSize: '1.1rem', fontWeight: 955, fontFamily: "'Baloo 2', sans-serif", lineHeight: 1.1, color: '#ffffff', marginTop: '2px' }}>
+                        {playerProfile?.highest_strike_rate ?? '0.00'} S/R
+                      </div>
+                    </div>
+
+                    {/* OVERALL STRIKE RATE */}
+                    <div style={{ backgroundColor: 'rgba(255, 255, 255, 0.07)', padding: '8px 4px', borderRadius: '0px', border: 'none', textAlign: 'center' }}>
+                      <div style={{ fontSize: '0.62rem', fontWeight: 955, textTransform: 'uppercase', color: '#ffffff', opacity: 0.7, fontFamily: "'Space Grotesk', sans-serif" }}>OVERALL S/R</div>
+                      <div style={{ fontSize: '1.1rem', fontWeight: 955, fontFamily: "'Baloo 2', sans-serif", lineHeight: 1.1, color: '#ffffff', marginTop: '2px' }}>
+                        {playerProfile?.total_balls_faced > 0 ? ((playerProfile.total_runs / playerProfile.total_balls_faced) * 100).toFixed(2) : '0.00'} S/R
+                      </div>
+                    </div>
                   </div>
+
+                  {/* BOUNDARIES & DOTS ROW */}
                   <div style={{
                     display: 'flex',
+                    justifyContent: 'space-between',
                     alignItems: 'center',
-                    justifyContent: 'center',
-                    gap: '6px',
-                    padding: '9px 12px',
-                    borderRadius: '0px',
-                    border: 'none',
-                    backgroundColor: '#4ecb71',
-                    color: '#000000',
-                    fontWeight: '955',
-                    fontSize: '0.85rem',
-                    textTransform: 'uppercase',
                     width: '100%',
+                    backgroundColor: 'rgba(15, 23, 42, 0.7)',
+                    border: '1px solid rgba(255, 255, 255, 0.1)',
+                    padding: '8px 12px',
+                    borderRadius: '0px',
+                    fontSize: '0.82rem',
+                    fontWeight: 955,
+                    fontFamily: "'Space Grotesk', sans-serif",
+                    color: '#ffffff',
                     boxSizing: 'border-box',
-                    fontFamily: "'Space Grotesk', sans-serif"
+                    marginTop: '2px'
                   }}>
-                    <span className="led-glow-green" />
-                    <span>MOUSE CONTROLS READY</span>
+                    <span>4S: <strong style={{ color: '#34d399', fontFamily: "'Baloo 2', sans-serif", fontSize: '1.05rem', marginLeft: '2px' }}>{playerProfile?.total_fours ?? 0}</strong></span>
+                    <span>6S: <strong style={{ color: '#ff4d5a', fontFamily: "'Baloo 2', sans-serif", fontSize: '1.05rem', marginLeft: '2px' }}>{playerProfile?.total_sixes ?? 0}</strong></span>
+                    <span>DOTS: <strong style={{ color: '#fbbf24', fontFamily: "'Baloo 2', sans-serif", fontSize: '1.05rem', marginLeft: '2px' }}>{playerProfile?.total_dots ?? 0}</strong></span>
                   </div>
                 </div>
               )}
@@ -2936,14 +3015,16 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
             width: '100%',
             backgroundColor: theme.modalBg,
             border: '1px solid rgba(255, 255, 255, 0.1)',
-            borderRadius: '16px',
+            borderRadius: '0px',
             padding: '32px',
             boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.3), 0 10px 10px -5px rgba(0, 0, 0, 0.3)',
             position: 'relative',
             display: 'flex',
             flexDirection: 'column',
             gap: '24px',
-            boxSizing: 'border-box'
+            boxSizing: 'border-box',
+            maxHeight: '92vh',
+            overflowY: 'auto'
           }}>
             {/* Close Button */}
             <button 
@@ -3143,14 +3224,16 @@ function LandingPage({ onPlayNow, roomCode, pairingUrl, controllerConnected, isM
             width: '100%',
             backgroundColor: theme.modalBg,
             border: '1px solid rgba(255, 255, 255, 0.1)',
-            borderRadius: '16px',
+            borderRadius: '0px',
             padding: '32px',
             boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.3), 0 10px 10px -5px rgba(0, 0, 0, 0.3)',
             position: 'relative',
             display: 'flex',
             flexDirection: 'column',
             gap: '24px',
-            boxSizing: 'border-box'
+            boxSizing: 'border-box',
+            maxHeight: '92vh',
+            overflowY: 'auto'
           }}>
             {/* Close Button */}
             <button 
