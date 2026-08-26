@@ -1625,6 +1625,13 @@ Confidence: ${avgConf}%`;
     const now = Date.now();
     const minAdIntervalMs = 180000; // 3 minutes (180s) minimum cooldown
 
+    // Skip advertisement if player scored less than 25 runs
+    const currentMatchScore = gameRef.current?.score || score || 0;
+    if (currentMatchScore < 25) {
+      if (onComplete) onComplete();
+      return;
+    }
+
     if (now - lastAdTimeRef.current < minAdIntervalMs) {
       // Cooldown active - skip ad call and proceed instantly
       if (onComplete) onComplete();
