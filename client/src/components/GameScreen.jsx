@@ -4323,85 +4323,87 @@ Confidence: ${avgConf}%`;
   };
 
   const resetGame = () => {
-    hasTrackedGameStartRef.current = false;
-    if (mode === 'duel') {
-      if (socketRef.current?.connected) {
-        socketRef.current.emit('duel-rematch', { roomCode });
+    requestCrazyGamesMidgameAd(() => {
+      hasTrackedGameStartRef.current = false;
+      if (mode === 'duel') {
+        if (socketRef.current?.connected) {
+          socketRef.current.emit('duel-rematch', { roomCode });
+        }
+        return;
       }
-      return;
-    }
 
-    if (gameRef.current) {
-      gameRef.current.score = 0;
-      gameRef.current.balls = 0;
-      gameRef.current.runsLog = [];
-      gameRef.current.updateJumbotron();
-      gameRef.current.ballInFlight = false;
-      gameRef.current.ballFlightTime = 0;
-      gameRef.current.gameStatus = 'ready';
-      gameRef.current.ballState = 'none';
-      gameRef.current.wicketType = null;
-      if (gameRef.current.batGroup) {
-        gameRef.current.batGroup.visible = true;
-      }
-      gameRef.current.catchingFielder = null;
+      if (gameRef.current) {
+        gameRef.current.score = 0;
+        gameRef.current.balls = 0;
+        gameRef.current.runsLog = [];
+        gameRef.current.updateJumbotron();
+        gameRef.current.ballInFlight = false;
+        gameRef.current.ballFlightTime = 0;
+        gameRef.current.gameStatus = 'ready';
+        gameRef.current.ballState = 'none';
+        gameRef.current.wicketType = null;
+        if (gameRef.current.batGroup) {
+          gameRef.current.batGroup.visible = true;
+        }
+        gameRef.current.catchingFielder = null;
 
-      // Reset bowler run-up states to prevent getting stuck
-      gameRef.current.bowlerRunupActive = false;
-      gameRef.current.bowlerRunupTime = 0.0;
-      gameRef.current.bowlerRunupParams = null;
-      gameRef.current.bowlerRunupPreloaded = false;
+        // Reset bowler run-up states to prevent getting stuck
+        gameRef.current.bowlerRunupActive = false;
+        gameRef.current.bowlerRunupTime = 0.0;
+        gameRef.current.bowlerRunupParams = null;
+        gameRef.current.bowlerRunupPreloaded = false;
 
-      if (gameRef.current.bowlerGroup) {
-        gameRef.current.bowlerGroup.position.set(0, 0, -11.8);
-      }
-      if (gameRef.current.bowlerLeftLeg) gameRef.current.bowlerLeftLeg.rotation.x = 0;
-      if (gameRef.current.bowlerRightLeg) gameRef.current.bowlerRightLeg.rotation.x = 0;
-      if (gameRef.current.bowlerLeftArm) gameRef.current.bowlerLeftArm.rotation.x = 0;
-      if (gameRef.current.bowlerShoulderPivot) gameRef.current.bowlerShoulderPivot.rotation.x = Math.PI * 0.8;
-      if (gameRef.current.fakeBall) gameRef.current.fakeBall.visible = true;
+        if (gameRef.current.bowlerGroup) {
+          gameRef.current.bowlerGroup.position.set(0, 0, -11.8);
+        }
+        if (gameRef.current.bowlerLeftLeg) gameRef.current.bowlerLeftLeg.rotation.x = 0;
+        if (gameRef.current.bowlerRightLeg) gameRef.current.bowlerRightLeg.rotation.x = 0;
+        if (gameRef.current.bowlerLeftArm) gameRef.current.bowlerLeftArm.rotation.x = 0;
+        if (gameRef.current.bowlerShoulderPivot) gameRef.current.bowlerShoulderPivot.rotation.x = Math.PI * 0.8;
+        if (gameRef.current.fakeBall) gameRef.current.fakeBall.visible = true;
 
-      if (gameRef.current.pitchMarker) {
-        gameRef.current.pitchMarker.visible = false;
+        if (gameRef.current.pitchMarker) {
+          gameRef.current.pitchMarker.visible = false;
+        }
+        // Reset fielders to initial positions immediately
+        if (gameRef.current.fielders) {
+          gameRef.current.fielders.forEach(f => {
+            f.state = 'idle';
+            f.position.copy(f.initialPosition);
+            f.leftLeg.rotation.x = 0;
+            f.rightLeg.rotation.x = 0;
+            f.leftArm.rotation.x = 0;
+            if (f.isBowler) {
+              f.rightArm.rotation.x = Math.PI * 0.8;
+              f.mesh.rotation.set(0, 0, 0);
+            } else {
+              f.rightArm.rotation.x = 0;
+            }
+          });
+        }
+        // Remove any active ball from scene
+        if (gameRef.current.ball) {
+          gameRef.current.scene.remove(gameRef.current.ball);
+          gameRef.current.ball = null;
+        }
+        setScore(0);
+        setBalls(0);
+        setRunsLog([]);
+        setHasSubmittedScore(false);
+        setHitSpeed('');
+        setStatusMsg('Game reset. Pitch a ball!');
+        setLeaderboardStatus('idle');
+        setWicketDetails(null);
+        setCurrentScoreRank(null);
+        setIsNewHighScore(false);
+        setHideTutorialDialog(false);
+        setMatchSeed(Math.random().toString(36).substr(2, 9).toUpperCase());
+        
+        triggerGameplayStart();
+        // Prepare the first ball for the new match and emit next-ball-ready
+        prepareNextBall(0);
       }
-      // Reset fielders to initial positions immediately
-      if (gameRef.current.fielders) {
-        gameRef.current.fielders.forEach(f => {
-          f.state = 'idle';
-          f.position.copy(f.initialPosition);
-          f.leftLeg.rotation.x = 0;
-          f.rightLeg.rotation.x = 0;
-          f.leftArm.rotation.x = 0;
-          if (f.isBowler) {
-            f.rightArm.rotation.x = Math.PI * 0.8;
-            f.mesh.rotation.set(0, 0, 0);
-          } else {
-            f.rightArm.rotation.x = 0;
-          }
-        });
-      }
-      // Remove any active ball from scene
-      if (gameRef.current.ball) {
-        gameRef.current.scene.remove(gameRef.current.ball);
-        gameRef.current.ball = null;
-      }
-      setScore(0);
-      setBalls(0);
-      setRunsLog([]);
-      setHasSubmittedScore(false);
-      setHitSpeed('');
-      setStatusMsg('Game reset. Pitch a ball!');
-      setLeaderboardStatus('idle');
-      setWicketDetails(null);
-      setCurrentScoreRank(null);
-      setIsNewHighScore(false);
-      setHideTutorialDialog(false);
-      setMatchSeed(Math.random().toString(36).substr(2, 9).toUpperCase());
-      
-      triggerGameplayStart();
-      // Prepare the first ball for the new match and emit next-ball-ready
-      prepareNextBall(0);
-    }
+    });
   };
 
   const getActiveBowler = () => {
